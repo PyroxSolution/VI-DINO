@@ -275,8 +275,8 @@ All server KVP and SQL calls share one local SQLite file (`vidino.db` beside `se
 | `GetResourceKvpString(k)` / `GetResourceKvpInt` / `GetResourceKvpFloat` | `k: string` | `string\|nil` / `int` / `float` | Reads KVP for current resource. |
 | `DeleteResourceKvp(k)` | `k: string` | — | Deletes key (`DeleteResourceKvpNoSync` alias). |
 | `StartFindKvp(prefix)` / `FindKvp(h)` / `EndFindKvp(h)` | `prefix: string` / `h: integer` | `handle` / `key\|nil` | Prefix iteration over server KVP keys. |
-| `LoadResourceFile(res, path)` | `res: string`, `path: string` | `string \| nil` | Reads relative file inside resource folder. |
-| `SaveResourceFile(res, path, data, len)` | `res`, `path`, `data: string`, `len: integer` (**bytes**, `-1` = all) | `boolean` | Writes inside started resource folder (no `..`). Avoid saving into your own folder with `vidino_autoreload 1`. |
+| `LoadResourceFile(res, path)` | `res: string`, `path: string` | `string \| nil` | Reads a file inside a started resource's folder. `/x` is `x`, as in FiveM; `..`, `C:` and links that leave the folder give nil. |
+| `SaveResourceFile(res, path, data, len)` | `res`, `path`, `data: string`, `len: integer` (**bytes**, `-1` = all) | `boolean` | Writes inside a started resource's folder, with the same paths. Avoid saving into your own folder with `vidino_autoreload 1`. |
 | `VidinoDbQuery(sql [, params])` | `sql: string`, `params?: table` (`?` list or `@name`/`:name` map) | `rows, cols` or `{affectedRows, insertId, changedRows}` | **VI-DINO extension:** synchronous SQLite with automatic translation of common MySQL DDL/DML (`AUTO_INCREMENT`, `INSERT IGNORE`, `ON DUPLICATE KEY UPDATE`, `NOW()`, etc.). Raises on error. |
 | `VidinoDbTransaction(queries [, sharedParams])` | `queries: table`, `sharedParams?: table` | `ok: boolean, err?: string` | **VI-DINO extension:** atomic multi-statement SQLite transaction. |
 

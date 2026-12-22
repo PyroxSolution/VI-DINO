@@ -40,7 +40,7 @@ inline bool parseMarker(const std::string& body, std::string& page, bool& manual
     bool first = true;
     while (std::getline(in, line)) {
         while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
-        if (first) page = script_guard::normalizedPagePath(line);
+        if (first) page = script_guard::normalizedPath(line);
         else if (line == "manual") manual = true;
         first = false;
     }
@@ -81,7 +81,7 @@ inline bool readFolder(const std::filesystem::path& dir, Folder& out, std::strin
     std::getline(in, mode);
     for (std::string* s : {&out.res, &out.page, &mode})
         while (!s->empty() && (s->back() == '\r' || s->back() == ' ')) s->pop_back();
-    out.page = script_guard::normalizedPagePath(out.page);
+    out.page = script_guard::normalizedPath(out.page);
     out.manual = mode == "manual";
     if (!script_guard::validResourceName(out.res) || !script_guard::validResourceFile(out.page)) {
         why = "loadscreen.txt names no good resource or page";

@@ -1480,13 +1480,13 @@
       "origin": "fivem",
       "params": [
         {"name": "resourceName", "type": "string", "desc": "Resource name."},
-        {"name": "fileName", "type": "string", "desc": "Relative path inside the resource folder (using '/')."}
+        {"name": "fileName", "type": "string", "desc": "Path inside the resource folder. A slash before it is nothing, as in FiveM."}
       ],
       "returns": [
         {"name": "content", "type": "string|nil", "desc": "File contents as string, or nil if not found/not listed in files {} on client."}
       ],
       "summary": "Reads a file bundled inside a resource.",
-      "notes": "On the client, only files declared in fxmanifest.lua (`files { ... }`) are sent to the client and readable here.",
+      "notes": "On the client, only files declared in fxmanifest.lua (`files { ... }`) are sent to the client and readable here. On the server, a path that leaves the folder (`..`, `C:`, a link) gives nil.",
       "example": "local raw = LoadResourceFile(GetCurrentResourceName(), 'config.json')\nlocal cfg = raw and json.decode(raw) or {}"
     },
     {
@@ -1496,7 +1496,7 @@
       "origin": "fivem",
       "params": [
         {"name": "resourceName", "type": "string", "desc": "Name of a started resource."},
-        {"name": "fileName", "type": "string", "desc": "Relative path inside that resource (no '..' or absolute paths)."},
+        {"name": "fileName", "type": "string", "desc": "Path inside that resource's folder, as in LoadResourceFile. One that leaves it (`..`, `C:`, a link) writes nothing."},
         {"name": "data", "type": "string", "desc": "Bytes/text to write."},
         {"name": "dataLength", "type": "integer", "units": "bytes", "desc": "Number of bytes to write, or -1 for the full string."}
       ],

@@ -2333,7 +2333,7 @@ int h_native(lua_State* L) {
 int h_load_file(lua_State* L) {
     auto r = g_files.find(luaL_checkstring(L, 1));
     if (r == g_files.end()) { lua_pushnil(L); return 1; }
-    auto f = r->second.find(luaL_checkstring(L, 2));
+    auto f = r->second.find(script_guard::normalizedPath(luaL_checkstring(L, 2)));
     if (f == r->second.end()) { lua_pushnil(L); return 1; }
     lua_pushlstring(L, f->second.data(), f->second.size());
     return 1;
@@ -3408,7 +3408,7 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
         }
         auto pg = files.find(kUiPageFile);
         if (pg != files.end() && !lsShown) {
-            std::string page = script_guard::normalizedPagePath(pg->second);
+            std::string page = script_guard::normalizedPath(pg->second);
             if (script_guard::validResourceFile(page)) nui::page(name, page, files);
             else logLine("scripts: " + name + ": ui_page refused");
         }

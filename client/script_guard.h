@@ -81,9 +81,9 @@ inline bool importedFile(std::string_view s, std::string& resource, std::string&
     return true;
 }
 
-// A manifest's ui_page as a file path: '/' for '\\', and no leading "./" or '/' (as the server writes
-// its files' paths). Check the result with validResourceFile.
-inline std::string normalizedPagePath(std::string_view s) {
+// A path that a manifest (its ui_page) or a script (LoadResourceFile) says, as the server writes its files' paths: '/'
+// for '\\', and no leading "./" or '/'. Check the result with validResourceFile, unless it is only looked up.
+inline std::string normalizedPath(std::string_view s) {
     std::string p(s);
     for (char& c : p)
         if (c == '\\') c = '/';

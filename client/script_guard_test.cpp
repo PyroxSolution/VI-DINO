@@ -77,12 +77,12 @@ void files() {
                                "a|b",
                                std::string(261, 'a')};
     for (const auto& b : bad) check(!validResourceFile(b), ("file refused: " + b).c_str());
-    using script_guard::normalizedPagePath;
-    check(normalizedPagePath("html\\index.html") == "html/index.html", "page: backslashes");
-    check(normalizedPagePath("./html/index.html") == "html/index.html", "page: ./");
-    check(normalizedPagePath("/html/index.html") == "html/index.html", "page: /");
-    check(!validResourceFile(normalizedPagePath("../index.html")), "page: .. refused");
-    check(!validResourceFile(normalizedPagePath("https://example.com/")), "page: URL refused");
+    using script_guard::normalizedPath;
+    check(normalizedPath("html\\index.html") == "html/index.html", "page: backslashes");
+    check(normalizedPath("./html/index.html") == "html/index.html", "page: ./");
+    check(normalizedPath("/html/index.html") == "html/index.html", "page: /");
+    check(!validResourceFile(normalizedPath("../index.html")), "page: .. refused");
+    check(!validResourceFile(normalizedPath("https://example.com/")), "page: URL refused");
 }
 
 void containment() {

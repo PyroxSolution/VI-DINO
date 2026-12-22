@@ -1878,6 +1878,10 @@ int libraryTest() {
             local path = GetResourceMetadata(GetCurrentResourceName(), 'locales_path', 0) or 'locales'
             assert(path == 'locales' and GetNumResourceMetadata('toolbox', 'tool') == 0)
             local words = json.decode(LoadResourceFile('toolbox', path .. '/en.json'))
+            for _, same in ipairs({ '/locales/en.json', './locales/en.json', 'locales\\en.json', '\\locales\\en.json' }) do
+                assert(LoadResourceFile('toolbox', same) == LoadResourceFile('toolbox', 'locales/en.json'), same)
+            end
+            assert(not LoadResourceFile('toolbox', '../toolbox/settings.lua') and not LoadResourceFile('toolbox', '/') and not LoadResourceFile('toolbox', ''))
             function tools.greet() return words.hello end
             function tools.asked()  -- inside an export: which levels are there, up to the last one?
                 local names, level = {}, 1

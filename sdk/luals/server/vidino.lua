@@ -192,7 +192,7 @@ function NetworkGetNetworkIdFromEntity(entity) end
 --- Writes a file inside a started server resource directory.
 --- Server-only. Creates parent subdirectories automatically. With vidino_autoreload 1, writing inside a resource's own folder triggers a hot restart — use KVP/SQLite or a separate data resource instead.
 ---@param resourceName string #Name of a started resource.
----@param fileName string #Relative path inside that resource (no '..' or absolute paths).
+---@param fileName string #Path inside that resource's folder, as in LoadResourceFile. One that leaves it (`..`, `C:`, a link) writes nothing.
 ---@param data string #Bytes/text to write.
 ---@param dataLength integer #Number of bytes to write, or -1 for the full string.
 ---@return boolean #True if the file was written.

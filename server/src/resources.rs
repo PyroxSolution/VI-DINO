@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use mlua::{Lua, LuaOptions, StdLib, Value};
-use vidino_proto::{cfgline, names};
+use vidino_proto::{cfgline, names, streamfile};
 
 /// One value of a manifest directive.
 #[derive(Debug, Clone, PartialEq)]
@@ -618,6 +618,30 @@ impl ServerCfg {
         }
         Ok(())
     }
+}
+
+/// Where the file `path` of a script is, in the folder of a resource. A slash before it is nothing, as in FiveM.
+/// None: it is not in there (a `..`, another disk, a device, a link that leaves the folder), or it is the folder itself.
+pub fn file_inside(dir: &Path, path: &str) -> Option<PathBuf> {
+    let mut to = dir.to_path_buf();
+    for part in path.split(['/', '\\']).filter(|p| !matches!(*p, "" | ".")) {
+        if part == ".." || part.contains(':') || cfg!(windows) && streamfile::device_name(part) {
+            return None;
+        }
+        to.push(part);
+    }
+    // As the system finds it, up to where it exists: this follows the links.
+    let mut there = to.as_path();
+    while there.symlink_metadata().is_err() {
+        there = there.parent()?;
+    }
+    let inside = match (dir.canonicalize(), there.canonicalize()) {
+        (Ok(dir), Ok(there)) => there.starts_with(dir),
+        // A disk that cannot tell (some RAM disks): what the path says is all there is.
+        (Err(_), _) => true,
+        (Ok(_), Err(_)) => false,
+    };
+    (inside && to != dir).then_some(to)
 }
 
 /// Finds a resource folder by name under `root`: FiveM allows `[category]` folders to group them.

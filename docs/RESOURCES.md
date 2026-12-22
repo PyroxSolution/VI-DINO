@@ -380,9 +380,12 @@ oxmysql in place of VI-DINO's:
   from `vidino.db`.
 - Tried with oxmysql 2.15.0 (including `MySQL.startTransaction`) and 2.6.0 on MariaDB 11.8.
 
-**Files.** `SaveResourceFile(resource, 'data/x.json', text, length)` writes inside that resource's folder only (no
-`..`, no full paths), making the folders on the way. With `vidino_autoreload 1` a resource that saves into its own
-folder restarts itself: save into another resource's folder, or use KVP.
+**Files.** `SaveResourceFile(resource, 'data/x.json', text, length)` writes inside that resource's folder only, making
+the folders on the way, and `LoadResourceFile(resource, 'data/x.json')` reads there. A slash before the path is
+nothing, as in FiveM: `/data/x.json` is the same file. Neither leaves the folder: a path with `..` or with another
+disk (`C:`), and a link (or junction) in the folder that leads out of it, give nil and false. With
+`vidino_autoreload 1` a resource that saves into its own folder restarts itself: save into another resource's folder,
+or use KVP.
 
 ## Server browser labels
 

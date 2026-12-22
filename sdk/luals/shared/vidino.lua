@@ -400,9 +400,9 @@ LoadPlayerCommerceData = function(...) end
 LoadPlayerCommerceDataExt = function(...) end
 
 --- Reads a file bundled inside a resource.
---- On the client, only files declared in fxmanifest.lua (`files { ... }`) are sent to the client and readable here.
+--- On the client, only files declared in fxmanifest.lua (`files { ... }`) are sent to the client and readable here. On the server, a path that leaves the folder (`..`, `C:`, a link) gives nil.
 ---@param resourceName string #Resource name.
----@param fileName string #Relative path inside the resource folder (using '/').
+---@param fileName string #Path inside the resource folder. A slash before it is nothing, as in FiveM.
 ---@return string|nil #File contents as string, or nil if not found/not listed in files {} on client.
 function LoadResourceFile(resourceName, fileName) end
 

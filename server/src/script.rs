@@ -1127,11 +1127,8 @@ impl Runtime {
             "load_file",
             lua.create_function(move |lua, (r, path): (String, String)| {
                 let dir = v.lock().unwrap().iter().find(|x| x.name == r).map(|x| x.dir.clone());
-                let Some(dir) = dir else { return Ok(None) };
-                if path.contains("..") {
-                    return Ok(None);
-                }
-                Ok(std::fs::read(dir.join(path)).ok().map(|b| lua.create_string(&b)).transpose()?)
+                let file = dir.and_then(|d| crate::resources::file_inside(&d, &path)).and_then(|f| std::fs::read(f).ok());
+                file.map(|b| lua.create_string(&b)).transpose()
             })?,
         )?;
         let (h, v) = (host.clone(), vms.clone());
@@ -1634,18 +1631,10 @@ impl Runtime {
             "save_file",
             lua.create_function(move |_, (r, path, data): (String, String, mlua::LuaString)| {
                 let dir = v.lock().unwrap().iter().find(|x| x.name == r).map(|x| x.dir.clone());
-                let Some(dir) = dir else { return Ok(false) };
-                let clean = path.replace('\\', "/");
-                // Inside the resource's folder only.
-                if clean.is_empty()
-                    || clean.starts_with('/')
-                    || clean.contains(':')
-                    || clean.split('/').any(|p| p == "..")
-                    || data.as_bytes().len() > 64 << 20
-                {
+                let Some(to) = dir.and_then(|d| crate::resources::file_inside(&d, &path)) else { return Ok(false) };
+                if data.as_bytes().len() > 64 << 20 {
                     return Ok(false);
                 }
-                let to = dir.join(&clean);
                 if let Some(parent) = to.parent() {
                     if std::fs::create_dir_all(parent).is_err() {
                         return Ok(false);
@@ -2886,6 +2875,60 @@ mod tests {
             "[ls] nil @none/data: No such file or directory 2",
             "[ls] 3 nil",
         ]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// LoadResourceFile and SaveResourceFile: a slash before the path is nothing, as in FiveM, and none leaves the folder.
+    #[test]
+    fn a_script_s_files_are_inside_the_folder_of_the_resource() {
+        let root = tmp("inside");
+        let r = res(&root, "box", &[
+            ("fxmanifest.lua", "server_script 's.lua'"),
+            ("data/in.txt", "in"),
+            ("data/a..b.txt", "dots"),
+            ("s.lua", r#"
+                local function read(path) return LoadResourceFile('box', path) end
+                local function write(path) return SaveResourceFile('box', path, 'written', -1) end
+                for _, path in ipairs({ 'data/in.txt', '/data/in.txt', './data/in.txt', '//data//./in.txt', 'data\\in.txt', '\\data\\in.txt' }) do
+                    assert(read(path) == 'in', path)
+                end
+                assert(read('data/a..b.txt') == 'dots' and read('data') == nil and read('none.txt') == nil)
+                assert(write('/new/a.txt') and write('new\\b.txt') and read('new/a.txt') == 'written' and read('/new/b.txt') == 'written')
+                for _, path in ipairs({
+                    '', '/', '.', '..', '../secret.txt', '/../secret.txt', 'data/../../secret.txt', 'data\\..\\..\\secret.txt', '../box/data/in.txt',
+                    'C:secret.txt', 'up/secret.txt', '/up/secret.txt', 'up/new/c.txt', 'gone/c.txt',
+                }) do
+                    assert(read(path) == nil and write(path) == false, path)
+                end
+                -- The whole path of a file: on Windows it is another disk's; elsewhere, a path inside like any other.
+                local whole = GetConvar('secret', '')
+                assert(read(whole) == nil and read((whole:gsub('/', '\\'))) == nil and (whole:sub(1, 1) == '/' or not write(whole)), whole)
+                if whole:sub(1, 1) == '/' then assert(read('loose.txt') == nil and not write('loose.txt'))
+                else assert(read('NUL') == nil and not write('data/nul.txt')) end
+                print('files: fine')
+            "#),
+        ]);
+        std::fs::write(root.join("secret.txt"), "secret").unwrap();
+        // Links in the folder: one to the folder above it, one to a folder that is not there.
+        for (at, to) in [("up", root.clone()), ("gone", root.join("not-there"))] {
+            let at = root.join("box").join(at);
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(&to, &at).unwrap();
+            #[cfg(windows)]
+            assert!(std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&at).arg(&to).output().unwrap().status.success());
+            assert!(at.symlink_metadata().is_ok());
+        }
+        // A link to a file asks for more rights than that on Windows. This one, to a file that is not there, would make it.
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(root.join("made.txt"), root.join("box/loose.txt")).unwrap();
+        let secret = root.join("secret.txt").to_string_lossy().replace('\\', "/");
+        let mut rt = Runtime::new(HashMap::from([("secret".to_string(), (secret, false))]));
+        let started = rt.start(&r);
+        assert_eq!((started, prints(&mut rt)), (Ok(()), vec!["[box] files: fine".to_string()]));
+        assert_eq!(std::fs::read_to_string(root.join("secret.txt")).unwrap(), "secret");
+        let mut left: Vec<String> = std::fs::read_dir(&root).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+        left.sort();
+        assert_eq!(left, ["box", "secret.txt"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 

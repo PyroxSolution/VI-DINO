@@ -27,7 +27,7 @@ pub const MAX_PATH: usize = 160;
 pub const MAX_NAME: usize = 96;
 
 /// Names Windows keeps for devices, whatever follows the first dot (`nul.zdr` is the device, not a file).
-fn device_name(s: &str) -> bool {
+pub fn device_name(s: &str) -> bool {
     let stem = s.split('.').next().unwrap_or(s).to_ascii_lowercase();
     matches!(stem.as_str(), "con" | "prn" | "aux" | "nul")
         || (stem.len() == 4 && (stem.starts_with("com") || stem.starts_with("lpt")) && stem.as_bytes()[3].is_ascii_digit())
