@@ -1006,7 +1006,8 @@ char resultMarker(lua_State* L, int from) {
 // So a pointer is only ever one this host made: a string (copied first into g_strArena, with 4 KB to
 // spare and no heap after it) or a Citizen.PointerValue* marker. A plain number is a value, cut to its
 // low 32 bits, so that it cannot name the game's memory above 4 GB as an address; one that names
-// memory the process has below 4 GB is not handed over at all (the native gets 0).
+// memory the process has below 4 GB is not handed over at all (the native gets 0). Where the argument is
+// known to be a pointer (kPointerParams), a script that gives none gets one of this host's.
 // Natives that set the clock or weather: a script calling one owns the world for a while (worldTouchedAgoMs).
 std::atomic<uint64_t> g_worldTouchedAt{0};
 bool setsWorld(const char* name) {
@@ -1033,6 +1034,38 @@ bool refusedNative(uint64_t id) {
     for (uint64_t r : kRefusedNatives)
         if (r == id) return true;
     return false;
+}
+
+// Arguments the game writes through. FiveM's runtime makes these pointers itself: its scripts leave them out and get
+// what was written as more results. The table only says `a`, so here are the natives that this client calls with a
+// pointer there itself. Whatever a script gave in its place was the address: GetCurrentPedWeapon(ped, true), as
+// FiveM's scripts call it, had the game write the weapon at address 1. It faulted there and froze for good, as with
+// SET_AMMO_IN_CLIP above (2026-12-21, on joining a server).
+struct PointerParam {
+    uint64_t id;
+    int arg;    // which argument of the table's, from 0
+    char type;  // PointerArg's
+};
+constexpr PointerParam kPointerParams[] = {
+    {0x465FE2ABC5781BB4ull, 1, 'i'},  // GET_CURRENT_PED_WEAPON: the weapon
+    {0xF47CF152597E83EEull, 1, 'e'},  // GET_ENTITY_PLAYER_IS_FREE_AIMING_AT: the entity
+    {0x3374F13934AF2850ull, 1, 'f'},  // GET_SCREEN_COORD_FROM_WORLD_COORD: x, y
+    {0x3374F13934AF2850ull, 2, 'f'},
+    {0x9CE61954D5D63565ull, 1, 'f'},  // GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD: the height, the normal
+    {0x9CE61954D5D63565ull, 2, 'v'},
+    {0x34DBCCABDC3002B3ull, 1, 'v'},  // GET_CLOSEST_VEHICLE_NODE_WITH_HEADING: the node, its heading
+    {0x34DBCCABDC3002B3ull, 2, 'f'},
+    {0xAEF704E212175383ull, 1, 'i'},  // GET_SHAPE_TEST_RESULT: whether it hit, where, the surface's normal, what
+    {0xAEF704E212175383ull, 2, 'v'},
+    {0xAEF704E212175383ull, 3, 'v'},
+    {0xAEF704E212175383ull, 4, 'e'},
+};
+
+// The type of pointer that argument `arg` of a native is, or 0 when it is not known to be one.
+char pointerParam(uint64_t id, ptrdiff_t arg) {
+    for (const PointerParam& p : kPointerParams)
+        if (p.id == id && p.arg == arg) return p.type;
+    return 0;
 }
 
 void forgetBlip(Vm* vm, int handle) {
@@ -1118,6 +1151,16 @@ int callTyped(lua_State* L, const NativeDef* d, int first, Vm* owner = nullptr) 
         refusedNumber(d, v);
         return 0;
     };
+    // A pointer argument: a slot of ours, given back after the call.
+    auto pointer = [&](const PointerArg& pa) -> uint64_t {
+        if (nslots == 8) return 0;  // more than any native takes
+        Slot& sl = slots[nslots++];
+        memset(sl.bytes, 0, sizeof sl.bytes);
+        sl.type = pa.type;
+        if (pa.type == 'i') memcpy(sl.bytes, &pa.i, 4);
+        else if (pa.type == 'f') memcpy(sl.bytes, &pa.f, 4);
+        return reinterpret_cast<uint64_t>(sl.bytes);
+    };
     nativeInit(d->id);
     int i = first;
     for (const char* a = d->args; *a; ++a) {
@@ -1155,6 +1198,11 @@ int callTyped(lua_State* L, const NativeDef* d, int first, Vm* owner = nullptr) 
             break;
         }
         default: {  // 'a': see above
+            const auto* given = static_cast<const PointerArg*>(luaL_testudata(L, i, kPointerMeta));
+            if (const char type = given ? 0 : pointerParam(d->id, a - d->args)) {
+                nativePush64(pointer({type, 0, 0}));  // left out, so `i` is the argument after it
+                break;
+            }
             uint64_t c = 0;
             switch (lua_type(L, i)) {
             case LUA_TSTRING: {
@@ -1181,15 +1229,7 @@ int callTyped(lua_State* L, const NativeDef* d, int first, Vm* owner = nullptr) 
                 }
                 break;
             case LUA_TUSERDATA:
-                if (auto pa = static_cast<PointerArg*>(luaL_testudata(L, i, kPointerMeta))) {
-                    if (nslots == 8) break;  // more than any native takes; 0
-                    Slot& sl = slots[nslots++];
-                    memset(sl.bytes, 0, sizeof sl.bytes);
-                    sl.type = pa->type;
-                    if (pa->type == 'i') memcpy(sl.bytes, &pa->i, 4);
-                    else if (pa->type == 'f') memcpy(sl.bytes, &pa->f, 4);
-                    c = reinterpret_cast<uint64_t>(sl.bytes);
-                }
+                if (given) c = pointer(*given);
                 break;
             default: break;
             }

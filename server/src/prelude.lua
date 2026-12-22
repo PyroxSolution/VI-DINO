@@ -1056,13 +1056,20 @@ if not IS_SERVER then
 			return host.play_ped_anim(ped, dict, name, math.floor(tonumber(duration) or -1))
 		end
 	end
-	-- FiveM gives the entity as a second result; the game writes it through a pointer, which a script may still pass
-	-- itself (Citizen.PointerValueEntity()).
-	local freeAimingAt
-	function GetEntityPlayerIsFreeAimingAt(player, out)
-		freeAimingAt = freeAimingAt or nat('GetEntityPlayerIsFreeAimingAt')
-		if not freeAimingAt then return false, 0 end
-		return freeAimingAt(player, type(out) == 'userdata' and out or Citizen.PointerValueEntity())
+	-- Whether the ped has a weapon in hand, and which. FiveM's second argument is a flag GTA VI's native does not have;
+	-- the two it does have are given as the client itself gives them, unless the script passes them, pointer first.
+	local currentPedWeapon
+	function GetCurrentPedWeapon(ped, out, ...)
+		currentPedWeapon = currentPedWeapon or nat('GetCurrentPedWeapon')
+		if type(out) == 'userdata' then return currentPedWeapon(ped, out, ...) end
+		return currentPedWeapon(ped, 0, true) -- the pointer left out: the host makes it
+	end
+	-- FiveM's takes the blip; the game's, the address of the variable that holds it, which it clears.
+	local removeBlip
+	function RemoveBlip(blip)
+		removeBlip = removeBlip or nat('RemoveBlip')
+		if type(blip) == 'userdata' then return removeBlip(blip) end
+		if (tonumber(blip) or 0) ~= 0 then removeBlip(Citizen.PointerValueIntInitialized(blip)) end
 	end
 	-- GTA VI keeps weapons as inventory items: `weapon` is the item's hash (joaat of its WEAPONSPEC_* name, or
 	-- that name), not a GTA V weapon hash. Only the player's own ped can be given one; the others see it once

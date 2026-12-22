@@ -107,12 +107,17 @@ for them, as untrusted.
   pointer is a 16-byte reference in GTA VI, and comes back as a handle (`PointerValueInt()` would give 4 bytes
   of it). A plain integer is a value, cut to its low 32 bits, as the game's script values are. A string result
   (`Citizen.ResultAsString()` on an *any* result) is read only from committed, readable memory, at most 4 KB.
+  FiveM's scripts leave output pointers out, because its runtime makes them. The client does the same for the natives
+  whose pointers it knows from calling them itself (`kPointerParams` in `client/scripts.cpp`): what the script gives
+  there is never taken for an address, and what the game wrote comes back as extra results.
 
   **Limits.** Cutting integers to 32 bits keeps a script from naming addresses above 4 GB (where the game's image is
   loaded), but an address below 4 GB can still be passed to a native that takes a pointer typed
   *any*, and a native's *any* result is still given to the script as a number (which can be an address). A
   native that writes through a pointer more than a string's spare room (64 bytes) can still write past it. Which
-  natives take pointers is not in the table; typing them there would close this.
+  natives take pointers is not in the table, and only a few are in `kPointerParams`; typing them all would close
+  this. It is not only about untrusted scripts: with `GetCurrentPedWeapon(ped, true)`, which any FiveM script may call,
+  the game wrote at address 1 and froze.
 
 ### JavaScript
 

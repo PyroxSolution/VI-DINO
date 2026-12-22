@@ -47,6 +47,63 @@ float g_fuelLevel = 15.0f;
 int g_fuelWrites = 0;
 uint64_t g_goneEntity = 0;            // DOES_ENTITY_EXIST says no to this one (its first half)
 std::vector<uint64_t> g_modelArgs;    // IS_MODEL_A_VEHICLE sees one hash cell per call
+
+// The natives that write through pointers, while pointerTest runs: each writes where the game would.
+bool g_pointerNatives = false;
+int g_pointerFaults = 0;              // a pointer argument that names nothing: the game faults there
+std::vector<uint64_t> g_afterPointers;  // the arguments that came after the pointers, of the last call
+
+void gameWrites(int cell, const void* v, size_t n) {
+    const uint64_t at = cell < g_pushedN ? g_pushed[cell] : 0;
+    if (at < 0x10000) ++g_pointerFaults;
+    else memcpy(reinterpret_cast<void*>(at), v, n);
+}
+
+bool pointerNative() {
+    if (!g_pointerNatives) return false;
+    int last = 0;  // the last pointer's cell (an entity and a vector take two)
+    switch (g_nativeId) {
+    case 0x465FE2ABC5781BB4ull: {  // GET_CURRENT_PED_WEAPON(ped, &weapon, int, BOOL)
+        const uint32_t weapon = 0x83BF0278;  // joaat("WEAPON_CARBINERIFLE")
+        gameWrites(last = 2, &weapon, sizeof weapon);
+        break;
+    }
+    case 0x3374F13934AF2850ull: {  // GET_SCREEN_COORD_FROM_WORLD_COORD(coords, &x, &y)
+        const float x = 0.25f, y = 0.75f;
+        gameWrites(2, &x, sizeof x);
+        gameWrites(last = 3, &y, sizeof y);
+        break;
+    }
+    case 0x9CE61954D5D63565ull: {  // GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(coords, &z, &normal)
+        const float z = 31.5f, normal[4] = {0, 0, 1, 0};
+        gameWrites(2, &z, sizeof z);
+        gameWrites(last = 3, normal, sizeof normal);
+        break;
+    }
+    case 0x34DBCCABDC3002B3ull: {  // GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(coords, &node, &heading, int, float, BOOL)
+        const float node[4] = {4, 5, 6, 0}, heading = 1.5f;
+        gameWrites(2, node, sizeof node);
+        gameWrites(last = 3, &heading, sizeof heading);
+        break;
+    }
+    case 0xAEF704E212175383ull: {  // GET_SHAPE_TEST_RESULT(handle, &hit, &end, &normal, &entity, BOOL)
+        const uint32_t hit = 1;
+        const float end[4] = {7, 8, 9, 0}, normal[4] = {0, 1, 0, 0};
+        Entity e;
+        e.a = 0x1111;  // PLAYER_PED_ID's
+        e.b = 0x2222;
+        gameWrites(1, &hit, sizeof hit);
+        gameWrites(2, end, sizeof end);
+        gameWrites(3, normal, sizeof normal);
+        gameWrites(last = 4, &e, sizeof e);
+        break;
+    }
+    default: return false;
+    }
+    g_afterPointers.assign(g_pushed + last + 1, g_pushed + std::max(g_pushedN, last + 1));
+    g_cells[0] = 1;
+    return true;
+}
 }  // namespace
 
 VH_API void nativeInit(uint64_t id) {
@@ -59,6 +116,7 @@ VH_API void nativePush64(uint64_t v) {
 }
 VH_API uint64_t* nativeCall() {
     memset(g_cells, 0, sizeof g_cells);
+    if (pointerNative()) return g_cells;
     if (g_nativeId == 0x6471F11FF69D8A77ull) {  // PLAYER_PED_ID
         g_cells[0] = 0x1111;
         g_cells[1] = 0x2222;
@@ -974,6 +1032,78 @@ int pedTest() {
     return g_errors ? 1 : 0;
 }
 
+// Natives that write through a pointer, called as FiveM's scripts call them: the pointer left out, or a flag where it
+// goes. That flag was the address: GetCurrentPedWeapon(ped, true) wrote at address 1 and the game froze (2026-12-21).
+int pointerTest() {
+    scripts::Env env;
+    env.log = [](const char* line) {
+        std::printf("%s\n", line);
+        if (std::strstr(line, "script error")) ++g_errors;
+    };
+    scripts::init(env, ".");
+    g_pointerNatives = true;
+    auto expect = [](bool ok, const char* what) {
+        if (ok) return;
+        std::printf("FAIL: %s\n", what);
+        ++g_errors;
+    };
+    startTestResource("weapon", R"lua(
+        local ped, carbine = PlayerPedId(), GetHashKey('WEAPON_CARBINERIFLE')
+        local function armed(yes, hash, ...) assert(yes == true and hash == carbine and select('#', ...) == 0) end
+        armed(GetCurrentPedWeapon(ped, Citizen.PointerValueInt(), 0, true))
+        armed(GetCurrentPedWeapon(ped, true))
+        armed(GetCurrentPedWeapon(ped, 1))
+        armed(GetCurrentPedWeapon(ped))
+    )lua");
+    expect(g_afterPointers == std::vector<uint64_t>{0, 1}, "FiveM's flag is not taken for one of the game's");
+    startTestResource("weapon_by_id", R"lua(
+        local ped, carbine = PlayerPedId(), GetHashKey('WEAPON_CARBINERIFLE')
+        local function armed(yes, hash, ...) assert(yes == true and hash == carbine and select('#', ...) == 0) end
+        armed(Citizen.InvokeNative(0x465FE2ABC5781BB4, ped, true))
+        armed(Citizen.InvokeNative(0x465FE2ABC5781BB4, ped, 'WEAPON_CARBINERIFLE'))
+        armed(Citizen.InvokeNative(0x465FE2ABC5781BB4, ped))
+        armed(Citizen.InvokeNative(0x465FE2ABC5781BB4, ped, Citizen.PointerValueInt(), 3, true))
+    )lua");
+    expect(g_afterPointers == std::vector<uint64_t>{3, 1}, "a call with its own pointer keeps its arguments");
+    startTestResource("places", R"lua(
+        local function near(a, b) return math.abs(a - b) < 0.001 end
+        local function at(v, x, y, z) return near(v.x, x) and near(v.y, y) and near(v.z, z) end
+        local on, x, y = GetScreenCoordFromWorldCoord(1.0, 2.0, 3.0)
+        assert(on == true and near(x, 0.25) and near(y, 0.75))
+        on, x, y = GetScreenCoordFromWorldCoord(vector3(1.0, 2.0, 3.0), Citizen.PointerValueFloat(), Citizen.PointerValueFloat())
+        assert(on == true and near(x, 0.25) and near(y, 0.75))
+        local found, z, normal = GetGroundZAndNormalFor3dCoord(1.0, 2.0, 3.0)
+        assert(found == true and near(z, 31.5) and at(normal, 0, 0, 1))
+        found, z = GetGroundZFor_3dCoord(1.0, 2.0, 3.0)  -- the host's own call
+        assert(found == true and near(z, 31.5))
+        local status, hit, coords, surface, entity = GetShapeTestResult(12)
+        assert(status == 1 and hit == 1 and at(coords, 7, 8, 9) and at(surface, 0, 1, 0) and entity == PlayerPedId())
+        local ok, node, heading = GetClosestVehicleNodeWithHeading(1.0, 2.0, 3.0, 5, 3.0, true)
+        assert(ok == true and at(node, 4, 5, 6) and near(heading, 1.5))
+    )lua");
+    const float radius = 3.0f;
+    uint32_t bits;
+    memcpy(&bits, &radius, sizeof bits);
+    expect(g_afterPointers == std::vector<uint64_t>{5, bits, 1}, "what follows a pointer left out stays in its place");
+    expect(g_pointerFaults == 0, "no native got an address that names nothing");
+    g_blipsAdded = 0;
+    startTestResource("blips", R"lua(
+        local pin, other = BlipAddForCoords(123, 1, 2, 3), BlipAddForCoords(123, 1, 2, 3)
+        assert(pin == 101 and other == 102)
+        assert(select('#', RemoveBlip(pin)) == 0)  -- as FiveM's: nothing comes back
+        local ok, why = SetBlipInLegend(pin, true)
+        assert(ok == false and why == 'not_owned', why)
+        assert(RemoveBlip(Citizen.PointerValueIntInitialized(other)) == 0)
+        ok, why = SetBlipInLegend(other, true)
+        assert(ok == false and why == 'not_owned', why)
+    )lua");
+    expect(g_blipsRemoved == 2 && g_lastRemoved == 102, "both blips were removed");
+    expect(scripts::running() == 4, "the four resources ran");
+    scripts::reset();
+    std::printf(g_errors ? "pointer test failed: %d (%d faults)\n" : "pointer test passed\n", g_errors, g_pointerFaults);
+    return g_errors ? 1 : 0;
+}
+
 // CreateWorldMarker / DeleteWorldMarker: the arguments are checked before the game is asked, a handle is only
 // this resource's, and what a resource made is taken back when it stops.
 std::vector<int> g_madeMarkers, g_removedMarkers;
@@ -1474,6 +1604,7 @@ int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--marker-test") == 0) return markerTest();
     if (argc > 1 && std::strcmp(argv[1], "--plate-test") == 0) return plateTest();
     if (argc > 1 && std::strcmp(argv[1], "--ped-test") == 0) return pedTest();
+    if (argc > 1 && std::strcmp(argv[1], "--pointer-test") == 0) return pointerTest();
     if (argc > 1 && std::strcmp(argv[1], "--vehicle-jobs-test") == 0) return vehicleJobsTest();
     std::string addr = argc > 1 ? argv[1] : "127.0.0.1:7799";
     int seconds = argc > 2 ? atoi(argv[2]) : 12;

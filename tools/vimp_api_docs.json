@@ -1925,6 +1925,36 @@
       "example": "DeleteVehicle(veh)"
     },
     {
+      "name": "RemoveBlip",
+      "category": "Game Helpers",
+      "side": "client",
+      "origin": "wrapper",
+      "params": [
+        {"name": "blip", "type": "integer|userdata", "desc": "Blip handle, or Citizen.PointerValueIntInitialized(blip)."}
+      ],
+      "returns": [],
+      "summary": "Removes a blip from the map.",
+      "notes": "Takes the handle, as FiveM's does. Wraps GTA VI's pointer-taking REMOVE_BLIP; with a pointer of the script's own, the blip left in it (0 once removed) comes back.",
+      "example": "RemoveBlip(blip)"
+    },
+    {
+      "name": "GetCurrentPedWeapon",
+      "category": "Game Helpers",
+      "side": "client",
+      "origin": "wrapper",
+      "params": [
+        {"name": "ped", "type": "integer", "desc": "Ped handle."},
+        {"name": "p1", "type": "any", "optional": true, "desc": "FiveM's flag: not used."}
+      ],
+      "returns": [
+        {"name": "read", "type": "boolean", "desc": "False when the game could not say."},
+        {"name": "weapon", "type": "integer", "desc": "The weapon's hash, signed as GetHashKey gives it."}
+      ],
+      "summary": "Reads the weapon a ped has in hand.",
+      "notes": "Empty hands are 0x5595784F in this build. The game's own arguments still work: GetCurrentPedWeapon(ped, Citizen.PointerValueInt(), 0, true).",
+      "example": "local read, weapon = GetCurrentPedWeapon(PlayerPedId(), true)"
+    },
+    {
       "name": "GetEntityModel",
       "category": "Game Helpers",
       "side": "client",

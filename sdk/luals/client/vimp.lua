@@ -111,6 +111,14 @@ function DisableControlAction(padIndex, control, disable) end
 ---@return table #Array of client player indices including the local player.
 function GetActivePlayers() end
 
+--- Reads the weapon a ped has in hand.
+--- Empty hands are 0x5595784F in this build. The game's own arguments still work: GetCurrentPedWeapon(ped, Citizen.PointerValueInt(), 0, true).
+---@param ped integer #Ped handle.
+---@param p1? any #FiveM's flag: not used.
+---@return boolean #False when the game could not say.
+---@return integer #The weapon's hash, signed as GetHashKey gives it.
+function GetCurrentPedWeapon(ped, p1) end
+
 --- Finds the ground Z elevation beneath a 3D world position.
 --- Wraps GTA VI's GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD to return (found, z) like FiveM.
 ---@param x number|VimpVector3 #X coordinate (or a vector3).
@@ -431,6 +439,11 @@ function RegisterNuiCallbackType(name) end
 ---@param onUp function #Callback fired when the virtual key is released.
 ---@param vkCode integer #Windows virtual-key code (e.g. 0x45 for 'E').
 function RegisterRawKeymap(name, onDown, onUp, vkCode) end
+
+--- Removes a blip from the map.
+--- Takes the handle, as FiveM's does. Wraps GTA VI's pointer-taking REMOVE_BLIP; with a pointer of the script's own, the blip left in it (0 once removed) comes back.
+---@param blip integer|userdata #Blip handle, or Citizen.PointerValueIntInitialized(blip).
+function RemoveBlip(blip) end
 
 --- VI:MP extension: gives a ped its own body shape and size back.
 --- Whichever resource set them.
