@@ -643,7 +643,7 @@ VI-DINO carries 48 kHz Opus voice over UDP; the voice chat itself is a resource 
 | Key | Used by |
 |---|---|
 | `F4` | ViceHook menu |
-| `F5` – `F10` | Game layer (larp / VODKA modes, cursor lock, camera, performance panel, settings) |
+| `F5` – `F10` | Game layer (larp / DinoLauncher modes, cursor lock, camera, performance panel, settings) |
 | `` ` `` (`OEM_3`) | ViceHook's native console (`reload` there reloads the plugins; Insert no longer does) |
 | `F2`, `F3`, `F8`, `F11`, `T`, `N` | Default VI-DINO keys (configurable in `vidino.ini`; `F8` is hidden from the game layer) |
 

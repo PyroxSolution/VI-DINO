@@ -184,7 +184,7 @@ ditto "$root/launcher/locales" "$ui/launcher/locales"
 cp "$root/design/vidino.css" "$ui/design/"
 ditto "$root/assets/fonts" "$ui/assets/fonts"
 
-# VODKA loads this verified, opt-in Windows client inside Wine, not as native macOS code.
+# The macOS runtime loads this verified, opt-in Windows client inside Wine, not as native macOS code.
 if [[ -n "$client" ]]; then
   play="$app/Contents/Resources/PlayClient"
   mkdir -p "$play"

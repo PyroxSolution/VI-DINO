@@ -34,18 +34,18 @@ int main() {
         check(filecache::hex(abc.finish()) == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "SHA-256 of abc");
     }
     {
-        const std::string mods = normDir("C:\\Vodka\\vodka-win64\\Mods"), game = normDir("C:/Vodka/vodka-win64/"), win = normDir("C:\\WINDOWS");
-        check(mods == "c:\\vodka\\vodka-win64\\mods\\" && game == "c:\\vodka\\vodka-win64\\", "folders are normalised");
+        const std::string mods = normDir("C:\\Games\\Engine\\Mods"), game = normDir("C:/Games/Engine/"), win = normDir("C:\\WINDOWS");
+        check(mods == "c:\\games\\engine\\mods\\" && game == "c:\\games\\engine\\", "folders are normalised");
         const std::vector<std::string> layer{game};
         auto place = [&](const char* p) { return placeOf(normPath(p), mods, layer, win); };
-        check(place("C:\\Vodka\\vodka-win64\\mods\\vidino.asi") == kPlaceMods, "a module of mods");
-        check(place("C:\\Vodka\\vodka-win64\\mods\\more\\x.dll") == kPlaceMods, "and of a folder in mods");
-        check(place("C:\\Vodka\\vodka-win64\\xinput1_4.dll") == kPlaceGame, "the loader, beside the game's exe");
+        check(place("C:\\Games\\Engine\\mods\\vidino.asi") == kPlaceMods, "a module of mods");
+        check(place("C:\\Games\\Engine\\mods\\more\\x.dll") == kPlaceMods, "and of a folder in mods");
+        check(place("C:\\Games\\Engine\\xinput1_4.dll") == kPlaceGame, "the loader, beside the game's exe");
         check(place("C:\\Windows\\System32\\xinput1_4.dll") == 0, "Windows' own is not reported");
         check(place("C:\\Windows\\WinSxS\\x\\comctl32.dll") == 0, "anywhere under Windows");
         check(place("C:\\WindowsApps\\x.dll") == kPlaceOther, "a folder that only starts like Windows is not Windows");
-        check(place("C:\\Vodka\\vodka-win64\\fsr\\x.dll") == kPlaceGame, "a folder under the layer's is the layer's");
-        check(place("C:\\Vodka\\vodka-win64-other\\x.dll") == kPlaceOther, "a folder that only starts like the layer's is not");
+        check(place("C:\\Games\\Engine\\fsr\\x.dll") == kPlaceGame, "a folder under the layer's is the layer's");
+        check(place("C:\\Games\\Engine-other\\x.dll") == kPlaceOther, "a folder that only starts like the layer's is not");
         check(place("D:\\cheats\\inject.dll") == kPlaceOther, "elsewhere");
         check(placeOf("d:\\x.dll", "", {}, "") == kPlaceOther, "no folders known: elsewhere");
         check(program("trainer.asi") && program("a.dll") && program("x.exe") && !program("vidino.ini") && !program("vidino.log") && !program(".dll"),
@@ -55,7 +55,7 @@ int main() {
     {
         // The layer's folder from its program's.
         check(layerRoot(normDir("C:\\Larp\\bin")) == "c:\\larp\\", "larp: above bin");
-        check(layerRoot(normDir("C:\\Vodka\\vodka-win64")) == "c:\\vodka\\vodka-win64\\", "VODKA: the program's folder");
+        check(layerRoot(normDir("C:\\Games\\Engine")) == "c:\\games\\engine\\", "DinoLauncher's engine by itself: the program's folder");
         check(layerRoot(normDir("D:\\src\\larp\\target\\release")) == "d:\\src\\larp\\", "built from source: above target\\release");
         check(layerRoot(normDir("D:\\src\\bogdy\\target\\amd")) == "d:\\src\\bogdy\\", "and above target\\amd");
         check(layerRoot(normDir("D:\\games\\release")) == "d:\\games\\release\\", "a release folder without target is itself");
@@ -99,16 +99,27 @@ int main() {
               {"C:\\Users\\ana\\AppData\\Local\\larp\\mods\\x.dll", kPlaceOther},
               {"C:\\Users\\ana\\AppData\\Local\\Temp\\inject.dll", kPlaceOther},
               {"D:\\Games\\larp\\mods\\vidino.asi", kPlaceMods}}},
-            {"VODKA (vodka.exe alone in its folder, the cache of its launcher)", "C:\\Vodka\\vodka-win64", "C:\\Vodka\\vodka-win64\\mods",
-             {{"LARP_CACHE_DIR", "C:\\Users\\ana\\AppData\\Roaming\\app.skuza.vodka\\cache"}, {"LOCALAPPDATA", local}},
-             {{"C:\\Vodka\\vodka-win64\\vodka.exe", kPlaceGame},
-              {"C:\\Vodka\\vodka-win64\\SDL3.dll", kPlaceGame},
-              {"C:\\Vodka\\vodka-win64\\mfg\\x.dll", kPlaceGame},
-              {"C:\\Vodka\\vodka-win64\\streamline\\sl.interposer.dll", kPlaceGame},
-              {"C:\\Users\\ana\\AppData\\Roaming\\app.skuza.vodka\\cache\\images\\larp-image-b99f876b74d4a77f.dll", kPlaceGame},
-              {"C:\\Users\\ana\\AppData\\Roaming\\app.skuza.vodka\\x.dll", kPlaceOther},
-              {"C:\\Vodka\\vodka-win64\\mods\\vidino.asi", kPlaceMods},
-              {"C:\\Vodka\\vodka-win64\\mods\\ViceHook.dll", kPlaceMods}}},
+            {"DinoLauncher's engine without it (alone in its folder, the cache of its own launcher)", "C:\\Games\\Engine", "C:\\Games\\Engine\\mods",
+             {{"LARP_CACHE_DIR", "C:\\Users\\ana\\AppData\\Roaming\\app.engine\\cache"}, {"LOCALAPPDATA", local}},
+             {{"C:\\Games\\Engine\\engine.exe", kPlaceGame},
+              {"C:\\Games\\Engine\\SDL3.dll", kPlaceGame},
+              {"C:\\Games\\Engine\\mfg\\x.dll", kPlaceGame},
+              {"C:\\Games\\Engine\\streamline\\sl.interposer.dll", kPlaceGame},
+              {"C:\\Users\\ana\\AppData\\Roaming\\app.engine\\cache\\images\\larp-image-b99f876b74d4a77f.dll", kPlaceGame},
+              {"C:\\Users\\ana\\AppData\\Roaming\\app.engine\\x.dll", kPlaceOther},
+              {"C:\\Games\\Engine\\mods\\vidino.asi", kPlaceMods},
+              {"C:\\Games\\Engine\\mods\\ViceHook.dll", kPlaceMods}}},
+            {"DinoLauncher (its engine in motor, its cache and mods beside that folder)", "D:\\DinoLaunch\\motor", "D:\\DinoLaunch\\mods",
+             {{"LARP_CACHE_DIR", "D:\\DinoLaunch\\cache"}, {"LOCALAPPDATA", local}},
+             {{"D:\\DinoLaunch\\motor\\engine.exe", kPlaceGame},
+              {"D:\\DinoLaunch\\motor\\SDL3.dll", kPlaceGame},
+              {"D:\\DinoLaunch\\motor\\mfg\\MFGUnlocker.dll", kPlaceGame},
+              {"D:\\DinoLaunch\\cache\\images\\larp-image-b99f876b74d4a77f.dll", kPlaceGame},
+              {"D:\\DinoLaunch\\mods\\vidino.asi", kPlaceMods},
+              {"D:\\DinoLaunch\\mods\\ViceHook.dll", kPlaceMods},
+              {"D:\\DinoLaunch\\mods\\menu.asi", kPlaceMods},
+              {"D:\\DinoLaunch\\motor-versiones\\x.dll", kPlaceOther},
+              {"D:\\DinoLaunch\\x.dll", kPlaceOther}}},
             {"VIctory (the loader beside victory.exe, its cache under LOCALAPPDATA)", "C:\\VIctory", "C:\\VIctory\\mods",
              {{"VICTORY_CACHE_DIR", "C:\\Users\\ana\\AppData\\Local\\victory\\cache"}, {"LOCALAPPDATA", local}},
              {{"C:\\VIctory\\victory.exe", kPlaceGame},

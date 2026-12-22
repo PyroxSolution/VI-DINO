@@ -3,7 +3,7 @@ import CoreGraphics
 import Darwin
 import Foundation
 
-// Diagnostic only. The caller must have started a fresh, isolated VODKA process
+// Diagnostic only. The caller must have started a fresh, isolated game process
 // group, observed this session's game welcome, and supplied the expected native Wine executable.
 // This never requests screen/audio recording/accessibility rights or returns window names.
 @_silgen_name("proc_pidpath")

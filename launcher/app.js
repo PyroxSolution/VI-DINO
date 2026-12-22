@@ -528,7 +528,7 @@
     if (mac) can = macCanPlay(s) && !st.session;
     if (starting()) return `<div class="connect no busy" id="connect" title="${esc(t('session.starting.hint'))}"><span>${esc(t('session.starting.btn'))}</span></div>`;
     if (playingOn(s)) return `<div class="connect no in" id="connect"><span>${esc(t('session.ingame.btn'))}</span></div>`;
-    return `<div class="connect ${can ? '' : 'no'}" id="connect"><span>${esc(t(mac ? (can ? 'mac.play_vodka' : 'mac.play_unavailable') : !alive(s) ? 'detail.connect.noanswer' : can ? 'detail.connect' : 'detail.connect.full'))}</span><small>${can ? esc(t('key.enter')) : ''}</small></div>`;
+    return `<div class="connect ${can ? '' : 'no'}" id="connect">${can ? ico('play') : ''}<span>${esc(t(mac ? (can ? 'mac.play_runtime' : 'mac.play_unavailable') : !alive(s) ? 'detail.connect.noanswer' : can ? 'detail.connect' : 'detail.connect.full'))}</span><small>${can ? esc(t('key.enter')) : ''}</small></div>`;
   }
   // The footer's first words while a game of ours runs: what it is doing, and on which server.
   function sessionFooter() {
@@ -1272,7 +1272,7 @@
     return s.step === 1 ? suStatus('game') : s.step === 2 ? suStatus('name') : '';
   };
   const suField = (k, ph, browse, more = '') => `<div class="su-field"><label class="field"><input id="su-${k}" value="${esc(st.setup[k])}" placeholder="${esc(ph)}" spellcheck="false" ${more}></label>${browse ? `<div class="btn2" data-su-browse="${k}">${esc(t('common.browse'))}</div>` : ''}</div>`;
-  // The builds the host found on this PC, each with its name ("VODKA · vodka-win64") and a button to use it.
+  // The builds the host found on this PC, each with its name ("DinoLauncher · My games") and a button to use it.
   const suFound = () => {
     const f = st.setup.found;
     if (f == null) return `<h3>${esc(t('su.scan'))}</h3>`;

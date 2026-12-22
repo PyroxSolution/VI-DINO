@@ -3,7 +3,7 @@
 VI-DINO has a console in the game, like FiveM's. Press **F8** to open it and F8 or Esc to close it. While it is open,
 the game gets no keys. `console_key` (the launcher's Settings, Keys, or F2) picks another key; `console=0` turns it off.
 
-F8 is also VODKA's vehicle camera under larp. The console hides its key from the game layer, so F8 only opens the
+F8 is also DinoLauncher's vehicle camera. The console hides its key from the game layer, so F8 only opens the
 console.
 
 ## What it shows

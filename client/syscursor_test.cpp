@@ -41,7 +41,7 @@ static bool same(const RECT& a, const RECT& b) { return EqualRect(&a, &b) != 0; 
 
 int main() {
     {
-        // VODKA: no cursor, clipped to one pixel in the middle.
+        // As DinoLauncher's engine leaves it: no cursor, clipped to one pixel in the middle.
         u = {nullptr, 0, 0, kPin};
         Hold h;
         check(h.enter(api, kArrow, kScreen, nullptr), "a pinned cursor was hidden");

@@ -57,7 +57,7 @@ use runtime::{Family, Runtime};
 use vidino_proto::{info_request, ServerInfo, DEFAULT_PORT, VERSION};
 
 const USAGE: &str = "\
-vidino: VI-DINO for larp, its forks, VIctory and Darner (GTA VI multiplayer)
+vidino: VI-DINO for DinoLauncher, larp, its forks, VIctory and Darner (GTA VI multiplayer)
 
   vidino                                 the window: servers on this PC, the network and saved ones
   vidino vidino://connect/<host[:port]>  the window, on that server (how a vidino:// link opens VI-DINO)
@@ -69,9 +69,9 @@ vidino: VI-DINO for larp, its forks, VIctory and Darner (GTA VI multiplayer)
   vidino install [--larp DIR]            copy ViceHook.dll, vidino.asi (and vidino.ini once) into the layer's mods,
                                          where they stay until `vidino remove`: the game opened from the layer's
                                          own launcher loads VI-DINO offline, and F2 picks a server
-  vidino remove  [--larp DIR]              take them out (and put back what `vidino play` set aside)
-  vidino status  [--larp DIR] [--json]     is VI-DINO installed there, and up to date?
-  (--larp DIR: the game layer's folder or program: larp, a larp fork, VIctory or Darner; --runtime
+  vidino remove  [--larp DIR]            take them out (and put back what `vidino play` set aside)
+  vidino status  [--larp DIR] [--json]   is VI-DINO installed there, and up to date?
+  (--larp DIR: the game layer's folder or program: DinoLauncher, larp, a larp fork, VIctory or Darner; --runtime
    auto|larp|victory|darner|custom picks one: `vidino config runtime ...`; custom also needs runtime_command,
    with {game} for the game exe, and runtime_mods)
   vidino play [server] [options]         install, then start the game connected. The client stays in the
@@ -129,9 +129,9 @@ play options:
   -- ARGS              more arguments for the layer's `run` (e.g. --stream-budget 4096); a second `--`
                        starts the game's own
 Graphics and controls are the layer's own: set them in its menu (larp's F10) or its settings.ini, as when
-it starts by itself. VI-DINO passes none of its own; what VODKA's launcher or AmericasLauncher / options.ini hands
-the game at each start (output resolution, console, frame rate, stream budget, FSR FG version, vsync, tearing) is
-passed as it would. --set passes a layer variable. Intro movies are always skipped: larp and its forks get the
+it starts by itself. VI-DINO passes none of its own; what DinoLauncher, AmericasLauncher or options.ini hands the
+game at each start (output resolution, console, frame rate, stream budget, FSR FG version, vsync, tearing) is passed
+as it would. --set passes a layer variable. Intro movies are always skipped: larp and its forks get the
 game's own -skipToIIS as its first argument (a game that ignores it plays them).
 ";
 
@@ -1102,7 +1102,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
     let name = a.opt("--name").or_else(|| ctx.get("name")).or_else(|| std::env::var("COMPUTERNAME").ok());
     let story = a.flag("--story");
     let freeroam = a.flag("--freeroam") || !story;
-    // What the layer's own launcher would pass (VODKA: its resolution and console profile; AmericasLauncher:
+    // What the layer's own launcher would pass (DinoLauncher: its resolution and console profile; AmericasLauncher:
     // LarpCity's OneClickCnfConsole and <root>\options.ini, see Runtime::launcher_choices): the game must start
     // as when the player opens it from there unless VI-DINO's own `--console` or config `console` overrides it.
     let chosen = rt.launcher_choices();
@@ -1160,14 +1160,16 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
     let known_server = a.flag("--known-server");
     let match_version = a.flag("--match-version");
     // The game's own -skipToIIS, always: VI-DINO players go straight to the multiplayer, never through the logos and
-    // intro movies. larp and its forks (VODKA too) hand what follows `--` to the game; a game build that does not
-    // know the switch just plays them. No option turns it off (--no-skip-intro is an old flag, taken and left out).
+    // intro movies. larp and its forks (DinoLauncher's engine too) hand what follows `--` to the game; a game build that
+    // does not know the switch just plays them. No option turns it off (--no-skip-intro is an old flag, taken and left
+    // out).
     let mut extra = a.rest_after_dashes();
     if rt.family == Family::Larp {
-        if let Some(budget) = &chosen.stream_budget {
+        for (flag, budget) in [("--stream-budget", &chosen.stream_budget), ("--card-budget", &chosen.card_budget)] {
+            let Some(budget) = budget else { continue };
             let split = extra.iter().position(|x| x == "--").unwrap_or(extra.len());
-            if !extra[..split].iter().any(|x| x == "--stream-budget" || x.starts_with("--stream-budget=")) {
-                extra.splice(split..split, ["--stream-budget".into(), budget.clone()]);
+            if !extra[..split].iter().any(|x| x == flag || x.starts_with(&format!("{flag}="))) {
+                extra.splice(split..split, [flag.into(), budget.clone()]);
             }
         }
     }
@@ -1208,7 +1210,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
     // no variable for is said and left out.
     let mut env: BTreeMap<String, String> = BTreeMap::new();
     let inherited = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
-    // Only where the layer keeps its data, and what its own launcher hands it at each start (VODKA's output
+    // Only where the layer keeps its data, and what its own launcher hands it at each start (DinoLauncher's output
     // resolution, vsync and tearing): graphics, controls and the rest are its own settings (its F10 menu, settings.ini), never a
     // default of VI-DINO's.
     let mut defaults: Vec<(&str, String)> = Vec::new();
@@ -1218,7 +1220,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
     if let Some(c) = rt.default_cache() {
         defaults.push(("CACHE_DIR", c.display().to_string()));
     }
-    // What VODKA's launcher sets at each start: output resolution, vsync and tearing.
+    // What DinoLauncher or the engine's own launcher sets at each start: output resolution, vsync and tearing.
     defaults.extend(chosen.vars());
     for (k, v) in defaults {
         if let Some(var) = rt.var(k) {
@@ -1226,6 +1228,20 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
                 env.insert(var, v);
             }
         }
+    }
+    // Everything DinoLauncher starts its engine with. The game is the one VI-DINO starts, wherever DinoLauncher's is.
+    for (k, v) in &chosen.env {
+        if inherited(k).is_none() {
+            let folder = game.parent().filter(|_| k == "LARP_GAME_DIR").map(|d| d.display().to_string());
+            env.insert(k.clone(), folder.unwrap_or_else(|| v.clone()));
+        }
+    }
+    if let Some(note) = chosen.note {
+        println!("  {note}");
+    }
+    // Never left to what was inherited: the client is in this folder.
+    if rt.mods_named {
+        env.insert("LARP_MODS_DIR".into(), rt.mods.display().to_string());
     }
     env.insert("NO_COLOR".into(), "1".into());
     let mut ignored = Vec::new();
@@ -1321,16 +1337,16 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
             env.insert("LARP_CONTROLS_INI".into(), rt.root.join("controls.ini").display().to_string());
         }
         let bin = rt.exe.parent().map(Path::to_path_buf).unwrap_or_default();
-        // The other runtime folders VODKA's launcher passes (Streamline for DLSS frame generation and Reflex, Intel
+        // The other runtime folders the engine's launcher passes (Streamline for DLSS frame generation and Reflex, Intel
         // XeSS), when they are beside the program as its runtime manager installs them.
         for (key, sub) in [("LARP_FSR_PATH", "fsr"), ("LARP_STREAMLINE_DIR", "streamline"), ("LARP_XESS_PATH", "xess")] {
             if get(key, &env).is_empty() && bin.join(sub).is_dir() {
                 env.insert(key.into(), bin.join(sub).display().to_string());
             }
         }
-        // VODKA's built-in MFG-Unlocker (DLSS frame generation on RTX 20/30/40): vodka.exe loads it only from
+        // The engine's built-in MFG-Unlocker (DLSS frame generation on RTX 20/30/40): it is loaded only from
         // LARP_MFG_UNLOCKER, which its launcher sets while Settings > Upscaling keeps it on.
-        if rt.variant() == "vodka" && get("LARP_MFG_UNLOCKER", &env).is_empty() {
+        if rt.is_engine() && get("LARP_MFG_UNLOCKER", &env).is_empty() {
             if let Some(dll) = chosen.mfg_unlocker_dll(&bin) {
                 println!("  MFG-Unlocker: {}", dll.display());
                 env.insert("LARP_MFG_UNLOCKER".into(), dll.display().to_string());
@@ -1408,7 +1424,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
     }
 
     let (larp_exe, args) = rt.command_line(&game, &console, &extra);
-    let what = rt.family.word();
+    let what = rt.build_name();
 
     println!(
         "server {server} as {} ({})",
@@ -1539,13 +1555,13 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
                 if e.raw_os_error() == Some(740) {
                     return fail(format!(
                         "cannot start {}: it asks for administrator rights (os error 740). VI-DINO starts the game layer \
-                         (larp, VODKA...), not a launcher: if this is a launcher, choose the layer's folder in Settings; \
+                         (larp, DinoLauncher's engine...), not a launcher: if this is a launcher, choose the layer's folder in Settings; \
                          if it is the layer, untick \"Run this program as an administrator\" in its Properties > \
                          Compatibility",
-                        larp_exe.display()
+                        rt.started()
                     ));
                 }
-                return fail(format!("cannot start {}: {e}", larp_exe.display()));
+                return fail(format!("cannot start {}: {e}", rt.started()));
             }
         };
         // From here the guard follows the layer (and the game it starts) and takes the client out after.
@@ -1721,7 +1737,7 @@ fn put_base_save(base: &Path, data: &Path) -> Result<Option<usize>, String> {
 /// The profile (and the legal screens it accepted) and the settings stay, so the game goes straight to a new game.
 /// The game autosaves into this folder while it runs (a SARC* slot in the middle of the prologue), and the next
 /// start would load that save instead of a new game: every start clears the save slots again.
-/// `build` names the layer for people ("larp", "VODKA") in the message for a data folder that is not there yet.
+/// `build` names the layer for people ("larp", "DinoLauncher") in the message for a data folder that is not there yet.
 fn fresh_data(from: &Path, to: &Path, build: &str) -> Result<(), String> {
     let mark = to.with_extension("made");
     if mark.exists() {

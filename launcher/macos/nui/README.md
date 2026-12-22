@@ -29,12 +29,12 @@ Apple's Swift toolchain and an already-installed `x86_64-w64-mingw32-gcc` are re
 downloads and installs nothing. Place the three output files together in `Contents/Resources/nui/`:
 `vidino-nui-host` (native arm64), `vidino-nui-mac.exe` (Wine x64), and `page.js`.
 The helper is built with a macOS 13 deployment target; the Safari inspector requires 13.3. That deployment
-target does not change VODKA's or the game's own macOS requirements.
+target does not change the macOS runtime's or the game's own requirements.
 
 VI-DINO.app starts the packaged host itself, verifies the loopback readiness line and keeps its standard
 input open until the game exits. It launches the Wine game with the matching session token and helper.
-For compatible VODKA runners, `VIDINO_NUI_MAC=0` disables the runner's optional second page host, not the
-host already started by VI-DINO.app. The app never edits VODKA's scripts, binaries, or original mods.
+For compatible macOS runtimes, `VIDINO_NUI_MAC=0` disables the runtime's optional second page host, not the
+host already started by VI-DINO.app. The app never edits the runtime's scripts, binaries, or original mods.
 The launcher writes a small marker in the disposable session mods directory so the client uses the
 native overlay rather than trying to hook the game's Present path. If the helper cannot start, check
 the session's page-host log. A readiness line means the helper is listening; it does not prove a game

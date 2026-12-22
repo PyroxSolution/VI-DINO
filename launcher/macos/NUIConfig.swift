@@ -1,4 +1,4 @@
-// Launch the bundled page host independently of the external VODKA runner.
+// Launch the bundled page host independently of the external macOS runtime.
 import Darwin
 import Foundation
 import Security
@@ -80,7 +80,7 @@ final class MacNUIHost: @unchecked Sendable {
             try process.run()
             let port = try readPort(ready.fileHandleForReading.fileDescriptor, timeout: timeout)
             guard process.isRunning else { throw Failure.readiness }
-            // The known VODKA bridge uses this switch only for its own helper and preserves the VIDINO_ values.
+            // The runtime's own bridge uses this switch only for its own helper and preserves the VIDINO_ values.
             func winePath(_ url: URL) -> String {
                 "Z:" + url.resolvingSymlinksInPath().path.replacingOccurrences(of: "/", with: "\\")
             }

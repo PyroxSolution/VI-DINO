@@ -301,7 +301,7 @@ and what the lists do to that log line.
 
 The server checks the program files of every player's game: VI-DINO's own files must be the
 ones of the release the player has, no other `.asi`, `.dll` or `.exe` may be in the game's mods folder, and no
-unsigned DLL may be loaded into the game from outside the folders of its game layer (larp, VODKA...). A player who fails is put out with a text that
+unsigned DLL may be loaded into the game from outside the folders of its game layer (larp, DinoLauncher...). A player who fails is put out with a text that
 names the files, and the server's log has an `integrity:` line for every player. There is nothing to turn on. Two
 lists tune it:
 
@@ -318,7 +318,7 @@ hashes. The server asks GitHub once for each release's `SHA256SUMS.txt`; a serve
 that file as `client-hashes/<version>.txt` beside server.cfg. Players on the server's own machine are never put
 out (the log says what would have been refused).
 
-The client of 0.3.3 cannot tell its layer's own DLLs (larp and VODKA load the game itself as DLLs from their cache)
+The client of 0.3.3 cannot tell its layer's own DLLs (larp and DinoLauncher load the game itself as DLLs from their cache)
 from one loaded from elsewhere, so the server only writes that client's unsigned DLLs to the log (`not judged`)
 instead of putting the player out, as the server of 0.3.3 did. That client only gets in when
 `vidino_min_client_version` was lowered.

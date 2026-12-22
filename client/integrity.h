@@ -106,7 +106,7 @@ inline std::string baseName(const std::string& path) {
 
 // The layer's own folder, from the folder of its program (normDir): the one above `bin\` or `target\release\`
 // (`target\amd\`), else the program's folder itself. larp keeps larp.exe in `bin\` and its mods and cache beside
-// `bin\`; VODKA keeps vodka.exe at the top (cli/src/runtime.rs, `root_of`). Never a whole drive.
+// `bin\`; DinoLauncher's engine is alone in its folder (cli/src/runtime.rs, `root_of`). Never a whole drive.
 inline std::string layerRoot(const std::string& exeDir) {
     auto up = [](const std::string& dir) {  // "c:\a\b\" -> "c:\a\"
         size_t at = dir.size() < 2 ? std::string::npos : dir.find_last_of('\\', dir.size() - 2);

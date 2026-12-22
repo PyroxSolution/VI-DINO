@@ -15,9 +15,9 @@ what VI-DINO does on your PC see [SECURITY.md](SECURITY.md).
 ## What you need
 
 - Windows 10 or 11, 64-bit, with the Microsoft Edge WebView2 Runtime (already part of Windows 10/11).
-- A game layer that already starts GTA VI 1.0.2.1 on your PC: larp (larpcity/larp) or a fork of it (larp-amd,
-  GIMZZY's...), VIctory or a fork of it (Raptor...), or Darner. larp is the one VI-DINO is tested on; the others
-  should work, untested. See [RUNTIMES.md](RUNTIMES.md). VI-DINO includes none of them, nor the game.
+- A game layer that already starts GTA VI 1.0.2.1 on your PC: DinoLauncher, larp (larpcity/larp) or a fork of it
+  (larp-amd, GIMZZY's...), VIctory or a fork of it (Raptor...), or Darner. DinoLauncher and larp are the ones VI-DINO
+  is tested on; the others should work, untested. See [RUNTIMES.md](RUNTIMES.md). VI-DINO includes none of them, nor the game.
 
 ## Install
 
@@ -34,8 +34,9 @@ VI-DINO is not code-signed yet, so Windows SmartScreen may say "Windows protecte
 
 ## Join a server
 
-1. Open VI-DINO. The first time, a quick setup asks which build you play with (larp, VIctory or Darner), its folder,
-   the game exe if the build does not know it, and your player name. Later: Settings > Run quick setup.
+1. Open VI-DINO. The first time, a quick setup looks for your build on this PC (DinoLauncher, larp, VIctory, Darner...)
+   or asks for its folder, and asks for the game exe if the build does not know it and for your player name. Later:
+   Settings > Run quick setup.
 2. The window puts `ViceHook.dll` and `vidino.asi` into the layer's `mods\` folder (and `vidino.ini` the first time),
    and does it again before each Connect when they are missing or another version. The footer shows their state. If
    it cannot (an open game holds an older copy, for example), it says why before the game starts.
@@ -50,8 +51,8 @@ link, `https://vimp.app/join/<address>`, which opens VI-DINO on that server (the
 opens). An address that only works on your PC or your local network has no invite link.
 
 The client stays in the layer's `mods` after that (install once). Next time you can open the game the way you
-always do (VODKA's launcher, AmericasLauncher, larp): VI-DINO loads offline, says "Offline · F2 servers" bottom left,
-and changes nothing in your game. Once the world is up the F2 menu opens on its Servers page by itself: your saved
+always do (DinoLauncher, AmericasLauncher, larp): VI-DINO loads offline, says "Offline · F2 servers" bottom left, and changes
+nothing in your game. Once the world is up the F2 menu opens on its Servers page by itself: your saved
 servers and the public ones, with players and ping. Press Enter twice on one and the game restarts on that server,
 in freeroam, as Connect does (your story save is not played on). If the launcher exits before the switch, the
 current game stays open. A server-switch close request is not a crash or proof that the next game reached the
@@ -74,16 +75,17 @@ runs, as before, and puts theirs back after.
 | `F11` | Debug panel, once "Debug panel" is on in F2 |
 
 The same settings are in the launcher's Settings, which a running game picks up. They are stored in
-`<larp>\mods\vidino.ini`; every option, with its default and what it does, is in
-[client/vidino.ini.example](../client/vidino.ini.example). Graphics and controls are the game layer's own (larp's F10
+`mods\vidino.ini` in your build's folder; every option, with its default and what it does, is in
+[client/vidino.ini.example](../client/vidino.ini.example). Graphics and controls are the game layer's own (its F10
 menu): VI-DINO does not set them.
 
 ## How you start: freeroam, base save, your save
 
 By default you start in online freeroam from a new game with its prologue ended: no story, so no texts, calls or
 objectives, the same for everyone, at the server's spawn point (the prologue locks the pause map, though). VI-DINO uses
-a data folder of its own (`<larp>\vidino\<name>\data`, or `%LOCALAPPDATA%\VI-DINO\<layer>\<name>\data` for VIctory,
-Darner and a layer built from its source), cleared of saves before each start, so your story save is never
+a data folder of its own (`vidino\<name>\data` in your build's folder, or
+`%LOCALAPPDATA%\VI-DINO\<layer>\<name>\data` for VIctory, Darner and a layer built from its source), cleared of saves
+before each start, so your story save is never
 touched. Settings > "Start from" > Base save (or `--base-save`) starts from VI-DINO's base save instead (`base-save`
 beside `vidino.exe`, past the prologue: the map opens, but the story's texts and objectives come with it); `--save`
 starts from your own save. In freeroam the story's missions and the side characters' jobs are off the map, the
@@ -125,7 +127,7 @@ installs nothing that does not match. More in [UPDATES.md](UPDATES.md).
 ## Play from a terminal with `vidino`
 
 ```
-vidino config larp C:\larp
+vidino config larp C:\DinoLauncher   (your build's folder, whichever it is)
 vidino config name YourName
 vidino servers add Home 192.168.1.10
 vidino servers                      (name, players and ping of each)
@@ -133,16 +135,16 @@ vidino play Home
 vidino play 203.0.113.10:7788 --password P
 ```
 
-`vidino play` copies the client into `<larp>\mods` when it changed, then starts larp with the
-server, your name and freeroam. Graphics and controls are larp's own (its F10 menu and settings.ini): VI-DINO does
+`vidino play` copies the client into your build's `mods` when it changed, then starts the build with the
+server, your name and freeroam. Graphics and controls are the build's own (its F10 menu and settings.ini): VI-DINO does
 not set them. Intro movies are always skipped (the game's own `-skipToIIS`). The client stays in `mods`
-after (larp or VODKA opened on their own load it offline: F2 lists the servers). Only when another mod's
+after (DinoLauncher or larp opened on their own load it offline: F2 lists the servers). Only when another mod's
 `ViceHook.dll` or another multiplayer's client (AmericasM's `americasm.asi`, which cannot share a game with VI-DINO) is
 there, a small `vidino mods-guard` takes VI-DINO out again when the game closes and puts theirs back. `vidino.ini`, your
 in-game settings, stays. `vidino play --after-pid N` first waits for that process to close (what F2 > Servers uses).
 Freeroam ends the prologue and puts you at the server's spawn point. `--save` starts freeroam from your save,
 `--story` plays your save as it is. A launcher can call it with `--wait` and its own `LARP_*` variables, which are
-kept. If larp has no `game-dir.txt`, tell it where the game is: `vidino config game <game_scarlett_master.exe>`.
+kept. If the build does not know where the game is, say it: `vidino config game <game_scarlett_master.exe>`.
 `vidino remove` takes the client out of the layer.
 
 `vidino help` lists every command.
@@ -174,7 +176,7 @@ says so and points here.
 
 "cannot start ...: The requested operation requires elevation (os error 740)": the build chosen in Settings is a
 program that asks for administrator rights. Most often it is `AmericasLauncher.exe` in the game's folder, which is
-a launcher, not the build: choose the larp folder AmericasLauncher installed instead (Settings > Build). If it is
+a launcher, not the build: choose the folder of the build it installed instead (Settings > Build). If it is
 the build itself, untick "Run this program as an administrator" in its Properties > Compatibility. VI-DINO never
 asks for administrator rights.
 

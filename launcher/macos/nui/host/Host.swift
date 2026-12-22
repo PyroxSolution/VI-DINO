@@ -5,7 +5,7 @@
 // resource, in a transparent window that lies over the game and lets the mouse through.
 //
 //   game (Wine)  --starts-->  vidino-nui-mac.exe (Wine)  --local socket-->  this program
-//   game (Wine)  <------------- the page protocol, local socket ------------------+
+//   game (Wine)  <------------- the page protocol, local socket --------------------+
 //
 // vidino-nui-mac.exe (../win) tells us the game's port, where the game's client area is, whether the game is
 // in front, and the keys and the mouse the game took out of its own queue for the page (VI-DINO's "in-game"

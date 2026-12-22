@@ -472,7 +472,7 @@ jobs:
             dist/SHA256SUMS.txt
           if-no-files-found: error
 
-  # Build first-party NUI helpers from this tag; never bundle the game, VODKA or an external Play client.
+  # Build first-party NUI helpers from this tag; never bundle the game, its macOS runtime or an external Play client.
   macos-beta:
     needs: version
     if: needs.version.outputs.skip != 'true' && needs.version.outputs.macos_beta == 'true'
@@ -492,7 +492,7 @@ jobs:
           VIDINO_MACOS_WITH_NUI: '1'
           VERSION: ${{ needs.version.outputs.version }}
         run: |
-          unset VIDINO_MACOS_NUI_DIRECTORY VIDINO_MACOS_PLAY_ZIP VIDINO_MACOS_PLAY_BETA8_ZIP VIDINO_MACOS_PLAY_VERSION VIDINO_MACOS_PLAY_SHA256SUMS
+          unset VIDINO_MACOS_NUI_DIRECTORY VIDINO_MACOS_PLAY_ZIP VIDINO_MACOS_PLAY_VERSION VIDINO_MACOS_PLAY_SHA256SUMS
           bash tools/package-macos-launcher.sh "$RUNNER_TEMP/mac-release"
           cd "$RUNNER_TEMP/mac-release"
           shasum -a 256 -c SHA256SUMS.txt
@@ -581,7 +581,7 @@ jobs:
           $macAssets = @()
           if ('${{ needs.macos-beta.result }}' -eq 'success') {
             $macAssets += "dist/VI-DINO-Launcher-v$ver-macos-universal-preview.zip"
-            Add-Content $notes "`n`n**Experimental macOS launcher:** Play on Apple Silicon requires a compatible external VODKA installation and the official Windows client downloaded separately. Intel supports server browsing only. The ZIP includes the VI-DINO NUI helpers, not VODKA, the game or Windows client. Ad-hoc signed, not Apple-notarized; in-game NUI rendering has not been visually certified."
+            Add-Content $notes "`n`n**Experimental macOS launcher:** Play on Apple Silicon requires a compatible external macOS runtime and the official Windows client downloaded separately. Intel supports server browsing only. The ZIP includes the VI-DINO NUI helpers, not the runtime, the game or Windows client. Ad-hoc signed, not Apple-notarized; in-game NUI rendering has not been visually certified."
           }
           $sums = Get-Content $sumsFile
           Add-Content $notes "`n`n## SHA-256`n`n``````"

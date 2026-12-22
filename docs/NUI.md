@@ -326,7 +326,7 @@ WebView2 cannot render off-screen the way CEF's OSR does, so:
    for normal message cleanup. The filter blocks mouse motion and clicks at the reader. Without that
    filter, the window hook continues to consume mouse input when the page owns it exclusively.
    A layer can read the raw mouse on a window and a thread of its own, which the game window's hook never sees:
-   VODKA's mouse look registers the mouse with `RIDEV_INPUTSINK` on a message-only window and reads it with
+   DinoLauncher's mouse look registers the mouse with `RIDEV_INPUTSINK` on a message-only window and reads it with
    `GetRawInputData`, and polls the buttons with `GetAsyncKeyState`. So while a page holds the cursor without
    `SetNuiFocusKeepInput` (in either mode), or a resource has `SetGameMouseBlocked(true)`, vidino.asi empties what the
    game reads instead (`client/mouseblock.h`): every import of user32's `GetRawInputData` and `GetRawInputBuffer` in
@@ -334,11 +334,11 @@ WebView2 cannot render off-screen the way CEF's OSR does, so:
    report's motion, buttons and wheel out, and the mouse buttons' `GetAsyncKeyState` reads "up" through the same
    filter as `phone_key` (`client/phone.h`). The imports are found by name: when another mod loaded first has pointed
    one at a hook of its own (Kerosene's `menu_keys_only`), the filter calls that hook and puts it back on unload, and
-   `vidino.log` says so (`mouse: vodka.exe's GetRawInputData already went to Kerosene.asi, ...`). VI-DINO never registers
-   raw input itself (VODKA's thread gives the mouse back to the game window when another component does). `vidino.log`
+   `vidino.log` says so (`mouse: larp.exe's GetRawInputData already went to Kerosene.asi, ...`). VI-DINO never registers
+   raw input itself (that thread gives the mouse back to the game window when another component does). `vidino.log`
    says which modules were pointed at the filter
-   (`mouse: a page with the cursor keeps the raw mouse from vodka.exe ...`), which route the game first read the mouse
-   through (`mouse: the game reads the mouse through GetRawInputData (vodka.exe)`), and, each time the mouse goes back
+   (`mouse: a page with the cursor keeps the raw mouse from larp.exe ...`), which route the game first read the mouse
+   through (`mouse: the game reads the mouse through GetRawInputData (larp.exe)`), and, each time the mouse goes back
    to the game, how long it was kept and what was held back (`mouse: back to the game after 4.2 s (a page holds the
    cursor); held back: 312 raw report(s) through GetRawInputData, ...`).
 5. The cursor is Windows' own: the player's arrow, at its size, moved by Windows whatever the game's frame rate. A game
@@ -347,10 +347,10 @@ WebView2 cannot render off-screen the way CEF's OSR does, so:
    game asks of it meanwhile through `SetCursor`, `ShowCursor`, `SetCursorPos` and `ClipCursor` (the imports of the
    game's and the layer's modules, as for the raw mouse above) until the page lets go. The camera reads raw input, so it
    is not affected. In a window the cursor can leave the game; in a game that fills its monitor it stays on it.
-   vidino.log says which module it was taken from (`cursor: a page with the cursor gets Windows' own from vodka.exe ...`).
+   vidino.log says which module it was taken from (`cursor: a page with the cursor gets Windows' own from larp.exe ...`).
    Where Windows' cursor stays hidden all the same (a game that hides it another way),
    VI-DINO draws an arrow of its own that the raw mouse moves: in the game's frame with the pages, or in a small layered
-   window in the overlay. A game that reads the mouse on a thread of its own (a raw-input window, as VODKA's mouse
+   window in the overlay. A game that reads the mouse on a thread of its own (a raw-input window, as DinoLauncher's mouse
    look does; its SDL 3 only reads pads) leaves its window without `WM_INPUT`: the steps then come from a low-level
    mouse hook, set only while VI-DINO's own cursor is the page's. If the hook fails, the client logs the
    Windows error and process USER object count, retries after two seconds and uses window motion where
@@ -413,7 +413,7 @@ Where it shows:
   front.
 
 Not tried in a game yet: whether filtering `GetRawInputData` and the buttons' `GetAsyncKeyState` (point 4) keeps the
-camera still and the clicks out under a page in VODKA and larp (built from VODKA's source, `larp-hle` `mouselook.rs`
+camera still and the clicks out under a page in DinoLauncher and larp (their engines have the same `larp-hle`, `mouselook.rs`
 and `gameinput/mnk.rs`; if `vidino.log` says the game read nothing through them while the camera still turned, it reads
 the mouse another way), whether Windows.Graphics.Capture gives pictures of a window kept off every monitor on every
 driver (the 10 s fallback covers it if not), and how the capture's cost (one GPU-to-CPU copy and compare per change,

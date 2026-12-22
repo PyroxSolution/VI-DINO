@@ -1,5 +1,5 @@
 # The tests of a pull request: the crates that build on Linux, the client's report of the game's files (plain C++),
-# and the launcher's own tests on Windows (how it finds each game layer: larp, VODKA, VIctory...).
+# and the launcher's own tests on Windows (how it finds each game layer: larp, DinoLauncher, VIctory...).
 # It publishes nothing and reads no secret. A release still runs every test itself (release.yml).
 # It also runs on a push to develop: only those runs save the caches (Rust's built dependencies, the ViceHook SDK),
 # because a pull request can read the caches of its base branch but not those of another pull request. A pull request

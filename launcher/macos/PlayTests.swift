@@ -6,7 +6,7 @@ enum PlayTests {
         let fm = FileManager.default
         let tmp = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: tmp) }
-        let runtime = tmp.appendingPathComponent("VODKA with spaces")
+        let runtime = tmp.appendingPathComponent("Runtime with spaces")
         let scripts = runtime.appendingPathComponent("macos")
         let game = tmp.appendingPathComponent("Game with spaces")
         let client = tmp.appendingPathComponent("official-client")
@@ -22,9 +22,9 @@ enum PlayTests {
         }
         for name in MacPlay.parts + MacPlay.optionalParts { try Data([1]).write(to: client.appendingPathComponent(name)) }
         try Data([1]).write(to: client.appendingPathComponent("arbitrary.dll"))
-        precondition(MacPlay.runtimeKind(runtime) == .vodka)
-        let app = tmp.appendingPathComponent("VODKA Launcher.app")
-        let appRuntime = app.appendingPathComponent("Contents/Resources/vodka-macos")
+        precondition(MacPlay.runtimeKind(runtime) == .supported)
+        let app = tmp.appendingPathComponent(MacPlay.RuntimeNames.app)
+        let appRuntime = app.appendingPathComponent("Contents/Resources/" + MacPlay.RuntimeNames.bundled)
         try fm.createDirectory(at: appRuntime, withIntermediateDirectories: true)
         try fm.copyItem(at: scripts, to: appRuntime.appendingPathComponent("macos"))
         precondition(MacPlay.runtimeRoot(app)?.path == appRuntime.path)
@@ -99,7 +99,7 @@ enum PlayTests {
         try fm.removeItem(at: log)
         try fm.createSymbolicLink(at: log, withDestinationURL: mods.appendingPathComponent("vidino-other.log"))
         precondition(MacPlay.observe(session: session) == .noClient)
-        let runtimeLog = session.appendingPathComponent("vodka.log")
+        let runtimeLog = session.appendingPathComponent("runtime.log")
         try Data("start: Wine executable not found at selected runtime".utf8).write(to: runtimeLog)
         precondition(MacPlay.observe(session: session) == .missingWine)
         try Data("wrapper exited: signal 11".utf8).write(to: runtimeLog)

@@ -12,7 +12,20 @@ enum MacPlay {
     enum FPS: String, CaseIterable, Sendable {
         case fps20 = "20", fps30 = "30", fps40 = "40", fps60 = "60"
     }
-    enum RuntimeKind: Equatable { case vodka, wineOnly, unsupported }
+    enum RuntimeKind: Equatable { case supported, wineOnly, unsupported }
+
+    /// The macOS runtime is other people's port of a larp fork. These are the names its files, its log and our own
+    /// settings have for it, the one place that says them; everything the player reads says "macOS runtime".
+    enum RuntimeNames {
+        static let bundled = "vodka-macos"
+        static let downloads = ["vodka-macos-crossarch-quick-start", "vodka-macos"]
+        static let app = "VODKA Launcher.app"
+        static let data = ".cache/vodka-macos/data"
+        static let wineMissing = "place metalsharp-wine.app next to start vodka.command"
+        // UserDefaults keys: the folders the player picked are kept under them since the first preview.
+        static let folderKey = "macVodkaRuntime"
+        static let gameKey = "macVodkaGame"
+    }
 
     struct Options: Sendable {
         var useMetalFX = false
@@ -25,16 +38,16 @@ enum MacPlay {
         return v.isRegularFile == true && v.isSymbolicLink != true
     }
 
-    // A validated VODKA macOS wrapper takes an explicit game path and an isolated VODKA data/mods folder.
-    // Wine alone or the Windows VODKA .exe cannot substitute for that interface.
+    // A validated macOS wrapper takes an explicit game path and an isolated data/mods folder.
+    // Wine alone or a Windows layer's .exe cannot substitute for that interface.
     static func runtimeRoot(_ selection: URL) -> URL? {
-        let roots = ["", "Contents/Resources", "Contents/Resources/vodka-macos", "Contents/Resources/runtime"]
+        let roots = ["", "Contents/Resources", "Contents/Resources/" + RuntimeNames.bundled, "Contents/Resources/runtime"]
         return roots.map { $0.isEmpty ? selection : selection.appendingPathComponent($0, isDirectory: true) }
             .first { runner($0) != nil }
     }
 
     static func runtimeKind(_ selection: URL) -> RuntimeKind {
-        if runtimeRoot(selection) != nil { return .vodka }
+        if runtimeRoot(selection) != nil { return .supported }
         let wine = ["wine", "wine64", "bin/wine", "bin/wine64", "Contents/Resources/wine/bin/wine64", "Contents/MacOS/wine"]
         if wine.contains(where: { FileManager.default.isExecutableFile(atPath: selection.appendingPathComponent($0).path) }) {
             return .wineOnly
@@ -118,7 +131,7 @@ enum MacPlay {
             }
         }
         try fm.createDirectory(at: slots, withIntermediateDirectories: true)
-        // 'data' is the fresh per-launch copy, never the player's original VODKA folder.
+        // 'data' is the fresh per-launch copy, never the player's original folder.
         for old in dirs(slots) where old.lastPathComponent.range(of: slotName, options: .regularExpression) != nil {
             try fm.removeItem(at: old)
         }
@@ -203,7 +216,7 @@ enum MacPlay {
         if state == .noClient || state == .waiting || state == .deferring {
             let runtime = runtimeLog.lowercased()
             for line in runtime.split(whereSeparator: { $0.isNewline }) {
-                if line.contains("place metalsharp-wine.app next to start vodka.command")
+                if line.contains(RuntimeNames.wineMissing)
                     || line.contains("select crossover.app or the path to bin/wine")
                     || line.contains("wine runtime not found") || line.contains("wine executable not found")
                     || line.contains("no such file or directory") && (line.contains("/bin/wine64") || line.contains("/bin/wine")) {
@@ -240,6 +253,6 @@ enum MacPlay {
         let chosen = name.isEmpty ? "vidino.log" : "vidino-" + name + ".log"
         let primary = mods.appendingPathComponent(chosen)
         let client = file(primary) ? primary : mods.appendingPathComponent("vidino.log")
-        return inspect(clientLog: tail(client), runtimeLog: tail(session.appendingPathComponent("vodka.log")))
+        return inspect(clientLog: tail(client), runtimeLog: tail(session.appendingPathComponent("runtime.log")))
     }
 }

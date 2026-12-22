@@ -407,19 +407,17 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         }
         let home = FileManager.default.homeDirectoryForCurrentUser
         let downloads = home.appendingPathComponent("Downloads")
-        let runtimeCandidates = [
-            downloads.appendingPathComponent("vodka-macos-crossarch-quick-start"),
-            downloads.appendingPathComponent("vodka-macos"),
-            home.appendingPathComponent("Applications/VODKA Launcher.app"),
-            URL(fileURLWithPath: "/Applications/VODKA Launcher.app"),
+        let runtimeCandidates: [URL] = MacPlay.RuntimeNames.downloads.map { downloads.appendingPathComponent($0) } + [
+            home.appendingPathComponent("Applications/\(MacPlay.RuntimeNames.app)"),
+            URL(fileURLWithPath: "/Applications/\(MacPlay.RuntimeNames.app)"),
         ]
         let suggested = runtimeCandidates.first { MacPlay.runtimeRoot($0) != nil } ?? runtimeCandidates.first
-        guard let runtime = chooseFolder(key: "macVodkaRuntime", title: word("mac.choose_vodka"),
+        guard let runtime = chooseFolder(key: MacPlay.RuntimeNames.folderKey, title: word("mac.choose_runtime"),
                                          suggested: suggested, valid: { MacPlay.runtimeRoot($0) != nil },
                                          invalid: { path in
-                                             tell("bad", MacPlay.runtimeKind(path) == .wineOnly ? "mac.wine_only" : "mac.not_vodka")
+                                             tell("bad", MacPlay.runtimeKind(path) == .wineOnly ? "mac.wine_only" : "mac.not_runtime")
                                          }),
-              let game = chooseFolder(key: "macVodkaGame", title: word("mac.choose_game"),
+              let game = chooseFolder(key: MacPlay.RuntimeNames.gameKey, title: word("mac.choose_game"),
                                       suggested: downloads.appendingPathComponent("Scarlett"),
                                       valid: { MacPlay.game($0) != nil },
                                       invalid: { _ in tell("bad", "mac.no_game") }) else { return }
@@ -432,7 +430,7 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         let options = playOptions
         let seed = useBaseSave ? playSeed : nil
         let selectedManaged = useBundledClient ? nil : verifiedManagedClient
-        let sourceData = home.appendingPathComponent(".cache/vodka-macos/data", isDirectory: true)
+        let sourceData = home.appendingPathComponent(MacPlay.RuntimeNames.data, isDirectory: true)
         Task { [weak self] in
             guard let self else { return }
             var host: MacNUIHost?
@@ -467,7 +465,7 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 let p = try MacPlay.make(runtime: runtime, gameRoot: game, session: folder,
                                          address: id, name: MacPlay.playerName, options: options)
                 host?.configure(p)
-                let log = folder.appendingPathComponent("vodka.log")
+                let log = folder.appendingPathComponent("runtime.log")
                 guard FileManager.default.createFile(atPath: log.path, contents: nil, attributes: [.posixPermissions: 0o600]) else {
                     throw CocoaError(.fileWriteUnknown)
                 }

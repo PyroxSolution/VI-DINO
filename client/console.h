@@ -13,7 +13,8 @@
 // - resmon: a panel with what each resource takes: in this game, ms of its Lua per frame and memory; on the server
 //   (KIND_RESMON_ASK, once a second while it shows), ms per second and memory, for a player its access lists allow
 //   command.resmon (`add_ace group.admin command allow` covers it).
-// - F8 is also VODKA's vehicle camera: the layer does not see console_key (keyfilter, phone.h), whatever is open.
+// - F8 is also DinoLauncher's vehicle camera: the layer does not see console_key (keyfilter, phone.h), whatever is
+//   open.
 //
 // Included by vidino.cpp after phone.h; console::frame runs after settings::frame, console::step on the tick (the
 // commands need the game's thread), console::onKey on ViceHook's input thread.
@@ -495,7 +496,7 @@ void load() {
     if (int vk = keyByName(k)) g_key = vk;
     else logf("console: console_key=%s is not a key (a letter, a digit or F1-F24): F8", k.c_str());
     keyboardHandlerRegister(onKey);
-    // F8 is VODKA's vehicle camera (and F5-F10 the layer's): the layer must not see the console's key.
+    // F8 is DinoLauncher's vehicle camera (and F5-F10 the layer's): the layer must not see the console's key.
     if (g_enabled && g_key >= VK_F1 && g_key <= VK_F24) keyfilter::g_extra.push_back(g_key);
     logf("console: %s on %s (console=0: none)", g_enabled ? "on" : "off", k.c_str());
     reply("VI-DINO console. help: the commands. resmon: what each resource takes.");

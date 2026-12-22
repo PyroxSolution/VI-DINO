@@ -1,7 +1,7 @@
 // lobby.h: VI-DINO in a game that was not started on a server: offline, and the server list in the game.
 //
 // `vidino install` and `vidino play` leave the client in the layer's mods (cli/src/main.rs, stays_installed), so a game
-// opened from the layer's own launcher (VODKA's, AmericasLauncher, larp.exe) loads VI-DINO too. Such a game has no
+// opened from the layer's own launcher (DinoLauncher, AmericasLauncher, larp.exe) loads VI-DINO too. Such a game has no
 // VIDINO_SERVER (only `vidino play` sets it), and then the client is offline ("lobby"): it opens no socket and touches
 // nothing of the world (no story scripts ended, no streets emptied, no time or weather), so the story plays as
 // without the mod. All it draws is the badge, bottom left ("Offline · F2 servers"), and the F2 menu, which opens by
@@ -59,7 +59,7 @@ std::wstring hostExe() {
     return w;
 }
 
-// The layer's program this game runs in (larp.exe, vodka.exe...): `vidino play --larp` starts the same one.
+// The layer's program this game runs in (larp.exe, DinoLauncher's engine...): `vidino play --larp` starts the same one.
 std::wstring layerExe() {
     wchar_t path[MAX_PATH] = {};
     DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);

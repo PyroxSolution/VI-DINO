@@ -262,7 +262,7 @@ In freeroam the story's missions and the side characters' jobs are turned off, a
 
 Source: the blip pool and the blip's layout are VIper's (`viper-layout`, `game.rs`, GPL-3.0-or-later). The table of
 places was found by VI-DINO in the running game: the lookup was reached from the natives that read it, and its layout
-confirmed by turning entries off. Status: *seen* (2026-12-18, 1.0.2.1 under VODKA, a 100 % save: 237 entries off,
+confirmed by turning entries off. Status: *seen* (2026-12-18, 1.0.2.1 under DinoLauncher's engine, a 100 % save: 237 entries off,
 the Story list left with "Explora Leónida" only, 12 blips hidden).
 
 | Name | RVA | What |
@@ -645,7 +645,7 @@ writes and restores the local values after refresh. No pose buffer pointers are 
 The layout and refresh sequence come from letilav0's [VISE vehicle cosmetics research, section 3.2](https://github.com/letilav0/VISE/blob/1aba18c143e96b9eda6b8170456d1e0fcbd5ec4c/docs/re-deep/vehicle-paints-cosmetics-1.0.2.1.md)
 and [VISE's reference implementation](https://github.com/letilav0/VISE/blob/1aba18c143e96b9eda6b8170456d1e0fcbd5ec4c/plugins/vise-menu/src/scarlett_runtime.cpp#L931-L990)
 ([MIT](../client/third_party/vise_vfs/LICENSE)). The local prototype checked the entry points against build 1.0.2.1.
-Status *seen* on 2026-12-19 in that prototype, based on VI-DINO `e729e81` under VODKA. A newly spawned Thrax
+Status *seen* on 2026-12-19 in that prototype, based on VI-DINO `e729e81` under DinoLauncher's engine. A newly spawned Thrax
 changed from `DL4  83R` to `SN2026`. The client read `SN2026` back on the same handle about half a second
 later and the player confirmed the visible text. That run covered one local vehicle on one client.
 On 2026-12-20, two players using the plate changes on VI-DINO `74f90cc` also confirmed the rendered

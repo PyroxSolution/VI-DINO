@@ -28,7 +28,8 @@ param(
     [int]$StreamMB = 3072,
     [int]$WelcomeMinutes = 15,
     [int]$RunMinutes = 8,
-    [ValidateSet('larp', 'vodka')][string]$Runtime = 'larp',  # vodka: C:\Vodka\vodka-win64 (its mods backed up and put back)
+    [ValidateSet('larp', 'dino')][string]$Runtime = 'larp',  # dino: DinoLauncher, in -Dino (its mods backed up and put back)
+    [string]$Dino = 'C:\DinoLauncher',
     [int]$Rounds = 0,
     [string]$Goto = '',  # 'x y z': the player moved there before the bot starts (an open place: the line runs 20 m east)   # >0: each variant one try per line (n=1), up to -Rounds lines, stopping at its first failure
     [string]$Env = ''   # more VIDINO_ settings for the game, 'VIDINO_FREEROAM_KILL=CBC14F15;VIDINO_X=1'
@@ -36,7 +37,7 @@ param(
 $ErrorActionPreference = 'Stop'
 [Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture
 $Runs = 'C:\Projects\VIctory-runs'
-$Rt = if ($Runtime -eq 'vodka') { 'C:\Vodka\vodka-win64' } else { "$Runs\larp-runtime" }
+$Rt = if ($Runtime -eq 'dino') { $Dino } else { "$Runs\larp-runtime" }
 $Mods = "$Rt\mods"
 $Game = 'C:\filemanager\GTA6\game_scarlett_master.exe'
 $Lock = "$Runs\JUEGO-EN-USO.txt"
@@ -81,7 +82,7 @@ $Paths = @($Paths | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 if ($Only) { foreach ($k in @($Variants.Keys)) { if ($Only -notcontains $k) { $Variants.Remove($k) } } }
 if ($Variants.Count -eq 0) { throw "no variant left (-Only $($Only -join ','))" }
 
-# VODKA's title screen wants the keyboard (Shift, then Enter) since AmericasM 2.0.1: keys go only to the game's window,
+# DinoLauncher's title screen wants the keyboard (Shift, then Enter) since AmericasM 2.0.1: keys go only to the game's window,
 # brought to the front first and checked to be in front right before each key (never to another program).
 Add-Type @"
 using System; using System.Runtime.InteropServices;
@@ -112,7 +113,9 @@ function Say($m) {
     Write-Host $l
     for ($i = 0; $i -lt 5; $i++) { try { Add-Content "$Out\test.log" $l -ErrorAction Stop; break } catch { Start-Sleep -Milliseconds 200 } }
 }
-function Games { @(Get-Process larp, vodka, victory, game_scarlett_master -ErrorAction SilentlyContinue) }
+# DinoLauncher's engine too, by the name its file has (cli\src\runtime.rs says it).
+$Engine = [regex]::Match((Get-Content -Raw "$PSScriptRoot\..\cli\src\runtime.rs"), 'pub const EXE: &str = "(.+)\.exe"').Groups[1].Value
+function Games { @(Get-Process larp, $Engine, victory, game_scarlett_master -ErrorAction SilentlyContinue) }
 function FreePort { $p = 7811; while ((Get-NetUDPEndpoint -LocalPort $p -ErrorAction SilentlyContinue) -and $p -lt 7830) { $p++ }; $p }
 
 foreach ($f in 'vidino.exe', 'vidino-server.exe', 'vidino-bot.exe', 'vidino.asi', 'ViceHook.dll', 'vidino.ini.example') {
@@ -172,11 +175,11 @@ try {
     if (Test-Path $logFile) { $logFrom = (Get-Item $logFile).Length }
     $env:VIDINO_DEV = '1'
     $pad = "$Out\pad.txt"
-    if ($Runtime -eq 'vodka') {
-        # VODKA reads its input script once (no LARP_INPUT_LIVE): A every 5 s for the first 150 s, past the start screen.
-        "[vidino]`r`nlarp=$Rt\vodka.exe`r`ngame=$Game`r`nauto_update=off" | Set-Content -Encoding ascii "$Out\config.ini"
+    if ($Runtime -eq 'dino') {
+        # Its engine reads the input script once (no LARP_INPUT_LIVE): A every 5 s for the first 150 s, past the start screen.
+        "[vidino]`r`nlarp=$Rt`r`ngame=$Game`r`nauto_update=off" | Set-Content -Encoding ascii "$Out\config.ini"
         $env:VIDINO_CONFIG = "$Out\config.ini"
-        # The test player's picture settings: no upscaler, no frame generation, 60 fps (ray tracing comes from VODKA's launcher).
+        # The test player's picture settings: no upscaler, no frame generation, 60 fps (ray tracing comes from DinoLauncher).
         $st = "$Rt\vidino\$Player\data\7952987A"
         if (-not (Test-Path "$st\settings.ini")) {
             New-Item -ItemType Directory -Force $st | Out-Null
@@ -184,7 +187,7 @@ try {
             Say "settings: $st\settings.ini (no upscaler, no frame generation, 60 fps)"
         }
         @('# test-passenger: A every 5 s for 150 s') + @(1..30 | ForEach-Object { '+5s press A' }) | Set-Content -Encoding ascii $pad
-        $a = @('play', "127.0.0.1:$port", '--name', $Player, '--no-install', '--game', $Game, '--log', "$Out\vodka.log",
+        $a = @('play', "127.0.0.1:$port", '--name', $Player, '--no-install', '--game', $Game, '--log', "$Out\layer.log",
             '--set', 'VIDINO_DEV=1', '--set', "LARP_INPUT_SCRIPT=$pad",
             '--', '--stream-budget', "$StreamMB")
     } else {
@@ -211,14 +214,14 @@ try {
     while (-not $welcome -and (Get-Date) -lt $deadline) {
         Start-Sleep 5
         if (-not (Alive)) { throw 'the game closed before the welcome' }
-        if ($Runtime -ne 'vodka') { Add-Content -Encoding ascii $pad '+0s press A'; $presses++ }
+        if ($Runtime -ne 'dino') { Add-Content -Encoding ascii $pad '+0s press A'; $presses++ }
         else { FrontGame; Start-Sleep -Milliseconds 300; if (TapGame 0x10 0x2A) { Start-Sleep -Milliseconds 1200; if (TapGame 0x0D 0x1C) { $presses++ } } }
         $welcome = (GameLog) -match 'welcome: we are player'
     }
     if (-not $welcome) { throw "no 'welcome: we are player' in $WelcomeMinutes min" }
-    Say "welcome after $presses presses (A, or Shift+Enter in VODKA); 20 s for the world"
+    Say "welcome after $presses presses (A, or Shift+Enter in DinoLauncher); 20 s for the world"
     Start-Sleep 20
-    if ($Runtime -eq 'vodka') { $left = 160 - ((Get-Date) - $launchedAt).TotalSeconds; if ($left -gt 0) { Say "the input script presses A until 150 s: $([int]$left) s more"; Start-Sleep ([int]$left) } }
+    if ($Runtime -eq 'dino') { $left = 160 - ((Get-Date) - $launchedAt).TotalSeconds; if ($left -gt 0) { Say "the input script presses A until 150 s: $([int]$left) s more"; Start-Sleep ([int]$left) } }
     # 5. Per path, the bot and the variants.
     foreach ($path in $Paths) {
         if ($Goto) { Add-Content -Encoding ascii $benchFile "paxgoto $Goto"; Say "goto: $Goto"; Start-Sleep 15 }

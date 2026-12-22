@@ -59,7 +59,7 @@ struct LauncherHostTests {
         host.configure(game)
         guard let env = game.environment else { fail("Wine environment") }
         check(env["PRESERVED"] == "existing launcher value", "helper configuration preserves other game environment")
-        check(env["VIDINO_NUI_MAC"] == "0", "the VODKA bridge will not start a second host")
+        check(env["VIDINO_NUI_MAC"] == "0", "the runtime's bridge will not start a second host")
         check(env["VIDINO_NUI_HOST"]?.hasPrefix("Z:") == true
               && env["VIDINO_NUI_HOST"]?.hasSuffix("\\nui\\vidino-nui-mac.exe") == true, "Wine points to packaged x64 shim")
         check(env["VIDINO_NUI_MAC_VIDINO"]?.hasSuffix("\\test session\\mods\\vidino.exe") == true,

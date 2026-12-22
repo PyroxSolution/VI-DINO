@@ -6,9 +6,10 @@ This is an experimental build. Expect bugs, and back up your saves.
 What you need
 -------------
 - Windows 10 or 11, 64-bit.
-- A working larp setup that already starts GTA VI on your PC (larp folder with bin\larp.exe).
-  larp forks (larp-amd...), VIctory forks (Raptor...) and Darner work too, untested: see docs/RUNTIMES.md
-  in the source. VI-DINO does not include the game or any of them.
+- A game layer that already starts GTA VI on your PC: DinoLauncher (the folder with DinoLauncher.exe) or
+  larp (the one with bin\larp.exe). larp forks (larp-amd...), VIctory forks (Raptor...) and Darner work
+  too, untested: see docs/RUNTIMES.md in the source. VI-DINO does not include the game or any of them.
+  Below, "your build" is that program and its folder.
 - Microsoft Edge WebView2 Runtime for the VI-DINO window (already part of Windows 10/11).
 - Nothing else: the programs are built with the C runtime inside (no VC++ redistributable needed).
 
@@ -16,10 +17,10 @@ What is in this zip
 -------------------
   vidino.exe          the VI-DINO window and command line (installs the client, hosts, starts the game connected)
   vidino.asi          the VI-DINO client, a ViceHook plugin loaded by the game
-  ViceHook.dll      ViceHook (MIT, https://github.com/ACDevkit/vicehook, branch larp-support), needed by vidino.asi
-  loader\           ViceHook's loader (xinput1_4.dll), only for game layers that load no mods by themselves,
-                    such as VIctory forks (Raptor); vidino.exe puts it beside that layer's program
-  vidino.ini.example  client settings; copied to larp\mods\vidino.ini on the first install
+  ViceHook.dll        ViceHook (MIT, https://github.com/ACDevkit/vicehook, branch larp-support), needed by vidino.asi
+  loader\             ViceHook's loader (xinput1_4.dll), only for game layers that load no mods by themselves,
+                      such as VIctory forks (Raptor); vidino.exe puts it beside that layer's program
+  vidino.ini.example  client settings; copied to your build's mods\vidino.ini on the first install
   vidino-server.exe   the server (the window's "Host server" runs it for you)
   server.cfg.example  every server setting with its default, commented: copy it to server.cfg
   vidino-bot.exe      test players for a server
@@ -34,8 +35,8 @@ Play (join a friend's server)
 -----------------------------
 1. Unzip this folder anywhere, for example C:\Games\VI-DINO. Keep the files together.
 2. Double-click vidino.exe. The VI-DINO window opens.
-3. The first time, a quick setup asks which build you play with (larp, VIctory or Darner), its folder,
-   the game exe if the build does not know it, and your player name, with a tick on each one it finds.
+3. The first time, a quick setup looks for your build on this PC (or asks for its folder), and asks for the
+   game exe if the build does not know it and for your player name, with a tick on each one it finds.
    (Later: Settings > Run quick setup, or set the same fields in Settings and Save.)
    The window then copies ViceHook.dll and vidino.asi into larp\mods by itself (and vidino.ini the first time),
    and updates them when this zip has newer ones. The footer shows their state. Close the game first
@@ -44,14 +45,14 @@ Play (join a friend's server)
    server in the list. If the server is locked, type its password in the box that appears. Press Connect.
 
 Same from a terminal:
-    vidino config larp "D:\larp"
+    vidino config larp "D:\DinoLauncher"      (your build's folder, whichever it is)
     vidino config name YourName
     vidino play 203.0.113.10:7788             (add --password P for a locked server)
 
 By default you start in online freeroam from a new game with its prologue ended: no story, the same
 for everyone, at the server's spawn point (the prologue locks the pause map, though). VI-DINO uses a data
-folder of its own (larp\vidino\<name>\data, or %LOCALAPPDATA%\VI-DINO\<layer>\<name>\data for VIctory,
-Darner and a layer built from its source), cleared of saves before each start: your story save is not
+folder of its own (<your build>\vidino\<name>\data, or %LOCALAPPDATA%\VI-DINO\<layer>\<name>\data for
+VIctory, Darner and a layer built from its source), cleared of saves before each start: your story save is not
 touched. Settings > "Start from" > Base save (or --base-save) starts from VI-DINO's base save instead
 (past the prologue: the map opens, but the story's texts and objectives come with it). Use --save for
 freeroam from your own save, --story to play your story.
@@ -71,8 +72,8 @@ In game:
   G    get in a car as a passenger
   F8   the console
   F11  show/hide the debug panel, once "Debug panel" is turned on in F2 (off by default)
-Client settings: larp\mods\vidino.ini (also in the window's Settings, which a running game picks up).
-To take the client out of larp:  vidino remove
+Client settings: mods\vidino.ini in your build (also in the window's Settings, which a running game picks up).
+To take the client out of your build:  vidino remove
 
 Updates
 -------

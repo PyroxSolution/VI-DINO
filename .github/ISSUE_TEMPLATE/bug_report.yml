@@ -48,8 +48,8 @@ body:
     id: layer
     attributes:
       label: Game layer
-      description: larp, VODKA, VIctory, Raptor, Darner... and its version if you know it.
-      placeholder: "larp 1.3"
+      description: DinoLauncher, larp, VIctory, Raptor, Darner... and its version if you know it.
+      placeholder: "DinoLauncher 3.2.5"
     validations:
       required: true
   - type: input

@@ -3,7 +3,7 @@ import Darwin
 import Foundation
 import zlib
 
-/// The Windows runtime used by VODKA, not the native launcher app. Downloads are never automatic.
+/// The Windows client the macOS runtime loads, not the native launcher app. Downloads are never automatic.
 actor ClientUpdater {
     enum Channel: String, Sendable { case stable, beta }
 
@@ -20,7 +20,7 @@ actor ClientUpdater {
         fileprivate let files: [String: String]
 
         /// Recheck the bytes that will be launched, not just the source paths checked at app startup.
-        /// Only assets in this verified installation's manifest may reach a fresh VODKA session.
+        /// Only assets in this verified installation's manifest may reach a fresh game session.
         func copyVerifiedParts(to destination: URL) throws {
             try Disk.directory(directory, create: false)
             try Disk.directory(destination, create: false)

@@ -13,10 +13,11 @@ Everything below is checked against the source; file references are to this repo
 
 | Program | Started by | Window | Why |
 |---|---|---|---|
-| `vidino.exe` (the window) | you | yes (WebView2) | server list, settings, hosting, updates (`cli/src/window.rs`) |
+| `vidino.exe` (the window) | you | yes (WebView2) | server list, settings, hosting, updates (`cli/src/window.rs`). From Connect until the game closes, it looks at which programs run (their names and ids), only to know whether that game is still open; none of it is kept or sent (`GameTree` in `cli/src/modguard.rs`) |
 | `vidino.exe play` | the window, or you in a terminal | no (from the window) | puts the client into the game layer's `mods` folder and starts the layer (`cli/src/main.rs`) |
 | `vidino.exe mods-guard` | `vidino play`, only when another mod's file had to be set aside | no | waits until the game closes, then takes the client back out of `mods` and puts back any file it replaced; then exits. `vidino play` prints its pid and log path; it writes `mods-guard.log` beside `config.ini` (`cli/src/modguard.rs`) |
-| the game layer (`larp.exe`, `vodka.exe`, `victory.exe`...) | `vidino play` | its own | the program that runs the game; VI-DINO starts it the way its own launcher would (`cli/src/runtime.rs`) |
+| the game layer (`larp.exe`, DinoLauncher's engine, `victory.exe`...) | `vidino play` | its own | the program that runs the game; VI-DINO starts it the way its own launcher would (`cli/src/runtime.rs`) |
+| `DinoLauncher.exe --plan play` | `vidino play`, only when DinoLauncher is the build chosen | no | says which variables and arguments DinoLauncher starts its engine with, so that the options chosen there count; it starts nothing, changes nothing and exits (10 s at most) (`cli/src/runtime.rs`, [RUNTIMES.md](RUNTIMES.md#dinolauncher)) |
 | `vidino.exe servers --public --tsv` | `vidino.asi`, inside the game (F2 > Servers) | no | reads the public list and asks each server for players and ping, prints them and exits (`cli/src/main.rs`, `client/lobby.h`) |
 | `vidino.exe play <server> --after-pid <game>` | `vidino.asi`, when you pick a server in F2 | no | waits for that game to close, then starts it again on the server, as Connect does |
 | `vidino.exe nui` | `vidino.asi`, inside the game | a transparent page over the game | shows a server resource's HTML page (WebView2), talking to the game over a local-only socket (`cli/src/nui.rs`, `client/nui.cpp`) |
@@ -162,7 +163,7 @@ Nothing else is contacted: no analytics, no telemetry, no crash reporting, no ac
 ### Mod loading into the game
 
 VI-DINO does not inject code into a running process. It drops files where the game layer looks for plugins:
-`vidino.asi` and `ViceHook.dll` in the layer's `mods` folder, which larp and VODKA load themselves, and for layers
+`vidino.asi` and `ViceHook.dll` in the layer's `mods` folder, which larp and DinoLauncher load themselves, and for layers
 without a loader, ViceHook's `xinput1_4.dll` beside the layer's program, which Windows loads in place of its own
 (a "proxy DLL"; ViceHook's loader then loads ViceHook, which loads `vidino.asi`). There is no `CreateRemoteThread`,
 `WriteProcessMemory` or `VirtualAllocEx` anywhere in VI-DINO. Inside the game, ViceHook (ACDevkit/vicehook, built from

@@ -14,11 +14,14 @@
 //! | custom  | a command line (`runtime_command`) | -      | `runtime_mods`                                    |
 //!
 //! larp's forks (larp-amd, GIMZZY's build, ...) are larp: same program name, same variables, same folders.
-//! VODKA (skuza's larp fork) is larp too, with its own program name: `vodka.exe` alone in its folder, `mods`
-//! beside it, saves, settings.ini and caches where its launcher puts them (`paths.dataDir` / `cacheDir` in
-//! `%APPDATA%\app.skuza.vodka\launcher-config.json`, by default that folder's `data` and `cache`), else in
-//! `%LOCALAPPDATA%\larp` (`vodka.exe config`). Vodka-RDNA is the same with `%APPDATA%\app.vglalala.vodka-rdna`. For
-//! one AmericasLauncher installed, its config.json says the console and resolution (`Runtime::launcher_choices`).
+//! DinoLauncher is larp too: a launcher of its own around a larp fork, its engine. The folder people pick is the one with
+//! `DinoLauncher.exe`, with the engine in its `motor\`, saves and settings.ini in `datos\`, caches in `cache\` and mods in
+//! `mods\`, unless its settings say otherwise ([`Dino`]). The engine loads those mods only when `LARP_MODS_DIR` names
+//! them, and the options chosen there are asked of it (`DinoLauncher.exe --plan play`, which starts nothing).
+//! The engine by itself plays too ([`engine`] has its files' names): alone in its folder, `mods` beside it, saves,
+//! settings.ini and caches where its own launcher puts them (`paths.dataDir` / `cacheDir` in the `launcher-config.json`
+//! it has in %APPDATA%, by default that folder's `data` and `cache`), else in `%LOCALAPPDATA%\larp`. For one
+//! AmericasLauncher installed, its config.json says the console and resolution (`Runtime::launcher_choices`).
 //! VIctory Bogdy (`ByBogdy/victory-bogdy`, `victory-amd.exe` / `bogdy.exe`) has its own `mods` loader
 //! (`BOGDY_NO_MODS`), `BOGDY_*` variables, `game-folder.txt` (or `%LOCALAPPDATA%\VIctoryBogdy\launcher\config.json`),
 //! and saves/caches under `%LOCALAPPDATA%\VIctoryBogdy\` (`data` and `bogdy-cache`, or `<folder>\data` / `cache`).
@@ -32,6 +35,10 @@
 //! victory | bogdy | darner | custom; for custom, `runtime_command` (`{game}` stands for the game exe) and `runtime_mods`.
 
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+use crate::update::Json;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Family {
@@ -105,7 +112,7 @@ impl Family {
 /// reads. A port that is not in the table still plays when its program reads a family's `<PREFIX>DATA_DIR`
 /// ([`family_by_signature`]); the row only gives it its name and lets VI-DINO find it by its file name.
 pub struct Build {
-    /// What people call it: "VODKA", "VIctory Raptor"...
+    /// What people call it: "DinoLauncher", "VIctory Raptor"...
     pub name: &'static str,
     pub family: Family,
     /// Its program's file names, lower case. Empty for a port that kept its family's program name: it is then
@@ -116,13 +123,40 @@ pub struct Build {
     pub words: &'static [&'static str],
 }
 
+/// DinoLauncher's engine, by the names its files have on disk. This is the one place that says them: code has to match
+/// them as they are, and everything VI-DINO shows or writes says "DinoLauncher" or "DinoLauncher's engine".
+///
+/// People have that engine without DinoLauncher too: alone in a folder, with the settings its own launcher keeps in
+/// %APPDATA%, or as AmericasLauncher installs it. The quick setup does not offer a folder like that (it offers
+/// DinoLauncher), but one already chosen plays as it did.
+pub mod engine {
+    /// Its program.
+    pub const EXE: &str = "vodka.exe";
+    /// Its own launcher's folder in %APPDATA%. The `launcher-config.json` there is written as DinoLauncher's settings.
+    pub const HOME: &str = "app.skuza.vodka";
+    /// The fork of it for AMD cards has the same program name: its folder in %APPDATA%, and the word in the name of the
+    /// folder it is in.
+    pub const HOME_RDNA: &str = "app.vglalala.vodka-rdna";
+    pub const RDNA: &str = "vodka-rdna";
+    /// What AmericasLauncher calls the two in its config.json, and its key for the folder of the first one's data.
+    pub const AMERICAS: &str = "vodka";
+    pub const AMERICAS_RDNA: &str = RDNA;
+    pub const AMERICAS_ROOT: &str = "VodkaRoot";
+
+    /// Whether `exe` is that engine.
+    pub fn is(exe: &std::path::Path) -> bool {
+        exe.file_name().is_some_and(|n| n.eq_ignore_ascii_case(EXE))
+    }
+}
+
 /// Every build VI-DINO knows by name. Ports that kept the program name of their family go before the family's own
 /// row (their folder name is what tells them apart).
 pub const BUILDS: &[Build] = &[
     Build { name: "larp-amd", family: Family::Larp, exes: &[], words: &["larp-amd", "larp_amd"] },
     Build { name: "GIMZZY", family: Family::Larp, exes: &[], words: &["gimzzy"] },
+    Build { name: DINO, family: Family::Larp, exes: &[], words: &["dinolaunch"] },
     Build { name: "larp", family: Family::Larp, exes: &["larp.exe"], words: &["larp"] },
-    Build { name: "VODKA", family: Family::Larp, exes: &["vodka.exe"], words: &["vodka"] },
+    Build { name: "DinoLauncher engine", family: Family::Larp, exes: &[engine::EXE], words: &[] },
     Build { name: "minixs", family: Family::Larp, exes: &["minixs.exe"], words: &["minixs"] },
     Build { name: "VIctory Bogdy", family: Family::Bogdy, exes: &["victory-amd.exe", "bogdy.exe"], words: &["bogdy"] },
     Build { name: "VIctory Raptor", family: Family::Victory, exes: &[], words: &["raptor"] },
@@ -156,6 +190,10 @@ pub struct Runtime {
     pub loader: bool,
     /// For custom: the whole command line, `{game}` for the game exe.
     pub command: Option<String>,
+    /// The engine loads `mods` only when `LARP_MODS_DIR` names it: DinoLauncher keeps them apart from its engine.
+    pub mods_named: bool,
+    /// The DinoLauncher this engine belongs to.
+    dino: Option<Dino>,
 }
 
 /// The places a layer keeps its program: `bin\`, the folder itself, `target\release\`, `target\amd\`.
@@ -181,11 +219,147 @@ fn find_by_signature(dir: &Path, families: &[Family]) -> Option<(Family, PathBuf
 /// Programs that are surely not a game layer: the game, VI-DINO itself, installers, runtimes and the launchers that
 /// start a layer. AmericasLauncher holds `LARP_DATA_DIR` too (it starts LarpCity's larp), and players often put it
 /// in the game's folder: taken for the layer, VI-DINO started the launcher, which asks for administrator rights, and
-/// Windows refused it (os error 740).
+/// Windows refused it (os error 740). DinoLauncher holds it as well.
 fn not_a_layer(name: &str) -> bool {
-    const SKIP: [&str; 7] =
-        ["game_scarlett_master", "vidino", "unins", "vc_redist", "dxsetup", "crashpad", "americaslauncher"];
+    // "vimp": VI-DINO's programs under the name they had before (docs/RENAME.md).
+    const SKIP: [&str; 9] =
+        ["game_scarlett_master", "vidino", "vimp", "unins", "vc_redist", "dxsetup", "crashpad", "americaslauncher", "dinolaunch"];
     SKIP.iter().any(|s| name.starts_with(s))
+}
+
+/// Whether two paths name the same file, whatever their case, slashes or links.
+fn same_path(a: &Path, b: &Path) -> bool {
+    let real = |p: &Path| p.canonicalize().unwrap_or_else(|_| p.to_path_buf()).to_string_lossy().to_lowercase();
+    real(a) == real(b)
+}
+
+/// DinoLauncher's name in [`BUILDS`].
+const DINO: &str = "DinoLauncher";
+
+/// Its program, by its name and by the one it had before.
+const DINO_EXES: [&str; 2] = ["DinoLauncher.exe", "DinoLaunch.exe"];
+
+/// A DinoLauncher on this PC. Each of its folders is beside its program, or where its settings
+/// (`config\dinolauncher.json`, `paths`) say.
+#[derive(Clone, Debug)]
+struct Dino {
+    /// Where it keeps everything: its program's folder, or %LOCALAPPDATA%\DinoLauncher when it cannot write there.
+    home: PathBuf,
+    program: Option<PathBuf>,
+    /// The settings file's text; empty before DinoLauncher was first opened.
+    settings: String,
+}
+
+impl Dino {
+    /// The one in `dir`: with its settings, or with its program.
+    fn at(dir: &Path) -> Option<Dino> {
+        let settings = |home: &Path| {
+            ["dinolauncher.json", "dinolaunch.json"].iter().find_map(|f| std::fs::read_to_string(home.join("config").join(f)).ok())
+        };
+        let program = DINO_EXES.iter().map(|n| dir.join(n)).find(|p| p.is_file());
+        if let Some(settings) = settings(dir) {
+            return Some(Dino { home: dir.to_path_buf(), program, settings });
+        }
+        program.as_ref()?;
+        // Not opened yet, or in a folder it cannot write in (Program Files): then nothing of it is here.
+        let local = std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("DinoLauncher"));
+        let away = local.filter(|_| [dir.join("motor"), dir.to_path_buf()].iter().all(|d| find_exe(d, Family::Larp).is_none()));
+        Some(match away.and_then(|home| settings(&home).map(|s| (home, s))) {
+            Some((home, settings)) => Dino { home, program, settings },
+            None => Dino { home: dir.to_path_buf(), program, settings: String::new() },
+        })
+    }
+
+    /// The one a player means by `path`, and the engine it starts: `path` is its folder, its program, or that engine
+    /// (in `<folder>\motor\`): people pick that one too, and a game names it to change servers (client/lobby.h,
+    /// `layerExe`). The folder is then DinoLauncher's, not `motor\`.
+    fn find(path: &Path) -> Option<(Dino, PathBuf)> {
+        let whole = |dir: &Path| Dino::at(dir).and_then(|d| d.engine().map(|e| (d, e)));
+        let is_program = path.file_name().is_some_and(|n| DINO_EXES.iter().any(|d| n.eq_ignore_ascii_case(d)));
+        let engine = if path.is_file() {
+            if is_program {
+                return whole(path.parent()?);
+            }
+            path.to_path_buf()
+        } else {
+            if let Some(found) = whole(path) {
+                return Some(found);
+            }
+            find_exe(path, Family::Larp)?
+        };
+        engine.ancestors().skip(1).take(3).filter_map(whole).find(|(_, e)| same_path(e, &engine))
+    }
+
+    fn path(&self, key: &str) -> Option<PathBuf> {
+        let paths = self.settings.find("\"paths\"").map(|at| &self.settings[at..])?;
+        json_string(paths, key).map(PathBuf::from)
+    }
+
+    /// The engine it starts: the one its settings name, else the one in `motor\` (the settings of a folder that was
+    /// moved or renamed still name the old place).
+    fn engine(&self) -> Option<PathBuf> {
+        self.path("engineExe").filter(|p| p.is_file()).or_else(|| find_exe(&self.home.join("motor"), Family::Larp))
+    }
+
+    /// A folder its settings name, or the one in its own folder when they name none, or one that is gone.
+    fn folder(&self, key: &str, sub: &str) -> PathBuf {
+        let own = self.home.join(sub);
+        self.path(key).filter(|named| named.is_dir() || !own.is_dir()).unwrap_or(own)
+    }
+
+    /// Its mods folder, apart from the engine's. None when its settings name none: then only the engine's `mods` loads.
+    fn mods(&self) -> Option<PathBuf> {
+        self.path("modsDir")?;
+        Some(self.folder("modsDir", "mods")).filter(|d| d.is_dir())
+    }
+
+    /// What it starts its engine with. DinoLauncher itself says it, so every option chosen there counts (some depend on
+    /// the screen and the graphics card); if it does not, what its settings say.
+    fn choices(&self) -> LauncherChoices {
+        if let Some(said) = self.plan().and_then(|text| LauncherChoices::from_dino_plan(&text)) {
+            return said;
+        }
+        let mut c = LauncherChoices::from_settings(&self.settings);
+        c.console = c.console.or_else(|| Some("s".into())); // its default
+        let keys = self.path("bindings").filter(|p| p.is_file());
+        let keys = keys.unwrap_or_else(|| self.folder("dataDir", "datos").join("bindings.ini"));
+        if keys.is_file() {
+            c.env.push(("LARP_MNK_BINDINGS".into(), keys.display().to_string()));
+        }
+        c.note = Some("DinoLauncher did not say what it starts its engine with: of its options, only the console, resolution, VSync, tearing, MFG-Unlocker and key bindings count");
+        c
+    }
+
+    /// What `DinoLauncher.exe --plan play` answers: the arguments and variables it would start its engine with, as JSON.
+    /// It starts nothing, changes nothing and takes about a second. None: no program here, one from before it had that
+    /// command (it would open its window), a setup it refuses to start, or no answer in 10 s.
+    fn plan(&self) -> Option<String> {
+        let program = self.program.as_ref().filter(|p| file_has(p, "--plan"))?;
+        let answer = std::env::temp_dir().join(format!("vidino-dino-plan-{}.json", std::process::id()));
+        let mut c = Command::new(program);
+        c.args(["--plan", "play", "--out"]).arg(&answer).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        }
+        let mut child = c.spawn().ok()?;
+        let start = Instant::now();
+        let well = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status.success(),
+                Ok(None) if start.elapsed() < Duration::from_secs(10) => std::thread::sleep(Duration::from_millis(20)),
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break false;
+                }
+            }
+        };
+        let text = std::fs::read_to_string(&answer).ok();
+        let _ = std::fs::remove_file(&answer);
+        text.filter(|_| well)
+    }
 }
 
 /// The folders AmericasLauncher installed a larp build in (LarpCity, CNF, larp-amd, GIMZZY): the ones its
@@ -237,9 +411,9 @@ pub fn family_by_signature(exe: &Path) -> Option<Family> {
         .find(|f| bytes_have(&bytes, &format!("{}DATA_DIR", f.prefix())))
 }
 
-/// A layer built from its source: `dir` or a folder above it is a Rust workspace or a git checkout (larp, VODKA as
-/// AmericasLauncher installs it, `<repo>\target\release\vodka.exe`). Newer larp builds refuse to keep game data
-/// anywhere inside that tree, so VI-DINO's own data folder cannot be there.
+/// A layer built from its source: `dir` or a folder above it is a Rust workspace or a git checkout (larp, or
+/// DinoLauncher's engine as AmericasLauncher installs it, in `<repo>\target\release\`). Newer larp builds refuse to keep
+/// game data anywhere inside that tree, so VI-DINO's own data folder cannot be there.
 pub fn in_source_tree(dir: &Path) -> bool {
     dir.ancestors().any(|d| d.join("Cargo.toml").is_file() || d.join(".git").exists())
 }
@@ -263,9 +437,30 @@ fn family_of_exe(exe: &Path) -> Option<Family> {
     BUILDS.iter().find(|b| b.exes.contains(&n.as_str())).map(|b| b.family).or_else(|| family_by_signature(exe))
 }
 
+/// Whether `path` is DinoLauncher's folder, or its program: when [`detect`] finds no build in it, what is missing is
+/// the engine it starts.
+pub fn is_dino(path: &Path) -> bool {
+    if path.is_file() {
+        return path.file_name().is_some_and(|n| DINO_EXES.iter().any(|d| n.eq_ignore_ascii_case(d)));
+    }
+    Dino::at(path).is_some()
+}
+
 /// Finds the layer in `path` (its folder, or its program): the family asked for, else the first that is there
 /// (larp, then Darner, then VIctory Bogdy, then VIctory).
 pub fn detect(path: &Path, want: Option<Family>) -> Result<(Family, PathBuf, PathBuf), String> {
+    if matches!(want, None | Some(Family::Larp)) {
+        if let Some((dino, exe)) = Dino::find(path) {
+            return Ok((Family::Larp, dino.home, exe));
+        }
+    }
+    let no_engine = || {
+        format!(
+            "{} is DinoLauncher, the launcher, and the engine it starts is not there: open it and choose its engine, or \
+             put the engine in its motor folder",
+            path.display()
+        )
+    };
     if path.is_file() {
         let name = path.file_name().unwrap_or_default().to_string_lossy().to_ascii_lowercase();
         if name.starts_with("americaslauncher") {
@@ -284,6 +479,9 @@ pub fn detect(path: &Path, want: Option<Family>) -> Result<(Family, PathBuf, Pat
         if want.is_some_and(|w| w != f && w != Family::Custom) {
             return Err(format!("{} is {}, not {}", path.display(), f.word(), want.unwrap().word()));
         }
+        if name.starts_with("dinolaunch") {
+            return Err(no_engine());
+        }
         return Ok((f, root_of(path), path.to_path_buf()));
     }
     let order: Vec<Family> = match want {
@@ -298,6 +496,9 @@ pub fn detect(path: &Path, want: Option<Family>) -> Result<(Family, PathBuf, Pat
     if let Some((f, exe)) = find_by_signature(path, &order) {
         return Ok((f, path.to_path_buf(), exe));
     }
+    if Dino::at(path).is_some() {
+        return Err(no_engine());
+    }
     Err(match want {
         Some(f) => format!(
             "{} has no {} nor another {} program (looked in bin\\, the folder and target\\release\\)",
@@ -306,7 +507,7 @@ pub fn detect(path: &Path, want: Option<Family>) -> Result<(Family, PathBuf, Pat
             f.word()
         ),
         None => format!(
-            "{} is not a game folder VI-DINO knows: no larp (or a fork of it, such as VODKA or minixs), VIctory, \
+            "{} is not a game folder VI-DINO knows: no DinoLauncher, larp (or a fork of it, such as minixs), VIctory, \
              VIctory Bogdy or Darner in it, its bin\\ or target\\release\\ (for another layer, \
              `vidino config runtime custom` with runtime_command and runtime_mods)",
             path.display()
@@ -317,7 +518,7 @@ pub fn detect(path: &Path, want: Option<Family>) -> Result<(Family, PathBuf, Pat
 /// The builds on this PC, for the quick setup: `first` (asked for by name) leads, then the newest program. Looked
 /// for in `known` (folders a build installs itself in) and in the folders of `dirs` whose name has a known build's
 /// word ([`BUILDS`]: a new port there is looked for here too). A named folder that is not a build itself is a
-/// wrapper around it (`C:\Vodka\vodka-win64`, or the folder a zip unpacks into): the folders in it are tried too.
+/// wrapper around it (`C:\Minixs\minixs-win64`, or the folder a zip unpacks into): the folders in it are tried too.
 /// Six at most.
 pub fn scan(first: Option<&Path>, known: &[PathBuf], dirs: &[PathBuf]) -> Vec<Runtime> {
     let words: Vec<&str> = BUILDS.iter().flat_map(|b| b.words.iter().copied()).collect();
@@ -378,22 +579,28 @@ impl Runtime {
             let command = command.filter(|c| !c.trim().is_empty()).ok_or("runtime custom needs runtime_command (e.g. `C:\\X\\x.exe run {game} --execute`)")?;
             let mods = mods.map(PathBuf::from).ok_or("runtime custom needs runtime_mods: the folder its mods load from")?;
             let exe = PathBuf::from(split_command(&command).first().cloned().unwrap_or_default());
-            return Ok(Runtime { family: Family::Custom, root: path.to_path_buf(), exe, mods, loader: false, command: Some(command) });
+            return Ok(Runtime { family: Family::Custom, root: path.to_path_buf(), exe, mods, loader: false, command: Some(command), mods_named: false, dino: None });
         }
         let (family, root, exe) = detect(path, want)?;
+        let dino = Dino::find(path).filter(|_| family == Family::Larp).map(|(d, _)| d);
         let exe_dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
         // A mods folder by the program: the one above bin\ or target\release\ (where larp's loader and ViceHook's
         // look first), else beside it.
         let by_exe = if root != exe_dir { exe_dir.parent().map(|p| p.join("mods")).unwrap_or_else(|| exe_dir.join("mods")) } else { exe_dir.join("mods") };
+        let mut mods_named = false;
         let (mods, loader) = match family {
             // larp 1.3 and its forks load <root>\mods themselves (LARP_NO_MODS turns that off); an older one
             // needs ViceHook's loader, which loads the same folder.
-            // VODKA loads only the `mods` beside vodka.exe, also where its program is in target\release\ (built
-            // from source, as AmericasLauncher's sources\vodka): target\mods was never loaded, so the game played as
+            // DinoLauncher's engine loads only the `mods` beside its program, also where that is in target\release\
+            // (built from source, as AmericasLauncher does): target\mods was never loaded, so the game played as
             // without VI-DINO, a new game with its prologue.
+            // DinoLauncher's own mods are apart from its engine, which loads them too when LARP_MODS_DIR names them (one
+            // that does not know that variable loads only its own).
             Family::Larp => {
-                let vodka = exe.file_stem().is_some_and(|n| n.eq_ignore_ascii_case("vodka"));
-                (if vodka { exe_dir.join("mods") } else { by_exe }, !file_has(&exe, "LARP_NO_MODS"))
+                let own = if engine::is(&exe) { exe_dir.join("mods") } else { by_exe };
+                let apart = dino.as_ref().and_then(Dino::mods).filter(|m| !same_path(m, &own) && file_has(&exe, "LARP_MODS_DIR"));
+                mods_named = apart.is_some();
+                (apart.unwrap_or(own), !file_has(&exe, "LARP_NO_MODS"))
             }
             Family::Darner => {
                 let home = std::env::var_os("DARNER_HOME").map(PathBuf::from).filter(|p| p.is_dir());
@@ -405,27 +612,53 @@ impl Runtime {
             Family::Bogdy => (by_exe, !file_has(&exe, "BOGDY_NO_MODS")),
             Family::Custom => unreachable!(),
         };
-        Ok(Runtime { family, root, exe, mods, loader, command: None })
+        Ok(Runtime { family, root, exe, mods, loader, command: None, mods_named, dino })
     }
 
-    /// The program's name without .exe, lower case: "larp", "vodka", "victory", "victory-amd"...
+    /// Whether the program is DinoLauncher's engine, with DinoLauncher or by itself.
+    pub fn is_engine(&self) -> bool {
+        engine::is(&self.exe)
+    }
+
+    /// The program's name without .exe, lower case: "larp", "victory", "victory-amd"...
     pub fn variant(&self) -> String {
         self.exe.file_stem().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_else(|| self.family.word().into())
     }
 
-    /// The build's name for people: a known build's ("VODKA", "VIctory Raptor"), else its program's and family's
+    /// The build's name for people: a known build's ("DinoLauncher", "VIctory Raptor"), else its program's and family's
     /// ("newfork (larp)") for a port VI-DINO found by its signature.
     pub fn build_name(&self) -> String {
         match self.family {
             Family::Custom => "custom".into(),
+            _ if self.dino.is_some() => DINO.into(),
             f => build_of(f, &self.exe, &self.root).map(|b| b.name.to_string()).unwrap_or_else(|| format!("{} ({})", self.variant(), f.name())),
         }
     }
 
-    /// A short name for people: "larp · Larp", "VODKA · vodka-win64", "VIctory Raptor · VIctory-Raptor".
+    /// A short name for people: the build and its folder ("DinoLauncher · My games", "VIctory Raptor · VIctory-Raptor"),
+    /// or the build alone in a folder of the same name ("DinoLauncher").
     pub fn label(&self) -> String {
+        let build = self.build_name();
         let folder = self.root.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| self.root.display().to_string());
-        format!("{} · {folder}", self.build_name())
+        if folder.eq_ignore_ascii_case(&build) { build } else { format!("{build} · {folder}") }
+    }
+
+    /// The program to show to people: the layer's own, or DinoLauncher for its engine, whose file's name says nothing to
+    /// them (its folder, for an engine without DinoLauncher).
+    pub fn shown(&self) -> PathBuf {
+        match &self.dino {
+            Some(d) => d.program.clone().unwrap_or_else(|| self.root.clone()),
+            None if self.is_engine() => self.exe.parent().unwrap_or(&self.root).to_path_buf(),
+            None => self.exe.clone(),
+        }
+    }
+
+    /// What `vidino play` starts, for a message: the layer's program, or DinoLauncher's engine and the folder it is in.
+    pub fn started(&self) -> String {
+        match self.exe.parent() {
+            Some(dir) if self.is_engine() => format!("DinoLauncher's engine in {}", dir.display()),
+            _ => self.exe.display().to_string(),
+        }
     }
 
     /// The layer's own name for a setting (`DATA_DIR` -> `LARP_DATA_DIR`); None when it has no such variable.
@@ -441,34 +674,33 @@ impl Runtime {
         }
     }
 
-    /// The folder VODKA's own launcher gives vodka.exe (`paths.<key>` in %APPDATA%\app.skuza.vodka\
-    /// launcher-config.json, else `<sub>` beside that file) when it exists: where VODKA players' saves,
-    /// settings.ini and shader caches really are.
-    fn vodka_launcher_dir(&self, key: &str, sub: &str) -> Option<PathBuf> {
-        let home = self.vodka_launcher_home()?;
+    /// The folder the engine's own launcher gives it (`paths.<key>` in its launcher-config.json, else `<sub>` beside that
+    /// file) when it exists: where the saves, settings.ini and shader caches of those who play with it really are.
+    fn engine_launcher_dir(&self, key: &str, sub: &str) -> Option<PathBuf> {
+        let home = self.engine_launcher_home()?;
         let text = std::fs::read_to_string(home.join("launcher-config.json")).unwrap_or_default();
         json_string(&text, key).map(PathBuf::from).filter(|p| p.is_dir()).or_else(|| Some(home.join(sub)).filter(|p| p.is_dir()))
     }
 
-    /// %APPDATA%\app.skuza.vodka, for VODKA only; Vodka-RDNA (VGLALALA's fork, also `vodka.exe`) has its own.
-    fn vodka_launcher_home(&self) -> Option<PathBuf> {
-        if self.variant() != "vodka" {
+    /// That launcher's folder in %APPDATA%, for the engine only; its fork for AMD cards has its own.
+    fn engine_launcher_home(&self) -> Option<PathBuf> {
+        if !self.is_engine() {
             return None;
         }
-        let home = if self.is_vodka_rdna() { "app.vglalala.vodka-rdna" } else { "app.skuza.vodka" };
+        let home = if self.is_engine_rdna() { engine::HOME_RDNA } else { engine::HOME };
         Some(PathBuf::from(std::env::var_os("APPDATA")?).join(home))
     }
 
-    /// Vodka-RDNA keeps VODKA's program name: its folder's name tells it (`sources\vodka-rdna` in AmericasLauncher).
-    fn is_vodka_rdna(&self) -> bool {
-        self.variant() == "vodka" && self.root.file_name().is_some_and(|n| n.to_string_lossy().to_ascii_lowercase().contains("vodka-rdna"))
+    /// The fork for AMD cards keeps the engine's program name: its folder's name tells it.
+    fn is_engine_rdna(&self) -> bool {
+        self.is_engine() && self.root.file_name().is_some_and(|n| n.to_string_lossy().to_ascii_lowercase().contains(engine::RDNA))
     }
 
-    /// AmericasLauncher's config.json, when it installed this VODKA or Vodka-RDNA: it leaves a state file in the
+    /// AmericasLauncher's config.json, when it installed this engine: it leaves a state file in the
     /// folder, wherever that is. The config is two folders up (`<home>\sources\<id>`, also in a portable copy), else
     /// in %LOCALAPPDATA%\AmericasLauncher.
-    fn americas_vodka_config(&self) -> Option<String> {
-        if self.variant() != "vodka" || ![".launcher-source", ".al-release.txt"].iter().any(|f| self.root.join(f).is_file()) {
+    fn americas_engine_config(&self) -> Option<String> {
+        if !self.is_engine() || ![".launcher-source", ".al-release.txt"].iter().any(|f| self.root.join(f).is_file()) {
             return None;
         }
         let beside = self.root.parent().and_then(Path::parent).map(|h| h.join("config.json"));
@@ -476,13 +708,13 @@ impl Runtime {
         [beside, local].into_iter().flatten().find_map(|p| std::fs::read_to_string(p).ok())
     }
 
-    /// Where AmericasLauncher keeps the `data` and `cache` of a VODKA it builds from source: the folder chosen there
-    /// (`VodkaRoot`), else %LOCALAPPDATA%\larp. VODKA's own launcher may also be on the PC, with another set.
-    fn americas_vodka_dir(&self, sub: &str) -> Option<PathBuf> {
-        if self.is_vodka_rdna() {
+    /// Where AmericasLauncher keeps the `data` and `cache` of an engine it builds from source: the folder chosen there,
+    /// else %LOCALAPPDATA%\larp. The engine's own launcher may also be on the PC, with another set.
+    fn americas_engine_dir(&self, sub: &str) -> Option<PathBuf> {
+        if self.is_engine_rdna() {
             return None;
         }
-        let root = json_string(&self.americas_vodka_config()?, "VodkaRoot")
+        let root = json_string(&self.americas_engine_config()?, engine::AMERICAS_ROOT)
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("LOCALAPPDATA").map(|l| PathBuf::from(l).join("larp")))?;
         Some(root.join(sub)).filter(|d| d.is_dir())
@@ -490,7 +722,7 @@ impl Runtime {
 
     /// %LOCALAPPDATA%\AmericasLauncher, for LarpCity / CNF builds.
     fn americas_launcher_home(&self) -> Option<PathBuf> {
-        if self.family != Family::Larp || self.variant() == "vodka" {
+        if self.family != Family::Larp || self.is_engine() {
             return None;
         }
         Some(PathBuf::from(std::env::var_os("LOCALAPPDATA")?).join("AmericasLauncher"))
@@ -524,23 +756,27 @@ impl Runtime {
     }
 
     /// What the player chose in the layer's own launcher or options.ini that its launcher hands to the program
-    /// at each start, not through settings.ini: VODKA's launcher keeps output resolution and console profile in
-    /// launcher-config.json (`launch.resolution`, `launch.console`) and passes them as `LARP_RESOLUTION` and
+    /// at each start, not through settings.ini: DinoLauncher and the engine's own launcher keep output resolution and
+    /// console profile in their settings (`launch.resolution`, `launch.console`) and passes them as `LARP_RESOLUTION` and
     /// `--console`; AmericasLauncher keeps LarpCity's console profile in `AmericasLauncher\config.json`
     /// (`OneClickCnfConsole`), and LarpCity's `launch.ps1` reads `<root>\options.ini` (`frame_rate`,
     /// `stream_budget`, `fsr_fg_version`). Started by VI-DINO, the program never sees them and falls back to the
     /// title's saved output size (3840x2160 on Series X), so VI-DINO passes them the same way.
     ///
-    /// AmericasLauncher also starts VODKA and Vodka-RDNA: for the ones it installed, its `ConsoleMode` and
-    /// `Resolution` count, not those of VODKA's own launcher.
+    /// AmericasLauncher also installs that engine: for one of its own, its `ConsoleMode` and `Resolution` count, not those
+    /// of the engine's launcher. In a DinoLauncher the engine starts as DinoLauncher starts it; asking it takes about a
+    /// second.
     pub fn launcher_choices(&self) -> LauncherChoices {
-        if let Some(text) = self.americas_vodka_config() {
-            return LauncherChoices::from_americas_vodka(&text, if self.is_vodka_rdna() { "vodka-rdna" } else { "vodka" });
+        if let Some(dino) = &self.dino {
+            return dino.choices();
         }
-        if let Some(home) = self.vodka_launcher_home() {
+        if let Some(text) = self.americas_engine_config() {
+            return LauncherChoices::from_americas_engine(&text, if self.is_engine_rdna() { engine::AMERICAS_RDNA } else { engine::AMERICAS });
+        }
+        if let Some(home) = self.engine_launcher_home() {
             return std::fs::read_to_string(home.join("launcher-config.json"))
                 .ok()
-                .map(|text| LauncherChoices::from_vodka(&text))
+                .map(|text| LauncherChoices::from_settings(&text))
                 .unwrap_or_default();
         }
         if self.family != Family::Larp {
@@ -565,14 +801,17 @@ impl Runtime {
 
     /// Where the layer keeps its saves and settings when nothing says otherwise.
     pub fn default_data(&self) -> Option<PathBuf> {
+        if let Some(dino) = &self.dino {
+            return Some(dino.folder("dataDir", "datos"));
+        }
         let local = || std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
         match self.family {
-            // larp's folder if it has one (VI-DINO's test install), then VODKA's launcher's, else where larp and its
-            // forks keep them by default (`vodka.exe config`).
+            // larp's folder if it has one (VI-DINO's test install), then that of the engine's launcher, else where larp
+            // and its forks keep them by default.
             Family::Larp => Some(self.root.join("data"))
                 .filter(|d| d.is_dir())
-                .or_else(|| self.americas_vodka_dir("data"))
-                .or_else(|| self.vodka_launcher_dir("dataDir", "data"))
+                .or_else(|| self.americas_engine_dir("data"))
+                .or_else(|| self.engine_launcher_dir("dataDir", "data"))
                 .or_else(|| local().map(|l| l.join("larp").join("data"))),
             Family::Victory => local().map(|l| l.join("victory").join("data")),
             Family::Bogdy => Some(self.root.join("data"))
@@ -586,12 +825,15 @@ impl Runtime {
     }
 
     pub fn default_cache(&self) -> Option<PathBuf> {
+        if let Some(dino) = &self.dino {
+            return Some(dino.folder("cacheDir", "cache"));
+        }
         let local = || std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
         match self.family {
             Family::Larp => Some(self.root.join("cache"))
                 .filter(|d| d.is_dir())
-                .or_else(|| self.americas_vodka_dir("cache"))
-                .or_else(|| self.vodka_launcher_dir("cacheDir", "cache"))
+                .or_else(|| self.americas_engine_dir("cache"))
+                .or_else(|| self.engine_launcher_dir("cacheDir", "cache"))
                 .or_else(|| local().map(|l| l.join("larp").join("cache"))),
             Family::Victory => local().map(|l| l.join("victory").join("cache")),
             Family::Bogdy => Some(self.root.join("cache"))
@@ -611,7 +853,7 @@ impl Runtime {
     }
 
     /// Freeroam without a save uses VI-DINO's own data. A packaged larp keeps its portable layout;
-    /// source builds need a profile outside the workspace because newer larp/VODKA rejects data in it.
+    /// source builds need a profile outside the workspace because newer larp builds reject data in it.
     pub fn vidino_data(&self, player: &str) -> Result<PathBuf, String> {
         if self.family == Family::Larp && !in_source_tree(&self.root) {
             return Ok(crate::oldname::layer_folder(&self.root).join(player).join("data"));
@@ -657,7 +899,7 @@ impl Runtime {
     }
 
     /// The game the layer was pointed at: larp's game-dir.txt, Raptor's game-path.txt, VIctory Bogdy's
-    /// game-folder.txt (or its launcher's config.json).
+    /// game-folder.txt (or its launcher's config.json), DinoLauncher's settings.
     /// larp's configure.cmd writes it with Windows PowerShell's `Set-Content -Encoding utf8`, which starts it with a
     /// byte order mark: not part of the path.
     pub fn known_game(&self) -> Option<PathBuf> {
@@ -669,6 +911,9 @@ impl Runtime {
             let exe = if p.is_dir() { p.join("game_scarlett_master.exe") } else { p };
             exe.is_file().then_some(exe)
         };
+        if let Some(exe) = self.dino.as_ref().and_then(|d| d.path("gameDir")).and_then(|dir| from_entry(&dir.to_string_lossy())) {
+            return Some(exe);
+        }
         for f in ["game-dir.txt", "game-path.txt", "game-folder.txt"] {
             let line = std::fs::read_to_string(self.root.join(f)).unwrap_or_default();
             if let Some(exe) = from_entry(&line) {
@@ -730,8 +975,8 @@ pub fn split_command(s: &str) -> Vec<String> {
     words
 }
 
-/// The game's own switch that skips the startup logos and intro movies (what larp's `series-x.cmd` and VODKA's
-/// launcher pass). The game only looks at its first argument, so it must come right after `--`.
+/// The game's own switch that skips the startup logos and intro movies (what larp's `series-x.cmd` and
+/// DinoLauncher pass). The game only looks at its first argument, so it must come right after `--`.
 pub const SKIP_INTRO: &str = "-skipToIIS";
 
 /// `extra` (more arguments for the layer's `run`) with `-skipToIIS` as the game's first argument: larp and its
@@ -750,11 +995,11 @@ pub fn with_skip_intro(mut extra: Vec<String>) -> Vec<String> {
 pub struct LauncherChoices {
     /// `WIDTHxHEIGHT`, as the layer reads it in `<PREFIX>RESOLUTION`; None for the launcher's "Default".
     pub resolution: Option<String>,
-    /// VODKA's ultrawide mode, `<PREFIX>ULTRAWIDE=1` (AmericasLauncher offers it as a resolution).
+    /// The engine's ultrawide mode, `<PREFIX>ULTRAWIDE=1` (AmericasLauncher offers it as a resolution).
     pub ultrawide: bool,
     /// "s" or "x".
     pub console: Option<String>,
-    /// `launch.vsync`: on is `<PREFIX>VSYNC=1`, as VODKA's launcher passes it.
+    /// `launch.vsync`: on is `<PREFIX>VSYNC=1`, as the launcher passes it.
     pub vsync: Option<bool>,
     /// `launch.allowTearing`: off is `<PREFIX>NO_TEARING=1`.
     pub allow_tearing: Option<bool>,
@@ -764,10 +1009,16 @@ pub struct LauncherChoices {
     pub fsr_fg_version: Option<String>,
     /// `options.ini` `stream_budget` (MB), passed as `--stream-budget <n>`.
     pub stream_budget: Option<String>,
-    /// VODKA's `launch.useMfgUnlocker` (Settings > Upscaling > Built-in MFG-Unlocker).
+    /// DinoLauncher's `launch.cardBudget` (MB), passed as `--card-budget <n>`.
+    pub card_budget: Option<String>,
+    /// `launch.useMfgUnlocker` (Settings > Upscaling > Built-in MFG-Unlocker).
     pub use_mfg_unlocker: Option<bool>,
-    /// VODKA's `launch.mfgUnlocker`: the player's own MFGUnlocker.dll; None for the one VODKA installs.
+    /// `launch.mfgUnlocker`: the player's own MFGUnlocker.dll; None for the one that comes with the engine.
     pub mfg_unlocker: Option<String>,
+    /// Variables of the layer passed as they are, by their full names (DinoLauncher's).
+    pub env: Vec<(String, String)>,
+    /// Something to say about them as the game starts.
+    pub note: Option<&'static str>,
 }
 
 /// `WIDTHxHEIGHT`, digits only.
@@ -784,7 +1035,8 @@ fn parse_console_mode(s: &str) -> Option<String> {
 }
 
 impl LauncherChoices {
-    fn from_vodka(text: &str) -> Self {
+    /// Reads the "launch" options of DinoLauncher's settings, or of the engine's own launcher: they are written alike.
+    fn from_settings(text: &str) -> Self {
         // Only the "launch" object: "paths" holds no such keys today, but a key of the same name elsewhere must
         // not be taken for it.
         let launch = text.find("\"launch\"").map(|at| &text[at..]).unwrap_or("");
@@ -801,9 +1053,33 @@ impl LauncherChoices {
         }
     }
 
-    /// The MFG-Unlocker DLL VODKA's launcher hands vodka.exe in `LARP_MFG_UNLOCKER` (what lets RTX 20/30/40 cards
-    /// use DLSS frame generation): the player's own file, else `mfg\MFGUnlocker.dll` beside vodka.exe, as its
-    /// runtime manager installs it. vodka.exe loads it only when that variable names it, so a game started without
+    /// Reads what `DinoLauncher.exe --plan play` answers. Its folders for saves, caches and mods are left out: VI-DINO
+    /// names those itself (its own saves, and the mods folder the client is in). So is `LARP_NO_MODS`, for a player who
+    /// turned mods off there: the client is one of them.
+    fn from_dino_plan(text: &str) -> Option<Self> {
+        const OURS: [&str; 5] = ["LARP_DATA_DIR", "LARP_CACHE_DIR", "LARP_MODS_DIR", "LARP_NO_MODS", "NO_COLOR"];
+        let plan = Json::parse(text.trim_start_matches('\u{feff}'))?;
+        let (Json::Arr(args), Json::Obj(vars)) = (plan.get("args")?, plan.get("env")?) else { return None };
+        // What follows `--` is for the game: its -skipToIIS, which VI-DINO always passes.
+        let word = |a: &Json| if let Json::Str(s) = a { s.clone() } else { String::new() };
+        let args: Vec<String> = args.iter().map(word).take_while(|a| a != "--").collect();
+        let after = |flag: &str| args.windows(2).find(|w| w[0] == flag).map(|w| w[1].clone());
+        let env = vars.iter().filter(|(k, _)| !OURS.contains(&k.as_str())).map(|(k, v)| (k.clone(), word(v))).collect();
+        Some(LauncherChoices {
+            console: after("--console").and_then(|c| parse_console_mode(&c)),
+            stream_budget: after("--stream-budget"),
+            card_budget: after("--card-budget"),
+            // It is among the variables when the graphics card and the options there call for it, and only then.
+            use_mfg_unlocker: Some(false),
+            env,
+            note: vars.iter().any(|(k, _)| k == "LARP_NO_MODS").then_some("mods are off in DinoLauncher; VI-DINO is one of them, so this game starts with them on"),
+            ..Default::default()
+        })
+    }
+
+    /// The MFG-Unlocker DLL the launcher hands its engine in `LARP_MFG_UNLOCKER` (what lets RTX 20/30/40 cards
+    /// use DLSS frame generation): the player's own file, else `mfg\MFGUnlocker.dll` beside the engine, as its
+    /// runtime manager installs it. The engine loads it only when that variable names it, so a game started without
     /// it falls back to FSR or no frame generation. None when the player turned it off or the file is not there.
     pub fn mfg_unlocker_dll(&self, exe_dir: &Path) -> Option<PathBuf> {
         if self.use_mfg_unlocker == Some(false) {
@@ -816,10 +1092,10 @@ impl LauncherChoices {
         dll.is_file().then_some(dll)
     }
 
-    /// Reads what AmericasLauncher starts `runner` ("vodka", "vodka-rdna") with: `ConsoleMode` ("s", "x", or "pro",
+    /// Reads what AmericasLauncher starts `runner` (its name for one of the engines) with: `ConsoleMode` ("s", "x", or "pro",
     /// which is Series X with settings it writes to settings.ini itself) and `Resolution` ("1920x1080", "default", or
-    /// "ultrawide", VODKA's own ultrawide mode).
-    fn from_americas_vodka(text: &str, runner: &str) -> Self {
+    /// "ultrawide", the engine's own ultrawide mode).
+    fn from_americas_engine(text: &str, runner: &str) -> Self {
         let of = |map: &str| {
             let at = text.find(&format!("\"{map}\""))? + map.len() + 2;
             let object = text[at..].trim_start().strip_prefix(':')?.trim_start().strip_prefix('{')?;
@@ -938,49 +1214,49 @@ mod tests {
 
     #[test]
     fn reads_a_launcher_path() {
-        let t = r#"{ "paths": { "gameDir": "C:\\G", "dataDir" : "C:\\Users\\x\\AppData\\Roaming\\app.skuza.vodka\\data", "bindings": "" } }"#;
-        assert_eq!(json_string(t, "dataDir").as_deref(), Some(r"C:\Users\x\AppData\Roaming\app.skuza.vodka\data"));
+        let t = r#"{ "paths": { "gameDir": "C:\\G", "dataDir" : "C:\\Users\\x\\AppData\\Local\\DinoLauncher\\datos", "bindings": "" } }"#;
+        assert_eq!(json_string(t, "dataDir").as_deref(), Some(r"C:\Users\x\AppData\Local\DinoLauncher\datos"));
         assert_eq!(json_string(t, "bindings"), None);
         assert_eq!(json_string(t, "cacheDir"), None);
     }
 
     #[test]
-    fn reads_vodka_launch_choices() {
+    fn reads_the_launch_choices() {
         let t = r#"{ "paths": { "dataDir": "C:\\d" }, "launch": { "console": "series-s", "resolution": "1920x1080", "skipIntro": true } }"#;
-        let c = LauncherChoices::from_vodka(t);
+        let c = LauncherChoices::from_settings(t);
         assert_eq!(c.resolution.as_deref(), Some("1920x1080"));
         assert_eq!(c.console.as_deref(), Some("s"));
         assert_eq!((c.vsync, c.allow_tearing), (None, None));
         assert_eq!(c.vars(), vec![("RESOLUTION", "1920x1080".to_string())]);
         let t = r#"{ "launch": { "console": "series-x", "resolution": "default", "allowTearing": false, "vsync": true } }"#;
-        let c = LauncherChoices::from_vodka(t);
+        let c = LauncherChoices::from_settings(t);
         assert_eq!((c.resolution.as_deref(), c.console.as_deref()), (None, Some("x")));
         assert_eq!(c.vars(), vec![("VSYNC", "1".to_string()), ("NO_TEARING", "1".to_string())]);
-        let c = LauncherChoices::from_vodka(r#"{ "launch": { "allowTearing": true, "vsync": false } }"#);
+        let c = LauncherChoices::from_settings(r#"{ "launch": { "allowTearing": true, "vsync": false } }"#);
         assert_eq!((c.vsync, c.allow_tearing), (Some(false), Some(true)));
         assert!(c.vars().is_empty());
-        assert_eq!(LauncherChoices::from_vodka(r#"{ "launch": { "resolution": "" } }"#), LauncherChoices::default());
-        assert_eq!(LauncherChoices::from_vodka("not json"), LauncherChoices::default());
+        assert_eq!(LauncherChoices::from_settings(r#"{ "launch": { "resolution": "" } }"#), LauncherChoices::default());
+        assert_eq!(LauncherChoices::from_settings("not json"), LauncherChoices::default());
     }
 
     #[test]
-    fn finds_vodka_mfg_unlocker() {
-        let dir = tmp("vodka-mfg");
+    fn finds_the_mfg_unlocker() {
+        let dir = tmp("mfg");
         let own = dir.join("own.dll");
         std::fs::write(&own, b"dll").unwrap();
-        let on = LauncherChoices::from_vodka(r#"{ "launch": { "useMfgUnlocker": true, "mfgUnlocker": "" } }"#);
+        let on = LauncherChoices::from_settings(r#"{ "launch": { "useMfgUnlocker": true, "mfgUnlocker": "" } }"#);
         assert_eq!((on.use_mfg_unlocker, on.mfg_unlocker.as_deref()), (Some(true), None));
         // Not installed yet: nothing to pass.
         assert_eq!(on.mfg_unlocker_dll(&dir), None);
         std::fs::create_dir_all(dir.join("mfg")).unwrap();
         std::fs::write(dir.join("mfg").join("MFGUnlocker.dll"), b"dll").unwrap();
         assert_eq!(on.mfg_unlocker_dll(&dir), Some(dir.join("mfg").join("MFGUnlocker.dll")));
-        // An older launcher-config.json without the key: VODKA's default is on.
-        assert!(LauncherChoices::from_vodka(r#"{ "launch": {} }"#).mfg_unlocker_dll(&dir).is_some());
-        let off = LauncherChoices::from_vodka(r#"{ "launch": { "useMfgUnlocker": false } }"#);
+        // Older settings without the key: it is on by default.
+        assert!(LauncherChoices::from_settings(r#"{ "launch": {} }"#).mfg_unlocker_dll(&dir).is_some());
+        let off = LauncherChoices::from_settings(r#"{ "launch": { "useMfgUnlocker": false } }"#);
         assert_eq!(off.mfg_unlocker_dll(&dir), None);
         let text = format!(r#"{{ "launch": {{ "useMfgUnlocker": true, "mfgUnlocker": "{}" }} }}"#, own.display().to_string().replace('\\', "\\\\"));
-        assert_eq!(LauncherChoices::from_vodka(&text).mfg_unlocker_dll(&dir), Some(own));
+        assert_eq!(LauncherChoices::from_settings(&text).mfg_unlocker_dll(&dir), Some(own));
         // The unlocker is not one of the settings variables: it goes in on its own, with the file's path.
         assert!(on.vars().is_empty());
     }
@@ -1002,45 +1278,50 @@ mod tests {
     }
 
     #[test]
-    fn reads_americas_vodka_choices() {
-        let cfg = r#"{ "Resolution": { "vodka": "1920x1080", "vodka-rdna": "ultrawide" }, "SeriesS": {},
-            "ConsoleMode": { "kovak": "x", "vodka": "s", "vodka-rdna": "pro" }, "vodka": "9x9" }"#;
-        let c = LauncherChoices::from_americas_vodka(cfg, "vodka");
+    fn reads_americas_engine_choices() {
+        let named = |text: &str| text.replace("ENGINE", engine::AMERICAS).replace("RDNA", engine::AMERICAS_RDNA);
+        let cfg = named(
+            r#"{ "Resolution": { "ENGINE": "1920x1080", "RDNA": "ultrawide" }, "SeriesS": {},
+            "ConsoleMode": { "kovak": "x", "ENGINE": "s", "RDNA": "pro" }, "ENGINE": "9x9" }"#,
+        );
+        let c = LauncherChoices::from_americas_engine(&cfg, engine::AMERICAS);
         assert_eq!((c.resolution.as_deref(), c.console.as_deref(), c.ultrawide), (Some("1920x1080"), Some("s"), false));
-        let c = LauncherChoices::from_americas_vodka(cfg, "vodka-rdna");
+        let c = LauncherChoices::from_americas_engine(&cfg, engine::AMERICAS_RDNA);
         assert_eq!((c.resolution.as_deref(), c.console.as_deref()), (None, Some("x")));
         assert_eq!(c.vars(), vec![("ULTRAWIDE", "1".to_string())]);
         // Nothing chosen for this runner: the layer's own defaults, not another runner's choice.
-        let c = LauncherChoices::from_americas_vodka(r#"{ "ConsoleMode": {}, "Resolution": { "vodka": "default" }, "X": { "vodka": "s" } }"#, "vodka");
+        let none = named(r#"{ "ConsoleMode": {}, "Resolution": { "ENGINE": "default" }, "X": { "ENGINE": "s" } }"#);
+        let c = LauncherChoices::from_americas_engine(&none, engine::AMERICAS);
         assert_eq!(c, LauncherChoices::default());
     }
 
     #[test]
-    fn americas_vodka_uses_its_own_config_and_folders() {
+    fn americas_engine_uses_its_own_config_and_folders() {
         // A portable AmericasLauncher: config.json two folders above the runner's.
-        let home = tmp("americas-vodka");
+        let home = tmp("americas-engine");
         let own = home.join("own");
         std::fs::create_dir_all(own.join("data")).unwrap();
-        let cfg = format!(r#"{{ "VodkaRoot": "{}", "ConsoleMode": {{ "vodka": "s" }} }}"#, own.display().to_string().replace('\\', "\\\\"));
+        let own_json = own.display().to_string().replace('\\', "\\\\");
+        let cfg = format!(r#"{{ "{}": "{own_json}", "ConsoleMode": {{ "{}": "s" }} }}"#, engine::AMERICAS_ROOT, engine::AMERICAS);
         std::fs::write(home.join("config.json"), cfg).unwrap();
-        for id in ["vodka", "vodka-rdna"] {
+        for id in [engine::AMERICAS, engine::AMERICAS_RDNA] {
             let release = home.join("sources").join(id).join("target").join("release");
             std::fs::create_dir_all(&release).unwrap();
-            std::fs::write(release.join("vodka.exe"), b"LARP_NO_MODS").unwrap();
+            std::fs::write(release.join(engine::EXE), b"LARP_NO_MODS").unwrap();
         }
         let open = |id: &str| Runtime::open(&home.join("sources").join(id), None, None, None).unwrap();
         // Not AmericasLauncher's (no state file): its config says nothing about it.
-        assert_eq!(open("vodka").americas_vodka_config(), None);
-        std::fs::write(home.join("sources").join("vodka").join(".launcher-source"), b"tag=v0.8.1").unwrap();
-        let vodka = open("vodka");
-        assert_eq!(vodka.launcher_choices().console.as_deref(), Some("s"));
-        assert_eq!(vodka.default_data(), Some(own.join("data")));
-        // Vodka-RDNA has its own folder in %APPDATA%, and never takes VODKA's.
-        let rdna = open("vodka-rdna");
-        assert!(rdna.is_vodka_rdna() && !vodka.is_vodka_rdna());
-        assert_eq!(rdna.americas_vodka_dir("data"), None);
-        if let Some(h) = rdna.vodka_launcher_home() {
-            assert!(h.ends_with("app.vglalala.vodka-rdna"));
+        assert_eq!(open(engine::AMERICAS).americas_engine_config(), None);
+        std::fs::write(home.join("sources").join(engine::AMERICAS).join(".launcher-source"), b"tag=v0.8.1").unwrap();
+        let first = open(engine::AMERICAS);
+        assert_eq!(first.launcher_choices().console.as_deref(), Some("s"));
+        assert_eq!(first.default_data(), Some(own.join("data")));
+        // The one for AMD cards has its own folder in %APPDATA%, and never takes the first one's.
+        let rdna = open(engine::AMERICAS_RDNA);
+        assert!(rdna.is_engine_rdna() && !first.is_engine_rdna());
+        assert_eq!(rdna.americas_engine_dir("data"), None);
+        if let Some(h) = rdna.engine_launcher_home() {
+            assert!(h.ends_with(engine::HOME_RDNA));
         }
         let _ = std::fs::remove_dir_all(&home);
     }
@@ -1062,12 +1343,12 @@ mod tests {
         assert!(!in_source_tree(&rt.root));
         assert_eq!(rt.vidino_data("Alex").unwrap(), larp.join("vidino").join("Alex").join("data"));
 
-        // VODKA built from its source (AmericasLauncher): the program in target\release under a Rust workspace.
+        // DinoLauncher's engine built from its source (AmericasLauncher): the program in target\release under a Rust workspace.
         // larp refuses game data inside that tree, so VI-DINO's goes to %LOCALAPPDATA%\VI-DINO\larp.
-        let repo = tmp("vodka-src");
+        let repo = tmp("engine-src");
         std::fs::create_dir_all(repo.join("target").join("release")).unwrap();
         std::fs::write(repo.join("Cargo.toml"), "[workspace]").unwrap();
-        std::fs::write(repo.join("target").join("release").join("vodka.exe"), b"..L\0A\0R\0P\0_\0D\0A\0T\0A\0_\0D\0I\0R\0..").unwrap();
+        std::fs::write(repo.join("target").join("release").join(engine::EXE), b"..L\0A\0R\0P\0_\0D\0A\0T\0A\0_\0D\0I\0R\0..").unwrap();
         let rt = Runtime::open(&repo, None, None, None).unwrap();
         assert_eq!(rt.family, Family::Larp);
         assert!(in_source_tree(&rt.root));
@@ -1086,12 +1367,12 @@ mod tests {
     #[cfg(target_os = "macos")]
     #[test]
     fn macos_source_profiles_use_application_support_and_do_not_move_old_data() {
-        let repo = tmp("vodka-old-profile");
+        let repo = tmp("engine-old-profile");
         std::fs::create_dir_all(repo.join("target/release")).unwrap();
         std::fs::write(repo.join("Cargo.toml"), "[workspace]").unwrap();
-        std::fs::write(repo.join("target/release/vodka.exe"), b"..L\0A\0R\0P\0_\0D\0A\0T\0A\0_\0D\0I\0R\0..").unwrap();
+        std::fs::write(repo.join("target/release").join(engine::EXE), b"..L\0A\0R\0P\0_\0D\0A\0T\0A\0_\0D\0I\0R\0..").unwrap();
         let rt = Runtime::open(&repo, None, None, None).unwrap();
-        let home = tmp("vodka-profile-home");
+        let home = tmp("engine-profile-home");
         let new = home.join("Library/Application Support/VI-DINO/larp/Alex/data");
         let old = repo.join("vidino/Alex/data");
         let explicit = home.join("override");
@@ -1119,7 +1400,8 @@ mod tests {
         assert_eq!(name(Family::Larp, "C:/G/Larp/bin/larp.exe", "C:/G/Larp"), Some("larp"));
         assert_eq!(name(Family::Larp, "C:/G/larp-amd/bin/larp.exe", "C:/G/larp-amd"), Some("larp-amd"));
         assert_eq!(name(Family::Larp, "C:/G/GIMZZY-larp/bin/larp.exe", "C:/G/GIMZZY-larp"), Some("GIMZZY"));
-        assert_eq!(name(Family::Larp, "C:/G/vodka-win64/vodka.exe", "C:/G/vodka-win64"), Some("VODKA"));
+        assert_eq!(name(Family::Larp, &format!("C:/G/DinoLaunch/motor/{}", engine::EXE), "C:/G/DinoLaunch"), Some("DinoLauncher"));
+        assert_eq!(name(Family::Larp, &format!("C:/G/engine/{}", engine::EXE), "C:/G/engine"), Some("DinoLauncher engine"));
         assert_eq!(name(Family::Victory, "C:/G/VIctory-Raptor/victory.exe", "C:/G/VIctory-Raptor"), Some("VIctory Raptor"));
         assert_eq!(name(Family::Victory, "C:/G/VIctory/victory.exe", "C:/G/VIctory"), Some("VIctory"));
         assert_eq!(name(Family::Bogdy, "C:/G/VIctory Bogdy/victory-amd.exe", "C:/G/VIctory Bogdy"), Some("VIctory Bogdy"));
@@ -1127,7 +1409,7 @@ mod tests {
         // Every program name belongs to one build only, so a program's name alone says its family.
         let mut seen = std::collections::HashSet::new();
         assert!(BUILDS.iter().flat_map(|b| b.exes.iter()).all(|e| seen.insert(*e)));
-        assert_eq!(Family::Larp.exe_names(), ["larp.exe", "vodka.exe", "minixs.exe"]);
+        assert_eq!(Family::Larp.exe_names(), ["larp.exe", engine::EXE, "minixs.exe"]);
     }
 
     #[test]
@@ -1149,24 +1431,30 @@ mod tests {
     #[test]
     fn scans_wrapper_folders_newest_first() {
         let pc = tmp("scan");
-        // C:\Vodka\vodka-win64\vodka.exe: the named folder only wraps the build.
-        let vodka = pc.join("Vodka").join("vodka-win64");
-        std::fs::create_dir_all(&vodka).unwrap();
-        std::fs::write(vodka.join("vodka.exe"), b"..LARP_NO_MODS..").unwrap();
-        std::fs::create_dir_all(pc.join("Vodka").join("notes")).unwrap();
+        // C:\Minixs\minixs-win64\minixs.exe: the named folder only wraps the build.
+        let minixs = pc.join("Minixs").join("minixs-win64");
+        std::fs::create_dir_all(&minixs).unwrap();
+        std::fs::write(minixs.join("minixs.exe"), b"..LARP_NO_MODS..").unwrap();
+        std::fs::create_dir_all(pc.join("Minixs").join("notes")).unwrap();
         let larp = pc.join("Larp");
         std::fs::create_dir_all(larp.join("bin")).unwrap();
         std::fs::write(larp.join("bin").join("larp.exe"), b"old").unwrap();
         // A folder without a build's word in its name is not opened.
         std::fs::create_dir_all(pc.join("Other")).unwrap();
         std::fs::write(pc.join("Other").join("victory.exe"), b"x").unwrap();
+        // Nor is DinoLauncher's engine by itself offered, whatever its folder is called: DinoLauncher is.
+        let bare = pc.join(engine::EXE.trim_end_matches(".exe"));
+        std::fs::create_dir_all(&bare).unwrap();
+        std::fs::write(bare.join(engine::EXE), b"..LARP_NO_MODS..").unwrap();
         let old = std::time::SystemTime::now() - std::time::Duration::from_secs(86_400);
         std::fs::File::options().write(true).open(larp.join("bin").join("larp.exe")).unwrap().set_modified(old).unwrap();
 
         let roots = |f: Vec<Runtime>| f.into_iter().map(|rt| rt.root).collect::<Vec<_>>();
-        assert_eq!(roots(scan(None, &[], &[pc.clone()])), [vodka.clone(), larp.clone()]);
+        assert_eq!(roots(scan(None, &[], &[pc.clone()])), [minixs.clone(), larp.clone()]);
         // The one asked for by name leads, once.
-        assert_eq!(roots(scan(Some(&larp), &[], &[pc.clone()])), [larp.clone(), vodka.clone()]);
+        assert_eq!(roots(scan(Some(&larp), &[], &[pc.clone()])), [larp.clone(), minixs.clone()]);
+        // The one already chosen is, and it plays.
+        assert_eq!(roots(scan(Some(&bare), &[], &[pc.clone()])), [bare.clone(), minixs.clone(), larp.clone()]);
         let _ = std::fs::remove_dir_all(&pc);
     }
 
@@ -1206,24 +1494,24 @@ mod tests {
         assert_eq!(rt.root, flat);
         assert_eq!(rt.mods, flat.join("mods"));
 
-        // VODKA: vodka.exe alone in its folder, mods beside it.
-        let vodka = tmp("vodka");
-        std::fs::write(vodka.join("vodka.exe"), b"..LARP_NO_MODS..").unwrap();
-        let rt = Runtime::open(&vodka, None, None, None).unwrap();
+        // DinoLauncher's engine by itself: alone in its folder, mods beside it.
+        let bare = tmp("engine");
+        std::fs::write(bare.join(engine::EXE), b"..LARP_NO_MODS..").unwrap();
+        let rt = Runtime::open(&bare, None, None, None).unwrap();
         assert_eq!(rt.family, Family::Larp);
-        assert_eq!(rt.mods, vodka.join("mods"));
+        assert_eq!(rt.mods, bare.join("mods"));
         assert!(!rt.loader);
-        assert!(rt.label().starts_with("VODKA · "));
-        assert_eq!(Runtime::open(&vodka.join("vodka.exe"), None, None, None).unwrap().root, vodka);
-        let _ = std::fs::remove_dir_all(&vodka);
+        assert!(rt.is_engine() && rt.label().starts_with("DinoLauncher engine · "));
+        assert_eq!(Runtime::open(&bare.join(engine::EXE), None, None, None).unwrap().root, bare);
+        let _ = std::fs::remove_dir_all(&bare);
 
-        // VODKA built from source (AmericasLauncher's sources\vodka): target\release\vodka.exe loads the mods beside it.
-        let src = tmp("vodka-target");
+        // Built from source (by AmericasLauncher): the program in target\release loads the mods beside it.
+        let src = tmp("engine-target");
         std::fs::create_dir_all(src.join("target").join("release")).unwrap();
-        std::fs::write(src.join("target").join("release").join("vodka.exe"), b"..LARP_NO_MODS..").unwrap();
+        std::fs::write(src.join("target").join("release").join(engine::EXE), b"..LARP_NO_MODS..").unwrap();
         let rt = Runtime::open(&src, None, None, None).unwrap();
         assert_eq!(rt.family, Family::Larp);
-        assert_eq!(rt.exe, src.join("target").join("release").join("vodka.exe"));
+        assert_eq!(rt.exe, src.join("target").join("release").join(engine::EXE));
         assert_eq!(rt.mods, src.join("target").join("release").join("mods"));
         let _ = std::fs::remove_dir_all(&src);
 
@@ -1240,6 +1528,7 @@ mod tests {
         assert_eq!(rt.mods, fork.join("mods"));
         assert!(!rt.loader);
         assert_eq!(rt.variant(), "newfork");
+        assert_eq!((rt.shown(), rt.started()), (rt.exe.clone(), rt.exe.display().to_string()));
         assert!(Runtime::open(&fork, Some(Family::Larp), None, None).is_ok());
         assert!(Runtime::open(&fork, Some(Family::Victory), None, None).is_err());
         // Picking it by hand gives the same.
@@ -1283,6 +1572,138 @@ mod tests {
         }
     }
 
+    /// A DinoLauncher as it is on a player's PC, in `home`: its program, its engine and its folders, with settings
+    /// that name them in `named` (`home` itself, or where it was before it was moved).
+    fn dino(home: &Path, named: &Path, mods: &str) {
+        for d in ["config", "motor", "datos", "cache", "mods"] {
+            std::fs::create_dir_all(home.join(d)).unwrap();
+        }
+        std::fs::write(home.join("DinoLauncher.exe"), b"..LARP_DATA_DIR..").unwrap();
+        std::fs::write(home.join("motor").join(engine::EXE), b"..LARP_NO_MODS..LARP_MODS_DIR..").unwrap();
+        let at = |sub: &str| named.join(sub).display().to_string().replace('\\', "\\\\");
+        let text = format!(
+            r#"{{ "schema": 1, "paths": {{ "gameDir": "{}", "engineExe": "{}", "dataDir": "{}", "cacheDir": "{}", "modsDir": "{mods}", "bindings": "" }},
+                "launch": {{ "console": "series-s", "resolution": "1920x1080", "vsync": true, "useMfgUnlocker": false }}, "env": {{}} }}"#,
+            at("game"), at(&format!(r"motor\{}", engine::EXE)), at("datos"), at("cache"),
+        );
+        std::fs::write(home.join("config").join("dinolauncher.json"), text).unwrap();
+    }
+
+    #[test]
+    fn dino_launcher_is_its_folder_program_or_engine() {
+        // Not named after it: its program tells it.
+        let pc = tmp("dino");
+        let home = pc.join("My launcher");
+        let escaped = |p: &Path| p.display().to_string().replace('\\', "\\\\");
+        dino(&home, &home, &escaped(&home.join("mods")));
+        let engine = home.join("motor").join(engine::EXE);
+        std::fs::create_dir_all(home.join("game")).unwrap();
+        std::fs::write(home.join("game").join("game_scarlett_master.exe"), b"x").unwrap();
+        for picked in [home.clone(), home.join("DinoLauncher.exe"), home.join("motor"), engine.clone()] {
+            let rt = Runtime::open(&picked, None, None, None).unwrap();
+            assert_eq!((rt.family, &rt.root, &rt.exe), (Family::Larp, &home, &engine), "{}", picked.display());
+            assert_eq!((&rt.mods, rt.mods_named, rt.loader), (&home.join("mods"), true, false));
+            assert_eq!(rt.label(), "DinoLauncher · My launcher");
+            // What a person reads names DinoLauncher, never the engine's file.
+            assert_eq!((rt.shown(), rt.started()), (home.join("DinoLauncher.exe"), format!("DinoLauncher's engine in {}", home.join("motor").display())));
+            assert_eq!((rt.default_data(), rt.default_cache()), (Some(home.join("datos")), Some(home.join("cache"))));
+            assert_eq!(rt.known_game(), Some(home.join("game").join("game_scarlett_master.exe")));
+            assert_eq!(rt.vidino_data("Ana").unwrap(), home.join("vidino").join("Ana").join("data"));
+        }
+        assert!(Runtime::open(&home, Some(Family::Larp), None, None).is_ok());
+        assert!(Runtime::open(&home, Some(Family::Victory), None, None).is_err());
+
+        // Another engine kept there is not the one it starts: it is an engine by itself, with its own folders.
+        let other = home.join("motor-versiones").join("0.7");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::write(other.join(engine::EXE), b"..LARP_NO_MODS..LARP_MODS_DIR..").unwrap();
+        let rt = Runtime::open(&other.join(engine::EXE), None, None, None).unwrap();
+        assert_eq!((rt.build_name().as_str(), &rt.root, &rt.mods, rt.mods_named), ("DinoLauncher engine", &other, &other.join("mods"), false));
+        assert_eq!((rt.shown(), rt.started()), (other.clone(), format!("DinoLauncher's engine in {}", other.display())));
+
+        // An engine that does not know LARP_MODS_DIR, and settings that name no mods folder or the engine's: only the
+        // `mods` beside the engine loads, and it needs no naming.
+        let beside = home.join("motor").join("mods");
+        std::fs::write(&engine, b"..LARP_NO_MODS..").unwrap();
+        let rt = Runtime::open(&home, None, None, None).unwrap();
+        assert_eq!((&rt.mods, rt.mods_named), (&beside, false));
+        for mods in [String::new(), escaped(&beside), escaped(&pc.join("gone"))] {
+            dino(&home, &home, &mods);
+            std::fs::create_dir_all(&beside).unwrap();
+            let _ = std::fs::remove_dir(home.join("mods"));
+            let rt = Runtime::open(&home, None, None, None).unwrap();
+            assert_eq!((&rt.mods, rt.mods_named), (&beside, false), "modsDir {mods:?}");
+        }
+        let _ = std::fs::remove_dir_all(&pc);
+    }
+
+    #[test]
+    fn a_dino_launcher_that_was_moved_or_never_opened() {
+        let pc = tmp("dino-moved");
+        // Its settings still name the old place.
+        let (old, home) = (pc.join("old"), pc.join("DinoLauncher"));
+        dino(&home, &old, &old.join("mods").display().to_string().replace('\\', "\\\\"));
+        let rt = Runtime::open(&home, None, None, None).unwrap();
+        assert_eq!((&rt.exe, &rt.mods, rt.mods_named), (&home.join("motor").join(engine::EXE), &home.join("mods"), true));
+        assert_eq!((rt.default_data(), rt.default_cache()), (Some(home.join("datos")), Some(home.join("cache"))));
+
+        // Unpacked and not opened yet: no settings.
+        std::fs::remove_dir_all(home.join("config")).unwrap();
+        std::fs::remove_dir_all(home.join("datos")).unwrap();
+        let rt = Runtime::open(&home, None, None, None).unwrap();
+        assert_eq!((rt.label().as_str(), rt.default_data()), ("DinoLauncher", Some(home.join("datos"))));
+        assert_eq!((&rt.mods, rt.mods_named), (&home.join("motor").join("mods"), false));
+        assert_eq!(rt.launcher_choices().console.as_deref(), Some("s"));
+
+        // The quick setup finds it by its folder's name, and does not offer its other engines.
+        assert_eq!(scan(None, &[], &[pc.clone()]).into_iter().map(|rt| rt.root).collect::<Vec<_>>(), [home.clone()]);
+
+        // Without its engine it is named, never taken for the engine (it holds LARP_DATA_DIR too).
+        std::fs::remove_dir_all(home.join("motor")).unwrap();
+        for picked in [home.clone(), home.join("DinoLauncher.exe")] {
+            let err = Runtime::open(&picked, None, None, None).unwrap_err();
+            assert!(err.contains("is DinoLauncher") && err.contains("engine"), "{err}");
+        }
+        // Put beside an engine and never opened, it does not hide it.
+        std::fs::write(home.join(engine::EXE), b"..LARP_NO_MODS..").unwrap();
+        assert_eq!(Runtime::open(&home, None, None, None).unwrap().exe, home.join(engine::EXE));
+        let _ = std::fs::remove_dir_all(&pc);
+    }
+
+    #[test]
+    fn dino_launcher_says_how_it_starts_its_engine() {
+        let c = LauncherChoices::from_dino_plan(
+            r#"{ "kind": "Play", "program": "D:\\Dino\\motor\\engine.exe", "cwd": "D:\\Dino\\motor",
+                "args": ["run", "D:\\G\\game_scarlett_master.exe", "--execute", "--console", "series-s", "--stream-budget", "4096", "--card-budget", "7000", "--", "-skipToIIS", "--console"],
+                "env": { "LARP_CACHE_DIR": "D:\\Dino\\cache", "LARP_DATA_DIR": "D:\\Dino\\datos", "LARP_DLSS_PRESET": "K", "LARP_GAME_DIR": "D:\\G", "LARP_MODS_DIR": "D:\\Dino\\mods", "NO_COLOR": "1" },
+                "envRemove": ["LARP_RAIN_FIX"], "notes": [] }"#,
+        )
+        .unwrap();
+        assert_eq!((c.console.as_deref(), c.stream_budget.as_deref(), c.card_budget.as_deref()), (Some("s"), Some("4096"), Some("7000")));
+        // Its folders are VI-DINO's to name.
+        assert_eq!(c.env, [("LARP_DLSS_PRESET".to_string(), "K".to_string()), ("LARP_GAME_DIR".to_string(), r"D:\G".to_string())]);
+        assert!(c.note.is_none() && c.vars().is_empty());
+        // Not among its variables: VI-DINO does not add the MFG-Unlocker by itself, as it does for an engine without DinoLauncher.
+        assert_eq!(c.mfg_unlocker_dll(Path::new("D:\\Dino\\motor")), None);
+
+        // Mods turned off there: the client is one, so that is said and not passed.
+        let c = LauncherChoices::from_dino_plan(r#"{ "args": ["run", "g", "--console", "series-x"], "env": { "LARP_NO_MODS": "1" } }"#).unwrap();
+        assert!(c.env.is_empty() && c.note.is_some_and(|n| n.contains("mods are off")));
+        for other in ["", "No se puede arrancar: falta el juego", "{}", r#"{ "args": [], "env": 1 }"#] {
+            assert_eq!(LauncherChoices::from_dino_plan(other), None, "{other}");
+        }
+
+        // It does not answer (no such command in the program here): its settings, and that is said.
+        let pc = tmp("dino-settings");
+        dino(&pc, &pc, "");
+        std::fs::write(pc.join("datos").join("bindings.ini"), "x").unwrap();
+        let c = Runtime::open(&pc, None, None, None).unwrap().launcher_choices();
+        assert_eq!((c.console.as_deref(), c.resolution.as_deref(), c.vsync), (Some("s"), Some("1920x1080"), Some(true)));
+        assert_eq!(c.env, [("LARP_MNK_BINDINGS".to_string(), pc.join("datos").join("bindings.ini").display().to_string())]);
+        assert!(c.note.is_some_and(|n| n.contains("did not say")));
+        let _ = std::fs::remove_dir_all(&pc);
+    }
+
     #[test]
     fn known_game_with_a_byte_order_mark() {
         let dir = tmp("bom");
@@ -1300,7 +1721,7 @@ mod tests {
 
     #[test]
     fn command_lines() {
-        let rt = Runtime { family: Family::Larp, root: "C:\\L".into(), exe: "C:\\L\\bin\\larp.exe".into(), mods: "C:\\L\\mods".into(), loader: false, command: None };
+        let rt = Runtime { family: Family::Larp, root: "C:\\L".into(), exe: "C:\\L\\bin\\larp.exe".into(), mods: "C:\\L\\mods".into(), loader: false, command: None, mods_named: false, dino: None };
         let (exe, args) = rt.command_line(Path::new("C:\\G 6\\game_scarlett_master.exe"), "x", &["--stream-budget".into(), "4096".into()]);
         assert_eq!(exe, PathBuf::from("C:\\L\\bin\\larp.exe"));
         assert_eq!(args, "run \"C:\\G 6\\game_scarlett_master.exe\" --console series-x --execute --stream-budget 4096");

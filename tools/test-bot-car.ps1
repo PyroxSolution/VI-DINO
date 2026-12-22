@@ -52,7 +52,9 @@ function Check($name, [bool]$ok, $detail) {
     $l = "{0}  {1}: {2}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $name, $detail
     $results.Add($l); Say $l
 }
-function Games { @(Get-Process larp, vodka, victory -ErrorAction SilentlyContinue) }
+# DinoLauncher's engine too, by the name its file has (cli\src\runtime.rs says it).
+$Engine = [regex]::Match((Get-Content -Raw "$PSScriptRoot\..\cli\src\runtime.rs"), 'pub const EXE: &str = "(.+)\.exe"').Groups[1].Value
+function Games { @(Get-Process larp, $Engine, victory -ErrorAction SilentlyContinue) }
 function FreePort { $p = 7811; while ((Get-NetUDPEndpoint -LocalPort $p -ErrorAction SilentlyContinue) -and $p -lt 7830) { $p++ }; $p }
 
 foreach ($f in 'vidino.exe', 'vidino-server.exe', 'vidino-bot.exe', 'vidino.asi', 'ViceHook.dll', 'vidino.ini.example') {

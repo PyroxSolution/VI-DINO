@@ -1,5 +1,5 @@
 // The hooks of mouseblock.h: user32's GetRawInputData and GetRawInputBuffer as the game's and the layer's modules
-// import them. The hooks run on whatever thread reads the mouse (VODKA: its raw-input thread, up to the mouse's
+// import them. The hooks run on whatever thread reads the mouse (DinoLauncher: its raw-input thread, up to the mouse's
 // report rate), so they only read an atomic and add to counters; every log line is written by step(), on the game's
 // thread.
 #include "mouseblock.h"

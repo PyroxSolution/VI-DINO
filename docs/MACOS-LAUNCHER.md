@@ -12,43 +12,41 @@ list from the real masterlist and marks the advertised counts separately from a 
 | Add and remove addresses, favorites, copy address, language | Native bridge; saved locally |
 | Server banners, icons, descriptions, region, mode and resources | Real public server metadata and PNGs from the same endpoints as Windows |
 | Direct UDP status/ping, player names and LAN discovery | Not ported |
-| Play with VODKA | Optional Apple Silicon preview for unlocked public servers |
+| Play | Optional Apple Silicon preview for unlocked public servers |
 | Hosting, resource installs, news and self-updates | Not available in this build |
 
-## Play with VODKA (preview)
+## Play (preview)
 
 The Mac launcher shares the server browser and artwork with Windows. The optional Play
-button starts a separately installed macOS VODKA checkout through its normal `macos/run.sh`
-entry point. The Windows VI-DINO plugin runs under Wine; there is no native Mac game binary in the launcher.
+button starts a separately installed macOS runtime through its normal `macos/run.sh` entry point: a port of a larp
+fork that other people make ([its repository](https://github.com/mathiash98/vodka-macos)). DinoLauncher is for Windows
+only. The Windows VI-DINO plugin runs under Wine; there is no native Mac game binary in the launcher.
 Intel gets the server browser only. Resource pages (NUI) are drawn by the helpers in
 `launcher/macos/nui`: a native page window over the game and a small Win64 program that the
 plugin starts in place of its own page process. See that folder's README.
 
-Use a working Apple Silicon VODKA cross-architecture setup and your existing copy of
-GTA VI 1.0.2.1. On first Play, select the VODKA checkout and game directory if they are
+Use a working Apple Silicon cross-architecture setup of that runtime and your existing copy of
+GTA VI 1.0.2.1. On first Play, select the runtime's folder and the game directory if they are
 not already found. This preview uses windowed 30 FPS, no frame generation and a
-conservative HDR/shadow profile. MetalFX is optional in Settings; the default uses game rendering without MetalFX. It copies the current VODKA data into a per-launch
+conservative HDR/shadow profile. MetalFX is optional in Settings; the default uses game rendering without MetalFX. It
+copies the runtime's current data into a per-launch
 session, can seed it with the bundled post-prologue base save through Settings → Start from, does not save over the original, and marks the session in-game only after
 the client logs a server welcome. A compatible server must advertise a valid spawn for
 freeroam to start at the intended location.
 
-For an offline beta.8 compatibility package, supply the official beta.8 Windows ZIP:
+To bundle the official Windows client of a release from existing local files, explicitly provide all three inputs:
 
-    VIDINO_MACOS_PLAY_BETA8_ZIP=/path/VI-DINO-v0.3.5-beta.8-windows-x64.zip \
-      bash tools/package-macos-launcher.sh dist
-
-That legacy input still checks the exact beta.8 archive hash. To bundle the official beta.9
-Windows client from existing local files, explicitly provide all three inputs:
-
-    VIDINO_MACOS_PLAY_ZIP=/path/VI-DINO-v0.3.5-beta.9-windows-x64.zip \
-      VIDINO_MACOS_PLAY_VERSION=0.3.5-beta.9 \
+    VIDINO_MACOS_PLAY_ZIP=/path/VI-DINO-v<version>-windows-x64.zip \
+      VIDINO_MACOS_PLAY_VERSION=<version> \
       VIDINO_MACOS_PLAY_SHA256SUMS=/path/SHA256SUMS.txt \
       bash tools/package-macos-launcher.sh dist
 
-The versioned path accepts only pinned releases. It checks the ZIP name, its exact pinned
+Only pinned releases are accepted, and none is pinned until the first VI-DINO release is out: its hash is added to
+the script then. The Windows clients of 0.3.7-beta.1 and older are VI:MP's ([RENAME.md](RENAME.md)), which this launcher
+does not start. The script checks the ZIP name, its exact pinned
 SHA-256, and one matching manifest entry, then checks each bundled Win64 component against
 the same manifest. The preview filename identifies both the launcher source version and the
-bundled client version. It does not download anything. No automatic install or update of VODKA,
+bundled client version. It does not download anything. No automatic install or update of the runtime,
 no password-protected server support, and no production stability claim.
 
 ## Build and test
@@ -66,14 +64,14 @@ package is the server browser only. A helper set built elsewhere can be supplied
 
 It must contain `vidino-nui-host` (native arm64), `vidino-nui-mac.exe` (Win64) and `page.js`.
 Only supply binaries from a provider you trust. The build rejects a missing, incomplete or
-wrong-architecture set before producing a preview. The launcher does not bundle the game or VODKA.
+wrong-architecture set before producing a preview. The launcher does not bundle the game or the runtime.
 On a Play-enabled Apple silicon build, an official compatible VI-DINO client can be downloaded from
 Settings after confirming the offered version and size, unless a local client was already bundled.
 
 The script runs its offline Swift tests, builds both launcher slices, signs the app ad hoc,
 extracts the output ZIP, and verifies the signature, launcher assets and architectures again.
 The client updater tests use system zlib (`-lz`) and local synthetic fixtures: these tests do not
-install official game-client payloads or run VODKA. No project or toolchain dependency is downloaded
+install official game-client payloads or run the game. No project or toolchain dependency is downloaded
 by the script. The default ZIP is a **development preview**, not notarized.
 
 | Build input | Behavior |
@@ -82,7 +80,6 @@ by the script. The default ZIP is a **development preview**, not notarized.
 | `VIDINO_MACOS_WITH_NUI=1` / `0` | Require the supplied helpers or explicitly build the browser without them. `auto` (default) bundles them when the folder is supplied or when they can be built here. |
 | `VIDINO_MACOS_DMG=1` | Also stage a read-only DMG and verify its container checksum. The DMG is not notarized. |
 | `SOURCE_DATE_EPOCH` | Fix ZIP member timestamps. Defaults to the commit time. |
-| `VIDINO_MACOS_PLAY_BETA8_ZIP` | Bundle a local, pinned Windows client; do not fetch it. |
 | `VIDINO_MACOS_PLAY_ZIP`, `VIDINO_MACOS_PLAY_VERSION`, `VIDINO_MACOS_PLAY_SHA256SUMS` | Explicitly bundle a verified, local Windows client from a pinned release. |
 
 The NUI helpers, when bundled, live in `Contents/Resources/nui`: a signed Apple silicon
@@ -116,8 +113,8 @@ does not replace running the GUI on an Intel Mac.
 The separate preview workflow does not publish or notarize builds. The release workflow can publish the
 clearly labelled, ad-hoc-signed universal launcher ZIP on exact `-beta.N` versions; Stable
 and other prereleases are unchanged. It includes VI-DINO's source-built native NUI helpers, but no Windows
-client, VODKA, game or save. Experimental Play on Apple silicon requires a compatible external VODKA
-installation and the official Windows client downloaded separately; Intel is browse-only.
+client, runtime, game or save. Experimental Play on Apple silicon requires a compatible external
+runtime and the official Windows client downloaded separately; Intel is browse-only.
 The Mac ZIP gets a separate row in the release's existing SHA256SUMS.txt and a build provenance attestation.
 This is an experimental, non-notarized Mac distribution, not certification of in-game compatibility. For a signed production
 package, a release maintainer can explicitly provide a Developer ID Application identity
@@ -127,19 +124,20 @@ script never publishes a release. The optional development DMG is not a public d
 
 A green preview verifies packaging and offline fixtures only. It does not establish that GTA VI
 runs on the target runtime or that server NUI renders in-game. Keep the runtime acceptance check
-separate on macOS 27 with the intended VODKA setup.
+separate on macOS 27 with the intended runtime.
 
 ## Seen in play, and what is still open
 
-One Apple M5 Pro on macOS 27.0.1, VODKA `mathiash98/vodka-macos` (branch `crossarch-quick-start`)
-with MetalSharp Wine, client 0.3.5-beta.9 against a loopback server:
+One Apple M5 Pro on macOS 27.0.1, the runtime's branch `crossarch-quick-start` with MetalSharp Wine, client
+0.3.5-beta.9 against a loopback server:
 
 - Resource pages are drawn over the game and take the mouse and the keyboard (the Derby HUD and a
   test page with a text box).
 - VI-DINO's own chat and status bar are not drawn: under Wine the plugin logs
   `overlay: no Direct2D DC target`. That needs a change in ViceHook, not in the launcher.
-- Two faults were in VODKA, not here, and need changes there. Its own tags set as private data on
+- Two faults were in the runtime, not here, and need changes there
+  ([tools/macos-runtime](../tools/macos-runtime/README.md)). Its own tags set as private data on
   D3D12 resources end the game about one launch in four (`signal 11` in a thread Wine did not
   create, when D3DMetal frees a resource on Metal's completion thread). And with `-skipToIIS` the
-  title waits at its account picker for a button that VODKA's quick start never presses.
+  title waits at its account picker for a button that the runtime's quick start never presses.
 - Not tried: public servers, Intel, any other Mac or macOS version, sessions over 20 minutes.

@@ -42,8 +42,8 @@ int main() {
     check(quoteArg(L"C:\\Program Files\\VI-DINO\\vidino.exe") == L"\"C:\\Program Files\\VI-DINO\\vidino.exe\"", "a path is quoted");
     check(quoteArg(L"a\"b") == L"\"a\\\"b\"", "a quote is escaped");
     check(quoteArg(L"C:\\dir\\") == L"\"C:\\dir\\\\\"", "a trailing backslash is doubled");
-    check(playCommand(L"C:\\v\\vidino.exe", L"1.2.3.4:7788", L"C:\\Vodka\\vodka.exe", 42) ==
-              L"\"C:\\v\\vidino.exe\" play \"1.2.3.4:7788\" --larp \"C:\\Vodka\\vodka.exe\" --after-pid 42",
+    check(playCommand(L"C:\\v\\vidino.exe", L"1.2.3.4:7788", L"C:\\Larp\\larp.exe", 42) ==
+              L"\"C:\\v\\vidino.exe\" play \"1.2.3.4:7788\" --larp \"C:\\Larp\\larp.exe\" --after-pid 42",
           "the command that starts the game on a server");
     check(listCommand(L"C:\\v\\vidino.exe") == L"\"C:\\v\\vidino.exe\" servers --public --tsv", "the command that lists them");
 

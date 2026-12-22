@@ -102,8 +102,8 @@ car_snap_lift_moving=0.05
 
 ; The console (client\console.h), as FiveM's F8: vidino.log as it is written, commands (help lists them), settings
 ; changed while playing (debug 1, fps, tag_range 80...), and resmon: what each resource takes, in this game and, for
-; the server's admins (command.resmon), on the server. console_key is hidden from the game layer (F8 is also VODKA's
-; vehicle camera). console=0: none.
+; the server's admins (command.resmon), on the server. console_key is hidden from the game layer (F8 is also
+; DinoLauncher's vehicle camera). console=0: none.
 console=1
 console_key=F8
 

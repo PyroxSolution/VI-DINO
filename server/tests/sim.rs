@@ -5164,11 +5164,11 @@ fn a_clean_game_stays_and_one_with_a_trainer_is_put_out() {
     assert!(said.contains("mods\\trainer.asi"), "{said}");
 }
 
-/// What 0.3.3 got wrong: larp and its forks (VODKA) load the game images they prepare as unsigned DLLs from their
-/// cache, and their own DLLs from folders under their own. The client of 0.3.3 reports those as "from elsewhere"
-/// and the server of 0.3.3 put every such player out.
+/// What 0.3.3 got wrong: larp and its forks (DinoLauncher's engine) load the game images they prepare as unsigned DLLs
+/// from their cache, and their own DLLs from folders under their own. The client of 0.3.3 reports those as "from
+/// elsewhere" and the server of 0.3.3 put every such player out.
 #[test]
-fn a_game_on_larp_or_vodka_stays_with_the_client_of_0_3_3_and_with_one_that_knows_the_layer() {
+fn a_game_on_larp_or_a_fork_stays_with_the_client_of_0_3_3_and_with_one_that_knows_the_layer() {
     use vidino_proto::blob::{FILE_LOADED, FILE_SIGNED, INTEGRITY_LAYER, PLACE_GAME, PLACE_OTHER};
     let image = "larp-image-b99f876b74d4a77f.dll";
     // The client of 0.3.3 on larp: bin\larp.exe is "the game's folder", the rest is "elsewhere".

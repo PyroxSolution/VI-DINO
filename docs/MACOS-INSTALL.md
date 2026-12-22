@@ -17,9 +17,9 @@ Do not replace an installed VI-DINO app for this test.
 
 ## Play preview on Apple silicon
 
-Playing requires a separately installed, working VODKA environment, your existing game
-files, and a compatible VI-DINO client. The launcher is not a native build of GTA VI and
-does not install VODKA. Choose the VODKA and game paths in the launcher if asked.
+Playing requires a separately installed, working macOS runtime ([which one](MACOS-LAUNCHER.md#play-preview)), your
+existing game files, and a compatible VI-DINO client. The launcher is not a native build of GTA VI and
+does not install the runtime. Choose the runtime's and the game's folders in the launcher if asked.
 
 A **browse-only** package lists servers but does not offer Play. For Play on Apple silicon, use a
 separately staged preview with compatible native NUI helpers that you have permission to use.
@@ -30,7 +30,7 @@ game input returns. Offline build and browser-fixture checks cannot replace this
 
 If Play does not start, check whether your package includes the client or the app has a
 verified client available. If Play starts but no menu appears, report the launcher build,
-macOS version, VODKA build, and whether the native NUI helper was bundled. Share only logs
+macOS version, runtime build, and whether the native NUI helper was bundled. Share only logs
 that you have reviewed for secrets or private details.
 
 See [the build and validation guide](MACOS-LAUNCHER.md) for package options and limits.

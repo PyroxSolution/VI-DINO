@@ -3,14 +3,14 @@
 // resource asks with SetGameMouseBlocked(true): the camera does not turn and clicks do not reach the game.
 //
 // nui_surface.cpp holds WM_INPUT back from the game's window, but a layer can read the raw mouse on a window and a
-// thread of its own: VODKA (larp-hle, mouselook.rs) registers the mouse with RIDEV_INPUTSINK on an HWND_MESSAGE
-// window and reads each WM_INPUT with GetRawInputData, and polls the buttons with GetAsyncKeyState (gameinput/mnk.rs).
-// So the reads themselves are filtered: every import of user32's GetRawInputData and GetRawInputBuffer in the game's
-// and the layer's modules points at mouseblock.cpp (found by name: another mod may have pointed it at its own hook
-// first, which the hook then calls), which takes a mouse report's motion, buttons and wheel out while
-// the mouse is the page's; the buttons' GetAsyncKeyState goes through phone.h's keyfilter, which already owns that
-// import. VI-DINO never registers raw input itself: VODKA's thread hands the mouse back to the game window if another
-// component registers it.
+// thread of its own: DinoLauncher's engine (larp-hle, mouselook.rs) registers the mouse with RIDEV_INPUTSINK on an
+// HWND_MESSAGE window and reads each WM_INPUT with GetRawInputData, and polls the buttons with GetAsyncKeyState
+// (gameinput/mnk.rs). So the reads themselves are filtered: every import of user32's GetRawInputData and
+// GetRawInputBuffer in the game's and the layer's modules points at mouseblock.cpp (found by name: another mod may have
+// pointed it at its own hook first, which the hook then calls), which takes a mouse report's motion, buttons and wheel
+// out while the mouse is the page's; the buttons' GetAsyncKeyState goes through phone.h's keyfilter, which already owns
+// that import. VI-DINO never registers raw input itself: that engine's thread hands the mouse back to the game window if
+// another component registers it.
 //
 // This header is the part without Windows calls of its own (tested by mouseblock_test.cpp).
 #include <windows.h>
@@ -155,8 +155,8 @@ inline std::string reason(bool pageHasCursor, const std::string& blockedBy) {
 
 // What a hook calls in place of an import entry of GetRawInputData or GetRawInputBuffer that holds `held`: user32's
 // own function `real` when the entry holds it, or holds an older vidino.asi's hook (`olderClient`, importhook.h: its
-// state is nobody's now); else what another mod put there before us (Kerosene points VODKA's GetRawInputData at a stub
-// of its own), so that mod goes on seeing the reads. 0: the entry is left alone (empty, or ours already).
+// state is nobody's now); else what another mod put there before us (Kerosene points the layer's GetRawInputData at a
+// stub of its own), so that mod goes on seeing the reads. 0: the entry is left alone (empty, or ours already).
 inline uintptr_t nextFor(uintptr_t held, uintptr_t real, uintptr_t hook, bool olderClient) {
     if (!held || held == hook) return 0;
     if (held == real || olderClient) return real;

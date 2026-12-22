@@ -583,7 +583,7 @@ It is always on; an older client or server takes no part.
   loaded now), its SHA-256 and its name in lower case without the folder. No path, user name or file content is
   sent.
 - The layer's own folders are the layer's folder with everything under it (the folder above `bin\` or
-  `target\release\` when its program is there: larp's `bin\larp.exe`, VODKA's `vodka.exe` at the top) and its
+  `target\release\` when its program is there, as larp's; the program's own for DinoLauncher's engine) and its
   cache (`LARP_CACHE_DIR` and the like, or where the layer keeps it by default), where larp and its forks keep the
   game images they prepare and load as unsigned DLLs (`larp-image-<hash>.dll`). A client that places files so says
   LAYER in its HELLO_INTEGRITY. The client of 0.3.3 does not: its place 2 is only the folder of the layer's

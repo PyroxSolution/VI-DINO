@@ -364,7 +364,7 @@ mod tests {
             file(PLACE_MODS, FILE_LOADED, 1, "vidino.asi"),
             file(PLACE_MODS, FILE_LOADED, 2, "vicehook.dll"),
             file(PLACE_GAME, FILE_LOADED, 3, "xinput1_4.dll"),
-            file(PLACE_GAME, FILE_LOADED, 40, "vodka.exe"),
+            file(PLACE_GAME, FILE_LOADED, 40, "engine.exe"),
             file(PLACE_OTHER, FILE_LOADED | FILE_SIGNED, 41, "discordhook64.dll"),
         ]
     }
@@ -453,15 +453,27 @@ mod tests {
                 ("larp-image-2d3fbea0ca5034e7.dll", false, PLACE_OTHER, PLACE_GAME),
             ],
         },
-        // skuza's fork: vodka.exe alone in its folder, the cache where its launcher keeps it (%APPDATA%).
+        // DinoLauncher's engine without it: alone in its folder, the cache where its own launcher keeps it (%APPDATA%).
         Build {
-            name: "VODKA",
+            name: "DinoLauncher engine",
             loader: false,
             modules: &[
-                ("vodka.exe", false, PLACE_GAME, PLACE_GAME),
+                ("engine.exe", false, PLACE_GAME, PLACE_GAME),
                 ("sdl3.dll", false, PLACE_GAME, PLACE_GAME),
                 ("sl.interposer.dll", true, PLACE_OTHER, PLACE_GAME),
                 ("rtxmfg.dll", false, PLACE_OTHER, PLACE_GAME),
+                (IMAGE, false, PLACE_OTHER, PLACE_GAME),
+            ],
+        },
+        // DinoLauncher: its engine in motor\, the cache and the mods beside that folder.
+        Build {
+            name: "DinoLauncher",
+            loader: false,
+            modules: &[
+                ("engine.exe", false, PLACE_GAME, PLACE_GAME),
+                ("sdl3.dll", false, PLACE_GAME, PLACE_GAME),
+                ("sl.interposer.dll", true, PLACE_OTHER, PLACE_GAME),
+                ("mfgunlocker.dll", false, PLACE_OTHER, PLACE_GAME),
                 (IMAGE, false, PLACE_OTHER, PLACE_GAME),
             ],
         },
@@ -548,7 +560,7 @@ mod tests {
         assert!(judge(&f, "1.0.0", &release(), &lists, true).ok());
 
         // Blocked wins over allowed, and reaches the game's folder too.
-        let (blocked, _) = parse_rules(&format!("vodka.exe {}", hex(&[50; 32])));
+        let (blocked, _) = parse_rules(&format!("engine.exe {}", hex(&[50; 32])));
         let v = judge(&f, "1.0.0", &release(), &Lists { allowed: lists.allowed.clone(), blocked }, true);
         assert_eq!(v.problems.len(), 2, "{:?}", v.problems);
     }

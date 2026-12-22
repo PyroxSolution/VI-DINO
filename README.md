@@ -11,7 +11,7 @@
   <a href="docs/README.md">Docs</a>
 </p>
 
-VI-DINO lets you play GTA VI (Xbox Series 1.0.2.1, running on PC under larp or a similar game layer) with other
+VI-DINO lets you play GTA VI (Xbox Series 1.0.2.1, running on PC under DinoLauncher, larp or a similar game layer) with other
 people on dedicated servers. Servers run **resources** shaped like FiveM's (`fxmanifest.lua`, `server.cfg`, Lua,
 events, exports, state bags), so moving a FiveM server over takes as little work as possible.
 
@@ -51,7 +51,7 @@ The notes of every release are in [docs/releases/](docs/releases/). The latest v
 ## For players
 
 **You need** Windows 10 or 11 (64-bit), your own GTA VI 1.0.2.1 and a game layer that already starts it
-(larp is the tested one; VIctory, Raptor and Darner should work too, see [docs/RUNTIMES.md](docs/RUNTIMES.md)).
+(DinoLauncher and larp are the tested ones; VIctory, Raptor and Darner should work too, see [docs/RUNTIMES.md](docs/RUNTIMES.md)).
 
 1. Download `VI-DINO-Setup-v<version>-windows-x64.exe` from [Releases](https://github.com/VI-MP/VI-MP/releases) and
    open it (no admin needed). Prefer a plain folder? Take the zip and unzip it anywhere.
@@ -103,7 +103,7 @@ blips, admin...) live in [server-data](https://github.com/VI-MP/server-data).
                 | installs the client                ^             | heartbeat
                 v                                    | UDP 7788    v
  +-----------------------------+                     |    +----------------------+
- | GTA VI under larp           |<====================+    | masterlist.vimp.app  |
+ | GTA VI under DinoLauncher   |<====================+    | masterlist.vimp.app  |
  |  mods\ViceHook.dll          |  poses, events,          | (the Public tab)     |
  |  mods\vidino.asi (client/)  |  chat, voice             +----------------------+
  +-----------------------------+

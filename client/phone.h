@@ -32,7 +32,7 @@ KeyFn g_real = nullptr;           // user32's GetAsyncKeyState (through ViceHook
 std::atomic<bool> g_hide[256];    // keys the game must not see
 std::atomic<bool> g_any{false};
 std::atomic<long> g_kept{0};      // times we answered "up" for it while it was down
-std::vector<int> g_extra;         // keys hidden whatever phone_key says: console_key (F8 is VODKA's vehicle camera)
+std::vector<int> g_extra;         // keys hidden whatever phone_key says: console_key (F8 is DinoLauncher's vehicle camera)
 std::vector<HMODULE> g_done;      // modules already pointed at hook
 int g_entries = 0;
 uint64_t g_nextLook = 0;
@@ -47,7 +47,8 @@ SHORT WINAPI hook(int vk) {
     if (vk > 0 && vk == g_pressVk.load(std::memory_order_relaxed) && GetTickCount64() < g_pressUntil.load(std::memory_order_relaxed))
         return static_cast<SHORT>(0x8000);
     SHORT r = g_real(vk);
-    // The mouse's buttons while a page holds the cursor (mouseblock.h): VODKA polls them here as well as by message.
+    // The mouse's buttons while a page holds the cursor (mouseblock.h): DinoLauncher's engine polls them here as well as by
+    // message.
     if (mouseblock::hideButton(vk, r, _ReturnAddress())) return 0;
     if (r && vk > 0 && vk < 256 && g_any.load(std::memory_order_relaxed) && g_hide[vk].load(std::memory_order_relaxed)) {
         g_kept.fetch_add(1, std::memory_order_relaxed);

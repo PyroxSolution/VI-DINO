@@ -41,7 +41,7 @@ struct EnterOpts {
     float speed = 1.0f;
     int timeoutMs = 10000;
     bool waitDriver = false;
-    // A car moving faster than this (m/s) is put into at once, not walked to (-1: never). 12-15 bench in VODKA, the bot's
+    // A car moving faster than this (m/s) is put into at once, not walked to (-1: never). 12-15 bench, the bot's
     // car going back and forth at 1.5 m/s: walking to it, the car left our ped behind and it gave up (CANCEL).
     float warpAbove = 1.0f;
 };
@@ -172,7 +172,7 @@ void setFlag(Ped me, bool on) {
 }
 
 // How the guard stops the pull (the dev bench, paxtest.h, tries others): 1 put back in our seat with
-// SET_PED_INTO_VEHICLE; 2 our tasks cleared at once first. 12-15 bench in VODKA (parked bot car, 5 tries each, a try
+// SET_PED_INTO_VEHICLE; 2 our tasks cleared at once first. 12-15 bench (parked bot car, 5 tries each, a try
 // good when we sit 10 s in our seat with the driver's copy at the wheel): none 0/5, 1 alone 0/5 (the pull goes on),
 // 1+2 5/5. What did not keep the pull from starting, 0 of 5 or 3 each: the copy in our ped group, our seat as seat
 // preference (AITRANSPORT), the seat shuffle, enter or driving controls disabled (none of them is down when it
@@ -183,7 +183,7 @@ int g_guardMode = kGuardBack | kGuardClear | kGuardTask161;
 // (DontDragMeOutCar in GTA V) each frame; 2 its being-pulled-out task cleared softly (CLEAR_PED_TASKS) when it starts;
 // 4 the copy, pulled or off the wheel, cleared at once and put back at the wheel in the same frame as we sit back.
 // 8: the copy the car's only driver (SET_VEHICLE_EXCLUSIVE_DRIVER, index 0) from G on, so the game leaves the wheel to
-// it; cleared (CLEAR_VEHICLE_EXCLUSIVE_DRIVERS) when we no longer hold the seat. 12-16 bench in VODKA (20 s seated,
+// it; cleared (CLEAR_VEHICLE_EXCLUSIVE_DRIVERS) when we no longer hold the seat. 12-16 bench (20 s seated,
 // parked and moving bot car, 2 tries each): with 8 our ped never starts pulling the driver (0 pulls, the guard never
 // fires; without it the guard stops a pull about 20 times a second) and 8 alone, guard 0, holds too (4/4). On by
 // default; the guard stays as a backstop.
@@ -271,7 +271,7 @@ void guard(Ped me, uint64_t now) {
     bool jacking = vh::invoke<bool>(0xE2049E25B51B006Eull, me);  // IS_PED_JACKING
     // 4: the game's task 161 on us is stopped too. 12-15 trace: it starts a moment before the driver's copy leaves the
     // wheel (7-10 s after sitting, IS_PED_JACKING false then); seatPed / seatDriver put the copy back at the wheel and
-    // that threw us out 0.7 s later. Bench (VODKA, 20 s seated with the copy at the wheel): without it 0/4 in a moving
+    // that threw us out 0.7 s later. Bench (20 s seated with the copy at the wheel): without it 0/4 in a moving
     // car; with it 2/2 moving and 2/2 parked.
     if (!jacking && (g_guardMode & kGuardTask161) && TASK::GET_IS_TASK_ACTIVE(me, 161)) jacking = true;
     if (!jacking || !(g_guardMode & (kGuardBack | kGuardClear))) return guardCopy(me, now);

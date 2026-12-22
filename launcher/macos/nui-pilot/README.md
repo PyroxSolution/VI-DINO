@@ -1,6 +1,6 @@
 # Native Mac NUI pilot
 
-The stock VODKA session connects the Windows NUI helper, then loses it before the Derby page appears. The game invalidates the helper listener after that failure; an already-open game cannot pick up this pilot. Nothing in this directory is loaded by the default launcher or installed by the Windows release workflow.
+The stock game session connects the Windows NUI helper, then loses it before the Derby page appears. The game invalidates the helper listener after that failure; an already-open game cannot pick up this pilot. Nothing in this directory is loaded by the default launcher or installed by the Windows release workflow.
 
 This pilot uses native WebKit and the existing VI-DINO NUI resource messages. It is not Chromium/CEF and does not provide the Windows compositor, a DevTools endpoint, personal pages, or arbitrary network access. The transport stays on private local sockets; this implementation is an engineering pilot, not suitable for exposing network services or replacing the Windows backend.
 
@@ -68,7 +68,7 @@ incompatible build instead of silently switching renderers. No new setting,
 installed component or Windows behavior changes. The SwiftUI path uses a bounded
 per-page command queue and the same resource allowlist, callbacks, private
 viewport proof and foreground checks as the default host. Rendering and
-transparency on the real VODKA window still need paired capture.
+transparency on the real game window still need paired capture.
 
 ## Pilot limits
 

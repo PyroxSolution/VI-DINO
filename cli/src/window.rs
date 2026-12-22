@@ -1246,7 +1246,7 @@ fn setup_check_json(ctx: &Ctx, msg: &str) -> String {
     let layer_json = match &layer {
         Ok(rt) => check_json(
             true,
-            &format!("{} found: {}", rt.build_name(), rt.exe.display()),
+            &format!("{} found: {}", rt.build_name(), rt.shown().display()),
             &[
                 ("family", jstr(rt.family.word())),
                 ("build", jstr(&rt.build_name())),
@@ -1316,9 +1316,10 @@ extern "system" {
     fn GetDriveTypeW(root: *const u16) -> u32;
 }
 
-/// Game layers already on this PC, for the quick setup to offer: folders named like one (larp, VODKA, minixs, VIctory,
-/// VIctory Bogdy, Raptor, Darner) at the top of each local disk and in its Games folder, and on the desktop, in Downloads and
-/// in Documents (plus VIctory Bogdy's launcher folder). Local disks only: a network drive that is gone would hang the look.
+/// Game layers already on this PC, for the quick setup to offer: folders named like one (DinoLauncher, larp,
+/// minixs, VIctory, VIctory Bogdy, Raptor, Darner) at the top of each local disk and in its Games folder, and on the
+/// desktop, in Downloads and in Documents (plus VIctory Bogdy's launcher folder). Local disks only: a network drive that
+/// is gone would hang the look.
 fn find_layers() -> Vec<crate::runtime::Runtime> {
     const DRIVE_FIXED: u32 = 3;
     let mut dirs: Vec<PathBuf> = Vec::new();
@@ -1945,7 +1946,7 @@ impl Host {
                                 jstr(&rt.build_name()),
                                 jstr(&rt.label()),
                                 jstr(&rt.root.display().to_string()),
-                                jstr(&rt.exe.display().to_string())
+                                jstr(&rt.shown().display().to_string())
                             )
                         })
                         .collect();
@@ -1965,15 +1966,15 @@ impl Host {
                 // The quick setup says which build it is looking for: only that program in the list.
                 let (filter, title) = match field(msg, "runtime").as_deref() {
                     Some("larp") => (
-                        "larp or a fork (larp.exe, vodka.exe, minixs.exe...)\0*.exe\0\0",
-                        "Pick larp.exe (in larp's bin folder) or your fork's program (vodka.exe, minixs.exe...)",
+                        "DinoLauncher, larp or a fork (DinoLauncher.exe, larp.exe, minixs.exe...)\0*.exe\0\0",
+                        "Pick DinoLauncher.exe, larp.exe (in larp's bin folder) or your fork's program (minixs.exe...)",
                     ),
                     Some("victory") => ("VIctory or a fork (victory.exe)\0victory.exe\0\0", "Pick victory.exe (VIctory, or a fork such as Raptor)"),
                     Some("bogdy") => ("VIctory Bogdy (victory-amd.exe, bogdy.exe)\0victory-amd.exe;bogdy.exe\0All programs\0*.exe\0\0", "Pick victory-amd.exe (VIctory Bogdy)"),
                     Some("darner") => ("Darner (darner.exe)\0darner.exe\0\0", "Pick darner.exe (in Darner's bin folder)"),
                     _ => (
-                        "Game layer (larp and its forks, VIctory, VIctory Bogdy, Darner)\0*.exe\0\0",
-                        "Pick the game layer's program: larp.exe or a fork's (vodka.exe, minixs.exe...), victory.exe, victory-amd.exe or darner.exe",
+                        "Game layer (DinoLauncher, larp and its forks, VIctory, VIctory Bogdy, Darner)\0*.exe\0\0",
+                        "Pick the game layer's program: DinoLauncher.exe, larp.exe or a fork's (minixs.exe...), victory.exe, victory-amd.exe or darner.exe",
                     ),
                 };
                 let picked = match what.as_str() {
@@ -2906,7 +2907,7 @@ impl Host {
                     "Build: {}\nGame folder: {}\nProgram: {}\nMods: {}\nGame: {}\n",
                     rt.label(),
                     rt.root.display(),
-                    rt.exe.display(),
+                    rt.started(),
                     rt.mods.display(),
                     ctx.get("game").unwrap_or_else(|| "(the build's own)".into())
                 ));
@@ -3194,17 +3195,24 @@ fn running_programs(names: &[String]) -> String {
     let mut c = Command::new("tasklist");
     c.args(["/FO", "CSV", "/NH"]).stdin(Stdio::null()).creation_flags(CREATE_NO_WINDOW);
     let Ok(o) = c.output() else { return "(tasklist did not run)".into() };
+    pick_running(names, &String::from_utf8_lossy(&o.stdout))
+}
+
+/// The lines of `tasklist` for `names` and VI-DINO's own programs. DinoLauncher's engine is called that, not by its file.
+fn pick_running(names: &[String], tasks: &str) -> String {
+    use crate::runtime::engine;
     let mut want: Vec<String> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
     want.extend(["vidino.exe".into(), "vidino-server.exe".into()]);
-    let lines: Vec<String> = String::from_utf8_lossy(&o.stdout)
+    let shown = |name: &str| if name == engine::EXE { "DinoLauncher's engine".to_string() } else { name.to_string() };
+    let lines: Vec<String> = tasks
         .lines()
-        .filter(|l| {
-            let first = l.split(',').next().unwrap_or("").trim_matches('"').to_ascii_lowercase();
-            want.contains(&first)
+        .filter_map(|l| {
+            let (first, rest) = l.split_once(',')?;
+            let name = first.trim_matches('"').to_ascii_lowercase();
+            want.contains(&name).then(|| if name == engine::EXE { format!("\"{}\",{rest}", shown(&name)) } else { l.to_string() })
         })
-        .map(str::to_string)
         .collect();
-    if lines.is_empty() { format!("(none of {})", want.join(", ")) } else { lines.join("\n") }
+    if lines.is_empty() { format!("(none of {})", want.iter().map(|n| shown(n)).collect::<Vec<_>>().join(", ")) } else { lines.join("\n") }
 }
 
 /// `ver`'s line: Windows' version.
@@ -3933,7 +3941,25 @@ mod tests {
         let j = ask("", &larp, "", "Lucia");
         assert!(j.contains(r#""game":{"ok":true"#) && j.contains(r#""auto":true"#), "{j}");
         assert!(ask("", &larp, &dir.join("nope.exe").display().to_string(), "Lucia").contains(r#""game":{"ok":false"#));
+
+        // DinoLauncher's folder: it is what was found, not the file of the engine inside it.
+        let dino = dir.join("DinoLaunch");
+        std::fs::create_dir_all(dino.join("motor")).unwrap();
+        std::fs::write(dino.join("DinoLauncher.exe"), b"..LARP_DATA_DIR..").unwrap();
+        std::fs::write(dino.join("motor").join(crate::runtime::engine::EXE), b"..LARP_NO_MODS..").unwrap();
+        let j = ask("", &dino.display().to_string(), "", "Lucia");
+        let said = format!("DinoLauncher found: {}", dino.join("DinoLauncher.exe").display());
+        assert!(j.contains(&jstr(&said)) && !j.contains(crate::runtime::engine::EXE), "{j}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_diagnostics_call_the_engine_by_dino_launcher() {
+        use crate::runtime::engine;
+        let tasks = format!("\"explorer.exe\",\"9\",\"Console\"\r\n\"{}\",\"70\",\"Console\"\r\n\"vidino.exe\",\"8\",\"Console\"\r\n", engine::EXE);
+        let names = ["game_scarlett_master.exe".to_string(), engine::EXE.to_string()];
+        assert_eq!(pick_running(&names, &tasks), "\"DinoLauncher's engine\",\"70\",\"Console\"\n\"vidino.exe\",\"8\",\"Console\"");
+        assert_eq!(pick_running(&names, ""), "(none of game_scarlett_master.exe, DinoLauncher's engine, vidino.exe, vidino-server.exe)");
     }
 
     #[test]

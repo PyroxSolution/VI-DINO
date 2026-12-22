@@ -93,7 +93,7 @@ The same zip can be built by hand: `tools\build.cmd <ViceHook folder>`, then
   release of VI:MP is never installed by this updater: there is no `vidino.exe` in it.
 - On exact `-beta.N` releases, an experimental `VI-DINO-Launcher-v<version>-macos-universal-preview.zip`
   may be published with its own SHA-256 row. It bundles the own-source NUI helpers, is ad-hoc signed and not notarized.
-  Apple silicon gets experimental Play with a separate compatible VODKA and Windows client; Intel is browse-only.
+  Apple silicon gets experimental Play with a separate compatible macOS runtime and Windows client; Intel is browse-only.
   It never matches the Windows updater suffix and does not replace the Windows asset. Stable is unchanged.
 - The installer `VI-DINO-Setup-v<version>-windows-x64.exe` (docs/INSTALLER.md) is for new players
   (vimp.app/download hands it out). The updater never takes it: it does not end in `.zip`.

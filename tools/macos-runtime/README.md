@@ -1,14 +1,14 @@
-# VODKA changes the Mac game launch needs
+# What the Mac game launch needs from its runtime
 
-`vodka-macos27-fixes.diff` is a patch for VODKA's macOS port
-([mathiash98/vodka-macos](https://github.com/mathiash98/vodka-macos), branch
-`crossarch-quick-start`). VODKA is GPL-3.0-or-later, as is this repository. The patch belongs
-upstream; it is kept here until it lands there, because without it a VI-DINO session on a Mac
-ends early about one time in four and waits for a click at the start.
+On a Mac, VI-DINO starts the game through a macOS port of a larp fork that other people make
+([mathiash98/vodka-macos](https://github.com/mathiash98/vodka-macos), branch `crossarch-quick-start`): "the macOS
+runtime" from here on. `macos27-fixes.diff` is a patch for it. It is GPL-3.0-or-later, as is this repository. The patch
+belongs upstream; it is kept here until it lands there, because without it a VI-DINO session on a Mac ends early about
+one time in four and waits for a click at the start.
 
 ## What it changes
 
-- **`LARP_PRIVATE_TAGS`** (`crates/larp-gpu`). VODKA sets COM objects of its own as private
+- **`LARP_PRIVATE_TAGS`** (`crates/larp-gpu`). The runtime sets COM objects of its own as private
   data on D3D12 resources, to count memory and to hand heap pieces back. D3DMetal sometimes
   frees a resource on Metal's completion thread, releases the tag there, and Windows code then
   runs on a thread Wine did not create: `wine: signal 11 at 0x6fffffed9b18 in a thread Wine
@@ -24,10 +24,10 @@ ends early about one time in four and waits for a click at the start.
 
 ## Applying it
 
-    cd /path/to/vodka-macos
-    patch -p1 < /path/to/VI-DINO/tools/macos-vodka/vodka-macos27-fixes.diff
+    cd /path/to/the/runtime
+    patch -p1 < /path/to/VI-DINO/tools/macos-runtime/macos27-fixes.diff
 
-Then rebuild `vodka.exe` as that checkout's own guide says, and start the game with
+Then rebuild its program as that checkout's own guide says, and start the game with
 `LARP_PRIVATE_TAGS=0` in the environment (its `macos/bridge.py` passes `LARP_` variables on).
 
 ## What was measured
@@ -36,7 +36,7 @@ One Apple M5 Pro, macOS 27.0.1, MetalSharp Wine, VI-DINO 0.3.5-beta.9 against a 
 
 | | Launches that reached the world | Ended by signal 11 |
 | --- | --- | --- |
-| Tags on (unchanged VODKA) | 9 | 2 |
+| Tags on (unchanged runtime) | 9 | 2 |
 | `LARP_PRIVATE_TAGS=0` | 15, and one 17-minute session | 0 |
 
 With the quick-start change, 10 of 10 launches joined the server about 31 seconds after the

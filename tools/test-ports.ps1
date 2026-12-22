@@ -2,7 +2,7 @@
 # program runs and that the client is loaded in it, and closes it at once. The game is not played: it is closed as
 # soon as ViceHook says vidino.asi is loaded (a few seconds after the program starts), or after -Seconds.
 #
-#   tools\test-ports.ps1 C:\Larp C:\Vodka\vodka-win64
+#   tools\test-ports.ps1 C:\Larp C:\DinoLauncher
 #   tools\test-ports.ps1 C:\Larp -Server 203.0.113.10:7788 -Vidino "C:\Program Files\VI-DINO\vidino.exe"
 #
 # With no folder it tests the one in VI-DINO's settings. Nothing needs to answer at -Server: the game is closed

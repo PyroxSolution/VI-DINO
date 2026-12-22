@@ -1,6 +1,6 @@
 //! The client in the game layer's mods only while a game started by VI-DINO runs.
 //!
-//! larp and VODKA load everything in their `mods` folder, so a vidino.asi left there would start VI-DINO in a game
+//! larp and DinoLauncher load everything in their `mods` folder, so a vidino.asi left there would start VI-DINO in a game
 //! the player opened on their own. `vidino play` therefore puts the client in (prepare + install), hands the
 //! session to a small detached `vidino mods-guard` that follows the game (the layer's process and the ones it
 //! starts), and when the last game of VI-DINO is gone the files come out again and whatever was there before

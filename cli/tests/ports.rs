@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 /// A build as it is on a player's PC.
 struct Port {
-    /// What `vidino play` must call it ("starting <name> · <folder>").
+    /// What `vidino play` must call it ("starting <name> · <folder>", or the name alone in a folder of that name).
     name: &'static str,
     /// Its folder's name.
     folder: &'static str,
@@ -32,25 +32,57 @@ struct Port {
     loader: bool,
     /// The prefix of its variables.
     prefix: &'static str,
+    /// What VI-DINO reads of its own launcher: (path from its folder, text), with `{root}` for that folder as JSON
+    /// writes it. An `.exe` is the stand-in program, holding that text.
+    launcher: &'static [(&'static str, &'static str)],
+    /// What its launcher's options must become, as the stand-in program writes it down.
+    options: &'static [&'static str],
 }
+
+/// DinoLauncher's engine, by the name its file has (`runtime::engine::EXE`).
+macro_rules! engine {
+    () => {
+        "vodka.exe"
+    };
+}
+
+/// DinoLauncher: its settings, and what it answers when it is asked how it starts its engine.
+const DINO: &[(&str, &str)] = &[
+    ("DinoLauncher.exe", "LARP_DATA_DIR --plan"),
+    (
+        r"config\dinolauncher.json",
+        concat!(
+            r#"{ "paths": { "engineExe": "{root}\\motor\\"#,
+            engine!(),
+            r#"", "dataDir": "{root}\\datos", "modsDir": "{root}\\mods" }, "launch": { "console": "series-x" } }"#
+        ),
+    ),
+    (
+        "plan.json",
+        r#"{ "args": ["run", "D:\\Other\\game_scarlett_master.exe", "--execute", "--console", "series-s", "--card-budget", "7000", "--", "-skipToIIS"],
+            "env": { "LARP_DATA_DIR": "{root}\\datos", "LARP_GAME_DIR": "D:\\Other", "LARP_MODS_DIR": "{root}\\mods", "LARP_DLSS_PRESET": "K" } }"#,
+    ),
+];
 
 const PORTS: &[Port] = &[
     // larpCity's larp: bin\larp.exe, mods beside bin.
-    Port { name: "larp", folder: "Larp", exe: r"bin\larp.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_" },
+    Port { name: "larp", folder: "Larp", exe: r"bin\larp.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_", launcher: &[], options: &[] },
     // An older larp without its own mods loader.
-    Port { name: "larp", folder: "larp-old", exe: r"bin\larp.exe", holds: "LARP_DATA_DIR", mods: "mods", loader: true, prefix: "LARP_" },
+    Port { name: "larp", folder: "larp-old", exe: r"bin\larp.exe", holds: "LARP_DATA_DIR", mods: "mods", loader: true, prefix: "LARP_", launcher: &[], options: &[] },
     // Forks that kept larp's program name: told by their folder.
-    Port { name: "larp-amd", folder: "larp-amd-1.3", exe: r"bin\larp.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_" },
-    Port { name: "GIMZZY", folder: "GIMZZY build", exe: r"bin\larp.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_" },
-    // VODKA: vodka.exe alone in its folder.
-    Port { name: "VODKA", folder: "vodka-win64", exe: "vodka.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_" },
-    Port { name: "minixs", folder: "minixs", exe: "minixs.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_" },
+    Port { name: "larp-amd", folder: "larp-amd-1.3", exe: r"bin\larp.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_", launcher: &[], options: &[] },
+    Port { name: "GIMZZY", folder: "GIMZZY build", exe: r"bin\larp.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_", launcher: &[], options: &[] },
+    // DinoLauncher's engine without it: alone in its folder.
+    Port { name: "DinoLauncher engine", folder: "engine-win64", exe: engine!(), holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_", launcher: &[], options: &[] },
+    // DinoLauncher: its engine in motor\, its mods apart from it, started with the options chosen in DinoLauncher.
+    Port { name: "DinoLauncher", folder: "DinoLaunch", exe: concat!(r"motor\", engine!()), holds: "LARP_DATA_DIR LARP_NO_MODS LARP_MODS_DIR", mods: "mods", loader: false, prefix: "LARP_", launcher: DINO, options: &["arg=series-s", "arg=--card-budget", "arg=7000", "env=LARP_DLSS_PRESET=K", r"env=LARP_MODS_DIR={mods}", "env=LARP_GAME_DIR={game}"] },
+    Port { name: "minixs", folder: "minixs", exe: "minixs.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_", launcher: &[], options: &[] },
     // A larp fork VI-DINO has no row for: found by what its program reads.
-    Port { name: "newfork (larp)", folder: "somefork", exe: r"bin\newfork.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_" },
+    Port { name: "newfork (larp)", folder: "somefork", exe: r"bin\newfork.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_", launcher: &[], options: &[] },
     // VIctory and its forks: no mods loader of their own.
-    Port { name: "VIctory", folder: "VIctory", exe: "victory.exe", holds: "VICTORY_DATA_DIR", mods: "mods", loader: true, prefix: "VICTORY_" },
-    Port { name: "VIctory Raptor", folder: "VIctory-Raptor", exe: "victory.exe", holds: "VICTORY_DATA_DIR", mods: "mods", loader: true, prefix: "VICTORY_" },
-    Port { name: "VIctory Bogdy", folder: "VIctory Bogdy", exe: "victory-amd.exe", holds: "BOGDY_DATA_DIR BOGDY_NO_MODS", mods: "mods", loader: false, prefix: "BOGDY_" },
+    Port { name: "VIctory", folder: "VIctory", exe: "victory.exe", holds: "VICTORY_DATA_DIR", mods: "mods", loader: true, prefix: "VICTORY_", launcher: &[], options: &[] },
+    Port { name: "VIctory Raptor", folder: "VIctory-Raptor", exe: "victory.exe", holds: "VICTORY_DATA_DIR", mods: "mods", loader: true, prefix: "VICTORY_", launcher: &[], options: &[] },
+    Port { name: "VIctory Bogdy", folder: "VIctory Bogdy", exe: "victory-amd.exe", holds: "BOGDY_DATA_DIR BOGDY_NO_MODS", mods: "mods", loader: false, prefix: "BOGDY_", launcher: &[], options: &[] },
 ];
 
 /// The program in the place of a build's own. It writes `started.txt` beside itself: its arguments, the
@@ -61,6 +93,13 @@ use std::io::Write;
 fn main() {
     let me = std::env::current_exe().unwrap();
     let dir = me.parent().unwrap().to_path_buf();
+    // In the place of DinoLauncher: `--plan play --out <file>`.
+    let given: Vec<String> = std::env::args().skip(1).collect();
+    if given.first().is_some_and(|a| a == "--plan") {
+        assert_eq!((given[1].as_str(), given[2].as_str()), ("play", "--out"));
+        std::fs::copy(dir.join("plan.json"), &given[3]).unwrap();
+        return;
+    }
     let mut out = String::new();
     out.push_str(&format!("holds={}\n", HOLDS));
     for a in std::env::args().skip(1) {
@@ -152,6 +191,15 @@ fn every_port_is_found_and_started_on_connect() {
         let mods = root.join(p.mods);
         std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
         std::fs::copy(stub(&work, p.holds), &exe).unwrap();
+        for (path, text) in p.launcher {
+            let file = root.join(path);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            if path.ends_with(".exe") {
+                std::fs::copy(stub(&work, text), &file).unwrap();
+            } else {
+                std::fs::write(&file, text.replace("{root}", &root.display().to_string().replace('\\', "\\\\"))).unwrap();
+            }
+        }
         // Another multiplayer's client the player has there: out of the way while VI-DINO plays.
         std::fs::create_dir_all(&mods).unwrap();
         std::fs::write(mods.join("americasm.asi"), b"americasm").unwrap();
@@ -186,13 +234,19 @@ fn every_port_is_found_and_started_on_connect() {
         };
 
         check(out.status.success(), "vidino play ends well");
-        check(said.contains(&format!("starting {} · {}", p.name, p.folder)), "it is found and named");
+        let label = if p.folder.eq_ignore_ascii_case(p.name) { p.name.to_string() } else { format!("{} · {}", p.name, p.folder) };
+        check(said.lines().any(|l| l.trim() == format!("starting {label}")), "it is found and named");
         check(!started.is_empty(), "its program ran");
-        // `<exe> run <game> --console series-x --execute`
+        // `<exe> run <game> --console series-x --execute` (series-s when its launcher is set to that)
+        let console = if p.options.contains(&"arg=series-s") { "series-s" } else { "series-x" };
         let args: Vec<&str> = started.lines().filter_map(|l| l.strip_prefix("arg=")).collect();
         check(args.first() == Some(&"run"), "its first argument is run");
         check(args.get(1).is_some_and(|g| Path::new(g) == game), "then the game");
-        check(args.iter().any(|a| *a == "--execute") && args.windows(2).any(|w| w == ["--console", "series-x"]), "then the console and --execute");
+        check(args.iter().any(|a| *a == "--execute") && args.windows(2).any(|w| w == ["--console", console]), "then the console and --execute");
+        for option in p.options {
+            let option = option.replace("{mods}", &mods.display().to_string()).replace("{game}", &game.parent().unwrap().display().to_string());
+            check(has(&option), &format!("its launcher's options: {option}"));
+        }
         check(env_is("VIDINO_SERVER").as_deref() == Some("127.0.0.1:7788"), "the server to connect to");
         check(env_is("VIDINO_NAME").as_deref() == Some("Ana"), "the player's name");
         check(env_is("VIDINO_FREEROAM").as_deref() == Some("1"), "freeroam");
