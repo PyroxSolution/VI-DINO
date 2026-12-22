@@ -5,7 +5,9 @@
 //   host -> window:  window.vidino.state({ profile, game, client, vicehook, clientParts: [{ name, state }], servers: [...] })
 //                    clientParts: vidino.asi, ViceHook, loader as ready|missing|other|changed|absent (the footer's word)
 //                    window.vidino.server({ id, ...fields })        one server that changed (ping, players)
-//                    window.vidino.notice({ kind: 'ok'|'bad'|'info', text })   a short notice, bottom left
+//                    window.vidino.notice({ kind: 'ok'|'bad'|'info', text, key, vars })   a short notice, top right
+//                    A line of the host's (a notice, a check of the quick setup, a step of the join screen) that has
+//                    `key` is worded here, from launcher/locales with `vars` filled in; `text` is the same in English
 //   window -> host:  { cmd: 'play', id } | { cmd: 'direct', addr } | { cmd: 'fav', id, on, name }
 //                    { cmd: 'copy', text } | { cmd: 'win', what: 'min'|'max'|'close'|'drag' }
 //                    { cmd: 'copy_invite', addr } copies the server's invite link (vimp.app/join/<addr>, which opens
@@ -19,6 +21,7 @@
 //                    { cmd: 'manual_clear' } removes every server added by hand
 //                    { cmd: 'recent_remove', addr } takes one out of Recent | { cmd: 'recent_remove', all: true } empties it
 //                    (state.servers[].manual: the address it was added as, or null)
+//   servers[].description is the server's own words; .about, the launcher's when it has none: { key, vars, text }.
 //   Where a server comes from (Servers' tabs): servers[].public (on the masterlist), .manual, .local (this PC),
 //                    .lan (local network), .fav, .recent, and .from: fav|manual|public|scan|recent, the first of them.
 //                    state.publicList: { open, tried, count, error } how the last masterlist fetch went
@@ -55,7 +58,7 @@
 //   Quick setup (first run): state.setup is true until it is finished or skipped, while there is no game folder.
 //                    { cmd: 'setup_check', seq, larp, game, runtime, name } -> window.vidino.setupCheck({ seq,
 //                      layer: { ok, text, family, label, root, mods, other }, game: { ok, text, path, auto, warn },
-//                      client: { ok, text }, name: { ok, text, value } })   nothing is saved
+//                      client: { ok, text }, name: { ok, text, value } })   nothing is saved; each may have key, vars
 //                    { cmd: 'setup_scan' } -> window.vidino.setupFound([{ family, label, root, exe }])   builds on this PC
 //                    Save: { cmd: 'settings', larp, game, runtime, name, setup: 'done' } | Skip: { cmd: 'setup_done' }
 //                    { cmd: 'browse', what, runtime }: runtime narrows the picker to that build's program
@@ -88,9 +91,14 @@
   // docs/TRANSLATING.md.
   const I18N = { en: {}, cur: {}, code: 'en', pref: null, list: [], plural: null };
   const fill = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (v[k] != null ? v[k] : m)) : s);
-  const t = (k, v) => fill(I18N.cur[k] ?? I18N.en[k] ?? k, v);
+  // The name has a hyphen, and a line may end after one: a WORD JOINER, which has no width and is not drawn, keeps it
+  // whole. Only in what is read, the page's texts and the host's messages: a path or a server's name stays as it is.
+  const whole = (s) => s.replaceAll('VI-DINO', 'VI-\u2060DINO');
+  const t = (k, v) => fill(whole(I18N.cur[k] ?? I18N.en[k] ?? k), v);
   // The same, with every {value} made safe for innerHTML (names, addresses and errors come from servers).
   const th = (k, v) => t(k, v && Object.fromEntries(Object.entries(v).map(([a, b]) => [a, esc(b)])));
+  // A line of the host's: in the player's language when it has a key, else as it came (English).
+  const said = (m) => (m && m.key && m.key in I18N.en ? t(m.key, m.vars) : whole(typeof m === 'string' ? m : (m && m.text) || ''));
   const tn = (k, n, v) => {
     const f = `${k}.${(I18N.plural || (I18N.plural = new Intl.PluralRules(I18N.code))).select(n)}`;
     return t(f in I18N.cur || f in I18N.en ? f : `${k}.other`, { n, ...v });
@@ -245,6 +253,8 @@
 
   const pingClass = (p) => (p == null ? '' : p < 80 ? 'p-ok' : p < 160 ? 'p-warn' : 'p-bad');
   const alive = (s) => s.ping != null;
+  // The line under a server's name: its address and where it is (servers[].place: pc, lan or internet).
+  const subOf = (s) => (s.place ? `${s.addr} · ${t(`place.${s.place}`)}` : s.sub);
   // Not asked yet (the list comes first, the ping a moment later): not drawn as a server that does not answer.
   const waiting = (s) => !alive(s) && !!s.pending;
   // Answering first, then the ones still being asked, then the ones that do not answer.
@@ -275,7 +285,7 @@
       .filter(inView)
       .filter(byMode(st.filter))
       .filter(byToggles)
-      .filter((s) => !q || [s.name, s.sub, s.addr, ...(s.resources || [])].join(' ').toLowerCase().includes(q))
+      .filter((s) => !q || [s.name, subOf(s), s.addr, ...(s.resources || [])].join(' ').toLowerCase().includes(q))
       .sort((a, b) => rank(b) - rank(a) || bySort(a, b) || !!b.official - !!a.official || !!b.fav - !!a.fav || b.players - a.players);
   }
   // A click on Players or Ping sorts by it (players most first, ping lowest first), a second click turns it round,
@@ -589,7 +599,7 @@
           <div><small>${esc(t('stat.ping'))}</small><b class="${pingClass(s.ping)}">${alive(s) ? `${s.ping}<em> ${esc(t('unit.ms'))}</em>` : '–'}</b></div>
           <div><small>${esc(t('stat.version'))}</small><b class="${needsNewer(s) ? 'warn' : ''}" style="font-size:20px">${s.version ? esc(s.version) : '–'}</b></div>
         </div>
-        <p>${esc(s.description || (mac ? t('mac.source') : t(alive(s) ? 'detail.nodesc' : 'detail.noanswer')))}</p>
+        <p>${esc(s.description || said(s.about) || (mac ? t('mac.source') : t(alive(s) ? 'detail.nodesc' : 'detail.noanswer')))}</p>
         ${mac ? macPlayProblem(s) : s.otherVersion && s.version ? serverVersion(s) : ''}
         ${res.length ? `<div><h3 class="${res.length > 5 ? 'res-h' : ''}" ${res.length > 5 ? 'data-resall' : ''}>${esc(t('detail.resources'))} <em>${res.length}</em></h3>${fiveResources(res)}</div>` : ''}
         ${shown.length ? `<div><h3>${esc(t('detail.playing'))}</h3><div class="who">${shown.map((p) => `<div><b title="${esc(p.name)}">${esc(p.name)}</b>${p.ping > 0 ? ` <span>${p.ping} ${esc(t('unit.ms'))}</span>` : ''}</div>`).join('')}${more > 0 ? `<div>${esc(tn('detail.more', more))}</div>` : ''}</div></div>` : ''}
@@ -1264,7 +1274,7 @@
     if (s.pending || !c) return `<div class="su-status wait"><i class="ic">…</i><div>${esc(t('su.checking'))}</div></div>`;
     const more = key === 'layer' && c.ok ? `<small>${th('su.mods', { path: c.mods })}</small>` : '';
     const kind = c.ok ? (c.warn ? 'warn' : 'ok') : 'bad';
-    return `<div class="su-status ${kind}"><i class="ic">${{ ok: '✓', warn: '!', bad: '✕' }[kind]}</i><div>${esc(c.text)}${more}</div></div>`;
+    return `<div class="su-status ${kind}"><i class="ic">${{ ok: ico('check'), warn: '!', bad: ico('close') }[kind]}</i><div>${esc(said(c))}${more}</div></div>`;
   }
   const suLive = () => {
     const s = st.setup;
@@ -1298,10 +1308,10 @@
     return `${head(esc(t(all ? 'su.q5' : 'su.q5.not')), esc(t(all ? 'su.q5.lead' : 'su.q5.not.lead')))}
       <div class="su-summary">
         ${line(L.ok, t('su.step1'), L.ok ? L.build || L.label : t('su.sum.notpicked'), L.ok ? t('su.sum.infolder') : '', 0)}
-        ${line(L.ok, t('su.step2'), L.ok ? L.root : L.text || t('su.sum.notpicked'), '', 0)}
-        ${line(G.ok, t('su.step3'), G.ok ? G.path : G.text || t('su.sum.notfound'), G.ok && G.auto ? t('su.found.auto') : '', 1)}
-        ${line(C.ok, t('su.sum.client'), C.text || t('su.sum.client.first'), '', null)}
-        ${line(N.ok, t('su.step4'), N.ok ? N.value : N.text || t('su.sum.notset'), '', 2)}
+        ${line(L.ok, t('su.step2'), L.ok ? L.root : said(L) || t('su.sum.notpicked'), '', 0)}
+        ${line(G.ok, t('su.step3'), G.ok ? G.path : said(G) || t('su.sum.notfound'), G.ok && G.auto ? t('su.found.auto') : '', 1)}
+        ${line(C.ok, t('su.sum.client'), said(C) || t('su.sum.client.first'), '', null)}
+        ${line(N.ok, t('su.step4'), N.ok ? N.value : said(N) || t('su.sum.notset'), '', 2)}
       </div>
       <p class="su-note">${esc(t('su.sum.later'))}</p>`;
   }
@@ -1531,17 +1541,16 @@
         <div class="upd-foot">${esc(t(hosting() ? 'updb.foot.hosting' : 'updb.foot'))}</div>`}`;
   }
 
-  // The phase: join.phase.<id>. The page's own steps say theirs; the host's (in English) are read.
+  // The phase: join.phase.<id>. The page's own steps say theirs; the host's are read from their English.
+  const phaseOf = (step) => {
+    const s = String(step || '').toLowerCase();
+    if (s.includes('download') || s.includes('resource') || s.includes('loading')) return 'resources';
+    if (s.includes('install') || s.includes('prepar')) return 'client';
+    if (s.includes('game') || s.includes('start') || s.includes('finish')) return 'launch';
+    return 'network';
+  };
   const joinMode = () => {
-    const k = (() => {
-      if (st.join.error) return st.join.action ? 'action' : 'refused';
-      if (st.join.phase) return st.join.phase;
-      const s = String(st.join.step || '').toLowerCase();
-      if (s.includes('download') || s.includes('resource') || s.includes('loading')) return 'resources';
-      if (s.includes('install') || s.includes('prepar')) return 'client';
-      if (s.includes('game') || s.includes('start') || s.includes('finish')) return 'launch';
-      return 'network';
-    })();
+    const k = st.join.error ? (st.join.action ? 'action' : 'refused') : st.join.phase || phaseOf(st.join.step);
     return t(`join.phase.${k}`);
   };
   const drawJoin = () => {
@@ -2067,8 +2076,8 @@
       // The host says how far it really is (the resources it downloads first): the made-up steps stop.
       clearInterval(st.joinTick);
       st.joinTick = null;
-      if (j.step) { st.join.step = j.step; st.join.phase = null; }
-      if (j.sub) st.join.sub = j.sub;
+      if (j.step) { st.join.step = said(j.step); st.join.phase = phaseOf(j.step.text || j.step); }
+      if (j.sub) st.join.sub = said(j.sub);
       if (j.progress != null) st.join.progress = j.progress;
       if (j.log && j.log.length) st.join.log = j.log.slice(-14);
       drawJoin();
@@ -2076,10 +2085,10 @@
     notice(n) {
       // A notice with a key is worded by the page, in the player's language; the host's English text is the fallback.
       const worded = !!n.key && (mac || n.key in I18N.en);
-      if (worded) n = { ...n, text: t(n.key, n.vars) };
+      n = { ...n, text: worded ? t(n.key, n.vars) : whole(n.text || '') };
       if (st.join) {
-        if (n.kind === 'bad') return endJoin(n.text, worded && !mac);
-        if (n.kind === 'ok' && /game|starting/i.test(n.text || '')) {
+        if (n.kind === 'bad') return endJoin(n.text, n.key === 'join.err.nodata');
+        if (n.kind === 'ok' && (worded ? n.key === 'join.launched' : /game|starting/i.test(n.text || ''))) {
           st.join.progress = Math.max(st.join.progress || 0, 0.94);
           st.join.log = [...(st.join.log || []), n.text];
           drawJoin();
@@ -2199,8 +2208,8 @@
     if (st.sampleSetup == null) st.sampleSetup = new URLSearchParams(location.search).has('setup');
     window.vidino.state({ profile: 'Alex', setup: st.sampleSetup, settings: { language: st.sampleLang ?? I18N.pref, name: 'Alex', update_channel: (st.update || {}).channel || 'stable', ingame: { debug: '0', tag_range: '150', ui_scale: '1', voice: '1', voice_mode: 'ptt', voice_volume: '1', mic_gain: '1', voice_input_device: 'mic-2', voice_output_device: '', trace: '', trace_level: 'info', trace_snapshot_hz: '', trace_legacy_log: '1', trace_csv: '', car_copies_max: '96', stand_heading_deg: '6', jump_turn_pause_ms: '300', order_budget: '16', jump_vz_air: '1.2', duck_drop_m: '0.28', chat_lines: '7', chat_lines_typing: '12', chat_key: 'Enter', players_key: 'F3', voice_key: 'N', menu_key: 'F2', console_key: 'F8', debug_key: 'F11', scoreboard_key: 'F4', map_key: 'DOWN', big_map_key: 'none', weapon_pickup_key: 'E', weapon_drop_key: 'none', passenger_key: 'G', point_key: 'K'} },
       // ?client=missing (or other, changed, absent): the footer's word for the client.
-      ...((c) => (c ? { game: 'vodka · vodka-release', client: `vidino.asi ${c === 'missing' ? 'missing, installs on Connect' : c}`, vicehook: c === 'missing' ? 'missing, installs on Connect' : 'ready', clientParts: [{ name: 'ViceHook', state: c === 'missing' ? 'missing' : 'ready' }, { name: 'vidino.asi', state: c }] }
-        : { game: 'larp 1.3.0 · GTA VI 1.0.2.1', client: 'vidino.asi ready', vicehook: 'ready', clientParts: [{ name: 'ViceHook', state: 'ready' }, { name: 'vidino.asi', state: 'ready' }] }))(new URLSearchParams(location.search).get('client')),
+      ...((c) => (c ? { game: 'DinoLauncher', client: `vidino.asi ${c === 'missing' ? 'missing, installs on Connect' : c}`, vicehook: c === 'missing' ? 'missing, installs on Connect' : 'ready', clientParts: [{ name: 'ViceHook', state: c === 'missing' ? 'missing' : 'ready' }, { name: 'vidino.asi', state: c }] }
+        : { game: 'DinoLauncher', client: 'vidino.asi ready', vicehook: 'ready', clientParts: [{ name: 'ViceHook', state: 'ready' }, { name: 'vidino.asi', state: 'ready' }] }))(new URLSearchParams(location.search).get('client')),
       host: { name: "Alex's server", port: 7788, lan: false, max: 32, password: '', spawn: '-2283.9,-5936.5,2.9,0', defaultSpawn: '-2283.9,-5936.5,2.9,0', resources: '',
         ensure: ['chat', 'hello'], convars: [['game_mode', 'freeroam']], path: 'C:\\Users\\alex\\AppData\\Roaming\\VI-DINO\\server\\server.cfg', saved: true,
         resdir: 'C:\\Users\\alex\\AppData\\Roaming\\VI-DINO\\server\\resources', available: ['chat', 'hello', 'pma-voice', 'spawnmanager'],
@@ -2237,38 +2246,38 @@
     };
     tick();
   }
-  // The quick setup on sample data: a folder is the build its name says (larp, vodka, raptor, victory, darner);
-  // VODKA knows the game, the others need it picked.
+  // The quick setup on sample data: a folder is the build its name says (dinolauncher, larp, raptor, victory,
+  // darner); DinoLauncher knows the game, the others need it picked.
   function sampleSetup(m) {
     const later = (f) => setTimeout(f, 180);
     if (m.cmd === 'setup_scan') {
-      later(() => window.vidino.setupFound([{ family: 'larp', build: 'VODKA', label: 'VODKA · VODKA', root: 'C:\\Games\\VODKA', exe: 'C:\\Games\\VODKA\\vodka.exe' }]));
+      later(() => window.vidino.setupFound([{ family: 'larp', build: 'DinoLauncher', label: 'DinoLauncher', root: 'C:\\Games\\DinoLauncher', exe: 'C:\\Games\\DinoLauncher\\DinoLauncher.exe' }]));
     } else if (m.cmd === 'browse' && (m.what === 'larp' || m.what === 'game')) {
       const path = m.what === 'game' ? 'D:\\XboxGames\\GTA VI\\Content\\game_scarlett_master.exe'
         : 'C:\\Larp';
       later(() => window.vidino.picked({ what: m.what, path }));
     } else if (m.cmd === 'setup_check') {
       const p = m.larp.trim(), names = { larp: 'larp', victory: 'VIctory', darner: 'Darner' };
-      const fam = /vodka|larp|minixs/i.test(p) ? 'larp' : /raptor|victory/i.test(p) ? 'victory' : /darner/i.test(p) ? 'darner' : null;
+      const fam = /dino|larp|minixs/i.test(p) ? 'larp' : /raptor|victory/i.test(p) ? 'victory' : /darner/i.test(p) ? 'darner' : null;
       let layer;
       if (!p) layer = { ok: false, text: 'No folder yet.', other: null };
-      else if (!fam) layer = { ok: false, text: `${p} is not a game folder VI-DINO knows: no bin\\larp.exe, vodka.exe, bin\\darner.exe or victory.exe`, other: null };
+      else if (!fam) layer = { ok: false, key: 'su.err.layer', vars: { path: p }, other: null };
       else {
-        const exe = fam === 'victory' ? 'victory.exe' : fam === 'darner' ? 'bin\\darner.exe' : /vodka/i.test(p) ? 'vodka.exe' : 'bin\\larp.exe';
-        const build = /vodka/i.test(p) ? 'VODKA' : /raptor/i.test(p) ? 'VIctory Raptor' : names[fam];
-        layer = { ok: true, text: `${build} found: ${p}\\${exe}`, family: fam, build, label: `${build} · ${p.split('\\').pop()}`, root: p, mods: `${p}\\mods` };
+        const exe = fam === 'victory' ? 'victory.exe' : fam === 'darner' ? 'bin\\darner.exe' : /dino/i.test(p) ? 'DinoLauncher.exe' : 'bin\\larp.exe';
+        const build = /dino/i.test(p) ? 'DinoLauncher' : /raptor/i.test(p) ? 'VIctory Raptor' : names[fam];
+        layer = { ok: true, key: 'su.ok.layer', vars: { build, path: `${p}\\${exe}` }, family: fam, build, label: `${build} · ${p.split('\\').pop()}`, root: p, mods: `${p}\\mods` };
       }
-      const first = { ok: false, text: 'Pick the game folder first.' };
-      const game = !layer.ok ? first : m.game.trim() ? (/\.exe$/i.test(m.game) ? { ok: true, text: 'game_scarlett_master.exe picked.', path: m.game.trim(), auto: false } : { ok: false, text: `${m.game} is not a file.` })
-        : /vodka/i.test(p) ? { ok: true, text: 'Found by itself: D:\\XboxGames\\GTA VI\\Content\\game_scarlett_master.exe', path: 'D:\\XboxGames\\GTA VI\\Content\\game_scarlett_master.exe', auto: true }
-        : { ok: false, text: `${names[fam]} does not say where the game is: pick game_scarlett_master.exe.` };
-      const client = layer.ok ? { ok: true, text: `ViceHook.dll, vidino.asi: VI-DINO puts them in ${layer.mods} when you connect.` } : first;
+      const first = { ok: false, key: 'su.sum.client.first' };
+      const game = !layer.ok ? first : m.game.trim() ? (/\.exe$/i.test(m.game) ? { ok: true, key: 'su.ok.game.picked', path: m.game.trim(), auto: false } : { ok: false, key: 'su.err.game.file', vars: { path: m.game } })
+        : /dino/i.test(p) ? { ok: true, key: 'su.ok.game', vars: { path: 'D:\\XboxGames\\GTA VI\\Content\\game_scarlett_master.exe' }, path: 'D:\\XboxGames\\GTA VI\\Content\\game_scarlett_master.exe', auto: true }
+        : { ok: false, key: 'su.err.game', vars: { build: layer.build } };
+      const client = layer.ok ? { ok: true, key: 'su.ok.client.later', vars: { files: 'ViceHook.dll, vidino.asi', path: layer.mods } } : first;
       const n = m.name.replace(/[=[\];#"]/g, '').trim().slice(0, 24);
-      const name = !n ? { ok: false, text: 'Type a name: up to 24 letters and numbers.' } : { ok: true, text: `The others see ${n} over your head and in the player list.`, value: n };
+      const name = !n ? { ok: false, key: 'su.err.name' } : { ok: true, key: 'su.ok.name', vars: { name: n }, value: n };
       later(() => window.vidino.setupCheck({ seq: m.seq, layer, game, client, name }));
     } else if (m.cmd === 'setup_done' || (m.cmd === 'settings' && m.setup)) {
       st.sampleSetup = false;
-      if (m.setup) later(() => window.vidino.notice({ kind: 'ok', text: 'All set. Pick a server and press Connect.' }));
+      if (m.setup) later(() => window.vidino.notice({ kind: 'ok', key: 'su.saved' }));
     } else return false;
     return true;
   }

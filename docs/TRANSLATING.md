@@ -88,6 +88,9 @@ marks its own texts with `data-i18n`, `data-i18n-title` and `data-i18n-placehold
 changes its meaning, give it a new key, so the old translations drop out (and show English) instead of
 saying the old thing.
 
-What is not translated yet: the messages that `vidino.exe` itself sends (the notices at the bottom left, the
-quick setup's checks, errors), the `vidino` command line, the in-game interface (F2 menu, chat, notices) and
-vimp.app.
+A line that `vidino.exe` sends (a notice, a check of the quick setup, a step of the join screen) goes with its
+key, what fills it and the same line in English (`Words` and `notice_key` in `cli/src/window.rs`): the page
+words it, and the English is for the logs. A test keeps that English and `en.json` the same.
+
+What is not translated yet: the rare errors `vidino.exe` sends without a key, the session log of the join
+screen, the `vidino` command line, the in-game interface (F2 menu, chat, notices) and vimp.app.

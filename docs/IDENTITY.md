@@ -68,9 +68,13 @@ ViceHook as a texture. The fonts are embedded in `vidino.asi` (`ui_fonts.rc`), s
 control (arrows, Enter, Ctrl K). It does nothing on its own: it talks to the program that shows it.
 
 - The program calls `window.vidino.state({ profile, game, client, vicehook, servers })`, `window.vidino.server({ id, ... })`
-  when one changes, and `window.vidino.notice({ kind: 'ok'|'bad'|'info', text })` for a short notice. A server has:
-  `id, name, addr, sub, mode, language, players, slots, ping (null: no answer), fav, recent, local, locked, photo,
-  description, resources[], who[]`.
+  when one changes, and `window.vidino.notice({ kind: 'ok'|'bad'|'info', text, key, vars })` for a short notice. A server
+  has: `id, name, addr, sub, place, mode, language, players, slots, ping (null: no answer), fav, recent, local, locked,
+  photo, description, about, resources[], who[]`. `description` is the server's own words; `about` (`{ key, vars, text }`)
+  is what the launcher says when the server gives none, and `place` (`pc`, `lan` or `internet`) is where it is.
+- A line of the program's that has a `key` (a notice, a check of the quick setup, a step of the join screen) is worded by
+  the page in the player's language, from `launcher/locales` with its `vars`; its `text` is the same line in English
+  ([TRANSLATING.md](TRANSLATING.md)).
 - The window sends `{cmd:'play', id}`, `{cmd:'direct', addr}`, `{cmd:'fav', id, on, name}`, `{cmd:'copy', text}`,
   `{cmd:'win', what}` (`min`, `max`, `close`, `drag`), `{cmd:'host_save', name, port, lan, max, password, spawn, resources,
   ensure, convars, start}` (ensure and convars as lines), `{cmd:'host_stop'}`, `{cmd:'open', link}` (`discord`, `fluxer`,
@@ -100,7 +104,7 @@ Quick setup: on the first run (`state.setup` is true while config.ini has no `se
 window covers itself with a wizard of five steps: the build (larp, VIctory, Darner or "not sure"), its folder, the game,
 the name, and a summary. Each step gets a tick when the host finds what it needs: the page sends `{cmd:'setup_check',
 seq, larp, game, runtime, name}` a moment after each change and the host answers `window.vidino.setupCheck({ seq, layer,
-game, client, name })`, each `{ ok, text, ... }`, without saving anything. `{cmd:'setup_scan'}` looks for builds in
+game, client, name })`, each `{ ok, text, key, vars, ... }`, without saving anything. `{cmd:'setup_scan'}` looks for builds in
 folders named like one (on local disks, their Games folder, the desktop, Downloads, Documents) and answers
 `window.vidino.setupFound([{ family, label, root, exe }])`; `{cmd:'browse', what, runtime}` narrows the picker to that
 build's program. Save sends `settings` with `setup:'done'`; Skip sends `{cmd:'setup_done'}`. Settings has "Run quick

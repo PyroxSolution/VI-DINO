@@ -748,25 +748,29 @@ fn state_json(ctx: &Ctx, hosting: &str, public: &masterlist::Public, public_open
                     std::net::IpAddr::V4(ip) => ip.is_private() || ip.is_link_local(),
                     _ => false,
                 });
-            let place = if here { "this PC" } else if lan { "local network" } else { "internet" };
+            let (place, place_en) = if here { ("pc", "this PC") } else if lan { ("lan", "local network") } else { ("internet", "internet") };
             let pl = r.public;
             let locked = r.found.info.as_ref().map_or(pl.is_some_and(|l| l.locked), |(i, _)| i.locked);
             let pending = sa.is_some_and(|s| !asked.contains(&s));
-            let (name, players, slots, ping, desc) = match &r.found.info {
+            // `about`: the launcher's own line on a server that answers, shown while the server says nothing of itself.
+            let (name, players, slots, ping, about) = match &r.found.info {
                 Some((i, rtt)) => {
-                    let d = if i.version != VERSION {
-                        format!("This server speaks protocol version {}, this client {VERSION}: update one of them.", i.version)
+                    let about = if i.version != VERSION {
+                        let (theirs, ours) = (i.version.to_string(), VERSION.to_string());
+                        let text = format!("This server speaks protocol version {theirs}, this client {ours}: update one of them.");
+                        words_json(("detail.about.protocol", &[("theirs", &theirs), ("ours", &ours)], &text))
                     } else if i.spawn.is_some() {
-                        "Freeroam: you start at the server's spawn point, from the same save past the prologue and with no police.".to_string()
+                        let text = "Freeroam: you start at the server's spawn point, from the same save past the prologue and with no police.";
+                        words_json(("detail.about.spawn", &[], text))
                     } else {
-                        "Freeroam, from where the game puts you.".to_string()
+                        words_json(("detail.about.free", &[], "Freeroam, from where the game puts you."))
                     };
-                    (i.name.clone(), i.players as u32, i.max as u32, rtt.to_string(), d)
+                    (i.name.clone(), i.players as u32, i.max as u32, rtt.to_string(), about)
                 }
                 // Not answering: what the masterlist says of it, if it is there.
                 None => match pl {
-                    Some(l) => (l.name.clone(), if pending { l.players } else { 0 }, l.max, "null".into(), String::new()),
-                    None => (r.label.clone().unwrap_or_else(|| r.addr.clone()), 0, 0, "null".into(), String::new()),
+                    Some(l) => (l.name.clone(), if pending { l.players } else { 0 }, l.max, "null".into(), "null".into()),
+                    None => (r.label.clone().unwrap_or_else(|| r.addr.clone()), 0, 0, "null".into(), "null".into()),
                 },
             };
             let http = sa.and_then(|s| infos.get(&s));
@@ -798,8 +802,8 @@ fn state_json(ctx: &Ctx, hosting: &str, public: &masterlist::Public, public_open
             // and the picture once the launcher has it.
             let banner = or_null(http.map(|i| i.banner_version.clone()).filter(|v| !v.is_empty()));
             let photo = or_null(sa.zip(http).filter(|(_, i)| !i.banner_version.is_empty()).and_then(|(s, i)| picture_url_of(Pic::Banner, &s, &i.banner_version)));
-            // Its own words (sets sv_projectDesc) before the launcher's.
-            let desc = http.map(|i| i.description.clone()).filter(|d| !d.is_empty()).unwrap_or(desc);
+            // Its own words (sets sv_projectDesc): the page shows them before the launcher's (`about`).
+            let desc = http.map(|i| i.description.as_str()).unwrap_or("");
             // Its own word (sets gametype / sets tags); a server that says nothing is freeroam.
             let mode = http.map(|i| i.mode.as_str()).filter(|m| !m.is_empty()).unwrap_or("free");
             let name = match &r.label {
@@ -807,11 +811,11 @@ fn state_json(ctx: &Ctx, hosting: &str, public: &masterlist::Public, public_open
                 _ => name,
             };
             format!(
-                "{{\"id\":{a},\"addr\":{a},\"name\":{},\"sub\":{},\"mode\":{},\"players\":{players},\"slots\":{slots},\"ping\":{ping},\"pending\":{pending},\
+                "{{\"id\":{a},\"addr\":{a},\"name\":{},\"sub\":{},\"place\":\"{place}\",\"mode\":{},\"players\":{players},\"slots\":{slots},\"ping\":{ping},\"pending\":{pending},\
                  \"fav\":{},\"manual\":{},\"recent\":{},\"public\":{},\"official\":{},\"from\":\"{}\",\"local\":{here},\"lan\":{lan},\"locked\":{locked},\
-                 \"version\":{},\"otherVersion\":{other_version},\"description\":{},\"region\":\"{region}\",\"icon\":{icon},\"banner\":{banner},\"photo\":{photo},\"resources\":[{resources}],\"who\":[{who}]}}",
+                 \"version\":{},\"otherVersion\":{other_version},\"description\":{},\"about\":{about},\"region\":\"{region}\",\"icon\":{icon},\"banner\":{banner},\"photo\":{photo},\"resources\":[{resources}],\"who\":[{who}]}}",
                 jstr(&name),
-                jstr(&format!("{} · {place}", r.addr)),
+                jstr(&format!("{} · {place_en}", r.addr)),
                 jstr(mode),
                 r.fav,
                 r.manual.as_deref().map(jstr).unwrap_or_else(|| "null".into()),
@@ -821,7 +825,7 @@ fn state_json(ctx: &Ctx, hosting: &str, public: &masterlist::Public, public_open
                 pl.is_some_and(|l| l.official) || public.servers.iter().any(|l| l.official && l.addr.eq_ignore_ascii_case(&r.addr)),
                 r.from,
                 jstr(&version),
-                jstr(&desc),
+                jstr(desc),
                 a = jstr(&r.addr),
             )
         })
@@ -1215,11 +1219,29 @@ fn family_name(f: crate::runtime::Family) -> &'static str {
     f.name()
 }
 
+/// A line the page words itself, in the player's language: its key in launcher/locales, what fills the key's
+/// {placeholders}, and the same line in English, for the logs and for a page that does not know the key. With no
+/// key ("") the line is shown as it is.
+type Words<'a> = (&'a str, &'a [(&'a str, &'a str)], &'a str);
+
+/// What fills a line's {placeholders}, for the page.
+fn vars_json(vars: &[(&str, &str)]) -> String {
+    format!("{{{}}}", vars.iter().map(|(k, v)| format!("{}:{}", jstr(k), jstr(v))).collect::<Vec<_>>().join(","))
+}
+
+/// A line for the page, whole.
+fn words_json((key, vars, text): Words) -> String {
+    format!("{{\"key\":{},\"vars\":{},\"text\":{}}}", jstr(key), vars_json(vars), jstr(text))
+}
+
 /// One check for the page: whether it is fine, a line for people, and more fields (each already JSON).
-fn check_json(ok: bool, text: &str, more: &[(&str, String)]) -> String {
+fn check_json(ok: bool, (key, vars, text): Words, more: &[(&str, String)]) -> String {
     let mut s = format!("{{\"ok\":{ok},\"text\":{}", jstr(text));
     for (k, v) in more {
         s.push_str(&format!(",{}:{v}", jstr(k)));
+    }
+    if !key.is_empty() {
+        s.push_str(&format!(",\"key\":{},\"vars\":{}", jstr(key), vars_json(vars)));
     }
     s.push('}');
     s
@@ -1245,40 +1267,64 @@ fn setup_check_json(ctx: &Ctx, msg: &str) -> String {
         }),
     };
     let layer_json = match &layer {
-        Ok(rt) => check_json(
-            true,
-            &format!("{} found: {}", rt.build_name(), rt.shown().display()),
-            &[
-                ("family", jstr(rt.family.word())),
-                ("build", jstr(&rt.build_name())),
-                ("label", jstr(&rt.label())),
-                ("root", jstr(&rt.root.display().to_string())),
-                ("mods", jstr(&rt.mods.display().to_string())),
-            ],
-        ),
-        Err((e, other)) => check_json(false, e, &[("other", other.map(|o| jstr(o.word())).unwrap_or_else(|| "null".into()))]),
+        Ok(rt) => {
+            let (build, shown) = (rt.build_name(), rt.shown().display().to_string());
+            check_json(
+                true,
+                ("su.ok.layer", &[("build", &build), ("path", &shown)], &format!("{build} found: {shown}")),
+                &[
+                    ("family", jstr(rt.family.word())),
+                    ("build", jstr(&build)),
+                    ("label", jstr(&rt.label())),
+                    ("root", jstr(&rt.root.display().to_string())),
+                    ("mods", jstr(&rt.mods.display().to_string())),
+                ],
+            )
+        }
+        Err((e, other)) => {
+            // The page words the usual reasons; the rest (another launcher picked, a build asked for by name) is said as it is.
+            let key = if larp.is_empty() || other.is_some() || e.contains("AmericasLauncher") {
+                ""
+            } else if !path.exists() {
+                "su.err.missing"
+            } else if crate::runtime::is_dino(path) {
+                "su.err.engine"
+            } else {
+                "su.err.layer"
+            };
+            check_json(false, (key, &[("path", &larp)], e), &[("other", other.map(|o| jstr(o.word())).unwrap_or_else(|| "null".into()))])
+        }
     };
 
-    let first = "Pick the game folder first.";
+    let first: Words = ("su.sum.client.first", &[], "Pick the game folder first.");
     let game_json = match &layer {
         Err(_) => check_json(false, first, &[]),
-        Ok(_) if !game.is_empty() && !Path::new(&game).is_file() => check_json(false, &format!("{game} is not a file."), &[]),
+        Ok(_) if !game.is_empty() && !Path::new(&game).is_file() => {
+            check_json(false, ("su.err.game.file", &[("path", &game)], &format!("{game} is not a file.")), &[])
+        }
         Ok(_) if !game.is_empty() => {
             let named = Path::new(&game).file_name().is_some_and(|n| n.eq_ignore_ascii_case("game_scarlett_master.exe"));
-            let text = if named {
-                "game_scarlett_master.exe picked."
+            let words: Words = if named {
+                ("su.ok.game.picked", &[], "game_scarlett_master.exe picked.")
             } else {
-                "Picked, but it is not game_scarlett_master.exe: VI-DINO is made for that one (1.0.2.1)."
+                ("su.warn.game", &[], "Picked, but it is not game_scarlett_master.exe: VI-DINO is made for that one (1.0.2.1).")
             };
-            check_json(true, text, &[("path", jstr(&game)), ("auto", "false".into()), ("warn", (!named).to_string())])
+            check_json(true, words, &[("path", jstr(&game)), ("auto", "false".into()), ("warn", (!named).to_string())])
         }
         Ok(rt) => match rt.known_game().or_else(|| std::env::var_os("VIDINO_GAME").map(PathBuf::from).filter(|p| p.is_file())) {
-            Some(p) => check_json(
-                true,
-                &format!("Found by itself: {}", p.display()),
-                &[("path", jstr(&p.display().to_string())), ("auto", "true".into())],
-            ),
-            None => check_json(false, &format!("{} does not say where the game is: pick game_scarlett_master.exe.", rt.build_name()), &[]),
+            Some(p) => {
+                let p = p.display().to_string();
+                check_json(
+                    true,
+                    ("su.ok.game", &[("path", &p)], &format!("Found by itself: {p}")),
+                    &[("path", jstr(&p)), ("auto", "true".into())],
+                )
+            }
+            None => {
+                let build = rt.build_name();
+                let text = format!("{build} does not say where the game is: pick game_scarlett_master.exe.");
+                check_json(false, ("su.err.game", &[("build", &build)], &text), &[])
+            }
         },
     };
 
@@ -1287,24 +1333,30 @@ fn setup_check_json(ctx: &Ctx, msg: &str) -> String {
         Ok(rt) => {
             let st = crate::client_state(ctx, rt);
             let names = st.iter().map(|(n, _, _)| *n).collect::<Vec<_>>().join(", ");
-            let broken: Vec<String> = st.iter().filter(|(_, _, fix)| !fix).map(|(n, w, _)| format!("{n}: {w}")).collect();
+            let mods = rt.mods.display().to_string();
+            let broken = st.iter().filter(|(_, _, fix)| !fix).map(|(n, w, _)| format!("{n}: {w}")).collect::<Vec<_>>().join("; ");
             if !broken.is_empty() {
-                check_json(false, &format!("{}. Unzip VI-DINO again and keep its files together.", broken.join("; ")), &[])
+                let text = format!("{broken}. Unzip VI-DINO again and keep its files together.");
+                check_json(false, ("su.err.client", &[("what", &broken)], &text), &[])
             } else if st.iter().all(|(_, w, _)| *w == "ready") {
-                check_json(true, &format!("{names}: already in {}.", rt.mods.display()), &[])
+                let text = format!("{names}: already in {mods}.");
+                check_json(true, ("su.ok.client", &[("files", &names), ("path", &mods)], &text), &[])
             } else {
-                check_json(true, &format!("{names}: VI-DINO puts them in {} when you connect.", rt.mods.display()), &[])
+                let text = format!("{names}: VI-DINO puts them in {mods} when you connect.");
+                check_json(true, ("su.ok.client.later", &[("files", &names), ("path", &mods)], &text), &[])
             }
         }
     };
 
     let clean = clean_name(&name);
     let name_json = if clean.is_empty() {
-        check_json(false, "Type a name: up to 24 letters and numbers.", &[])
+        check_json(false, ("su.err.name", &[], "Type a name: up to 24 letters and numbers."), &[])
     } else if clean != name {
-        check_json(true, &format!("Saved as {clean}: no = [ ] ; # or quotes, up to 24."), &[("value", jstr(&clean))])
+        let text = format!("Saved as {clean}: no = [ ] ; # or quotes, up to 24.");
+        check_json(true, ("su.ok.name.clean", &[("name", &clean)], &text), &[("value", jstr(&clean))])
     } else {
-        check_json(true, &format!("The others see {clean} over your head and in the player list."), &[("value", jstr(&clean))])
+        let text = format!("The others see {clean} over your head and in the player list.");
+        check_json(true, ("su.ok.name", &[("name", &clean)], &text), &[("value", jstr(&clean))])
     };
 
     let seq = field(msg, "seq").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0);
@@ -1552,11 +1604,11 @@ impl Host {
     /// page does not know the key.
     fn notice_key(&self, kind: &str, key: &str, vars: &[(&str, &str)], text: &str) {
         diag::log(&format!("notice ({kind}, {key}): {text}"));
-        let vars = vars.iter().map(|(k, v)| format!("{}:{}", jstr(k), jstr(v))).collect::<Vec<_>>().join(",");
         self.eval(format!(
-            "window.vidino.notice&&window.vidino.notice({{kind:{},key:{},vars:{{{vars}}},text:{}}})",
+            "window.vidino.notice&&window.vidino.notice({{kind:{},key:{},vars:{},text:{}}})",
             jstr(kind),
             jstr(key),
+            vars_json(vars),
             jstr(text)
         ));
     }
@@ -1566,7 +1618,8 @@ impl Host {
     /// game gets what is missing from the server, as before.
     fn prefetch(&self, addr: &str, password: Option<&str>, log: &mut Vec<String>) {
         let Some(a) = resolve(addr) else { return };
-        self.join_progress("Checking resources", "Asking the server which resources it runs…", 0.08, log);
+        let asking = ("join.checking.sub", &[][..], "Asking the server which resources it runs…");
+        self.join_progress(("join.checking", "Checking resources"), asking, 0.08, log);
         let dir = rescache::dir();
         let mut last = Instant::now() - Duration::from_secs(1);
         let mut shown = String::new();
@@ -1588,13 +1641,15 @@ impl Host {
             }
             last = Instant::now();
             let part = if total == 0 { 1.0 } else { done as f64 / total as f64 };
-            let sub = format!("{file} · {:.1} of {:.1} MB", done as f64 / 1048576.0, total as f64 / 1048576.0);
-            self.join_progress("Downloading resources", &sub, 0.10 + 0.74 * part, log);
+            let mb = |bytes: u64| format!("{:.1}", bytes as f64 / 1048576.0);
+            let (done, total) = (mb(done), mb(total));
+            let sub = ("join.mb", &[("name", file), ("done", &done), ("total", &total)][..], &format!("{file} · {done} of {total} MB")[..]);
+            self.join_progress(("join.downloading", "Downloading resources"), sub, 0.10 + 0.74 * part, log);
         });
         let step = match r {
             Ok(d) if d.unsupported => {
                 log.push("The server sends its resources in game (an older server)".into());
-                "Resources will load in game"
+                ("join.res.ingame", "Resources will load in game")
             }
             Ok(d) if d.changed > 0 => {
                 log.push(format!(
@@ -1602,31 +1657,31 @@ impl Host {
                     d.fetched,
                     d.bytes as f64 / 1048576.0
                 ));
-                "Resources changed"
+                ("join.res.changed", "Resources changed")
             }
             Ok(d) if d.fetched == 0 => {
                 log.push(format!("Resources up to date ({} files in the cache)", d.files));
-                "Resources ready"
+                ("join.res.ready", "Resources ready")
             }
             Ok(d) => {
                 log.push(format!("Downloaded {} resource files ({:.1} MB)", d.fetched, d.bytes as f64 / 1048576.0));
-                "Resources ready"
+                ("join.res.ready", "Resources ready")
             }
             Err(e) => {
                 log.push(format!("Resources: {e}; the game downloads them instead"));
-                "Resources will load in game"
+                ("join.res.ingame", "Resources will load in game")
             }
         };
-        self.join_progress(step, "Starting the game…", 0.84, log);
+        self.join_progress(step, ("join.opening", &[], "Starting the game…"), 0.84, log);
     }
 
-    fn join_progress(&self, step: &str, sub: &str, progress: f64, log: &[String]) {
-        let lines: String = log.iter().map(|l| jstr(l).to_string()).collect::<Vec<_>>().join(",");
-        let log_js = if lines.is_empty() { "[]".into() } else { format!("[{lines}]") };
+    /// The join panel: the step (its key and its English, which also says the phase) and the line under it.
+    fn join_progress(&self, step: (&str, &str), sub: Words, progress: f64, log: &[String]) {
+        let log_js = log.iter().map(|l| jstr(l)).collect::<Vec<_>>().join(",");
         self.eval(format!(
-            "window.vidino.join&&window.vidino.join({{active:true,step:{},sub:{},progress:{progress:.3},log:{log_js}}})",
-            jstr(step),
-            jstr(sub),
+            "window.vidino.join&&window.vidino.join({{active:true,step:{},sub:{},progress:{progress:.3},log:[{log_js}]}})",
+            words_json((step.0, &[], step.1)),
+            words_json(sub),
         ));
     }
 
@@ -1674,12 +1729,13 @@ impl Host {
                 let Some(addr) = field(msg, if cmd == "play" { "id" } else { "addr" }) else { return };
                 let addr = addr.trim().to_string();
                 if resolve(&addr).is_none() {
-                    return self.notice("bad", &format!("{addr} is not an address (IP or name, and :port)"));
+                    let text = format!("{addr} is not an address (IP or name, and :port)");
+                    return self.notice_key("bad", "toast.badaddr", &[("addr", &addr)], &text);
                 }
                 // One game at a time until it is in (or gone): a second Connect while it starts is not a second game.
                 let free = |s| s != STAGE_LAUNCHING && s != STAGE_STARTING;
                 if self.stage.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |s| free(s).then_some(STAGE_LAUNCHING)).is_err() {
-                    return self.notice("info", "The game is starting already: it takes a minute or two.");
+                    return self.notice_key("info", "join.already", &[], "The game is starting already: it takes a minute or two.");
                 }
                 let addr = if addr.contains(':') { addr } else { format!("{addr}:{DEFAULT_PORT}") };
                 let label = field(msg, "serverName").filter(|s| !s.is_empty());
@@ -1707,7 +1763,7 @@ impl Host {
                 if field(msg, "on").as_deref() == Some("false") {
                     let Some(addr) = field(msg, "addr") else { return };
                     if ctx.cfg.remove(MANUAL, &addr) {
-                        self.notice("info", &format!("{addr} removed from the list."));
+                        self.notice_key("info", "toast.removed", &[("addr", &addr)], &format!("{addr} removed from the list."));
                     }
                 } else {
                     let addr = match manual_addr(&field(msg, "host").unwrap_or_default(), &field(msg, "port").unwrap_or_default()) {
@@ -1715,12 +1771,14 @@ impl Host {
                         Err(e) => return self.notice("bad", &e),
                     };
                     if resolve(&addr).is_none() {
-                        return self.notice("bad", &format!("Cannot find {addr}: check the name, or use the IP."));
+                        let text = format!("Cannot find {addr}: check the name, or use the IP.");
+                        return self.notice_key("bad", "toast.nofind", &[("addr", &addr)], &text);
                     }
                     let name: String =
                         field(msg, "name").unwrap_or_default().chars().filter(|c| !"=[]\r\n".contains(*c)).collect::<String>().trim().to_string();
                     ctx.cfg.set(MANUAL, &addr, &name);
-                    self.notice("ok", &format!("{addr} added. It stays in the list until you remove it."));
+                    let text = format!("{addr} added. It stays in the list until you remove it.");
+                    self.notice_key("ok", "toast.added", &[("addr", &addr)], &text);
                 }
                 if let Err(e) = ctx.save() {
                     self.notice("bad", &e);
@@ -1745,7 +1803,7 @@ impl Host {
             "copy" => {
                 if let Some(t) = field(msg, "text") {
                     if clipboard(&t) {
-                        self.notice("ok", &format!("{t} copied"));
+                        self.notice_key("ok", "toast.copied", &[("text", &t)], &format!("{t} copied"));
                     }
                 }
             }
@@ -1787,7 +1845,10 @@ impl Host {
                     let me = self.clone();
                     std::thread::spawn(move || {
                         match me.host_start(&cfg, &path) {
-                            Ok(t) => me.notice("ok", &t),
+                            Ok(addr) => {
+                                let text = format!("{} is running on {addr}. It stops when you close VI-DINO.", cfg.name);
+                                me.notice_key("ok", "toast.host.running", &[("name", &cfg.name), ("addr", &addr)], &text);
+                            }
                             Err(e) => me.notice("bad", &e),
                         }
                         let _ = me.refresh.send(());
@@ -1859,7 +1920,7 @@ impl Host {
             }
             "host_stop" => {
                 if self.stop_hosted() {
-                    self.notice("info", "The server stopped.");
+                    self.notice_key("info", "toast.host.stopped", &[], "The server stopped.");
                 }
                 let _ = self.refresh.send(());
             }
@@ -1915,8 +1976,8 @@ impl Host {
                 }
                 match ctx.save() {
                     Err(e) => self.notice("bad", &e),
-                    Ok(()) if bad.is_empty() && setup => self.notice("ok", "All set. Pick a server and press Connect."),
-                    Ok(()) if bad.is_empty() => self.notice("ok", "Settings saved."),
+                    Ok(()) if bad.is_empty() && setup => self.notice_key("ok", "su.saved", &[], "All set. Pick a server and press Connect."),
+                    Ok(()) if bad.is_empty() => self.notice_key("ok", "toast.saved", &[], "Settings saved."),
                     Ok(()) => self.notice("bad", &format!("Saved the rest. {}", bad.join(". "))),
                 }
                 // Another channel: look again there (stable and beta can have different latest releases).
@@ -2430,7 +2491,7 @@ impl Host {
             Err(e) => {
                 self.set_update("error", &[("error", jstr(&e))]);
                 if manual {
-                    self.notice("bad", &format!("Cannot check for updates: {e}"));
+                    self.notice_key("bad", "toast.nocheck", &[("error", &e)], &format!("Cannot check for updates: {e}"));
                 }
             }
             // A version picked to stay on: it is said, never installed by itself.
@@ -2458,7 +2519,8 @@ impl Host {
                 *self.release.lock().unwrap() = None;
                 self.set_update("current", &[]);
                 if manual {
-                    self.notice("ok", &format!("VI-DINO {cur} is the latest ({} on GitHub).", rel.tag));
+                    let text = format!("VI-DINO {cur} is the latest ({} on GitHub).", rel.tag);
+                    self.notice_key("ok", "toast.latest", &[("version", &cur), ("tag", &rel.tag)], &text);
                 }
             }
         }
@@ -2704,11 +2766,13 @@ impl Host {
             let my_gen = me.session_gen.fetch_add(1, Ordering::SeqCst) + 1;
             let mut log = vec![format!("Connecting to {addr}"), format!("Profile: {name}")];
             diag::log(&format!("Connect: {label} ({addr}) as {name}"));
-            me.join_progress("Preparing client", "Checking client files beside vidino.exe…", 0.06, &log);
+            let checking = ("join.step1.sub", &[][..], "Verifying vidino.asi and ViceHook…");
+            me.join_progress(("join.step1", "Preparing client"), checking, 0.06, &log);
             me.prefetch(&addr, password.as_deref(), &mut log);
-            me.notice("info", &format!("Starting the game on {addr} as {name}..."));
+            me.notice_key("info", "join.as", &[("addr", &addr), ("name", &name)], &format!("Starting the game on {addr} as {name}..."));
             log.push("Starting vidino play…".into());
-            me.join_progress("Installing mods", &format!("Joining {label}"), 0.86, &log);
+            let joining = format!("Joining {label}");
+            me.join_progress(("join.step2", "Installing mods"), ("join.joining", &[("name", label)], &joining), 0.86, &log);
             let exe = ctx.get("game").and_then(|g| Path::new(&g).file_name().map(|n| n.to_string_lossy().to_string()));
             let exe = exe.unwrap_or_else(|| "game_scarlett_master.exe".into());
             let child = Command::new(std::env::current_exe().unwrap_or_else(|_| exe_dir().join("vidino.exe")))
@@ -2728,10 +2792,11 @@ impl Host {
                     log.push("Game process started".into());
                     *me.playing.lock().unwrap_or_else(|e| e.into_inner()) =
                         Some(Playing { addr: addr.clone(), name: server_label.clone(), since: now_ms() / 1000, nth: my_gen });
-                    me.join_progress("Starting game", "The in-game load screen takes over from here.", 0.96, &log);
+                    let handover = ("join.handover", &[][..], "The in-game load screen takes over from here.");
+                    me.join_progress(("join.step3", "Starting game"), handover, 0.96, &log);
                     me.stage.store(STAGE_STARTING, Ordering::SeqCst);
                     me.set_session(STAGE_STARTING, &addr, label);
-                    me.notice("ok", "The game is starting: it takes a minute or two to reach the street.");
+                    me.notice_key("ok", "join.launched", &[], "The game is starting: it takes a minute or two to reach the street.");
                     me.eval("window.vidino.join&&window.vidino.join({active:false})".into());
                     let _ = me.refresh.send(());
                     me.watch_game(my_gen, &addr, label, o.game);
@@ -2834,7 +2899,7 @@ impl Host {
         if log.len() > 40 {
             log.drain(..log.len() - 40);
         }
-        self.join_progress("Installing mods", &format!("{label}: {line}"), 0.86, log);
+        self.join_progress(("join.step2", "Installing mods"), ("", &[], &format!("{label}: {line}")), 0.86, log);
     }
 
     /// The page's session line: the stage of the game we started, on which server. STAGE_NONE: none.
@@ -2899,7 +2964,7 @@ impl Host {
     /// Settings > Save diagnostics: VI-DINO's logs and a summary of this setup in one .zip beside config.ini
     /// (diag.rs), shown in Explorer, to send to whoever helps.
     fn save_diagnostics(&self) {
-        self.notice("info", "Saving diagnostics...");
+        self.notice_key("info", "toast.diag.saving", &[], "Saving diagnostics...");
         let ctx = Ctx::load();
         let dir = diag::dir();
         let mut parts = vec![
@@ -2971,7 +3036,9 @@ impl Host {
         match diag::zip(&out) {
             Ok(zip) => {
                 show_in_explorer(&zip, true);
-                self.notice("ok", &format!("Diagnostics saved: {}. Send that file to whoever helps you.", zip.display()));
+                let zip = zip.display().to_string();
+                let text = format!("Diagnostics saved: {zip}. Send that file to whoever helps you.");
+                self.notice_key("ok", "toast.diag.saved", &[("path", &zip)], &text);
             }
             Err(e) => {
                 show_in_explorer(&out, false);
@@ -2981,7 +3048,7 @@ impl Host {
     }
 
     /// Starts vidino-server with the Host server screen's server.cfg (stopping the one we started before).
-    /// The server stops when the window closes.
+    /// The server stops when the window closes. The address it listens on.
     fn host_start(&self, cfg: &HostCfg, path: &std::path::Path) -> Result<String, String> {
         let server = exe_dir().join("vidino-server.exe");
         if !server.is_file() {
@@ -3013,7 +3080,7 @@ impl Host {
         let addr = format!("{}:{}", if cfg.lan { "0.0.0.0" } else { "127.0.0.1" }, cfg.port);
         *self.hosted.lock().unwrap() =
             Some(Hosted { child, name: cfg.name.clone(), addr: addr.clone(), log, started: Instant::now(), exit: None });
-        Ok(format!("{} is running on {addr}. It stops when you close VI-DINO.", cfg.name))
+        Ok(addr)
     }
 
     /// The page's `hosting`: whether our server runs, where, since when, and the end of its log.
@@ -3986,6 +4053,68 @@ mod tests {
         let said = format!("DinoLauncher found: {}", dino.join("DinoLauncher.exe").display());
         assert!(j.contains(&jstr(&said)) && !j.contains(crate::runtime::engine::EXE), "{j}");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// The page shows en.json's words for a line that has a key, and the logs the ones written here: they are the same.
+    #[test]
+    fn the_lines_with_a_key_say_what_en_json_says() {
+        use crate::update::Json;
+        let (_, en) = crate::locales::FILES.iter().find(|(p, _)| *p == "launcher/locales/en.json").unwrap();
+        let en = Json::parse(std::str::from_utf8(en).unwrap()).unwrap();
+        let ctx = Ctx { cfg: Ini::parse(""), cfg_path: PathBuf::new() };
+        let dir = std::env::temp_dir().join(format!("vidino-words-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("bin")).unwrap();
+        std::fs::write(dir.join("bin").join("larp.exe"), b"..LARP_NO_MODS..").unwrap();
+        let (larp, exe) = (dir.display().to_string(), dir.join("game_scarlett_master.exe").display().to_string());
+        std::fs::write(&exe, b"x").unwrap();
+        let ask = |larp: &str, game: &str, name: &str| {
+            let m = format!(r#"{{"cmd":"setup_check","seq":1,"larp":{},"game":{},"runtime":"","name":{}}}"#, jstr(larp), jstr(game), jstr(name));
+            Json::parse(&setup_check_json(&ctx, &m)).unwrap()
+        };
+        let mut keys = Vec::new();
+        for answer in [
+            ask(&larp, "", "Lucia"),
+            ask(&larp, &exe, "Lu[c]ia"),
+            ask(&larp, &dir.join("bin").join("larp.exe").display().to_string(), ""),
+            ask(&larp, &dir.join("none.exe").display().to_string(), "Lucia"),
+            ask(&dir.join("none").display().to_string(), "", "Lucia"),
+        ] {
+            for part in ["layer", "game", "client", "name"] {
+                let check = answer.get(part).unwrap();
+                let key = check.str("key").unwrap_or_else(|| panic!("{part} has no key: {check:?}"));
+                let Some(Json::Obj(vars)) = check.get("vars") else { panic!("{part} has no vars: {check:?}") };
+                let mut text = en.str(key).unwrap_or_else(|| panic!("{key} is not in en.json")).to_string();
+                for (k, v) in vars {
+                    let Json::Str(v) = v else { panic!("{key}: {k} is not text") };
+                    text = text.replace(&format!("{{{k}}}"), v);
+                }
+                assert_eq!(Some(&text[..]), check.str("text"), "{key}");
+                keys.push(key.to_string());
+            }
+        }
+        for key in ["su.ok.layer", "su.err.missing", "su.err.game", "su.ok.game.picked", "su.warn.game", "su.err.game.file", "su.ok.name", "su.ok.name.clean", "su.err.name"] {
+            assert!(keys.iter().any(|k| k == key), "{key} was not asked: {keys:?}");
+        }
+        // A folder that is no build, and DinoLauncher without its engine: the page has shorter words for these two.
+        let empty = dir.join("empty");
+        std::fs::create_dir_all(&empty).unwrap();
+        assert_eq!(ask(&empty.display().to_string(), "", "Lucia").get("layer").unwrap().str("key"), Some("su.err.layer"));
+        std::fs::write(empty.join("DinoLauncher.exe"), b"..LARP_DATA_DIR..").unwrap();
+        for picked in [empty.clone(), empty.join("DinoLauncher.exe")] {
+            assert_eq!(ask(&picked.display().to_string(), "", "Lucia").get("layer").unwrap().str("key"), Some("su.err.engine"));
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+        // Every key named in this file is in en.json.
+        let mut named = 0;
+        for word in include_str!("window.rs").split('"') {
+            let Some(rest) = ["su.", "join.", "toast.", "detail."].iter().find_map(|p| word.strip_prefix(p)) else { continue };
+            if !rest.is_empty() && rest.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.') {
+                assert!(en.str(word).is_some(), "{word} is not in en.json");
+                named += 1;
+            }
+        }
+        assert!(named > 40, "{named}");
     }
 
     #[test]
