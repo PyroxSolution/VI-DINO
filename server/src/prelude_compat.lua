@@ -117,6 +117,11 @@ if host.manifest then
 			return fn(...)
 		end)
 	end
+else
+	-- The client does not get the manifests (server/src/manager.rs), so no key has a value there. Scripts that read
+	-- an option of theirs this way go on with their default (ox_lib, the folder of its translations, as it loads).
+	function GetNumResourceMetadata() return 0 end
+	function GetResourceMetadata() return nil end
 end
 
 -- ---- state bags -------------------------------------------------------------------------------------

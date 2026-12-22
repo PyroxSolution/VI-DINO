@@ -31,6 +31,8 @@ class CompatibilityTest(unittest.TestCase):
         self.assertEqual(self.lua["TriggerLatentClientEvent"], {"server"})
         self.assertEqual(self.lua["TriggerLatentServerEvent"], {"client"})
         self.assertEqual(self.lua["RegisterCommand"], {"client", "server"})
+        # The server's under `if host.manifest`, the client's under its `else`.
+        self.assertEqual(self.lua["GetResourceMetadata"], {"client", "server"})
 
     def test_multiple_assignment(self):
         self.assertEqual(self.lua["SetResourceKvpNoSync"], {"client", "server"})
@@ -39,7 +41,7 @@ class CompatibilityTest(unittest.TestCase):
 
     def test_host_guards(self):
         self.assertEqual(self.lua["CancelEvent"], {"client", "server"})
-        for name in ("GetResourceMetadata", "GetRegisteredCommands", "GetStateBagKeys", "IsAceAllowed"):
+        for name in ("GetRegisteredCommands", "GetStateBagKeys", "IsAceAllowed"):
             with self.subTest(name=name):
                 self.assertEqual(self.lua[name], {"server"})
 

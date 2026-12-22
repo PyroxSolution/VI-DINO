@@ -53,7 +53,8 @@ copied.
 **Exists.** CfxLua (FiveM's Lua 5.4) on the server (mlua) and in `vidino.asi`, one state per resource, with the same prelude
 (`server/src/prelude.lua`). Threads (`CreateThread`, `Wait`, `SetTimeout`), basic promises, `Citizen.Await`,
 `Citizen.InvokeNative` with its result markers and pointer values, `msgpack`, `json`, vectors as tables,
-`` `hash` `` literals and `debug.traceback`.
+`` `hash` `` literals, `debug.traceback` and `debug.getinfo` (in the game, a limited one: "What client scripts can
+reach").
 
 **Possible and clear.**
 
@@ -86,9 +87,16 @@ Client scripts come from the server a player joins, so `vidino.asi` treats them,
 for them, as untrusted.
 
 - **Libraries** (`client/script_sandbox.cpp`): base, `coroutine`, `table`, `string`, `math`, `utf8`; `os` with
-  only `clock`, `date`, `time` and `difftime`; `debug` with only `traceback`. No `io`, `package`, `require`,
-  `dofile`, `loadfile`, `string.dump` or FFI. `load` reads text only: a binary chunk is refused whatever mode is
-  asked for.
+  only `clock`, `date`, `time` and `difftime`; `debug` with only `traceback` and the `getinfo` below. No `io`,
+  `package`, `require`, `dofile`, `loadfile`, `string.dump` or FFI. `load` reads text only: a binary chunk is refused
+  whatever mode is asked for.
+- **`debug.getinfo(level [, what])`** is VI-DINO's own, and says only where the code at a stack level is: `source` and
+  `short_src` (`S`), `currentline` (`l`) and `namewhat` (`n`). Lua's other letters are taken and give nothing, so there
+  is never a `func`: while a function given to `load` runs, Lua's own `load`, which takes binary chunks, is on the
+  stack. The first argument is a level of the coroutine that asks, not a function or another coroutine, and a level
+  past the last one gives nil. A resource's files have FiveM's names there, `@@resource/file` (`@resource/file` in
+  `short_src`), while errors and tracebacks still say `resource/file:line`. VI-DINO's own Lua goes by the name of
+  FiveM's, `citizen:/scripting/lua/scheduler.lua`, which libraries look for.
 - **Names and paths** (`client/script_guard.h`): a resource name is 1 to 64 of `A-Z a-z 0-9 _ -` and not a
   Windows device name (`CON`, `NUL`, `COM1`...); a blob with any other name is dropped (and said once in
   `vidino.log`). The path of a file in a resource is relative, `/`-separated, with no empty, `.` or `..` part, no
@@ -108,8 +116,9 @@ for them, as untrusted.
   of it). A plain integer is a value, cut to its low 32 bits, as the game's script values are. A string result
   (`Citizen.ResultAsString()` on an *any* result) is read only from committed, readable memory, at most 4 KB.
   FiveM's scripts leave output pointers out, because its runtime makes them. The client does the same for the natives
-  whose pointers it knows from calling them itself (`kPointerParams` in `client/scripts.cpp`): what the script gives
-  there is never taken for an address, and what the game wrote comes back as extra results.
+  whose pointers it knows from calling them itself, and for two that ox_lib calls and that give no result, so they can
+  only write it, `GetModelDimensions` and `GetVehicleColours` (`kPointerParams` in `client/scripts.cpp`): what the
+  script gives there is never taken for an address, and what the game wrote comes back as extra results.
 
   **Limits.** Cutting integers to 32 bits keeps a script from naming addresses above 4 GB (where the game's image is
   loaded), but an address below 4 GB can still be passed to a native that takes a pointer typed
@@ -364,7 +373,8 @@ without a stamp return `0`; the server still returns `0` because it does not loa
 **Exists.** `fxmanifest.lua` and `__resource.lua`, run as Lua (`docs/RESOURCES.md`, "The manifest"), globs,
 `dependency`, `server.cfg` with `ensure`, `start`,
 `stop`, `exec`, `set`, `setr`, `sets`, `[category]` folders, sending client scripts, `LoadResourceFile`,
-`GetResourceState`, `GetResourcePath`, `GetResourceMetadata`, `GetNumResourceMetadata`; on the server, KVP kept on
+`GetResourceState`, `GetResourcePath`, `GetResourceMetadata`, `GetNumResourceMetadata` (nil and 0 on the client, which
+does not get the manifests); on the server, KVP kept on
 disk, `SaveResourceFile` and SQL through oxmysql's calls on SQLite (`docs/RESOURCES.md`, "Saving data"). While the server runs:
 the console commands `restart`, `ensure`, `start`, `stop` and `refresh` (also through `ExecuteCommand` with the
 `command.<name>` right), `onResourceStop`, cancelable server `onResourceStarting`, `onResourceListRefresh`, and `vidino_autoreload` (`docs/RESOURCES.md`).
@@ -377,7 +387,8 @@ the console commands `restart`, `ensure`, `start`, `stop` and `refresh` (also th
 | `provide` | A resource alias |
 | `dependency` constraints (`/server:5000`, `/onesync`, `/gameBuild:...`) | Accept them and answer yes where it makes sense |
 | `server_only`, `lua54`, `game`, `fx_version`, `this_is_a_map` | Accept without complaining. `game 'gta5'` must not prevent loading |
-| `@resource/file.lua` in `shared_script` | This is how ox_lib is loaded. The server runs it (from 0.2.9-beta.2; before, it was not found); it is dropped on the client side today: it has to be sent |
+| `@resource/file.lua` in `shared_script` | This is how ox_lib is loaded. The server runs it (from 0.2.9-beta.2; before, it was not found); the client does not find it today, even when its own resource sends it, as ox_lib does (`files`) |
+| A resource's metadata on the client | The server would have to send it: the entries a client may know, not the manifest's list of server files |
 | Cached, verified download | Pending |
 
 **Needs research.**
@@ -606,3 +617,42 @@ These are comparisons with the FiveM server and NUI implementation at
 | A server resource lists replicated NPCs for its bot monitor. | [FiveM server pools and ped enumeration](https://github.com/citizenfx/fivem/blob/7ed0acb05ce13a581b6b244ccddee724dfe4a9ea/code/components/citizen-server-impl/src/state/ServerGameState_Scripting.cpp#L1151-L1235). VI-DINO previously enumerated connections for peds. Server `GetAllPeds()` and `GetGamePool('CPed')` now read the same snapshot; neither sees ambient-only NPCs. | Load a resource, enumerate two players, an NPC and two cars, drop the NPC and a car, verify fresh results and no stale handles. Covered by `lua_resource_enumerates_live_server_game_pools`. |
 | A delayed state-bag callback sees an entity that already left. | [FiveM server resolver](https://github.com/citizenfx/fivem/blob/7ed0acb05ce13a581b6b244ccddee724dfe4a9ea/code/components/citizen-server-impl/src/state/ServerGameState_Scripting.cpp#L2428-L2491) consults live registries. VI-DINO's legacy `GetEntityFromStateBagName` and `GetPlayerFromStateBagName` still only parse the numeric suffix. Use VI-DINO's explicit `GetEntityHandleFromStateBagName` for a live gameplay handle on the client, or the tracked network ID on the server; use `GetEntityStateBagNameFromHandle` for the reverse conversion. Neither changes `Entity(id).state`'s network-ID contract. | Check a live, removed and never-seen ID and wrong bag type on the server. On the client, verify an overlapping handle and network ID resolve to different objects, and an out-of-scope bag resolves to 0. |
 | A garage UI needs an explicit layer relative to passive HUD resources. | [FiveM SetNuiZindex](https://github.com/citizenfx/fivem/blob/7ed0acb05ce13a581b6b244ccddee724dfe4a9ea/code/components/nui-resources/src/ResourceUIScripting.cpp#L445-L473) changes the invoking resource's frame ordering. VI-DINO's Windows root page (`cli/src/nui.rs`) assigns its own layers; the shared Lua NUI API has no setter. **Separate client work:** keep drawing order distinct from keyboard focus. | Open two overlapping pages in both orders. Change the visual layer without stealing input, then close/restart the top resource. Repeat on each renderer that implements the feature. |
+
+## ox_lib on the client (2026-12-22)
+
+Each version of ox_lib, as published but without its update check, was run with a real server and the client's script
+host outside the game (`scripts_test`: the natives are stubs and no page is drawn). None of its code is in this
+repository. Before, every client file of it that gives `lib` a function stopped at `debug.getinfo`, and none of its
+functions could be called.
+
+| Version | Client scripts that load | Functions other resources can call, of 43 | Private fields of `lib.class`, and `lib.timer` |
+|---|---|---|---|
+| 3.30.0 | 19 of 19 | 43 | work |
+| 3.32.3, CommunityOx's | 19 of 19 | 43 | work |
+| 3.38.0 | 19 of 19 | 43 | do not |
+| 3.43.2, its Lua files only, with the `require` resource 1.0.2 | 19 of 19 | 43 | do not |
+
+As they start they need `debug.getinfo` (which file gives `lib` a function, which resource asks for a module),
+`GetResourceMetadata` (where the translations are; without an answer, in `locales`) and, for that `require` resource,
+`msgpack.sentinel`. Called in 3.38.0 as a resource would, these run without errors up to where the page has to answer:
+notifications, text UI, context, list and radial menus, the alert and input dialogs, progress bars, skill checks, the
+clipboard and the translations.
+
+What does not work yet:
+
+| What | Why |
+|---|---|
+| Private fields of `lib.class` from 3.34 on, and what uses them: `lib.timer` stops with an error; by their code, also `lib.dui`, `lib.scaleform`, `lib.heap`, `lib.lru`, `lib.map`, `lib.set`, `lib.ringbuffer`, `lib.selector` and the vehicle, ped, prop and player classes | They look for the method that is asking with `getinfo`'s `func`, which the sandbox never gives |
+| `lib.zones`, `lib.raycast`, `lib.getRelativeCoords` | They need the `glm` library, which VI-DINO leaves out |
+| `lib.getVehicleProperties`, `lib.setVehicleProperties` | `GetVehicleExtraColours`, a GTA V native that is not there. In the same way `lib.showMenu` opens, but its loop that holds the player's shots back stops at `HudWeaponWheelIgnoreSelection` |
+| `lib.progressBar` and `lib.progressCircle` with a scenario and, by their code, with an object in the hand | `TaskStartScenarioInPlace` and `CreateObject`, GTA V natives that are not there |
+| `lib` in the client scripts of other resources | The client looks for `@ox_lib/init.lua` among the files of the resource that asks for it, and logs `@ox_lib/init.lua: not received`, although ox_lib has sent it (section 6). `init.lua` also calls `msgpack.setoption`, which is missing: with both by hand, `lib` works there. `exports.ox_lib` works |
+| `lib.checkDependency` on the client | It finds no version: the client does not get the manifests |
+| On the server, the exports of its server scripts, and so `lib` in those of other resources: their `@ox_lib/init.lua` stops asking for one, `hasLoaded` | The server names a resource's files `@resource/file`, and ox_lib looks for FiveM's `@@resource/file`. `io.readdir` is missing there too |
+
+**Not tried in the game:** that its page draws and answers, and its functions with the game's own natives (a progress
+bar with an animation stops in this test, because the stubs say that no animation exists).
+
+To repeat it, put ox_lib in a server's `resources` with only the `index.html` of its page (`web/build`, or `dist/web`
+from 3.43 on: the whole page takes longer to arrive than the test lasts), `ensure` it and run
+`scripts_test <address:port> 8`. `scripts_test --library-test` checks the same steps with a small library of ours.

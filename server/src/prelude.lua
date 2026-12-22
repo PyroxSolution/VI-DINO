@@ -90,7 +90,7 @@ local labels = setmetatable({}, { __mode = 'k' })
 local function label(fn)
 	local l = labels[fn]
 	if l == nil then
-		-- The game's scripts have no debug.getinfo (client/script_sandbox.cpp): its host says it.
+		-- The game's debug.getinfo takes a stack level, not a function (client/script_sandbox.cpp): its host says it.
 		local from, line
 		if type(fn) ~= 'function' then from = nil
 		elseif host.fn_where then from, line = host.fn_where(fn)

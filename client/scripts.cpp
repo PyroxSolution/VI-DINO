@@ -3,7 +3,8 @@
 // events, exports, state bags, convars, commands, key mappings and key-value storage.
 //
 // Scripts come from the server. They get no `io`, no `package`, no binary chunks, only the clock
-// part of `os` and only debug.traceback (script_sandbox.cpp): a server must not reach a player's files.
+// part of `os`, and of `debug` only traceback and a getinfo that says where code is (script_sandbox.cpp): a server must
+// not reach a player's files.
 // What the server names (resources, their files) is checked first (script_guard.h).
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -381,6 +382,13 @@ lua_Integer seqLen(lua_State* L, int idx) {
     return count == n ? n : -1;
 }
 
+// msgpack.null, also msgpack.sentinel: a value that stands for nil where a table cannot hold one. As in FiveM's
+// library it is a function that returns itself, and it packs as nil.
+int l_null(lua_State* L) {
+    lua_pushcfunction(L, l_null);
+    return 1;
+}
+
 void pack(lua_State* L, int idx, std::string& o, int depth) {
     if (depth > 64) luaL_error(L, "msgpack: table nested too deep (a cycle?)");
     idx = lua_absindex(L, idx);
@@ -408,6 +416,7 @@ void pack(lua_State* L, int idx, std::string& o, int depth) {
         break;
     }
     case LUA_TFUNCTION: {
+        if (lua_tocfunction(L, idx) == l_null) { o.push_back('\xc0'); break; }
         lua_getglobal(L, "__vidino_reffunc");
         lua_pushvalue(L, idx);
         lua_call(L, 1, 1);
@@ -1039,7 +1048,8 @@ bool refusedNative(uint64_t id) {
 
 // Arguments the game writes through. FiveM's runtime makes these pointers itself: its scripts leave them out and get
 // what was written as more results. The table only says `a`, so here are the natives that this client calls with a
-// pointer there itself. Whatever a script gave in its place was the address: GetCurrentPedWeapon(ped, true), as
+// pointer there itself, and two that ox_lib calls and that give no result: a GET without one can only write it.
+// Whatever a script gave in its place was the address, and nothing was address 0: GetCurrentPedWeapon(ped, true), as
 // FiveM's scripts call it, had the game write the weapon at address 1. It faulted there and froze for good, as with
 // SET_AMMO_IN_CLIP above (2026-12-21, on joining a server).
 struct PointerParam {
@@ -1060,6 +1070,11 @@ constexpr PointerParam kPointerParams[] = {
     {0xAEF704E212175383ull, 2, 'v'},
     {0xAEF704E212175383ull, 3, 'v'},
     {0xAEF704E212175383ull, 4, 'e'},
+    // By FiveM's signature, not seen in the game yet:
+    {0x2FAB58182347222Aull, 1, 'v'},  // GET_MODEL_DIMENSIONS: the least corner, the greatest
+    {0x2FAB58182347222Aull, 2, 'v'},
+    {0x9CD285459F2C40F9ull, 1, 'i'},  // GET_VEHICLE_COLOURS: the first colour, the second
+    {0x9CD285459F2C40F9ull, 2, 'i'},
 };
 
 // The type of pointer that argument `arg` of a native is, or 0 when it is not known to be one.
@@ -3348,13 +3363,15 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
     lua_State* L = luaL_newstate();
     vm->L = L;
     Vm* raw = vm.get();
-    script_sandbox::open(L);
+    script_sandbox::open(L, name.c_str());
     // msgpack, json
     lua_newtable(L);
     lua_pushcfunction(L, l_pack); lua_setfield(L, -2, "pack");
     lua_pushcfunction(L, l_unpack); lua_setfield(L, -2, "unpack");
     lua_pushcfunction(L, l_pack_args); lua_setfield(L, -2, "pack_args");
     lua_pushcfunction(L, l_unpack_args); lua_setfield(L, -2, "unpack_args");
+    lua_pushcfunction(L, l_null); lua_setfield(L, -2, "null");
+    lua_pushcfunction(L, l_null); lua_setfield(L, -2, "sentinel");
     lua_setglobal(L, "msgpack");
     lua_newtable(L);
     lua_pushcfunction(L, l_json_encode); lua_setfield(L, -2, "encode");

@@ -7,7 +7,10 @@ extern "C" {
 #include "lualib.h"
 }
 
+#include <climits>
+#include <cstring>
 #include <initializer_list>
+#include <string_view>
 
 namespace script_sandbox {
 namespace {
@@ -26,6 +29,74 @@ int loadText(lua_State* L) {
     }
     lua_call(L, args, LUA_MULTRET);
     return lua_gettop(L) - n;
+}
+
+// The chunks of VI-DINO's own Lua start with this (scripts.cpp: prelude.lua, prelude_compat.lua, prelude_runtimes.lua).
+constexpr std::string_view kOurChunks = "@vidino/prelude";
+// What FiveM calls its own there. Scripts that look for who called them skip that name, some by comparing it whole.
+constexpr std::string_view kFiveMRuntime = "citizen:/scripting/lua/scheduler.lua";
+
+// A file's name as Lua shortens it for short_src (luaO_chunkid): the end of it after "..." when it is too long.
+void pushShortName(lua_State* L, std::string_view name) {
+    constexpr size_t kMost = LUA_IDSIZE - 1, kDots = 3;
+    if (name.size() <= kMost) {
+        lua_pushlstring(L, name.data(), name.size());
+        return;
+    }
+    name.remove_prefix(name.size() - (kMost - kDots));
+    lua_pushliteral(L, "...");
+    lua_pushlstring(L, name.data(), name.size());
+    lua_concat(L, 2);
+}
+
+// `debug.getinfo(level [, what])` that says only where the code at a stack level is: `source` and `short_src` ('S'),
+// `currentline` ('l') and `namewhat` ('n', how it was called: "method", "local"...). FiveM's libraries ask for these
+// as they load (ox_lib). The other letters of Lua's own are taken and give nothing. `func` ('f') must never be given:
+// the original load is on the stack while a reader function runs, and it takes binary chunks. Nor is a function or a
+// coroutine taken in place of the level: what can be asked about is the calls of the coroutine that asks.
+// Upvalue 1: "@resource/", the start of the names of this resource's files.
+int getinfo(lua_State* L) {
+    const lua_Integer level = luaL_checkinteger(L, 1);
+    const char* what = luaL_optstring(L, 2, "Sln");
+    if (what[std::strspn(what, "SlnrutLf")] != '\0') return luaL_argerror(L, 2, "invalid option");
+    lua_Debug d;
+    if (level < 0 || level > INT_MAX || !lua_getstack(L, static_cast<int>(level), &d)) {
+        lua_pushnil(L);  // past the last level, as in Lua
+        return 1;
+    }
+    lua_getinfo(L, "Sln", &d);
+    lua_createtable(L, 0, 4);
+    if (std::strchr(what, 'S')) {
+        size_t n = 0;
+        const char* own = lua_tolstring(L, lua_upvalueindex(1), &n);
+        const std::string_view source(d.source, d.srclen), files(own, n);
+        // FiveM's name, without the '@' that starts it, where ours is another: a resource's file is
+        // "@@resource/file" there and "@resource/file" here (so our errors and tracebacks say "resource/file:12").
+        std::string_view name;
+        if (source.compare(0, kOurChunks.size(), kOurChunks) == 0) name = kFiveMRuntime;
+        else if (source.compare(0, files.size(), files) == 0) name = source;
+        if (name.empty()) {
+            lua_pushlstring(L, source.data(), source.size());
+            lua_setfield(L, -2, "source");
+            lua_pushstring(L, d.short_src);
+        } else {
+            lua_pushliteral(L, "@");
+            lua_pushlstring(L, name.data(), name.size());
+            lua_concat(L, 2);
+            lua_setfield(L, -2, "source");
+            pushShortName(L, name);
+        }
+        lua_setfield(L, -2, "short_src");
+    }
+    if (std::strchr(what, 'l')) {
+        lua_pushinteger(L, d.currentline);
+        lua_setfield(L, -2, "currentline");
+    }
+    if (std::strchr(what, 'n')) {
+        lua_pushstring(L, d.namewhat);
+        lua_setfield(L, -2, "namewhat");
+    }
+    return 1;
 }
 
 // Replaces global table `lib` with a new table holding only `keep` of its fields.
@@ -51,7 +122,7 @@ void keepOnly(lua_State* L, const char* lib, std::initializer_list<const char*> 
 
 }  // namespace
 
-void open(lua_State* L) {
+void open(lua_State* L, const char* resource) {
     luaL_requiref(L, LUA_GNAME, luaopen_base, 1);
     luaL_requiref(L, LUA_COLIBNAME, luaopen_coroutine, 1);
     luaL_requiref(L, LUA_TABLIBNAME, luaopen_table, 1);
@@ -63,6 +134,11 @@ void open(lua_State* L) {
     lua_pop(L, 8);
     keepOnly(L, LUA_OSLIBNAME, {"clock", "date", "time", "difftime"});
     keepOnly(L, LUA_DBLIBNAME, {"traceback"});  // the prelude's error reports use it
+    lua_getglobal(L, LUA_DBLIBNAME);
+    lua_pushfstring(L, "@%s/", resource);
+    lua_pushcclosure(L, getinfo, 1);  // ours, not Lua's
+    lua_setfield(L, -2, "getinfo");
+    lua_pop(L, 1);
     // string.dump only makes binary chunks, which load refuses; it goes as well. The strings' own
     // metatable points at the same table, so this covers ("").dump too.
     lua_getglobal(L, LUA_STRLIBNAME);

@@ -178,7 +178,8 @@ Server resources can send Lua scripts and HTML pages to the players' games, as i
   message the server sends, not only the ones it would run.
 - Client scripts run in a Lua sandbox: no `io`, no `package`, `require`, `dofile` or `loadfile`, no binary chunks
   (`load` takes text only, `string.dump` is gone), `os` reduced to the clock and date, and `debug` reduced to
-  `traceback`.
+  `traceback` and a `getinfo` of VI-DINO's own that says where code is (a file of a resource and a line). It never
+  gives a function, a local variable or anything of another resource.
 - Resource names may only use `A-Z a-z 0-9 _ -`, and file paths inside a resource must be plain relative paths;
   anything else is refused and logged. Data a script stores (`SetResourceKvp`) stays in one file per resource in the
   game's `mods` folder, and the client checks that the final path is inside that folder.

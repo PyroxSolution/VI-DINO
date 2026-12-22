@@ -72,13 +72,6 @@ function GetNumPlayerIdentifiers(playerId) end
 ---@return integer #Number of connected players.
 function GetNumPlayerIndices() end
 
---- Returns how many metadata entries exist for a key in a resource's fxmanifest.lua.
---- Server-only.
----@param resourceName string #Resource name.
----@param metadataKey string #Directive key from fxmanifest.lua (e.g. 'author', 'version', 'dependency').
----@return integer #Number of entries for that metadata key.
-function GetNumResourceMetadata(resourceName, metadataKey) end
-
 --- Returns the player's remote IP and port.
 ---@param playerId integer|string #Player server ID.
 ---@return string|nil #Remote UDP socket address ('ip:port') or nil.
@@ -140,14 +133,6 @@ function GetRegisteredCommands() end
 ---@param resourceName string #Resource name to filter by.
 ---@return table #Array of { name, resource, arity } registered by that resource.
 function GetResourceCommands(resourceName) end
-
---- Reads a metadata entry from a resource's fxmanifest.lua.
---- Server-only.
----@param resourceName string #Resource name.
----@param metadataKey string #Directive key from fxmanifest.lua.
----@param index integer #Zero-based index.
----@return string|nil #Metadata string value, or nil if absent.
-function GetResourceMetadata(resourceName, metadataKey, index) end
 
 --- Lists all keys currently present in a server state bag.
 --- Server-only.

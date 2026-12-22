@@ -98,6 +98,18 @@ bool pointerNative() {
         gameWrites(last = 4, &e, sizeof e);
         break;
     }
+    case 0x2FAB58182347222Aull: {  // GET_MODEL_DIMENSIONS(model, &least, &greatest)
+        const float least[4] = {-1, -2, -0.5f, 0}, greatest[4] = {1, 2, 1.5f, 0};
+        gameWrites(1, least, sizeof least);
+        gameWrites(last = 2, greatest, sizeof greatest);
+        break;
+    }
+    case 0x9CD285459F2C40F9ull: {  // GET_VEHICLE_COLOURS(vehicle, &first, &second)
+        const uint32_t first = 12, second = 34;
+        gameWrites(2, &first, sizeof first);
+        gameWrites(last = 3, &second, sizeof second);
+        break;
+    }
     default: return false;
     }
     g_afterPointers.assign(g_pushed + last + 1, g_pushed + std::max(g_pushedN, last + 1));
@@ -263,6 +275,21 @@ void putTestString(std::vector<uint8_t>& out, const std::string& s) {
     out.push_back(static_cast<uint8_t>(s.size()));
     out.push_back(static_cast<uint8_t>(s.size() >> 8));
     out.insert(out.end(), s.begin(), s.end());
+}
+
+// A resource of several files (path, content); the .lua ones under `resource/` are its client scripts, in that order.
+void startTestFiles(const std::string& name, const std::vector<std::pair<std::string, std::string>>& files) {
+    std::vector<uint8_t> start;
+    putTestString(start, name);
+    for (const auto& [path, content] : files) {
+        std::vector<uint8_t> file;
+        putTestString(file, name);
+        putTestString(file, path);
+        file.insert(file.end(), content.begin(), content.end());
+        scripts::onBlob(3, file);
+        if (path.rfind("resource/", 0) == 0) putTestString(start, path);
+    }
+    scripts::onBlob(4, start);
 }
 
 void startTestResource(const std::string& name, const std::string& code) {
@@ -1092,6 +1119,19 @@ int pointerTest() {
     uint32_t bits;
     memcpy(&bits, &radius, sizeof bits);
     expect(g_afterPointers == std::vector<uint64_t>{5, bits, 1}, "what follows a pointer left out stays in its place");
+    startTestResource("sizes", R"lua(
+        local function at(v, x, y, z) return v.x == x and v.y == y and v.z == z end
+        local function size(least, greatest, ...)
+            assert(at(least, -1, -2, -0.5) and at(greatest, 1, 2, 1.5) and select('#', ...) == 0)
+        end
+        size(GetModelDimensions(GetHashKey('prop')))
+        size(GetModelDimensions('prop', Citizen.PointerValueVector(), Citizen.PointerValueVector()))
+        size(Citizen.InvokeNative(0x2FAB58182347222A, GetHashKey('prop')))
+        local function colours(first, second, ...) assert(first == 12 and second == 34 and select('#', ...) == 0) end
+        colours(GetVehicleColours(PlayerPedId()))
+        colours(GetVehicleColours(PlayerPedId(), Citizen.PointerValueInt(), Citizen.PointerValueInt()))
+        colours(Citizen.InvokeNative(0x9CD285459F2C40F9, PlayerPedId()))
+    )lua");
     expect(g_pointerFaults == 0, "no native got an address that names nothing");
     g_blipsAdded = 0;
     startTestResource("blips", R"lua(
@@ -1105,7 +1145,7 @@ int pointerTest() {
         assert(ok == false and why == 'not_owned', why)
     )lua");
     expect(g_blipsRemoved == 2 && g_lastRemoved == 102, "both blips were removed");
-    expect(scripts::running() == 4, "the four resources ran");
+    expect(scripts::running() == 5, "the five resources ran");
     scripts::reset();
     std::printf(g_errors ? "pointer test failed: %d (%d faults)\n" : "pointer test passed\n", g_errors, g_pointerFaults);
     return g_errors ? 1 : 0;
@@ -1318,6 +1358,125 @@ int errorTest() {
     expectLines(g_shownLines, "heard syntax|lua|<name> expected near '='|syntax/client.lua|1|1|syntax", 1);
     scripts::reset();
     std::printf(g_errors ? "error test failed: %d\n" : "error test passed\n", g_errors);
+    return g_errors ? 1 : 0;
+}
+
+// A library that starts the way FiveM's do (ox_lib and the `require` resource): with debug.getinfo it finds out which
+// file gives it a function, to export it, and which resource asks for a module; it reads its options from the manifest,
+// which the client does not get; and it marks what is loading with msgpack.sentinel(). The code is ours, not theirs.
+int libraryTest() {
+    scripts::Env env;
+    env.log = [](const char* line) {
+        std::printf("%s\n", line);
+        g_shownLines.push_back(line);
+        if (std::strstr(line, "script error")) ++g_errors;
+    };
+    scripts::init(env, ".");
+    const std::string modules = R"lua(
+        local me, loading, loaded = debug.getinfo(1, 'S').source, msgpack.sentinel(), {}
+        local first = 2
+        for level = 2, 32 do  -- the runtime's own calls are not anyone's: FiveM's are all under this name
+            local at = debug.getinfo(level, 'S')?.short_src
+            if not at or at == 'citizen:/scripting/lua/scheduler.lua' then break end
+            first = level + 1
+        end
+        local function whose()
+            local level = 2
+            while true do
+                local source = debug.getinfo(level, 'S')?.source
+                if not source then return GetCurrentResourceName() end
+                assert(not source:find('vidino'), source)
+                local resource = source ~= me and source:match('^@@([^/]+)/.+')
+                if resource then return resource end
+                level += 1
+            end
+        end
+        function need(name)
+            local resource = whose()
+            local id = resource .. '/' .. name
+            assert(loaded[id] ~= loading, 'a circle')
+            if loaded[id] == nil then
+                loaded[id] = loading
+                local file = name:gsub('%.', '/') .. '.lua'
+                loaded[id] = assert(load(LoadResourceFile(resource, file), ('@@%s/%s'):format(resource, file)))()
+            end
+            return loaded[id]
+        end)lua";
+    startTestFiles("toolbox", {
+        {"modules.lua", modules},
+        {"settings.lua", "return { name = 'tools of ' .. GetCurrentResourceName(), up = debug.getinfo(1, 'S').source }"},
+        {"locales/en.json", "{\"hello\": \"Hello\"}"},
+        {"imports/count/client.lua", "local n = 0 return function() n += 1 return n end"},
+        {"resource/init.lua", R"lua(
+            local getinfo = debug.getinfo
+            tools = setmetatable({}, {
+                __newindex = function(self, key, fn)
+                    rawset(self, key, fn)
+                    if getinfo(2, 'S').short_src:find('@toolbox/resource') then exports(key, fn) end
+                end,
+                __index = function(self, key)
+                    local chunk = LoadResourceFile('toolbox', ('imports/%s/client.lua'):format(key))
+                    local fn = assert(load(chunk, ('@@toolbox/imports/%s/client.lua'):format(key)))()
+                    rawset(self, key, fn)
+                    return fn
+                end,
+            })
+            load(LoadResourceFile('toolbox', 'modules.lua'), '@@toolbox/modules.lua')()
+            function tools.ready() return true end)lua"},
+        {"resource/client.lua", R"lua(
+            local settings = need 'settings'
+            assert(settings.name == 'tools of toolbox' and settings.up == '@@toolbox/settings.lua')
+            assert(need 'settings' == settings)
+            local path = GetResourceMetadata(GetCurrentResourceName(), 'locales_path', 0) or 'locales'
+            assert(path == 'locales' and GetNumResourceMetadata('toolbox', 'tool') == 0)
+            local words = json.decode(LoadResourceFile('toolbox', path .. '/en.json'))
+            function tools.greet() return words.hello end
+            function tools.asked()  -- inside an export: which levels are there, up to the last one?
+                local names, level = {}, 1
+                while true do
+                    local at = debug.getinfo(level)
+                    if not at then break end
+                    names[#names + 1] = at.short_src
+                    for _, value in pairs(at) do assert(type(value) == 'string' or type(value) == 'number') end
+                    level += 1
+                end
+                return table.concat(names, ' ')
+            end
+            assert(tools.count() == 1 and tools.count() == 2)  -- a module, loaded when it was first asked for
+            CreateThread(function() Wait(0) assert(need 'settings' == settings) print('library: a thread asked') end)
+            AddEventHandler('toolbox:ask', function() assert(need 'settings' == settings) print('library: an event asked') end))lua"},
+    });
+    startTestResource("shop", R"lua(
+        local tools = exports.toolbox
+        assert(tools:ready() == true and tools:greet() == 'Hello')
+        local levels = tools:asked()
+        assert(levels:find('^@toolbox/resource/client.lua ') and levels:find('citizen:/scripting/lua/scheduler.lua', 1, true), levels)
+        assert(not levels:find('vidino') and not levels:find('shop'), levels)
+        assert(not pcall(function() return tools:count() end))  -- a module is no export
+        TriggerEvent('toolbox:ask')
+        -- What it would do in a resource of ours: its own file, run here.
+        load(LoadResourceFile('toolbox', 'modules.lua'), '@@toolbox/modules.lua')()
+        assert(debug.getinfo(1, 'S').source == '@@shop/client.lua')
+        assert(not pcall(need, 'settings'))  -- shop has no such file, and it was asked of shop
+        -- msgpack's null: itself when called, nil once packed.
+        local null = msgpack.null
+        assert(null == msgpack.sentinel and null() == null and null ~= nil)
+        assert(msgpack.pack(null) == msgpack.pack(nil))
+        local a = table.pack(msgpack.unpack_args(msgpack.pack_args(1, null, 3)))
+        assert(a.n == 3 and a[1] == 1 and a[2] == nil and a[3] == 3)
+        local t = msgpack.unpack(msgpack.pack({ x = null, f = function() end }))
+        assert(t.x == nil and t.f ~= nil)
+        print('library assertions passed')
+    )lua");
+    for (int i = 0; i < 3; ++i) {
+        Sleep(2);
+        scripts::tick();
+    }
+    expectLines(g_shownLines, "library assertions passed", 1);
+    expectLines(g_shownLines, "library: a thread asked", 1);
+    expectLines(g_shownLines, "library: an event asked", 1);
+    scripts::reset();
+    std::printf(g_errors ? "library test failed: %d\n" : "library test passed\n", g_errors);
     return g_errors ? 1 : 0;
 }
 
@@ -1608,6 +1767,7 @@ int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--pause-test") == 0) return pauseTest();
     if (argc > 1 && std::strcmp(argv[1], "--outfit-test") == 0) return outfitReadTest();
     if (argc > 1 && std::strcmp(argv[1], "--error-test") == 0) return errorTest();
+    if (argc > 1 && std::strcmp(argv[1], "--library-test") == 0) return libraryTest();
     if (argc > 1 && std::strcmp(argv[1], "--marker-test") == 0) return markerTest();
     if (argc > 1 && std::strcmp(argv[1], "--plate-test") == 0) return plateTest();
     if (argc > 1 && std::strcmp(argv[1], "--ped-test") == 0) return pedTest();

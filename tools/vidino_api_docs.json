@@ -2663,7 +2663,7 @@
     {
       "name": "GetNumResourceMetadata",
       "category": "Resources",
-      "side": "server",
+      "side": "shared",
       "origin": "fivem",
       "params": [
         {"name": "resourceName", "type": "string", "desc": "Resource name."},
@@ -2673,13 +2673,13 @@
         {"name": "count", "type": "integer", "desc": "Number of entries for that metadata key."}
       ],
       "summary": "Returns how many metadata entries exist for a key in a resource's fxmanifest.lua.",
-      "notes": "Server-only.",
+      "notes": "The client does not get the manifests: always 0 there.",
       "example": "local n = GetNumResourceMetadata('myres', 'my_custom_key')"
     },
     {
       "name": "GetResourceMetadata",
       "category": "Resources",
-      "side": "server",
+      "side": "shared",
       "origin": "fivem",
       "params": [
         {"name": "resourceName", "type": "string", "desc": "Resource name."},
@@ -2690,7 +2690,7 @@
         {"name": "value", "type": "string|nil", "desc": "Metadata string value, or nil if absent."}
       ],
       "summary": "Reads a metadata entry from a resource's fxmanifest.lua.",
-      "notes": "Server-only.",
+      "notes": "The client does not get the manifests: always nil there.",
       "example": "local ver = GetResourceMetadata(GetCurrentResourceName(), 'version', 0)"
     },
     {

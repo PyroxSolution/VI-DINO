@@ -307,7 +307,7 @@ A refused query raises an error that names `vidino_db_strict`. `set vidino_db_st
 
 ### Resources & utilities (shared)
 
-`GetCurrentResourceName()`, `GetResourceState(res)`, `GetResourcePath(res)`, `GetNumResources()`, `GetResourceByFindIndex(i)`, `GetNumResourceMetadata(res, key)` *(server)*, `GetResourceMetadata(res, key, i)` *(server)*, `IsDuplicityVersion()`, `IsVidino()` *(VI-DINO extension — returns `true`)*, `GetGameName()` *(returns `'fivem'` by default)*, `GetGameTimer()` *(uptime in **ms**)*, `GetHashKey(s)` / `joaat(s)` *(32-bit JOAAT hash)*.
+`GetCurrentResourceName()`, `GetResourceState(res)`, `GetResourcePath(res)`, `GetNumResources()`, `GetResourceByFindIndex(i)`, `GetNumResourceMetadata(res, key)`, `GetResourceMetadata(res, key, i)` *(the client does not get the manifests: 0 and `nil` there)*, `IsDuplicityVersion()`, `IsVidino()` *(VI-DINO extension — returns `true`)*, `GetGameName()` *(returns `'fivem'` by default)*, `GetGameTimer()` *(uptime in **ms**)*, `GetHashKey(s)` / `joaat(s)` *(32-bit JOAAT hash)*.
 
 `GetVidinoServerTime()` *(VI-DINO extension)* gives the **shared clock** in ms: the server's own clock, which every
 connected client also follows. `GetGameTimer()` is each side's own uptime, so a time sent from the server means

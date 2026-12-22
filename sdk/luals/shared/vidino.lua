@@ -269,6 +269,13 @@ function GetInvokingResource() end
 ---@type function
 GetNumPlayerTokens = function(...) end
 
+--- Returns how many metadata entries exist for a key in a resource's fxmanifest.lua.
+--- The client does not get the manifests: always 0 there.
+---@param resourceName string #Resource name.
+---@param metadataKey string #Directive key from fxmanifest.lua (e.g. 'author', 'version', 'dependency').
+---@return integer #Number of entries for that metadata key.
+function GetNumResourceMetadata(resourceName, metadataKey) end
+
 --- Returns the number of started resources.
 ---@return integer #Number of running resources.
 function GetNumResources() end
@@ -325,6 +332,14 @@ function GetResourceKvpInt(key) end
 ---@param key string #Key name.
 ---@return string|nil #Stored string or nil if missing.
 function GetResourceKvpString(key) end
+
+--- Reads a metadata entry from a resource's fxmanifest.lua.
+--- The client does not get the manifests: always nil there.
+---@param resourceName string #Resource name.
+---@param metadataKey string #Directive key from fxmanifest.lua.
+---@param index integer #Zero-based index.
+---@return string|nil #Metadata string value, or nil if absent.
+function GetResourceMetadata(resourceName, metadataKey, index) end
 
 --- Returns the path of a resource.
 ---@param resourceName string #Resource name.
