@@ -2,23 +2,23 @@
 <html lang="en"><head><meta charset="utf-8"><title>VI-DINO banner</title>
 <link rel="stylesheet" href="vidino.css">
 <style>
-body { width: 1280px; height: 720px; overflow: hidden; background: var(--night-1); position: relative; display: grid; place-items: center; }
-/* a flat, banded sun behind the logo */
-.disc { position: absolute; left: 50%; top: 50%; width: 560px; height: 560px; margin: -300px 0 0 -280px; border-radius: 50%; overflow: hidden; opacity: .16;
-  background: linear-gradient(180deg, var(--sun) 0 34%, var(--sunset) 34% 54%, var(--flamingo) 54% 72%, #c2378f 72% 100%); }
-.disc::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(180deg, transparent 0 34px, var(--night-1) 34px 44px); top: 50%; }
-.centre { position: relative; text-align: center; margin-top: -10px; }
-.vidino { font-size: 250px; }
-.signature { font-family: var(--script); color: var(--flamingo); font-size: 62px; transform: rotate(-5deg); margin: -30px 0 0 300px; text-shadow: 0 0 22px rgba(255,79,139,.45); }
-.sub { font-family: var(--display); font-weight: 700; font-size: 24px; letter-spacing: .22em; text-transform: uppercase; color: var(--mist); margin-top: 26px; }
-.stripe { position: absolute; left: -20px; right: -20px; bottom: 0; height: 12px; }
+/* The README's cover: the window's colours (graphite, orange and cream), the mascot and the wordmark. */
+body { width: 1280px; height: 640px; overflow: hidden; position: relative; background:
+  radial-gradient(720px 560px at 76% 52%, rgba(255, 94, 6, .34), transparent 72%), linear-gradient(180deg, #32322f, #212120); }
+.art { position: absolute; right: 16px; top: 84px; width: 672px; }
+.text { position: absolute; left: 56px; top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; }
+.vidino { font-size: 184px; }
+.signature { font-family: var(--script); color: #ff7a33; font-size: 60px; line-height: 1; transform: rotate(-5deg); margin: 4px 0 0 214px; }
+.sub { font-family: var(--display); font-weight: 700; font-size: 23px; letter-spacing: .16em; text-transform: uppercase; color: #bfbdb2; margin: 44px 0 0 14px; line-height: 1.55; }
+.bars { position: absolute; left: -10px; right: -10px; bottom: 0; height: 10px; display: flex; gap: 5px; }
+.bars i { height: 100%; transform: skewX(-24deg); background: #ff5e06; flex: 5; } .bars i + i { flex: 2; background: #ff9a5c; } .bars i + i + i { flex: 1; background: #f5f4ee; }
 </style></head>
 <body>
-<div class="disc"></div>
-<div class="centre">
-  <div class="vidino"><span class="vi sun">VI</span><span class="hy"></span><span>DINO</span></div>
+<img class="art" src="../web/public/art/hero.webp" alt="">
+<div class="text">
+  <div class="vidino warm"><span class="vi sun">VI</span><span class="hy"></span><span>DINO</span></div>
   <div class="signature">multiplayer</div>
-  <div class="sub">Dedicated servers · FiveM-style resources</div>
+  <div class="sub">Dedicated servers<br>FiveM-style resources</div>
 </div>
-<div class="stripe"><i></i><i></i><i></i></div>
+<div class="bars"><i></i><i></i><i></i></div>
 </body></html>

@@ -2,59 +2,76 @@
 <html lang="en"><head><meta charset="utf-8"><title>VI-DINO brand</title>
 <link rel="stylesheet" href="vidino.css">
 <style>
-body { width: 1600px; height: 1000px; overflow: hidden; display: grid; grid-template-columns: 860px 1fr; }
-.left { position: relative; padding: 56px 64px; display: flex; flex-direction: column; justify-content: space-between;
-  background: var(--night-1); }
-.left .main { font-size: 250px; margin-top: 40px; }
-.signature { font-family: var(--script); color: var(--flamingo); font-size: 64px; transform: rotate(-5deg); margin: -34px 0 0 250px;
-  text-shadow: 0 0 22px rgba(255,79,139,.45); }
-.label { color: var(--mist); font-size: 13px; }
-.variants { display: grid; grid-template-columns: 1.5fr 1fr 1fr 0.62fr; gap: 14px; height: 150px; }
-.variants > div { display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; }
-.v-photo { background: var(--night-3); }
-.v-photo::before { content: ""; position: absolute; inset: 0; background: rgba(11,9,20,.38); }
-.v-photo .vidino { position: relative; font-size: 86px; }
-.v-light { background: var(--sand); } .v-light .vidino { color: var(--night-0); font-size: 72px; }
-.v-mono { background: var(--flamingo); } .v-mono .vidino { color: var(--night-0); font-size: 72px; }
-.v-icon { background: var(--night-0); border: 1px solid var(--line); flex-direction: column; }
-.v-icon .vidino { font-size: 74px; }
-.v-icon .stripe { position: absolute; left: 0; right: -10px; bottom: 0; height: 7px; }
+@font-face { font-family: "Figtree"; font-weight: 800; src: url("../assets/fonts/Figtree-ExtraBold.ttf"); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url("../assets/fonts/Inter-Regular.ttf"); }
+body { width: 1600px; height: 1000px; overflow: hidden; display: grid; grid-template-columns: 860px 1fr; background: #1f1e1d; color: #f5f4ee; }
+.left { position: relative; padding: 52px 60px; display: flex; flex-direction: column; justify-content: space-between;
+  background: radial-gradient(620px 520px at 30% 38%, rgba(255, 94, 6, .2), transparent 72%), #262624; }
+.label { color: #9c9a90; font-size: 14px; }
+.lead { display: flex; align-items: center; gap: 44px; }
+.lead img { width: 250px; height: 250px; }
+.lead .vidino { font-size: 168px; }
+.signature { font-family: var(--script); color: #ff7a33; font-size: 56px; line-height: 1; transform: rotate(-5deg); margin: 4px 0 0 190px; }
+.bars { display: flex; gap: 5px; height: 10px; width: 420px; margin-bottom: 24px; }
+.bars i { height: 100%; transform: skewX(-24deg); background: #ff5e06; flex: 5; } .bars i + i { flex: 2; background: #ff9a5c; } .bars i + i + i { flex: 1; background: #f5f4ee; }
+.variants { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.variants > div { height: 122px; display: grid; place-items: center; }
+.variants .vidino { font-size: 51px; }
+.variants small { display: block; margin-top: 8px; font-size: 13px; color: #9c9a90; height: auto; }
+.v-night { background: var(--night-1); } .v-light { background: var(--sand); } .v-light .vidino { color: var(--night-0); }
+.v-mono { background: #ff5e06; } .v-mono .vidino { color: #1f1e1d; } .v-window { background: #30302e; }
+.sizes { display: flex; align-items: flex-end; gap: 22px; } .sizes img { display: block; }
 
-.right { padding: 56px 56px 48px; display: flex; flex-direction: column; gap: 34px; }
-h2 { font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .16em; text-transform: uppercase; color: var(--mist); }
-.palette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
-.palette div { height: 92px; padding: 10px 12px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 13px; }
-.palette b { font-family: var(--display); font-weight: 700; font-size: 19px; letter-spacing: .03em; }
-.palette .dark { color: var(--sand); border: 1px solid var(--line); } .palette .light { color: var(--night-0); }
-.palette .small { height: 58px; }
-.types { display: grid; gap: 18px; margin-top: 12px; }
-.types small { color: var(--mist); font-size: 13px; display: block; margin-top: 4px; }
-.t1 { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 62px; line-height: .95; text-transform: uppercase; }
-.t2 { font-family: var(--display); font-weight: 700; font-size: 30px; letter-spacing: .06em; text-transform: uppercase; }
-.t3 { font-family: var(--body); font-size: 18px; line-height: 1.45; max-width: 560px; }
-.t4 { font-family: var(--script); font-size: 44px; color: var(--aqua); line-height: 1; }
-.stripe.big { height: 10px; width: 420px; }
+.right { padding: 46px 52px 40px; display: flex; flex-direction: column; justify-content: space-between; }
+h2 { font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .16em; text-transform: uppercase; color: #9c9a90; }
+.palette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; margin-top: 10px; }
+.palette div { height: 72px; padding: 8px 11px; display: flex; flex-direction: column; justify-content: flex-end; font-size: 12.5px; }
+.palette b { font-family: var(--display); font-weight: 700; font-size: 18px; letter-spacing: .03em; }
+.palette .dark { color: #f5f4ee; border: 1px solid #42413d; } .palette .light { color: #1f1e1d; }
+.palette .small { height: 42px; }
+.types { display: grid; gap: 13px; margin-top: 10px; }
+.types small { color: #9c9a90; font-size: 13px; display: block; margin-top: 3px; }
+.t0 { font-family: Figtree; font-weight: 800; font-size: 38px; letter-spacing: -.015em; line-height: 1.05; }
+.t1 { font-family: var(--display); font-weight: 900; font-style: italic; font-size: 48px; line-height: .95; text-transform: uppercase; }
+.t2 { font-family: var(--display); font-weight: 700; font-size: 26px; letter-spacing: .06em; text-transform: uppercase; }
+.t3 { font-family: Inter; font-size: 16px; line-height: 1.45; max-width: 560px; }
 </style></head>
 <body>
 <section class="left">
-  <div class="label caps">Identity · v1 · December 2026</div>
-  <div>
-    <div class="vidino main"><span class="vi sun">VI</span><span class="hy"></span><span>DINO</span></div>
-    <div class="signature">multiplayer</div>
+  <div class="label caps">Identity · v2 · December 2026</div>
+  <div class="lead">
+    <img src="screenshots/icon.png" alt="">
+    <div><div class="vidino warm"><span class="vi sun">VI</span><span class="hy"></span><span>DINO</span></div>
+      <div class="signature">multiplayer</div></div>
   </div>
   <div>
-    <div class="stripe big" style="margin-bottom:26px"><i></i><i></i><i></i></div>
+    <div class="bars"><i></i><i></i><i></i></div>
     <div class="variants">
-      <div class="v-photo"><div class="vidino"><span>VI</span><span class="hy"></span><span>DINO</span></div></div>
-      <div class="v-light"><div class="vidino"><span>VI</span><span class="hy"></span><span>DINO</span></div></div>
+      <div class="v-window"><div class="vidino warm"><span>VI</span><span class="hy"></span><span>DINO</span></div></div>
+      <div class="v-night"><div class="vidino"><span>VI</span><span class="hy"></span><span>DINO</span></div></div>
+      <div class="v-light"><div class="vidino mono"><span>VI</span><span class="hy"></span><span>DINO</span></div></div>
       <div class="v-mono"><div class="vidino mono"><span>VI</span><span class="hy"></span><span>DINO</span></div></div>
-      <div class="v-icon"><div class="vidino"><span class="vi sun">VI</span><span class="dp"><i></i><i></i></span></div><div class="stripe"><i></i><i></i><i></i></div></div>
+      <small>Window and page</small><small>Brand of the overlay</small><small>In the game, one ink</small><small>On a colour, one ink</small>
     </div>
   </div>
+  <div class="sizes"><img src="../web/public/art/logo.webp" width="96" height="96" alt=""><img src="../web/public/art/logo.webp" width="64" height="64" alt=""><img src="../web/public/art/logo.webp" width="48" height="48" alt=""><img src="../web/public/icon-32.png" width="32" height="32" alt=""></div>
 </section>
 <section class="right">
   <div>
-    <h2>Palette</h2>
+    <h2>The window and the page</h2>
+    <div class="palette">
+      <div class="light" style="background:#ff5e06"><b>Orange</b>#FF5E06 · accent</div>
+      <div class="light" style="background:#ff9457"><b>Orange text</b>#FF9457</div>
+      <div class="light" style="background:#f5f4ee"><b>Cream</b>#F5F4EE · text</div>
+      <div class="light" style="background:#bfbdb2"><b>Cream 2</b>#BFBDB2</div>
+      <div class="dark" style="background:#1f1e1d"><b>Frame</b>#1F1E1D</div>
+      <div class="dark" style="background:#262624"><b>Page</b>#262624</div>
+      <div class="dark" style="background:#30302e"><b>Card</b>#30302E</div>
+      <div class="dark" style="background:#42413d"><b>Line</b>#42413D</div>
+    </div>
+  </div>
+  <div>
+    <h2>The overlay, in the game</h2>
     <div class="palette">
       <div class="light" style="background:var(--flamingo)"><b>Flamingo</b>#FF4F8B · accent</div>
       <div class="light" style="background:var(--sunset)"><b>Sunset</b>#FF9A4D</div>
@@ -73,10 +90,10 @@ h2 { font-family: var(--display); font-weight: 700; font-size: 15px; letter-spac
   <div>
     <h2>Typography</h2>
     <div class="types">
-      <div><div class="t1">Welcome to Leonida</div><small>Barlow Condensed Black Italic · headings and logo · SIL OFL 1.1</small></div>
+      <div><div class="t0">Pick a server and play</div><small>Figtree ExtraBold · titles of the window and the page · SIL OFL 1.1</small></div>
+      <div><div class="t3">Join a server, pick your profile and play.</div><small>Inter · everything else in them · SIL OFL 1.1</small></div>
+      <div><div class="t1">Welcome to Leonida</div><small>Barlow Condensed Black Italic · the logo and the overlay's headings · SIL OFL 1.1</small></div>
       <div><div class="t2">Players · 24 near · 38 ms</div><small>Barlow Condensed Bold / SemiBold · labels, figures and the whole overlay</small></div>
-      <div><div class="t3">Join a server, pick your profile and play. Body text and forms in the window.</div><small>Barlow Regular / SemiBold · SIL OFL 1.1</small></div>
-      <div><div class="t4">Vice City, 2026</div><small>Mr Dafoe · signature only, never in the interface · SIL OFL 1.1</small></div>
     </div>
   </div>
 </section>

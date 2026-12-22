@@ -38,8 +38,9 @@ VI-DINO is not code-signed yet, so Windows SmartScreen may say "Windows protecte
    or asks for its folder, and asks for the game exe if the build does not know it and for your player name. Later:
    Settings > Run quick setup.
 2. The window puts `ViceHook.dll` and `vidino.asi` into the layer's `mods\` folder (and `vidino.ini` the first time),
-   and does it again before each Connect when they are missing or another version. The footer shows their state. If
-   it cannot (an open game holds an older copy, for example), it says why before the game starts.
+   and does it again before each Connect when they are missing or another version. The Status card, at the foot of
+   the side menu, shows their state. If it cannot (an open game holds an older copy, for example), it says why
+   before the game starts.
 3. Pick a server in the list (public servers, the ones you added, the ones on this PC and on your local network,
    with players and ping), or type `IP:port` in "Direct connect". If it is locked, type its password.
    **Quick join** picks one for you: a public server that answers, has room, runs your version and has no
@@ -110,12 +111,12 @@ files beside `vidino.exe` and restarts. Your `config.ini`, the client's `vidino.
   `vidino update --beta` / `--stable` uses a channel for one run. Changing the channel alone does not downgrade: you
   stay on the beta until a newer stable release is out.
 - **Mode:** `vidino config auto_update auto|notify|off` installs on its own, only tells you, or never checks.
-  "Check for updates" in the footer asks at any time; `vidino update --check` and `vidino update` do the same from a
-  terminal.
+  "Check for updates" in the Status card asks at any time; `vidino update --check` and `vidino update` do the same from
+  a terminal.
 - **An older server:** your version can join it: a server lets in its own version or newer, unless its owner changed
   `vidino_min_client_version` ([HOSTING.md](HOSTING.md#7-versions-and-updates)).
 - **Version to play:** to play the exact version a server runs, or to leave a beta at once: Settings > Updates >
-  Version to play (or press the version in the footer), "Play vX.Y.Z" in a server's details, or
+  Version to play (or press the version beside the VI-DINO name, top left), "Play vX.Y.Z" in a server's details, or
   `vidino update --list` and `vidino update --to stable|staging|X.Y.Z`.
 - **A server that wants a newer version:** `vidino play` says so before it opens the game. `vidino play <server>
   --match-version` installs the server's version (stable or beta) and joins with it; other launchers can use it.

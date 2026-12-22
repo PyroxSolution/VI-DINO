@@ -22,6 +22,8 @@ the following.
 | The X25519 field arithmetic of TweetNaCl (Daniel J. Bernstein, Bernard van Gastel, Wesley Janssen, Tanja Lange, Peter Schwabe, Sjaak Smetsers), https://tweetnacl.cr.yp.to | `proto/src/session.rs`, `client/sessionseal.h` | Public domain | Rewritten in Rust and C++ (16 limbs of 16 bits, the same ladder); the session key and the wrapped key around it are ours. |
 | Barlow and Barlow Condensed, Copyright 2017 The Barlow Project Authors, https://github.com/jpt/barlow | `assets/fonts`, and inside `vidino.asi` | SIL Open Font License 1.1 (`assets/fonts/OFL-Barlow.txt`, `OFL-BarlowCondensed.txt`) | Unchanged. |
 | Mr Dafoe, Copyright (c) 2011 Alejandro Paul (Sudtipos), Reserved Font Name "Mr Dafoe" | `assets/fonts` | SIL Open Font License 1.1 (`assets/fonts/OFL-MrDafoe.txt`) | Unchanged. |
+| Figtree, Copyright 2022 The Figtree Project Authors, https://github.com/erikdkennedy/figtree | `assets/fonts`, `web/public/fonts`, and inside `vidino.exe` | SIL Open Font License 1.1 (`assets/fonts/OFL-Figtree.txt`) | Unchanged. |
+| Inter, Copyright 2016 The Inter Project Authors, https://github.com/rsms/inter | `assets/fonts`, `web/public/fonts` (as woff2), and inside `vidino.exe` | SIL Open Font License 1.1 (`assets/fonts/OFL-Inter.txt`) | Unchanged; the web page's copy has only the Latin letters. |
 
 ## Used, not included
 

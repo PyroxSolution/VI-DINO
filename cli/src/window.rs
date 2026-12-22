@@ -77,6 +77,23 @@ static FILES: &[(&str, &[u8])] = files!(
     "assets/fonts/BarlowCondensed-Black.ttf",
     "assets/fonts/BarlowCondensed-BlackItalic.ttf",
     "assets/fonts/MrDafoe-Regular.ttf",
+    "assets/fonts/Figtree-Medium.ttf",
+    "assets/fonts/Figtree-ExtraBold.ttf",
+    "assets/fonts/Inter-Regular.ttf",
+    "assets/fonts/Inter-Medium.ttf",
+    "assets/fonts/Inter-SemiBold.ttf",
+    "assets/fonts/Inter-Bold.ttf",
+    "launcher/art/cover.webp",
+    "launcher/art/empty.webp",
+    "launcher/art/host.webp",
+    "launcher/art/join.webp",
+    "launcher/art/logo.webp",
+    "launcher/art/news.webp",
+    "launcher/art/resources.webp",
+    "launcher/art/servers.webp",
+    "launcher/art/settings.webp",
+    "launcher/art/setup.webp",
+    "launcher/art/update.webp",
 );
 
 fn mime(path: &str) -> &'static str {
@@ -88,6 +105,7 @@ fn mime(path: &str) -> &'static str {
         "ttf" => "font/ttf",
         "png" => "image/png",
         "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
         "svg" => "image/svg+xml",
         _ => "application/octet-stream",
     }
@@ -3643,7 +3661,7 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
     let mut web = WebContext::new(data);
     let ipc_host = host.clone();
     let webview = WebViewBuilder::new_with_web_context(&mut web)
-        .with_background_color((11, 9, 20, 255))
+        .with_background_color((31, 30, 29, 255))
         .with_custom_protocol("vidino".into(), |_id, req| serve(req))
         .with_ipc_handler(move |req: Request<String>| ipc_host.on_message(req.body()))
         .with_devtools(std::env::var_os("VIDINO_UI_DEVTOOLS").is_some())
@@ -4133,5 +4151,29 @@ mod tests {
         assert!(page_file("/launcher/locales/en.json").is_some());
         assert!(page_file("/launcher/locales/languages.json").is_some());
         assert!(page_file("/../Cargo.toml").is_none());
+        // Every font and picture the page names.
+        for (page, base) in [
+            (include_str!("../../launcher/launcher.css"), "launcher/"),
+            (include_str!("../../design/vidino.css"), "design/"),
+        ] {
+            for file in page.split("url(\"").skip(1).filter_map(|rest| rest.split('"').next()) {
+                if file.starts_with("data:") {
+                    continue;
+                }
+                let path = match file.strip_prefix("../") {
+                    Some(up) => up.to_string(),
+                    None => format!("{base}{file}"),
+                };
+                assert!(page_file(&path).is_some(), "{path} is not in the program");
+            }
+        }
+        for art in include_str!("../../launcher/index.html").split("\"art/").skip(1).filter_map(|rest| rest.split('"').next()) {
+            assert!(page_file(&format!("launcher/art/{art}")).is_some(), "launcher/art/{art} is not in the program");
+        }
+        let app = include_str!("../../launcher/app.js");
+        for art in app.split("hero('").skip(1).filter_map(|rest| rest.split('\'').next()) {
+            assert!(page_file(&format!("launcher/art/{art}.webp")).is_some(), "launcher/art/{art}.webp is not in the program");
+        }
+        assert_eq!(mime("launcher/art/servers.webp"), "image/webp");
     }
 }

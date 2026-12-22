@@ -78,6 +78,21 @@
 (() => {
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // One of index.html's icons (<symbol id="i-<name>">).
+  const ico = (name) => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+  // The head of a page: a few words over the title, the title, what the page is (HTML) and its picture (launcher/art).
+  const hero = (art, over, title, lead, more = '') => `<div class="hero"><div class="hero-text"><div class="eyebrow">${esc(over)}</div><h1>${esc(title)}</h1>
+      ${lead ? `<p class="hero-sub">${lead}</p>` : ''}${more}</div><div class="hero-art" style="--art:url('art/${art}.webp')"></div></div>`;
+  // A group of settings: its icon, its title, a line under it (escaped here), and its rows (HTML).
+  const card = (icon, title, rows, sub = '', cls = '') => `<section class="card ${cls}"><header class="card-head"><i class="card-ico">${ico(icon)}</i>
+      <div><h2>${esc(title)}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div></header><div class="rows">${rows}</div></section>`;
+  // A row of a card, all HTML: its label and what goes under it on the left, its controls on the right, and what
+  // takes the whole width below both.
+  const row = (label, controls, under = '', id = '', below = '') => `<div class="row"><div class="row-text"><label${id ? ` for="${id}"` : ''}>${label}</label>${under}</div>
+      <div class="row-ctl">${controls}</div>${below}</div>`;
+  const hintLine = (html) => (html ? `<div class="hint">${html}</div>` : '');
+  // A list with nothing in it: its picture, its title and a line under it (HTML).
+  const nothing = (title, line = '') => `<i class="empty-art" aria-hidden="true"></i><b>${title}</b>${line ? `<span>${line}</span>` : ''}`;
   const webview = window.chrome && window.chrome.webview;
   const mac = window.vidinoPlatform === 'macos';
   if (mac) document.documentElement.classList.add('macos');
@@ -136,7 +151,7 @@
     }
   }
 
-  // The community, in the footer: [name sent in 'open', label, address shown on hover]. The host keeps the
+  // The community, under the side menu: [name sent in 'open', label, address shown on hover]. The host keeps the
   // same list (LINKS in cli/src/window.rs).
   const LINKS = [['discord', 'Discord', 'discord.gg/PAAVfqVw6M'], ['fluxer', 'Fluxer', 'fluxer.gg/d1mOVKb1'], ['github', 'GitHub', 'github.com/VI-MP/VI-MP']];
   // A server's icon (load_server_icon in its server.cfg), first in its row: `s.icon` is the address the host gives
@@ -312,11 +327,11 @@
       const full = alive(s) && s.players >= s.slots;
       // A line above the servers that do not answer, when some do.
       const gap = i === firstDead && i > 0 ? `<tr class="gap"><td colspan="7">${esc(t('list.noanswer', { n: dead }))}</td></tr>` : '';
-      const play = (mac ? macCanPlay(s) && !st.session : alive(s) && !full) ? `<span class="play" data-play title="${esc(t('detail.connect'))}">${esc(t('list.play'))}</span>` : '';
-      const rm = removable(s) ? `<span class="rm" data-rm title="${esc(t(inRecent() ? 'list.rm.recent' : 'list.rm.added'))}">✕</span>` : '';
+      const play = (mac ? macCanPlay(s) && !st.session : alive(s) && !full) ? `<span class="play" data-play title="${esc(t('detail.connect'))}">${ico('play')}<em>${esc(t('list.play'))}</em></span>` : '';
+      const rm = removable(s) ? `<span class="rm" data-rm title="${esc(t(inRecent() ? 'list.rm.recent' : 'list.rm.added'))}">${ico('close')}</span>` : '';
       return `${gap}<tr data-id="${esc(s.id)}" class="${s.id === st.sel ? 'sel' : ''} ${mac || alive(s) || waiting(s) ? '' : 'offline'} ${s.photo ? 'hasbg' : ''}"${s.banner && !s.photo ? ' data-banner' : ''}>
-        <td>${s.photo ? `<i class="rbg" style="--bg:url('${esc(s.photo)}')"></i>` : ''}<span class="fav ${s.fav ? 'on' : ''}" data-fav title="${esc(t(s.fav ? 'list.fav.off' : 'list.fav.on'))}">${s.fav ? '★' : '☆'}</span></td>
-        <td class="name"><div class="nrow">${icon(s)}<div class="ntext"><div class="nl"><b title="${esc(s.name)}">${esc(s.name)}</b>${s.official ? `<span class="tag official" title="${esc(t('tag.official.title'))}">${esc(t('tag.official'))}</span>` : ''}${s.locked ? `<span class="lock" title="${esc(t('tag.locked'))}">${LOCK}</span>` : ''}${s.manual && !inAdded ? `<span class="tag" title="${esc(t('tag.added.title'))}">${esc(t('tag.added'))}</span>` : ''}</div><small>${esc(s.sub || s.addr)}</small></div></div></td>
+        <td>${s.photo ? `<i class="rbg" style="--bg:url('${esc(s.photo)}')"></i>` : ''}<span class="fav ${s.fav ? 'on' : ''}" data-fav title="${esc(t(s.fav ? 'list.fav.off' : 'list.fav.on'))}">${ico('star')}</span></td>
+        <td class="name"><div class="nrow">${icon(s)}<div class="ntext"><div class="nl"><b title="${esc(s.name)}">${esc(s.name)}</b>${s.official ? `<span class="tag official" title="${esc(t('tag.official.title'))}">${esc(t('tag.official'))}</span>` : ''}${s.locked ? `<span class="lock" title="${esc(t('tag.locked'))}">${LOCK}</span>` : ''}${s.manual && !inAdded ? `<span class="tag" title="${esc(t('tag.added.title'))}">${esc(t('tag.added'))}</span>` : ''}</div><small>${esc(subOf(s) || s.addr)}</small></div></div></td>
         <td class="mode"><i class="mdot ${m[1]}"></i>${esc(m[0])}</td>
         <td><div class="players ${full ? 'full' : ''}"><span class="num">${alive(s) || ((waiting(s) || reported(s)) && s.slots) ? `${s.players}<em>/${s.slots}</em>` : '–'}</span>${full ? `<span class="fulltag">${esc(t('list.full'))}</span>` : ''}</div></td>
         <td class="reg">${flag(s)}</td>
@@ -329,15 +344,18 @@
     empty.hidden = rows.length > 0;
     if (!rows.length) empty.innerHTML = emptyText();
     const shown = st.servers.filter(inView), on = shown.filter(alive);
-    $('#count').textContent = mac ? tn('mac.count', shown.length) : t('list.count', { online: on.length, playing: on.reduce((n, s) => n + s.players, 0) });
+    const fact = (label, n) => `<div class="fact"><small>${esc(label)}</small><b>${n}</b></div>`;
+    if (!mac) $('#count').title = t('list.count', { online: on.length, playing: on.reduce((n, s) => n + s.players, 0) });
+    $('#count').innerHTML = mac ? `<div class="fact"><b>${esc(tn('mac.count', shown.length))}</b></div>`
+      : fact(t('list.online'), `<i class="dot ${on.length ? 'ok' : ''}"></i>${on.length}`) + fact(t('list.playing'), on.reduce((n, s) => n + s.players, 0));
+    $('#src-note').textContent = sourceNote();
     drawModes(shown);
     drawSortHeads();
     $('#sources').hidden = st.view !== 'all';
     // (After the first state: until then the tab is not picked yet.)
     const pubOn = !!st.got && st.view === 'all' && (st.src || 'public') === 'public';
     if (pubOn !== st.pubOn) { st.pubOn = pubOn; send({ cmd: 'public', on: pubOn }); }
-    $('#sources').innerHTML = SOURCES.filter(([k]) => !mac || ['public', 'added', 'favorites'].includes(k)).map(([k, f]) => `<a data-src="${k}" class="${k === (st.src || 'public') ? 'on' : ''}${k === MINE[0] ? ' mine' : ''}">${esc(t(`source.${k}`))}<em>${k === 'public' ? publicCount() : st.servers.filter(f).length}</em></a>`).join('')
-      + `<span class="src-note">${esc(sourceNote())}</span>`;
+    $('#sources').innerHTML = SOURCES.filter(([k]) => !mac || ['public', 'added', 'favorites'].includes(k)).map(([k, f]) => `<a data-src="${k}" class="${k === (st.src || 'public') ? 'on' : ''}${k === MINE[0] ? ' mine' : ''}">${esc(t(`source.${k}`))}<em>${k === 'public' ? publicCount() : st.servers.filter(f).length}</em></a>`).join('');
     // Remove all (Added) or Clear (Recent), when there is something to take out.
     const clr = $('#btn-clear');
     const n = shown.filter(removable).length;
@@ -402,11 +420,7 @@
     for (const [id, slot] of macArtSlots) slot.classList.toggle('hover', id === active);
   }
 
-  // Two chain links: the server's invite link.
-  const LINK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.6 9.4a2.6 2.6 0 0 0 3.7 0l2.4-2.4a2.6 2.6 0 0 0-3.7-3.7l-.9.9 1.1 1.1.9-.9a1 1 0 0 1 1.5 1.5L9.2 8.3a1 1 0 0 1-1.5 0zM9.4 6.6a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9-1.1-1.1-.9.9a1 1 0 0 1-1.5-1.5l2.4-2.4a1 1 0 0 1 1.5 0z" fill="currentColor"/></svg>';
-  const TRASH = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M5 1h4l.5 1H12v1.5H2V2h2.5zM3 4.5h8l-.6 8.5H3.6z" fill="currentColor"/></svg>';
-  const LOCK = '<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M3 6V4a3 3 0 0 1 6 0v2h1.5v8h-9V6H3zm1.6 0h2.8V4a1.4 1.4 0 0 0-2.8 0v2z" fill="currentColor"/></svg>';
-  const FUNNEL = '<svg viewBox="0 0 14 14" aria-hidden="true"><path d="M1 2h12L8.5 7.5V12l-3 1.5v-6z" fill="currentColor"/></svg>';
+  const LINK = ico('link'), TRASH = ico('trash'), LOCK = ico('lock'), FUNNEL = ico('filter');
   // The Mode column's header: its name, the mode picked, and a button that opens the menu with each mode's count
   // (in the tab, with the two switches applied) and the two switches.
   function drawModes(shown) {
@@ -434,7 +448,7 @@
     const p = st.info.publicList || {};
     return p.open ? st.servers.filter(inSource('public')).length : p.tried ? p.count : '';
   };
-  // A line under the tabs: what the tab is.
+  // The line under the page's title: what the tab is.
   function sourceNote() {
     if ((st.src || 'public') === 'public') {
       const p = st.info.publicList || {};
@@ -446,7 +460,7 @@
   function emptyText() {
     const searching = st.q.trim() || st.filter !== 'all' || TOGGLES.some(([k]) => st[k]);
     // empty.<case> is the title, empty.<case>.sub the line under it.
-    const say = (k, v) => `<b>${esc(t(`empty.${k}`))}</b>${th(`empty.${k}.sub`, v)}`;
+    const say = (k, v) => nothing(esc(t(`empty.${k}`)), th(`empty.${k}.sub`, v));
     if (searching && st.servers.some(inView)) return say('nomatch');
     if (['favorites', 'recent', 'added', 'local'].includes(st.src)) return say(st.src);
     const p = st.info.publicList || {};
@@ -461,11 +475,11 @@
     if (!c) { el.innerHTML = ''; return; }
     const n = st.servers.filter(inView).filter(removable).length;
     const favs = st.servers.filter(inView).filter((s) => removable(s) && s.fav).length;
-    el.innerHTML = c === 'recent'
+    el.innerHTML = `<i class="card-ico bad">${TRASH}</i>` + (c === 'recent'
       ? `<div><b>${esc(t('confirm.recent'))}</b><span>${esc(tn('confirm.recent.sub', n))}</span></div>
-         <div class="btn2 danger" id="confirm-ok">${esc(t('list.clear.recent'))}</div><div class="btn2 ghost" id="confirm-no">${esc(t('common.cancel'))}</div>`
+         <div class="btn2 ghost" id="confirm-no">${esc(t('common.cancel'))}</div><div class="btn2 danger" id="confirm-ok">${esc(t('list.clear.recent'))}</div>`
       : `<div><b>${esc(tn('confirm.added', n))}</b><span>${esc(t('confirm.added.sub'))}${favs ? ` ${esc(tn('confirm.added.favs', favs))}` : ''}</span></div>
-         <div class="btn2 danger" id="confirm-ok">${esc(t('list.clear.added'))}</div><div class="btn2 ghost" id="confirm-no">${esc(t('common.cancel'))}</div>`;
+         <div class="btn2 ghost" id="confirm-no">${esc(t('common.cancel'))}</div><div class="btn2 danger" id="confirm-ok">${esc(t('list.clear.added'))}</div>`);
   }
   // What was just removed: a state the host was already making may still have it. Kept out until a state
   // comes without it.
@@ -590,14 +604,21 @@
     // Its banner (load_server_banner): `s.banner` is the one it says it has, `s.photo` the picture once the host
     // has it. Asked for here, once for each, when the server is first looked at: the list does not carry banners.
     askBanner(s);
+    // The bar at the bottom: a light (does it answer), the server in short, and its buttons.
+    const light = playingOn(s) ? 'in' : alive(s) || reported(s) ? (s.slots && s.players >= s.slots ? 'warn' : 'ok') : waiting(s) ? 'wait' : '';
+    const players = (alive(s) || (reported(s) && s.slots)) ? `${s.players}<em>/${s.slots}</em>` : '–';
+    const ping = alive(s) ? `${s.ping}<em> ${esc(t('unit.ms'))}</em>` : '–';
+    const used = alive(s) && s.slots ? Math.min(100, Math.round((100 * s.players) / s.slots)) : 0;
+    // What the tiles above do not say: its mode, where it is, how many resources it runs.
+    const facts = [['list.mode', m[0]], ['list.region', /^[A-Z]{2}$/.test(s.region || '') ? regionName(s.region) : ''], ['stat.resources', res.length]].filter(([, v]) => v);
     d.innerHTML = `
       <div class="photo" style="${s.photo ? `background-image:url('${esc(s.photo)}')` : ''}"><div class="over"><div class="mode dmode"><i class="mdot ${m[1]}"></i>${esc([m[0], s.language].filter(Boolean).join(' · '))}${s.official ? `<span class="tag official">${esc(t('tag.official'))}</span>` : ''}</div><div class="title">${s.icon ? icon(s) : ''}<h2 class="${titleFit(s.name)}" title="${esc(s.name)}">${esc(s.name)}</h2></div></div></div>
       <div class="stripe"><i></i><i></i><i></i></div>
       <div class="body-pane">
         <div class="stats">
-          <div><small>${esc(t('stat.players'))}</small><b>${(alive(s) || (reported(s) && s.slots)) ? `${s.players}<em>/${s.slots}</em>` : '–'}</b></div>
-          <div><small>${esc(t('stat.ping'))}</small><b class="${pingClass(s.ping)}">${alive(s) ? `${s.ping}<em> ${esc(t('unit.ms'))}</em>` : '–'}</b></div>
-          <div><small>${esc(t('stat.version'))}</small><b class="${needsNewer(s) ? 'warn' : ''}" style="font-size:20px">${s.version ? esc(s.version) : '–'}</b></div>
+          <div><small>${esc(t('stat.players'))}</small><b>${players}</b><i class="used ${used >= 100 ? 'full' : ''}"><i style="width:${used}%"></i></i></div>
+          <div><small>${esc(t('stat.ping'))}</small><b class="${pingClass(s.ping)}">${ping}</b></div>
+          <div><small>${esc(t('stat.version'))}</small><b class="ver ${needsNewer(s) ? 'warn' : ''}" title="${esc(s.version || '')}">${s.version ? esc(s.version) : '–'}</b></div>
         </div>
         <p>${esc(s.description || said(s.about) || (mac ? t('mac.source') : t(alive(s) ? 'detail.nodesc' : 'detail.noanswer')))}</p>
         ${mac ? macPlayProblem(s) : s.otherVersion && s.version ? serverVersion(s) : ''}
@@ -605,12 +626,14 @@
         ${shown.length ? `<div><h3>${esc(t('detail.playing'))}</h3><div class="who">${shown.map((p) => `<div><b title="${esc(p.name)}">${esc(p.name)}</b>${p.ping > 0 ? ` <span>${p.ping} ${esc(t('unit.ms'))}</span>` : ''}</div>`).join('')}${more > 0 ? `<div>${esc(tn('detail.more', more))}</div>` : ''}</div></div>` : ''}
       </div>
       <div class="enter">
-        ${s.locked && can ? `<label class="field pw"><input id="join-pw" type="password" placeholder="${esc(t('detail.password'))}" spellcheck="false"></label>` : ''}
-        ${connectButton(s, can)}
-        <div class="btn2" id="copy">${esc(t('detail.copy'))}</div>
-        ${s.public || s.manual || s.fav || s.recent ? `<div class="btn2 icon" id="invite" title="${esc(t('detail.invite'))}: ${esc(t('detail.invite.title'))}" aria-label="${esc(t('detail.invite'))}">${LINK}</div>` : ''}
+        <div class="bar-state"><i class="light ${light}"></i><div><b title="${esc(s.name)}">${esc(s.name)}</b><small>${esc(s.addr)}</small></div></div>
+        <div class="bar-facts">${facts.map(([k, v]) => `<div><small>${esc(t(k))}</small><b>${esc(v)}</b></div>`).join('')}</div>
+        ${s.locked && can ? `<label class="field pw">${ico('lock')}<input id="join-pw" type="password" placeholder="${esc(t('detail.password'))}" spellcheck="false"></label>` : ''}
         ${inRecent() && s.recent ? `<div class="btn2 rm" id="rm-one" title="${esc(t('detail.forget'))}: ${esc(t('list.rm.recent'))}">${TRASH}</div>`
           : s.manual ? `<div class="btn2 rm" id="rm-one" title="${esc(t('common.remove'))}: ${esc(t('detail.remove.title'))}">${TRASH}</div>` : ''}
+        ${s.public || s.manual || s.fav || s.recent ? `<div class="btn2 icon" id="invite" title="${esc(t('detail.invite'))}: ${esc(t('detail.invite.title'))}" aria-label="${esc(t('detail.invite'))}">${LINK}</div>` : ''}
+        <div class="btn2" id="copy">${ico('copy')}<span>${esc(t('detail.copy'))}</span></div>
+        ${connectButton(s, can)}
       </div>`;
   }
 
@@ -675,9 +698,7 @@
   const gamePick = (g, [k, opts]) => {
     const cur = g[k] ?? '', label = esc(t(`game.${k}`)), hint = `game.${k}.hint` in I18N.en ? esc(t(`game.${k}.hint`)) : '';
     const list = opts.some(([val]) => val === cur) || cur === '' ? opts : [[cur, cur], ...opts];
-    return `<div class="row"><label for="g-${k}">${label}</label>
-      <select id="g-${k}" data-game>${list.map(([val, l]) => `<option value="${esc(val)}" ${cur === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><span></span>
-      ${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
+    return row(label, `<select id="g-${k}" data-game>${list.map(([val, l]) => `<option value="${esc(val)}" ${cur === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`, hintLine(hint), `g-${k}`);
   };
   // The Discord account row of Settings. Drawn on its own: the rest of the page is not redrawn while it is open (the
   // player may be typing), but this row changes when the browser comes back from linking. The button says what it does
@@ -693,77 +714,58 @@
 
   function drawSettings() {
     const v = st.info.settings || {};
-    const text = (k, label, hint, browse) => `<div class="row"><label for="s-${k}">${label}</label>
-      <label class="field"><input id="s-${k}" value="${esc(v[k])}" spellcheck="false"></label>${browse ? `<div class="btn2" data-browse="${k}">${esc(t('common.browse'))}</div>` : '<span></span>'}
-      ${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
-    const pick = (k, label, hint) => `<div class="row"><label for="s-${k}">${label}</label>
-      <select id="s-${k}">${OPTS()[k].map(([val, l]) => `<option value="${val}" ${(v[k] || ({ base_save: 'off', auto_update: 'auto', update_channel: 'stable', news: 'on', discord: 'on' }[k] || '')) === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><span></span>
-      ${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
+    const text = (k, label, hint, browse) => row(label, `<label class="field"><input id="s-${k}" value="${esc(v[k])}" spellcheck="false"></label>${browse ? `<div class="btn2" data-browse="${k}">${esc(t('common.browse'))}</div>` : ''}`,
+      hintLine(hint), `s-${k}`);
+    const pick = (k, label, hint) => row(label, `<select id="s-${k}">${OPTS()[k].map(([val, l]) => `<option value="${val}" ${(v[k] || ({ base_save: 'off', auto_update: 'auto', update_channel: 'stable', news: 'on', discord: 'on' }[k] || '')) === val ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`,
+      hintLine(hint), `s-${k}`);
     // set.<key> is a row's label, set.<key>.hint the line under it.
     const lh = (k) => [esc(t(`set.${k}`)), `set.${k}.hint` in I18N.en ? esc(t(`set.${k}.hint`)) : ''];
+    const head = hero('settings', t('eyebrow.settings'), t('nav.settings'), esc(t('set.lead')));
     if (mac) {
-      $('#settings').innerHTML = `<h1>${esc(t('nav.settings'))}</h1>
-        <h2>${esc(t('set.h.language'))}</h2>${pick('language', ...lh('language'))}
-        ${st.info.macBaseSaveAvailable ? `<div class="row">
-          <label for="s-mac-base-save">${esc(t('set.base_save'))}</label>
-          <select id="s-mac-base-save">
+      const next = hintLine(esc(t('mac.next_launch')));
+      $('#settings').innerHTML = head + card('globe', t('set.h.language'), pick('language', ...lh('language')))
+        + card('pad', t('set.h.game'), `${st.info.macBaseSaveAvailable ? row(esc(t('set.base_save')), `<select id="s-mac-base-save">
             <option value="base" ${st.info.macBaseSave ? 'selected' : ''}>${esc(t('mac.base_save'))}</option>
             <option value="copy" ${!st.info.macBaseSave ? 'selected' : ''}>${esc(t('mac.copy_save'))}</option>
-          </select><span></span><div class="hint">${esc(t('mac.base_hint'))}</div></div>` : ''}
-        ${st.info.macSupported ? `<div class="row">
-          <label for="s-mac-display">${esc(t('mac.display'))}</label>
-          <select id="s-mac-display">${['windowed', 'borderless'].map(mode =>
-            `<option value="${mode}" ${st.info.macDisplay === mode ? 'selected' : ''}>${esc(t(`mac.display.${mode}`))}</option>`).join('')}</select>
-          <span></span><div class="hint">${esc(t('mac.next_launch'))}</div></div>
-        <div class="row">
-          <label for="s-mac-fps">${esc(t('mac.fps'))}</label>
-          <select id="s-mac-fps">${['20', '30', '40', '60'].map(fps =>
-            `<option value="${fps}" ${st.info.macFPS === fps ? 'selected' : ''}>${fps} FPS</option>`).join('')}</select>
-          <span></span><div class="hint">${esc(t('mac.next_launch'))}</div></div>
-        <div class="row">
-          <label for="s-mac-upscale">${esc(t('mac.upscale'))}</label>
-          <select id="s-mac-upscale">
+          </select>`, hintLine(esc(t('mac.base_hint'))), 's-mac-base-save') : ''}
+        ${st.info.macSupported ? row(esc(t('mac.display')), `<select id="s-mac-display">${['windowed', 'borderless'].map(mode =>
+            `<option value="${mode}" ${st.info.macDisplay === mode ? 'selected' : ''}>${esc(t(`mac.display.${mode}`))}</option>`).join('')}</select>`, next, 's-mac-display')
+        + row(esc(t('mac.fps')), `<select id="s-mac-fps">${['20', '30', '40', '60'].map(fps =>
+            `<option value="${fps}" ${st.info.macFPS === fps ? 'selected' : ''}>${fps} FPS</option>`).join('')}</select>`, next, 's-mac-fps')
+        + row(esc(t('mac.upscale')), `<select id="s-mac-upscale">
             <option value="off" ${!st.info.macMetalFX ? 'selected' : ''}>${esc(t('mac.native_render'))}</option>
             <option value="metalfx" ${st.info.macMetalFX ? 'selected' : ''}>MetalFX</option>
-          </select><span></span><div class="hint">${esc(t('mac.upscale_hint'))}</div></div>
-        <div class="row">
-          <label>${esc(t('mac.client'))}</label><span class="note">${esc(st.info.macClientVersion || t('mac.update_none'))}</span>
+          </select>`, hintLine(esc(t('mac.upscale_hint'))), 's-mac-upscale')
+        + row(esc(t('mac.client')), `<span class="note">${esc(st.info.macClientVersion || t('mac.update_none'))}</span>
           <button type="button" class="btn2 mac-action" data-mac-update ${st.info.macClientUpdating || st.session ? 'disabled' : ''}>
-            ${esc(t(st.info.macClientUpdating ? 'mac.update_wait' : 'mac.update_check'))}</button>
-          <div class="hint">${esc(t(st.session ? 'mac.update_close_game' : 'mac.update_hint'))}</div></div>` : ''}
-        ${st.info.macCanChooseSource ? `<div class="row">
-          <label for="s-mac-client-source">${esc(t('mac.client_source'))}</label>
-          <select id="s-mac-client-source" ${st.session || st.info.macClientUpdating ? 'disabled' : ''}>
+            ${esc(t(st.info.macClientUpdating ? 'mac.update_wait' : 'mac.update_check'))}</button>`,
+          hintLine(esc(t(st.session ? 'mac.update_close_game' : 'mac.update_hint')))) : ''}
+        ${st.info.macCanChooseSource ? row(esc(t('mac.client_source')), `<select id="s-mac-client-source" ${st.session || st.info.macClientUpdating ? 'disabled' : ''}>
             <option value="managed" ${st.info.macFromBundle ? '' : 'selected'}>${esc(t('mac.client_managed'))}</option>
             <option value="bundled" ${st.info.macFromBundle ? 'selected' : ''}>${esc(t('mac.client_bundled'))}</option>
-          </select><span></span><div class="hint">${esc(t('mac.client_source_hint'))}</div></div>` : ''}
-        <div class="row"><label>${esc(t('mac.preview'))}</label><div class="hint">${esc(t(st.info.macBrowseOnly ? 'mac.browse_only' : st.info.macPlay ? 'mac.arcade_preview' : 'mac.windows'))}</div></div>`;
+          </select>`, hintLine(esc(t('mac.client_source_hint'))), 's-mac-client-source') : ''}
+        ${row(esc(t('mac.preview')), '', hintLine(esc(t(st.info.macBrowseOnly ? 'mac.browse_only' : st.info.macPlay ? 'mac.arcade_preview' : 'mac.windows'))))}`);
       return;
     }
-    $('#settings').innerHTML = `<h1>${esc(t('nav.settings'))}</h1>
-      <div class="row"><label>${esc(t('set.setup'))}</label><span class="note">${esc(t('set.setup.hint'))}</span><div class="btn2" id="s-setup">${esc(t('set.setup.run'))}</div></div>
-      <div class="row"><label>${esc(t('set.diag'))}</label><span class="note">${esc(t('set.diag.hint'))}</span><div class="btn2" id="s-diag">${esc(t('set.diag.run'))}</div>
-        <div class="hint">${esc(t('set.diag.more'))} <a href="#" class="lnk" id="s-logs">${esc(t('set.diag.folder'))}</a></div></div>
-      <h2>${esc(t('set.h.language'))}</h2>${pick('language', ...lh('language'))}
-      <h2>${esc(t('set.h.profile'))}</h2>${text('name', ...lh('name'))}
-      ${pick('discord', ...lh('discord'))}
-      <div class="row"><label>${esc(t('set.discord_link'))}</label><span class="note" id="s-dlink-note"></span><div class="btn2" id="s-dlink"></div>
-        <div class="hint">${esc(t('set.discord_link.hint'))}</div></div>
-      <h2>${esc(t('set.h.game'))}</h2>${text('larp', ...lh('larp'), true)}
-      ${pick('runtime', ...lh('runtime'))}
-      ${pick('console', ...lh('console'))}
-      ${text('game', ...lh('game'), true)}
-      ${pick('base_save', ...lh('base_save'))}
-      <h2>${esc(t('set.h.updates'))}</h2>${pick('auto_update', ...lh('auto_update'))}
-      ${pick('update_channel', ...lh('update_channel'))}
-      ${pick('news', ...lh('news'))}
-      <div class="row"><label>${esc(t('set.version'))}</label><span class="note" id="upd-note">${esc(updNote())}</span><div class="btn2" id="upd-check2">${esc(t('set.version.check'))}</div>
-        <div class="hint" id="upd-health" ${updateHealthNote() ? '' : 'hidden'}>${esc(updateHealthNote())}</div></div>
-      <div id="ver-row">${versionRow()}</div>
-      <h2>${esc(t('set.h.ingame'))}</h2>${v.ingame ? `<div class="hint">${esc(t('set.h.ingame.hint'))}</div>` + GAME().map((r) => gamePick(v.ingame, r)).join('') + audioRows(v.ingame)
-        + `<h2>${esc(t('set.h.keys'))}</h2><div class="hint">${esc(t('set.h.keys.hint'))}</div>` + KEYS().map((r) => gamePick(v.ingame, r)).join('')
-        + `<h2>${esc(t('set.h.advanced'))}</h2><div class="hint">${esc(t('set.h.advanced.hint'))}</div>` + ADVANCED().map((r) => gamePick(v.ingame, r)).join('') :`<div class="hint">${esc(t('set.h.ingame.none'))}</div>`}
-      <div class="save"><div class="connect" id="s-save"><span>${esc(t('common.save'))}</span></div></div>`;
+    const game = (rows) => rows.map((r) => gamePick(v.ingame, r)).join('');
+    $('#settings').innerHTML = head
+      + card('wand', t('set.h.help'), row(esc(t('set.setup')), `<div class="btn2" id="s-setup">${esc(t('set.setup.run'))}</div>`, hintLine(esc(t('set.setup.hint'))))
+        + row(esc(t('set.diag')), `<div class="btn2" id="s-diag">${esc(t('set.diag.run'))}</div>`,
+          hintLine(`${esc(t('set.diag.hint'))} ${esc(t('set.diag.more'))} <a href="#" class="lnk" id="s-logs">${esc(t('set.diag.folder'))}</a>`)))
+      + card('globe', t('set.h.language'), pick('language', ...lh('language')))
+      + card('user', t('set.h.profile'), text('name', ...lh('name')) + pick('discord', ...lh('discord'))
+        + row(esc(t('set.discord_link')), '<span class="note" id="s-dlink-note"></span><div class="btn2" id="s-dlink"></div>', hintLine(esc(t('set.discord_link.hint')))))
+      + card('pad', t('set.h.game'), text('larp', ...lh('larp'), true) + pick('runtime', ...lh('runtime')) + pick('console', ...lh('console'))
+        + text('game', ...lh('game'), true) + pick('base_save', ...lh('base_save')))
+      + card('refresh', t('set.h.updates'), pick('auto_update', ...lh('auto_update')) + pick('update_channel', ...lh('update_channel')) + pick('news', ...lh('news'))
+        + row(esc(t('set.version')), `<div class="btn2" id="upd-check2">${esc(t('set.version.check'))}</div>`,
+          `<div class="hint" id="upd-note">${esc(updNote())}</div><div class="hint" id="upd-health" ${updateHealthNote() ? '' : 'hidden'}>${esc(updateHealthNote())}</div>`)
+        + `<div id="ver-row">${versionRow()}</div>`)
+      + (v.ingame ? card('users', t('set.h.ingame'), game(GAME()), t('set.h.ingame.hint'), 'two') + audioRows(v.ingame)
+          + card('keys', t('set.h.keys'), game(KEYS()), t('set.h.keys.hint'), 'two') + card('sliders', t('set.h.advanced'), game(ADVANCED()), t('set.h.advanced.hint'), 'two')
+        : card('users', t('set.h.ingame'), '', t('set.h.ingame.none')))
+      + `<div class="save"><div class="bar-state"><i class="card-ico">${ico('gear')}</i><div><b>${esc(t('nav.settings'))}</b><small>${esc(t('set.save.hint'))}</small></div></div>
+        <div class="connect" id="s-save">${ico('check')}<span>${esc(t('common.save'))}</span></div></div>`;
     drawDiscordLink();
   }
   // ---- microphone and speakers ----
@@ -773,20 +775,16 @@
     const def = (list || []).find((d) => d.default);
     const opts = [['', def ? t('audio.default.named', { name: def.name }) : t('audio.default')], ...(list || []).map((d) => [d.id, d.name])];
     if (cur && !opts.some(([id]) => id === cur)) opts.push([cur, t(list ? 'audio.gone' : 'audio.saved')]);
-    return `<div class="row"><label for="g-${k}">${label}</label>
-      <select id="g-${k}" data-game data-dev>${opts.map(([id, l]) => `<option value="${esc(id)}" ${cur === id ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select><span></span>
-      ${hint ? `<div class="hint">${hint}</div>` : ''}</div>`;
+    return row(label, `<select id="g-${k}" data-game data-dev>${opts.map(([id, l]) => `<option value="${esc(id)}" ${cur === id ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`, hintLine(hint), `g-${k}`);
   };
   const audioRows = (g) => {
     const a = st.audio || {};
-    return `<h2>${esc(t('audio.h'))}</h2>
-      ${devPick(g, 'voice_input_device', esc(t('audio.mic')), a.inputs, esc(t('audio.mic.hint')))}
+    return card('mic', t('audio.h'), `${devPick(g, 'voice_input_device', esc(t('audio.mic')), a.inputs, esc(t('audio.mic.hint')))}
       ${devPick(g, 'voice_output_device', esc(t('audio.out')), a.outputs, esc(t('audio.out.hint')))}
-      <div class="row"><label>${esc(t('audio.mictest'))}</label>
-        <div class="meter" id="a-meter">${'<i></i>'.repeat(30)}</div>
-        <div class="btn2 ${st.micOn ? 'on' : ''}" id="a-mic" aria-disabled="${g.voice_mode === 'listen' ? 'true' : 'false'}">${esc(t(st.micOn ? 'audio.stop' : 'audio.test'))}</div>
-        <div class="hint"><label class="check"><input type="checkbox" id="a-monitor" ${st.monitor ? 'checked' : ''}> ${esc(t('audio.monitor'))}</label> · ${esc(t('audio.mictest.hint'))}</div></div>
-      <div class="row"><label>${esc(t('audio.outtest'))}</label><span class="note">${esc(t('audio.outtest.hint'))}</span><div class="btn2" id="a-play">${esc(t('audio.play'))}</div></div>`;
+      ${row(esc(t('audio.mictest')), `<div class="meter" id="a-meter">${'<i></i>'.repeat(30)}</div>
+        <div class="btn2 ${st.micOn ? 'on' : ''}" id="a-mic" aria-disabled="${g.voice_mode === 'listen' ? 'true' : 'false'}">${esc(t(st.micOn ? 'audio.stop' : 'audio.test'))}</div>`,
+        `${hintLine(esc(t('audio.mictest.hint')))}<label class="check"><input type="checkbox" id="a-monitor" ${st.monitor ? 'checked' : ''}> ${esc(t('audio.monitor'))}</label>`)}
+      ${row(esc(t('audio.outtest')), `<div class="btn2" id="a-play">${esc(t('audio.play'))}</div>`, hintLine(esc(t('audio.outtest.hint'))))}`);
   };
   const micTest = (on) => {
     if (on && $('#g-voice_mode')?.value === 'listen') return;
@@ -826,38 +824,28 @@
     const bad = (k) => (f.errors[k] ? 'bad' : '');
     const running = st.info.hosting && st.info.hosting.running;
     const hint = (k) => `<div class="hint">${esc(t(k))}</div>`;
-    $('#host-form').innerHTML = `<h1>${esc(t('nav.host'))}</h1>
-      <p class="lead">${t('host.lead')}</p>
-      <h2>${esc(t('host.h.server'))}</h2>
-      <div class="row"><label for="h-name">${esc(t('host.name'))}</label><label class="field ${bad('name')}"><input id="h-name" value="${esc(f.name)}" maxlength="64" spellcheck="false"></label><span></span>
-        ${err('name') || hint('host.name.hint')}</div>
-      <div class="row"><label for="h-password">${esc(t('host.password'))}</label><label class="field ${bad('password')}"><input id="h-password" type="password" value="${esc(f.password)}" maxlength="64" placeholder="${esc(t('host.password.none'))}" spellcheck="false"></label><div class="btn2" id="h-showpw">${esc(t('host.password.show'))}</div>
-        ${err('password') || hint('host.password.hint')}</div>
-      <h2>${esc(t('host.h.network'))}</h2>
-      <div class="row"><label for="h-port">${esc(t('host.port'))}</label><label class="field ${bad('port')}" style="width:140px"><input id="h-port" type="number" min="1" max="65535" value="${esc(f.port)}"></label><span></span>
-        ${err('port') || hint('host.port.hint')}</div>
-      <div class="row"><label>${esc(t('host.who'))}</label><div class="seg" id="h-lan"><span data-lan="0" class="${f.lan ? '' : 'on'}">${esc(t('host.who.pc'))}</span><span data-lan="1" class="${f.lan ? 'on' : ''}">${esc(t('host.who.net'))}</span></div><span></span>
-        ${hint(f.lan ? 'host.who.net.hint' : 'host.who.pc.hint')}</div>
-      <h2>${esc(t('host.h.players'))}</h2>
-      <div class="row"><label for="h-max">${esc(t('host.max'))}</label><label class="field ${bad('max')}" style="width:140px"><input id="h-max" type="number" min="1" max="255" value="${esc(f.max)}"></label><span></span>
-        ${err('max') || hint('host.max.hint')}</div>
-      <div class="row"><label>${esc(t('host.spawn'))}</label><div class="xyz">${['X', 'Y', 'Z', t('host.spawn.heading')].map((l, i) => `<label class="field ${bad('spawn')}"><em>${esc(l)}</em><input id="h-sp${i}" value="${esc(f.spawnParts[i])}" spellcheck="false"></label>`).join('')}</div><div class="btn2" id="h-spreset">${esc(t('host.spawn.default'))}</div>
-        ${err('spawn') || hint('host.spawn.hint')}</div>
-      <h2>${esc(t('host.h.resources'))}</h2>
-      <div class="row"><label for="h-res">${esc(t('host.folder'))}</label><label class="field ${bad('resources')}"><input id="h-res" value="${esc(f.resources)}" placeholder="${f.resdir ? th('host.folder.default', { path: f.resdir }) : ''}" spellcheck="false"></label><div class="btn2" data-browse="res">${esc(t('common.browse'))}</div>
-        ${err('resources') || hint('host.folder.hint')}</div>
-      <div class="row" style="margin-bottom:0"><label>${esc(t('host.start.order'))}</label><span></span><span></span></div>
-      <div class="ensure" id="h-ensure"></div>
-      <div class="avail" id="h-avail"></div>
-      ${err('ensure')}
-      <h2>${esc(t('host.h.convars'))}</h2>
-      <div class="convars" id="h-convars"></div>
-      ${err('convars')}
-      ${drawAdvanced(f, err, bad)}
-      <div class="host-actions">
-        <div class="btn2" id="h-back">${esc(t('common.back'))}</div><div class="btn2" id="h-save">${esc(t('common.save'))}</div>
-        <span class="path" title="${esc(f.path || '')}">${esc(f.path || '')}</span>
-        <div class="connect" id="h-start"><span>${esc(t(running ? 'host.restart' : 'host.start'))}</span></div>
+    $('#host-form').innerHTML = hero('host', t('eyebrow.host'), t('nav.host'), t('host.lead'))
+      + card('server', t('host.h.server'),
+        row(esc(t('host.name')), `<label class="field ${bad('name')}"><input id="h-name" value="${esc(f.name)}" maxlength="64" spellcheck="false"></label>`, err('name') || hint('host.name.hint'), 'h-name')
+        + row(esc(t('host.password')), `<label class="field ${bad('password')}"><input id="h-password" type="password" value="${esc(f.password)}" maxlength="64" placeholder="${esc(t('host.password.none'))}" spellcheck="false"></label><div class="btn2" id="h-showpw">${esc(t('host.password.show'))}</div>`,
+          err('password') || hint('host.password.hint'), 'h-password'))
+      + card('globe', t('host.h.network'),
+        row(esc(t('host.port')), `<label class="field short ${bad('port')}"><input id="h-port" type="number" min="1" max="65535" value="${esc(f.port)}"></label>`, err('port') || hint('host.port.hint'), 'h-port')
+        + row(esc(t('host.who')), `<div class="seg" id="h-lan"><span data-lan="0" class="${f.lan ? '' : 'on'}">${esc(t('host.who.pc'))}</span><span data-lan="1" class="${f.lan ? 'on' : ''}">${esc(t('host.who.net'))}</span></div>`,
+          hint(f.lan ? 'host.who.net.hint' : 'host.who.pc.hint')))
+      + card('users', t('host.h.players'),
+        row(esc(t('host.max')), `<label class="field short ${bad('max')}"><input id="h-max" type="number" min="1" max="255" value="${esc(f.max)}"></label>`, err('max') || hint('host.max.hint'), 'h-max')
+        + row(esc(t('host.spawn')), `<div class="btn2" id="h-spreset">${esc(t('host.spawn.default'))}</div>`, err('spawn') || hint('host.spawn.hint'), '',
+          `<div class="xyz">${['X', 'Y', 'Z', t('host.spawn.heading')].map((l, i) => `<label class="field ${bad('spawn')}"><em>${esc(l)}</em><input id="h-sp${i}" value="${esc(f.spawnParts[i])}" spellcheck="false"></label>`).join('')}</div>`))
+      + card('box', t('host.h.resources'),
+        row(esc(t('host.folder')), `<label class="field ${bad('resources')}"><input id="h-res" value="${esc(f.resources)}" placeholder="${f.resdir ? th('host.folder.default', { path: f.resdir }) : ''}" spellcheck="false"></label><div class="btn2" data-browse="res">${esc(t('common.browse'))}</div>`,
+          err('resources') || hint('host.folder.hint'), 'h-res')
+        + row(esc(t('host.start.order')), '', '', '', `<div class="ensure" id="h-ensure"></div><div class="avail" id="h-avail"></div>${err('ensure')}`))
+      + card('terminal', t('host.h.convars'), `<div class="row"><div class="convars" id="h-convars"></div>${err('convars')}</div>`)
+      + drawAdvanced(f, err, bad)
+      + `<div class="host-actions"><div class="bar-state" id="h-bar"></div>
+        <div class="btn2 ghost" id="h-back">${esc(t('common.back'))}</div><div class="btn2" id="h-save">${esc(t('common.save'))}</div>
+        <div class="connect" id="h-start">${ico('play')}<span>${esc(t(running ? 'host.restart' : 'host.start'))}</span></div>
       </div>`;
     drawEnsure(); drawConvars(); drawHostStatus();
   }
@@ -866,23 +854,24 @@
     const a = f.advanced || { tickHz: [10, 20, 30], range: [50, 300, 1000] };
     const changed = Number(f.tickHz) !== a.tickHz[1] || Number(f.range) !== a.range[1];
     const open = f.advOpen || !!(f.errors.tickHz || f.errors.range);
-    return `<h2 class="adv-head ${open ? 'open' : ''}" id="h-adv"><i class="chev">▸</i>${esc(t('host.adv'))}<small>${open ? '' : changed ? `${esc(f.tickHz)} Hz · ${esc(t('unit.m', { n: f.range }))}` : esc(t('host.adv.defaults'))}</small></h2>
-      <div class="adv-body" ${open ? '' : 'hidden'}>
-      <div class="row"><label for="h-hz">${esc(t('host.tick'))}</label><label class="field ${bad('tickHz')}" style="width:140px"><input id="h-hz" type="number" min="${a.tickHz[0]}" max="${a.tickHz[2]}" value="${esc(f.tickHz)}"><span class="unit">HZ</span></label><span></span>
-        ${err('tickHz') || `<div class="hint">${esc(t('host.tick.hint', { min: a.tickHz[0], max: a.tickHz[2], def: a.tickHz[1] }))}</div>`}</div>
-      <div class="row"><label for="h-range">${esc(t('host.range'))}</label><label class="field ${bad('range')}" style="width:140px"><input id="h-range" type="number" min="${a.range[0]}" max="${a.range[2]}" step="10" value="${esc(f.range)}"><span class="unit">M</span></label><div class="btn2" id="h-advreset">${esc(t('host.adv.defaults'))}</div>
-        ${err('range') || `<div class="hint">${esc(t('host.range.hint', { min: a.range[0], max: a.range[2], def: a.range[1] }))}</div>`}</div>
-      </div>`;
+    const now = open ? '' : changed ? `${esc(f.tickHz)} Hz · ${esc(t('unit.m', { n: f.range }))}` : esc(t('host.adv.defaults'));
+    return `<section class="card adv ${open ? 'open' : ''}"><header class="card-head" id="h-adv"><i class="card-ico">${ico('sliders')}</i><div><h2>${esc(t('host.adv'))}</h2>${now ? `<p>${now}</p>` : ''}</div><i class="chev">${ico('down')}</i></header>
+      <div class="rows" ${open ? '' : 'hidden'}>
+      ${row(esc(t('host.tick')), `<label class="field short ${bad('tickHz')}"><input id="h-hz" type="number" min="${a.tickHz[0]}" max="${a.tickHz[2]}" value="${esc(f.tickHz)}"><span class="unit">HZ</span></label>`,
+        err('tickHz') || `<div class="hint">${esc(t('host.tick.hint', { min: a.tickHz[0], max: a.tickHz[2], def: a.tickHz[1] }))}</div>`, 'h-hz')}
+      ${row(esc(t('host.range')), `<label class="field short ${bad('range')}"><input id="h-range" type="number" min="${a.range[0]}" max="${a.range[2]}" step="10" value="${esc(f.range)}"><span class="unit">M</span></label><div class="btn2" id="h-advreset">${esc(t('host.adv.defaults'))}</div>`,
+        err('range') || `<div class="hint">${esc(t('host.range.hint', { min: a.range[0], max: a.range[2], def: a.range[1] }))}</div>`, 'h-range')}
+      </div></section>`;
   }
   function drawEnsure() {
     const f = st.hf;
     const avail = f.available || [];
     $('#h-ensure').innerHTML = f.ensure.length
-      ? f.ensure.map((r, i) => `<div class="res" data-i="${i}"><span><b>${esc(r)}</b>${avail.includes(r) ? '' : `<span class="missing">${esc(t('host.res.missing'))}</span>`}</span>
-          <i data-mv="-1" title="${esc(t('host.res.up'))}">▲</i><i data-mv="1" title="${esc(t('host.res.down'))}">▼</i><i class="x" data-rm title="${esc(t('host.res.rm'))}">✕</i></div>`).join('')
+      ? f.ensure.map((r, i) => `<div class="res" data-i="${i}"><em>${i + 1}</em><span><b>${esc(r)}</b>${avail.includes(r) ? '' : `<span class="missing">${esc(t('host.res.missing'))}</span>`}</span>
+          <i data-mv="-1" title="${esc(t('host.res.up'))}">${ico('up')}</i><i data-mv="1" title="${esc(t('host.res.down'))}">${ico('down')}</i><i class="x" data-rm title="${esc(t('host.res.rm'))}">${ico('close')}</i></div>`).join('')
       : `<div class="none">${esc(t('host.res.none'))}</div>`;
     const rest = avail.filter((r) => !f.ensure.includes(r));
-    $('#h-avail').innerHTML = `<small>${esc(t(avail.length ? 'host.res.avail' : 'host.res.empty'))}</small>${rest.map((r) => `<span data-add="${esc(r)}">${esc(r)}</span>`).join('')}
+    $('#h-avail').innerHTML = `<small>${esc(t(avail.length ? 'host.res.avail' : 'host.res.empty'))}</small>${rest.map((r) => `<span data-add="${esc(r)}">${ico('plus')}${esc(r)}</span>`).join('')}
       <label class="field"><input id="h-addres" placeholder="${esc(t('host.res.add'))}" spellcheck="false"></label>`;
   }
   function syncConvars() {
@@ -890,8 +879,8 @@
   }
   function drawConvars() {
     $('#h-convars').innerHTML = st.hf.convars.map(([k, v]) => `<div class="cv"><label class="field"><input class="k" value="${esc(k)}" placeholder="${esc(t('host.cv.key'))}" spellcheck="false"></label>
-      <label class="field"><input class="v" value="${esc(v)}" placeholder="${esc(t('host.cv.value'))}" spellcheck="false"></label><i data-cvrm title="${esc(t('common.remove'))}">✕</i></div>`).join('')
-      + `<div class="btn2" id="h-addcv">${esc(t('host.cv.add'))}</div><div class="hint" style="margin-top:8px;color:var(--mist-2);font-size:12px">${esc(t('host.cv.hint'))}</div>`;
+      <label class="field"><input class="v" value="${esc(v)}" placeholder="${esc(t('host.cv.value'))}" spellcheck="false"></label><i data-cvrm title="${esc(t('common.remove'))}">${ico('close')}</i></div>`).join('')
+      + `<div class="cv-foot"><div class="btn2" id="h-addcv">${esc(t('host.cv.add'))}</div><div class="hint">${esc(t('host.cv.hint'))}</div></div>`;
   }
   function drawHostStatus() {
     if (st.view !== 'host') return;
@@ -900,17 +889,19 @@
     const srv = run && st.servers.find((s) => s.local && String(s.addr).endsWith(`:${h.port}`));
     const state = run ? ['on', t('host.st.running')] : h && h.exit ? ['bad', t('host.st.stopped')] : ['', t('host.st.stopped')];
     $('#host-status').innerHTML = `
-      <div class="head"><small>${esc(t('host.st.yours'))}</small><div class="state ${state[0]}"><i></i>${esc(state[1])}</div>
-        <span class="who">${run ? `<b>${esc(h.name)}</b> · ${esc(h.addr)}` : h && h.exit ? `${esc(h.name)} ${esc(h.exit)}.` : esc(t('host.st.off'))}</span></div>
-      <div class="stripe"><i></i><i></i><i></i></div>
-      ${run ? `<div class="stats" style="margin-top:18px"><div><small>${esc(t('stat.players'))}</small><b>${srv && srv.ping != null ? `${srv.players}<em>/${srv.slots}</em>` : '–'}</b></div>
+      <div class="head"><i class="card-ico">${ico('server')}</i><div><small>${esc(t('host.st.yours'))}</small><div class="state ${state[0]}"><i></i>${esc(state[1])}</div></div></div>
+      <div class="who">${run ? `<b>${esc(h.name)}</b> · ${esc(h.addr)}` : h && h.exit ? `${esc(h.name)} ${esc(h.exit)}.` : esc(t('host.st.off'))}</div>
+      ${run ? `<div class="stats"><div><small>${esc(t('stat.players'))}</small><b>${srv && srv.ping != null ? `${srv.players}<em>/${srv.slots}</em>` : '–'}</b></div>
         <div><small>${esc(t('host.port'))}</small><b>${esc(h.port)}</b></div><div><small>${esc(t('host.st.uptime'))}</small><b>${fmtUp(h.uptime || 0)}</b></div></div>` : ''}
       <div class="body">
         ${run ? '' : `<p>${esc(t('host.st.how'))}</p>`}
         ${h && h.log && h.log.length ? `<h3>${esc(t('host.st.log'))}</h3><div class="log">${h.log.map((l) => `<span>${esc(l)}</span>`).join('')}</div>` : ''}
       </div>
-      <div class="enter">${run ? `<div class="btn2" id="h-play">${esc(t('host.st.play'))}</div><div class="btn2 stop" id="h-stop">${esc(t('host.st.stop'))}</div>` : ''}</div>`;
+      ${run ? `<div class="status-btns"><div class="btn2 primary" id="h-play">${ico('play')}<span>${esc(t('host.st.play'))}</span></div><div class="btn2 stop" id="h-stop">${esc(t('host.st.stop'))}</div></div>` : ''}`;
     const lg = document.querySelector('#host-status .log'); if (lg) lg.scrollTop = lg.scrollHeight;
+    // The bar at the bottom: whether it runs, and the file its settings are saved in.
+    const path = (st.hf && st.hf.path) || '', bar = $('#h-bar');
+    if (bar) bar.innerHTML = `<i class="light ${run ? 'ok' : state[0]}"></i><div><b>${esc(state[1])}</b><small class="path" title="${esc(path)}">${esc(path)}</small></div>`;
   }
   // Reads the form into st.hf, checks it here (the host checks again), and marks what is wrong.
   function readHost() {
@@ -947,6 +938,17 @@
       tickHz: String(Number(f.tickHz)), range: String(Number(f.range)), start: !!start });
     drawHost();
   }
+  // The top bar's "group › page", with the page's icon: the menu's own (data-i18n, so another language redraws it).
+  function drawCrumb(view) {
+    const a = document.querySelector(`#nav a[data-view="${view}"]`);
+    if (!a) return;
+    let g = a.previousElementSibling;
+    while (g && g.tagName !== 'SMALL') g = g.previousElementSibling;
+    [['#crumb-group', g], ['#crumb-page', a.querySelector('span')]].forEach(([to, from]) => {
+      $(to).dataset.i18n = from.dataset.i18n; $(to).textContent = t(from.dataset.i18n);
+    });
+    $('#crumb-ico').innerHTML = a.querySelector('.ico').outerHTML;
+  }
   function showView(view) {
     if (mac && !['all', 'settings'].includes(view)) {
       window.vidino.notice({ kind: 'info', text: t('mac.windows') });
@@ -955,6 +957,7 @@
     st.view = view;
     st.confirm = null;
     document.querySelectorAll('#nav a').forEach((a) => a.classList.toggle('on', a.dataset.view === view));
+    drawCrumb(view);
     const set = view === 'settings', host = view === 'host', res = view === 'resources', news = view === 'news';
     const m = document.querySelector('main');
     m.classList.toggle('only-settings', set); m.classList.toggle('only-host', host); m.classList.toggle('only-res', res || news);
@@ -1017,26 +1020,26 @@
     bar.className = `newsbar k-${i.kind}`;
     bar.innerHTML = `<span class="tag nk-${esc(i.kind)}">${esc(t(`news.kind.${i.kind}`))}</span><b>${esc(inLang(i.title))}</b>
       <span class="sub">${esc(inLang(i.text).split('\n')[0])}</span>
-      <a id="newsbar-open">${esc(t('news.bar.open'))}</a><i id="newsbar-close" data-newsid="${esc(i.id)}" title="${esc(t('news.bar.close'))}">✕</i>`;
+      <a id="newsbar-open">${esc(t('news.bar.open'))}${ico('right')}</a><i id="newsbar-close" data-newsid="${esc(i.id)}" title="${esc(t('news.bar.close'))}">${ico('close')}</i>`;
   }
   function drawNews() {
     const n = st.news, items = newsItems();
     const err = n && n.error ? `<div class="hub-err">${th('news.err', { error: n.error })}${items.length ? ` ${esc(t('news.err.last'))}` : ''}</div>` : '';
-    const card = (i) => {
+    const story = (i) => {
       const fresh = st.newsFresh.has(i.id), text = inLang(i.text);
-      return `<article class="news-card k-${esc(i.kind)}${fresh ? ' fresh' : ''}">
+      const icons = { release: 'down-to', event: 'star', maintenance: 'gear' };
+      return `<article class="card news-card k-${esc(i.kind)}${fresh ? ' fresh' : ''}"><i class="card-ico">${ico(icons[i.kind] || 'news')}</i><div>
         <div class="news-head"><span class="tag nk-${esc(i.kind)}">${esc(t(`news.kind.${i.kind}`))}</span>${fresh ? `<span class="tag nk-new">${esc(t('news.new'))}</span>` : ''}<time>${esc(newsDate(i.date))}</time></div>
         <h3>${esc(inLang(i.title))}</h3>
         ${text ? `<p>${esc(text).replace(/\n/g, '<br>')}</p>` : ''}
-        ${i.link ? `<a class="news-more" data-newsopen="${esc(i.id)}">${esc(t('news.more'))} ↗</a>` : ''}
-      </article>`;
+        ${i.link ? `<a class="news-more" data-newsopen="${esc(i.id)}">${esc(t('news.more'))}${ico('out')}</a>` : ''}
+      </div></article>`;
     };
-    const body = !n || !n.tried ? (n && n.error ? '' : `<div class="empty"><b>${esc(t('news.loading'))}</b></div>`)
-      : items.length ? items.map(card).join('') : `<div class="empty"><b>${esc(t('news.none'))}</b>${esc(t('news.none.sub'))}</div>`;
-    $('#news').innerHTML = `<h1>${esc(t('nav.news'))}</h1>
-      <p class="lead">${esc(t('news.lead'))}</p>
-      <div class="hub-bar"><div class="btn2 sm" id="news-refresh"><i class="spin">↻</i><span>${esc(t('common.refresh'))}</span></div></div>
-      <div class="news-list">${err}${body}</div>`;
+    const body = !n || !n.tried ? (n && n.error ? '' : `<div class="empty">${nothing(esc(t('news.loading')))}</div>`)
+      : items.length ? items.map(story).join('') : `<div class="empty">${nothing(esc(t('news.none')), esc(t('news.none.sub')))}</div>`;
+    $('#news').innerHTML = hero('news', t('eyebrow.news'), t('nav.news'), esc(t('news.lead')),
+      `<div class="hero-row"><div class="btn2" id="news-refresh"><i class="spin">${ico('refresh')}</i><span>${esc(t('common.refresh'))}</span></div></div>`)
+      + `<div class="news-list">${err}${body}</div>`;
   }
 
   // ---- resources (resources.vimp.app) ----
@@ -1045,13 +1048,12 @@
   const kb = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
   function drawResources() {
     const k = st.hubKind || 'all';
-    $('#resources').innerHTML = `<h1>${esc(t('nav.resources'))}</h1>
-      <p class="lead">${t('hub.lead')}</p>
-      <div class="hub-bar">
-        <label class="field"><input id="hub-q" placeholder="${esc(t('hub.search'))}" spellcheck="false" value="${esc(st.hubQ || '')}"></label>
+    $('#resources').innerHTML = hero('resources', t('eyebrow.resources'), t('nav.resources'), t('hub.lead'))
+      + `<div class="hub-bar">
+        <label class="field">${ico('search')}<input id="hub-q" placeholder="${esc(t('hub.search'))}" spellcheck="false" value="${esc(st.hubQ || '')}"></label>
         <div class="filters">${HUB_KINDS.map((id) => `<span data-hubkind="${id}" class="${k === id ? 'on' : ''}">${esc(t(`hub.kind.${id}`))}</span>`).join('')}</div>
-        <div class="btn2 sm" id="hub-refresh"><i class="spin">↻</i><span>${esc(t('common.refresh'))}</span></div>
-        <div class="btn2 sm" id="hub-site" title="${esc(t('hub.publish.title'))}">${esc(t('hub.publish'))}</div>
+        <div class="btn2" id="hub-refresh"><i class="spin">${ico('refresh')}</i><span>${esc(t('common.refresh'))}</span></div>
+        <div class="btn2 primary" id="hub-site" title="${esc(t('hub.publish.title'))}">${ico('out')}<span>${esc(t('hub.publish'))}</span></div>
       </div>
       <div class="hub-grid" id="hub-grid"></div>
       <div class="hub-where" id="hub-where"></div>`;
@@ -1060,11 +1062,11 @@
   }
   function hubButton(r) {
     const job = st.hubJob && st.hubJob.name === r.name;
-    if (job) return `<div class="btn2 busy"><i class="spin">↻</i>&nbsp;${esc(st.hubJob.text || t('hub.working'))}</div>`;
+    if (job) return `<div class="btn2 busy"><i class="spin">${ico('refresh')}</i><span>${esc(st.hubJob.text || t('hub.working'))}</span></div>`;
     const busy = st.hub && st.hub.busy ? ' busy' : '';
     if (r.own) return `<div class="btn2 busy" title="${th('hub.own.title', { name: r.name })}">${esc(t('hub.own'))}</div>`;
     if (r.minVimp && cmpVer(r.minVimp, (st.hub || {}).current) > 0) return `<div class="btn2 busy">${th('hub.needs', { version: r.minVimp })}</div>`;
-    if (r.installed && cmpVer(r.installed, r.version) === 0) return `<div class="btn2 ok-btn busy">✓ ${esc(t('hub.installed'))}</div><div class="btn2 sm ghost${busy}" data-hubrm="${esc(r.name)}" title="${esc(t('hub.remove.title'))}">${esc(t('common.remove'))}</div>`;
+    if (r.installed && cmpVer(r.installed, r.version) === 0) return `<div class="btn2 ok-btn busy">${ico('check')}<span>${esc(t('hub.installed'))}</span></div><div class="btn2 sm ghost${busy}" data-hubrm="${esc(r.name)}" title="${esc(t('hub.remove.title'))}">${esc(t('common.remove'))}</div>`;
     if (r.installed) return `<div class="btn2 install${busy}" data-hubin="${esc(r.name)}">${th('hub.update', { version: r.version })}</div><div class="btn2 sm ghost${busy}" data-hubrm="${esc(r.name)}">${esc(t('common.remove'))}</div>`;
     return `<div class="btn2 install${busy}" data-hubin="${esc(r.name)}">${esc(t('hub.install'))}</div>`;
   }
@@ -1096,7 +1098,7 @@
       : info.error ? `<div class="hub-readme muted">${th('hub.info.err', { error: info.error })}</div>`
       : info.readme ? `<div class="hub-readme">${mdLite(pickLanguage(info.readme))}</div>` : '';
     box.innerHTML = `<div class="modal-card hub-modal" role="dialog" aria-label="${esc(r.title)}">
-      <div class="hub-x" data-hubclose title="${esc(t('common.close'))}">✕</div>
+      <div class="hub-x" data-hubclose title="${esc(t('common.close'))}">${ico('close')}</div>
       ${pics.length ? `<div class="hub-gallery"><div class="hub-shot"><img src="${esc(pics[at])}" alt="${esc(r.title)}"></div>
         ${pics.length > 1 ? `<div class="hub-thumbs">${pics.map((p, i) => `<div class="${i === at ? 'on' : ''}" data-hubshot="${i}"><img src="${esc(p)}" alt="" loading="lazy"></div>`).join('')}</div>` : ''}</div>`
         : hubCover(r)}
@@ -1104,7 +1106,7 @@
       <h3>${esc(r.title)}</h3>
       <p>${esc(r.summary)}</p>
       <div class="hub-meta"><span>v${esc(r.version)}</span><span>${kb(r.size)}</span><span>${esc(tn('hub.downloads', r.downloads))}</span>${r.dependencies.length ? `<span title="${esc(t('hub.deps.title'))}">${th('hub.deps', { list: r.dependencies.join(', ') })}</span>` : ''}</div>
-      <div class="hub-act">${hubButton(r)}<a class="hub-page" data-hubpage="${esc(r.name)}" title="${esc(t('hub.page.title'))}">${esc(t('hub.page'))} ↗</a></div>
+      <div class="hub-act">${hubButton(r)}<a class="hub-page" data-hubpage="${esc(r.name)}" title="${esc(t('hub.page.title'))}">${esc(t('hub.page'))}${ico('out')}</a></div>
       ${readme}
     </div>`;
   }
@@ -1177,10 +1179,10 @@
     const body = shown.length ? shown.map((r) => `<span>${esc(r)}</span>`).join('') : `<em>${esc(t('empty.nomatch'))}</em>`;
     if (keepInput && $('#res-list')) { $('#res-list').innerHTML = body; $('#res-count').textContent = d.q ? `${shown.length} / ${d.list.length}` : String(d.list.length); return; }
     box.innerHTML = `<div class="modal-card res-modal" role="dialog">
-      <div class="hub-x" data-resclose title="${esc(t('common.close'))}">✕</div>
-      <h3>${esc(t('detail.resources'))} <em id="res-count">${d.list.length}</em></h3>
-      <p>${esc(d.name)}</p>
-      ${d.list.length > 12 ? `<label class="field"><input id="res-q" placeholder="${esc(t('res.search'))}" spellcheck="false"></label>` : ''}
+      <div class="hub-x" data-resclose title="${esc(t('common.close'))}">${ico('close')}</div>
+      <div class="modal-head"><i class="card-ico">${ico('box')}</i><div><h3>${esc(t('detail.resources'))} <em id="res-count">${d.list.length}</em></h3>
+      <p>${esc(d.name)}</p></div></div>
+      ${d.list.length > 12 ? `<label class="field">${ico('search')}<input id="res-q" placeholder="${esc(t('res.search'))}" spellcheck="false"></label>` : ''}
       <div class="resources res-all" id="res-list">${body}</div>
     </div>`;
     const i = $('#res-q'); if (i) i.addEventListener('input', (e) => { d.q = e.target.value; drawServerResources(true); });
@@ -1194,7 +1196,7 @@
     const grid = $('#hub-grid'); if (!grid) return;
     const d = st.hub;
     const where = $('#hub-where');
-    if (!d || !d.tried) { grid.innerHTML = `<div class="empty"><b>${esc(t('hub.loading'))}</b></div>`; where.textContent = ''; return; }
+    if (!d || !d.tried) { grid.innerHTML = `<div class="empty">${nothing(esc(t('hub.loading')))}</div>`; where.textContent = ''; return; }
     const k = st.hubKind || 'all', q = (st.hubQ || '').trim().toLowerCase();
     const keep = { all: () => true, official: (r) => r.official, server: (r) => !r.personal, personal: (r) => r.personal, installed: (r) => !!r.installed }[k];
     const rows = d.resources.filter(keep).filter((r) => !q || [r.name, r.title, r.summary, ...r.tags].join(' ').toLowerCase().includes(q));
@@ -1206,9 +1208,9 @@
         <h3>${esc(r.title)}</h3>
         <p>${esc(r.summary)}</p>
         <div class="hub-meta"><span>v${esc(r.version)}</span><span>${kb(r.size)}</span><span>${esc(tn('hub.downloads', r.downloads))}</span>${r.dependencies.length ? `<span title="${esc(t('hub.deps.title'))}">${th('hub.deps', { list: r.dependencies.join(', ') })}</span>` : ''}</div>
-        <div class="hub-act">${hubButton(r)}<a class="hub-page" data-hubpage="${esc(r.name)}" title="${esc(t('hub.page.title'))}">${esc(t('hub.page'))} ↗</a></div>
+        <div class="hub-act">${hubButton(r)}<a class="hub-page" data-hubpage="${esc(r.name)}" title="${esc(t('hub.page.title'))}">${esc(t('hub.page'))}${ico('out')}</a></div>
         </div>
-      </div>`).join('') : `<div class="empty"><b>${esc(t(d.resources.length ? 'empty.nomatch' : 'hub.none'))}</b>${d.resources.length ? esc(t('hub.nomatch.sub')) : ''}</div>`);
+      </div>`).join('') : `<div class="empty">${nothing(esc(t(d.resources.length ? 'empty.nomatch' : 'hub.none')), d.resources.length ? esc(t('hub.nomatch.sub')) : '')}</div>`);
     where.innerHTML = th('hub.where', { server: d.resdir, personal: d.personal });
   }
 
@@ -1216,7 +1218,7 @@
   function drawProfiles() {
     const cur = st.info.profile;
     $('#profiles').innerHTML = (st.info.profiles || [cur]).map((p) => `<div class="who-row ${p === cur ? 'on' : ''}" data-profile="${esc(p)}">
-      <div class="av">${esc(p.charAt(0).toUpperCase())}</div><b>${esc(p)}</b>${p === cur ? '' : '<span class="x" data-remove>✕</span>'}</div>`).join('')
+      <div class="av">${esc(p.charAt(0).toUpperCase())}</div><b>${esc(p)}</b>${p === cur ? '' : `<span class="x" data-remove>${ico('close')}</span>`}</div>`).join('')
       + `<label class="field"><input id="new-profile" placeholder="${esc(t('profile.new'))}" spellcheck="false" maxlength="24"></label>`;
   }
 
@@ -1264,7 +1266,7 @@
       const label = esc(t(`su.step${n}`));
       const ok = suOk(i), cur = i === s.step;
       return `<div class="su-step ${ok ? 'ok' : ''} ${cur ? 'cur' : ''} ${!cur && suReach(i) ? 'go' : ''}" data-su-step="${i}">
-        <span class="n">${ok ? '✓' : i + 1}</span><div><b>${label}</b>${sub[i] ? `<em title="${esc(sub[i])}">${esc(sub[i])}</em>` : ''}</div></div>`;
+        <span class="n">${ok ? ico('check') : i + 1}</span><div><b>${label}</b>${sub[i] ? `<em title="${esc(sub[i])}">${esc(sub[i])}</em>` : ''}</div></div>`;
     }).join('');
   }
   // The line under a field: ✓ found, ✕ what is wrong, or checking.
@@ -1286,11 +1288,11 @@
   const suFound = () => {
     const f = st.setup.found;
     if (f == null) return `<h3>${esc(t('su.scan'))}</h3>`;
-    return f.length ? `<h3>${esc(t('su.scan.found'))}</h3>${f.map((x, i) => `<div class="su-hit"><div><b>${esc(x.label)}</b><small>${esc(x.root)}</small></div><div class="btn2" data-su-use="${i}">${esc(t('su.scan.use'))}</div></div>`).join('')}` : '';
+    return f.length ? `<h3>${esc(t('su.scan.found'))}</h3>${f.map((x, i) => `<div class="su-hit"><i class="card-ico">${ico('pad')}</i><div><b>${esc(x.label)}</b><small>${esc(x.root)}</small></div><div class="btn2" data-su-use="${i}">${esc(t('su.scan.use'))}</div></div>`).join('')}` : '';
   };
   function suBody() {
     const s = st.setup, c = s.check || {};
-    const head = (q, lead) => `<div class="su-kicker">${esc(t('su.kicker', { n: s.step + 1, of: SETUP_STEPS.length }))}</div><h2 class="su-q">${q}</h2><p class="su-lead">${lead}</p>`;
+    const head = (q, lead) => `<div class="eyebrow">${esc(t('su.kicker', { n: s.step + 1, of: SETUP_STEPS.length }))}</div><h2 class="su-q">${q}</h2><p class="su-lead">${lead}</p>`;
     if (s.step === 0) {
       // The builds found on this PC first (one click), then the folder by hand.
       return `${head(esc(t('su.q2.any')), t('su.folder.unsure'))}
@@ -1299,10 +1301,10 @@
     }
     if (s.step === 1) return `${head(esc(t('su.q3')), t('su.q3.lead'))}
       ${suField('game', (c.game || {}).auto ? t('su.game.auto') : 'D:\\GTA VI\\game_scarlett_master.exe', true)}<div id="su-live">${suLive()}</div>`;
-    if (s.step === 2) return `${head(esc(t('su.q4')), esc(t('su.q4.lead')))}
+    if (s.step === 2) return `${head(esc(t('su.q4')), esc(t('su.q4.about')))}
       ${suField('name', t('su.name'), false, 'maxlength="24"')}<div id="su-live">${suLive()}</div>`;
     const L = c.layer || {}, G = c.game || {}, C = c.client || {}, N = c.name || {};
-    const line = (ok, label, val, small, go) => `<div class="line"><i class="ic ${ok ? 'ok' : 'bad'}">${ok ? '✓' : '✕'}</i><b>${esc(label)}</b>
+    const line = (ok, label, val, small, go) => `<div class="line"><i class="ic ${ok ? 'ok' : 'bad'}">${ico(ok ? 'check' : 'close')}</i><b>${esc(label)}</b>
       <span>${esc(val)}${small ? `<small>${esc(small)}</small>` : ''}</span>${go == null ? '<i></i>' : `<a data-su-step="${go}">${esc(t('su.change'))}</a>`}</div>`;
     const all = suOk(3) && C.ok;
     return `${head(esc(t(all ? 'su.q5' : 'su.q5.not')), esc(t(all ? 'su.q5.lead' : 'su.q5.not.lead')))}
@@ -1316,7 +1318,7 @@
       <p class="su-note">${esc(t('su.sum.later'))}</p>`;
   }
   const suActions = () => `<a class="skip" id="su-skip" title="${esc(t(st.setup.manual ? 'su.close.title' : 'su.skip.title'))}">${esc(t(st.setup.manual ? 'su.close' : 'su.skip'))}</a>
-    ${st.setup.step ? `<div class="btn2" id="su-back">${esc(t('common.back'))}</div>` : ''}
+    ${st.setup.step ? `<div class="btn2 ghost" id="su-back">${esc(t('common.back'))}</div>` : ''}
     <div class="connect ${suCanNext() ? '' : 'no'}" id="su-next"><span>${esc(t(st.setup.step === SETUP_STEPS.length - 1 ? 'common.save' : 'su.next'))}</span><small>${esc(t('key.enter'))}</small></div>`;
   function drawSetup() {
     const el = $('#setup'), s = st.setup;
@@ -1324,9 +1326,9 @@
     if (!s) { el.hidden = true; el.innerHTML = ''; return; }
     el.hidden = false;
     el.innerHTML = `<div class="su-card">
-      <aside class="su-rail"><div class="stripe"><i></i><i></i><i></i></div>
-        <div class="su-brand"><small>${esc(t('set.setup'))}</small><b>${esc(t('su.brand'))}</b></div>
+      <aside class="su-rail"><div class="su-brand"><small>${esc(t('set.setup'))}</small><b>${esc(t('su.brand'))}</b></div>
         <div class="su-steps" id="su-steps">${suRail()}</div>
+        <div class="su-art" aria-hidden="true"></div>
         <div class="su-foot">${esc(t('su.foot'))}</div></aside>
       <section class="su-body" id="su-body">${suBody()}</section>
       <div class="su-actions" id="su-actions">${suActions()}</div></div>`;
@@ -1372,31 +1374,44 @@
     const i = st.info;
     $('#profile').textContent = i.profile || t('profile.player');
     $('#av').textContent = (i.profile || '?').trim().charAt(0).toUpperCase();
-    // One line: the game, the client in a word (the long lines in its tooltip), the version, the links and the
-    // fan notice. What does not fit ends in "…" and shows whole on hover.
+    // The foot of the side menu. A card says how this PC is: the game that runs, the build, the client in a word
+    // (the long lines in its tooltip) and the updates; under it, the links and the fan notice. The version is the
+    // chip beside the launcher's name.
+    const chip = $('#ver-chip');
+    const foot = (links) => `<div class="foot"><span class="links">${links}</span><span class="end">${esc(t('foot.fan'))}</span></div>`;
     if (mac) {
-      $('#footer').innerHTML = `<span class="game">${esc(t('mac.preview'))} · VI-DINO v${esc(i.macVersion || '…')}</span>
-        <span class="links"><a data-open="releases">GitHub Releases</a></span>
-        <span class="end">${esc(t('foot.fan'))}</span>`;
+      chip.innerHTML = `<span>v${esc(i.macVersion || '…')}</span>`;
+      $('#footer').innerHTML = `<div class="status"><div class="status-game"><i class="card-ico">${ico('pad')}</i><div><b>${esc(t('mac.preview'))}</b><small>VI-DINO v${esc(i.macVersion || '…')}</small></div></div></div>
+        ${foot('<a data-open="releases">GitHub Releases</a>')}`;
       return;
     }
-    $('#footer').innerHTML = `
-      ${sessionFooter()}<span class="game" title="${esc(i.game ? `${t('foot.game.title')}: ${i.game}` : t('foot.nogame.title'))}"><i class="p" style="${i.game ? '' : 'background:var(--danger)'}"></i>${i.game ? th('foot.game.short', { game: i.game }) : t('foot.nogame', { setup: `<a class="upd" id="f-setup">${esc(t('foot.nogame.link'))}</a>` })}</span>
-      ${clientFooter(i)}
-      ${updFooter()}<span class="links">${LINKS.map(([k, label, addr]) => `<a data-open="${k}" title="${addr}">${label}</a>`).join('')}</span>
-      <span class="end" title="${esc(t('foot.fan'))}">${esc(t('foot.fan'))}</span>`;
+    const cur = (st.update || {}).current;
+    chip.innerHTML = cur ? `<a class="ver" data-veropen title="${esc(t('ver.label'))}">v${esc(cur)}</a>` : '';
+    // "DinoLauncher · My games": the build, and its folder on a line of its own (none when both have the same name).
+    const [build, ...more] = String(i.game || '').split(' · ');
+    const ok = !!i.game && !['changed', 'absent'].includes(clientWorst(i));
+    $('#footer').innerHTML = `<div class="status">
+        <div class="status-head"><span>${esc(t('status.title'))}</span><b class="${ok ? 'ok' : 'bad'}"><i class="p"></i>${esc(t(ok ? 'status.ok' : 'status.bad'))}</b></div>
+        ${sessionFooter()}
+        <div class="status-game ${i.game ? '' : 'bad'}" title="${esc(i.game ? `${t('foot.game.title')}: ${i.game}` : t('foot.nogame.title'))}"><i class="card-ico">${ico('pad')}</i><div>${i.game ? `${th('foot.game.short', { game: build })}${more.length ? `<small>${esc(more.join(' · '))}</small>` : ''}`
+          : `<span>${t('foot.nogame', { setup: `<a class="upd" id="f-setup">${esc(t('foot.nogame.link'))}</a>` })}</span>`}</div></div>
+        ${clientFooter(i)}
+        ${updFooter()}
+      </div>
+      ${foot(LINKS.map(([k, label, addr]) => `<a data-open="${k}" title="${addr}">${label}</a>`).join(''))}`;
   }
 
   // The client (vidino.asi, ViceHook and its loader) in one word, the worst of them: ready, installs or updates on
   // Connect, or a problem in red. The host's long English lines are the tooltip. An older host sends no
   // clientParts: its lines then show as before.
   const CLIENT_ORDER = ['ready', 'other', 'missing', 'changed', 'absent'];
+  const clientWorst = (i) => (Array.isArray(i.clientParts) ? i.clientParts : []).reduce((w, p) => (CLIENT_ORDER.indexOf(p.state) > CLIENT_ORDER.indexOf(w) ? p.state : w), 'ready');
   function clientFooter(i) {
     const parts = Array.isArray(i.clientParts) ? i.clientParts : null;
     if (!parts || !parts.length) {
-      return `${i.client ? `<span>${th('foot.client', { client: i.client })}</span>` : ''}${i.vicehook ? `<span ${/^missing:/.test(i.vicehook) ? 'style="color:var(--danger)"' : ''}>ViceHook <b>${esc(i.vicehook)}</b></span>` : ''}`;
+      return `${i.client ? `<span class="client">${th('foot.client', { client: i.client })}</span>` : ''}${i.vicehook ? `<span class="client${/^missing:/.test(i.vicehook) ? ' bad' : ''}">ViceHook <b>${esc(i.vicehook)}</b></span>` : ''}`;
     }
-    const worst = parts.reduce((w, p) => (CLIENT_ORDER.indexOf(p.state) > CLIENT_ORDER.indexOf(w) ? p.state : w), 'ready');
+    const worst = clientWorst(i);
     const tip = [i.client, i.vicehook && `ViceHook ${i.vicehook}`].filter(Boolean).join('\n');
     const bad = worst === 'changed' || worst === 'absent';
     return `<span class="client${bad ? ' bad' : ''}" title="${esc(tip)}">${t(`foot.client.${CLIENT_ORDER.includes(worst) ? worst : 'other'}`)}</span>`;
@@ -1428,7 +1443,7 @@
     const u = st.update; if (!u) return '';
     const v = { version: u.latest, progress: pct(u.progress) };
     const link = u.status === 'available' ? `<a class="upd new" id="upd-install">${th('hub.update', v)}</a>`
-      : u.status === 'pinned' ? `<span class="upd-pin">${th('updf.out', v)}</span> · <a class="upd new" id="upd-resume" title="${esc(t('updf.resume.title'))}">${esc(t('updf.resume'))}</a>`
+      : u.status === 'pinned' ? `<span class="upd-pin">${th('updf.out', v)}</span> <a class="upd new" id="upd-resume" title="${esc(t('updf.resume.title'))}">${esc(t('updf.resume'))}</a>`
       : u.pin && u.status === 'current' ? `<a class="upd" id="upd-resume" title="${esc(t('updf.resume.title'))}">${esc(t('updf.resume'))}</a>`
       : u.status === 'downloading' ? `<a class="upd">${th('updf.downloading', v)}</a>`
       : u.status === 'updated' ? `<a class="upd new" id="upd-restart">${th('updf.restart', v)}</a>`
@@ -1436,7 +1451,7 @@
       : u.status === 'checking' ? `<a class="upd">${esc(t('updf.checking'))}</a>` : u.status === 'dev' ? `<a class="upd">${esc(t('updf.dev'))}</a>` : `<a class="upd" id="upd-check">${esc(t('updf.check'))}</a>`;
     const chip = u.pin ? ` <em class="beta pin" title="${esc(t('updf.pin.title'))}">${esc(t('updf.pin'))}</em>`
       : u.channel === 'beta' ? ` <em class="beta">${esc(t('updf.beta'))}</em>` : '';
-    return `<span>VI-DINO <a class="ver" data-veropen title="${esc(t('ver.label'))}"><b>v${esc(u.current)}</b></a>${chip} · ${link}</span>`;
+    return `<div class="status-upd"><span>VI-DINO${chip}</span><span>${link}</span></div>`;
   }
 
   // ---- version to play (Settings > Updates, and a server that runs another version) ----
@@ -1468,12 +1483,12 @@
     const back = cur && cmpVer(c.v, cur) < 0;
     // ver.restart: {older} is ver.restart.older or nothing, {again} ver.restart.again or nothing.
     return `<div class="ver-confirm"><span>${th('ver.restart', { version: bare(c.v), older: back ? t('ver.restart.older') : '', again: c.from === 'server' ? t('ver.restart.again') : '' }).replace('{b}', '<b>').replace('{/b}', '</b>')} ${esc(t(hosting() ? 'ver.stay.hosting' : 'ver.stay'))}</span>
-      <div class="btn2 sm" id="ver-yes">${esc(t('ver.switch'))}</div><div class="btn2 sm ghost" id="ver-no">${esc(t('common.cancel'))}</div></div>`;
+      <div class="btn2 sm ghost" id="ver-no">${esc(t('common.cancel'))}</div><div class="btn2 sm accent" id="ver-yes">${esc(t('ver.switch'))}</div></div>`;
   }
   function versionRow() {
-    const v = st.versions, label = `<label for="s-version">${esc(t('ver.label'))}</label>`;
-    if (!v) return `<div class="row">${label}<select id="s-version" disabled><option>${esc(t('ver.asking'))}</option></select><span></span></div>`;
-    if (!(v.list || []).length) return `<div class="row">${label}<span class="note err">${th('ver.err', { error: v.error || t('ver.err.none') })}</span><div class="btn2" id="ver-retry">${esc(t('ver.retry'))}</div></div>`;
+    const v = st.versions, label = esc(t('ver.label'));
+    if (!v) return row(label, `<select id="s-version" disabled><option>${esc(t('ver.asking'))}</option></select>`, '', 's-version');
+    if (!(v.list || []).length) return row(label, `<div class="btn2" id="ver-retry">${esc(t('ver.retry'))}</div>`, `<div class="hint err">${th('ver.err', { error: v.error || t('ver.err.none') })}</div>`);
     const pick = st.verPick || verNow(), target = verOf(pick);
     const yours = (x) => (sameVer(x, v.current) ? ` · ${t('ver.yours')}` : '');
     const opt = ([val, l]) => `<option value="${esc(val)}" ${val === pick ? 'selected' : ''}>${esc(l)}</option>`;
@@ -1493,8 +1508,8 @@
       ? t(`ver.what.${pick}${back ? '.back' : ''}`)
       : t('ver.what.pin', { version: pick });
     const resume = v.pin && !c ? ` <a class="upd" id="ver-resume">${esc(t('updf.resume'))}</a>` : '';
-    return `<div class="row">${label}<select id="s-version">${main.map(opt).join('')}<optgroup label="${esc(t('ver.other'))}">${others.map(opt).join('')}</optgroup></select>${btn}
-      ${c ? verConfirm(c) : `<div class="hint">${esc(what)}${resume} ${esc(t('ver.hint'))}</div>`}</div>`;
+    return row(label, `<select id="s-version">${main.map(opt).join('')}<optgroup label="${esc(t('ver.other'))}">${others.map(opt).join('')}</optgroup></select>${btn}`,
+      c ? '' : `<div class="hint">${esc(what)}${resume} ${esc(t('ver.hint'))}</div>`, 's-version', c ? verConfirm(c) : '');
   }
   function drawVersionRow() { const el = $('#ver-row'); if (el) el.innerHTML = versionRow(); }
   // A server lets in its own version or newer (vidino_min_client_version), so only one newer than ours is a problem.
@@ -1523,21 +1538,22 @@
   function drawUpdate() {
     const u = st.update || {}, bar = $('#updbar');
     const busy = ['downloading', 'installing', 'restarting'].includes(u.status);
+    const head = (line) => `<div class="upd-head"><i class="upd-art" aria-hidden="true"></i><div><b>VI-DINO v${esc(u.latest)}${u.beta ? ` <em class="beta">${esc(t('updf.beta'))}</em>` : ''}</b><span>${esc(line)}</span></div></div>`;
     if (u.status === 'updated') {
       bar.hidden = false;
-      bar.innerHTML = `<div class="upd-head"><b>VI-DINO v${esc(u.latest)}</b>${u.beta ? `<em class="beta">${esc(t('updf.beta'))}</em>` : ''}<span>${esc(t('updb.installed'))}</span></div>
-        <div class="upd-btns"><div class="connect" id="upd-restart2"><span>${esc(t('updb.restart'))}</span></div></div>`;
+      bar.innerHTML = `${head(t('updb.installed'))}
+        <div class="upd-btns"><div class="connect" id="upd-restart2">${ico('refresh')}<span>${esc(t('updb.restart'))}</span></div></div>`;
       return;
     }
     if (!(busy || (u.status === 'available' && !st.updHidden))) { bar.hidden = true; return; }
     // The release notes: their first lines, as text.
     const notes = String(u.notes || '').split(/\r?\n/).filter((l) => !/^\s*#/.test(l)).map((l) => l.replace(/^[#>*\-\s]+/, '').trim()).filter(Boolean).slice(0, 4);
     bar.hidden = false;
-    bar.innerHTML = `<div class="upd-head"><b>VI-DINO v${esc(u.latest)}</b>${u.beta ? `<em class="beta">${esc(t('updf.beta'))}</em>` : ''}<span>${esc(busy ? updNote() : t('updb.out', { current: u.current }))}</span></div>
+    bar.innerHTML = `${head(busy ? updNote() : t('updb.out', { current: u.current }))}
       ${busy ? `<div class="upd-bar"><i style="width:${u.status === 'downloading' ? pct(u.progress) : '100%'}"></i></div>`
         : `${notes.length ? `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
         ${u.error ? `<div class="upd-err">${esc(u.error)}</div>` : ''}
-        <div class="upd-btns"><div class="connect" id="upd-install2"><span>${esc(t('updb.now'))}</span></div><div class="btn2 ghost" id="upd-later">${esc(t('updb.later'))}</div></div>
+        <div class="upd-btns"><div class="connect" id="upd-install2">${ico('down-to')}<span>${esc(t('updb.now'))}</span></div><div class="btn2 ghost" id="upd-later">${esc(t('updb.later'))}</div></div>
         <div class="upd-foot">${esc(t(hosting() ? 'updb.foot.hosting' : 'updb.foot'))}</div>`}`;
   }
 
@@ -1571,23 +1587,22 @@
     const was = el.querySelector('.body-pane');
     const top = was ? was.scrollTop : 0;
     el.innerHTML = `<div class="join-backdrop" aria-hidden="true"></div>
-      <aside class="detail join-panel">
-      <div class="photo" style="${photo}"><div class="over"><div class="mode">${esc(modeLine)}</div><h2 class="${titleFit(name)}" title="${esc(name)}">${esc(name)}</h2></div></div>
-      <div class="stripe"><i></i><i></i><i></i></div>
+      <aside class="join-panel">
+      <div class="photo ${photo ? '' : 'art'}" style="${photo}"><div class="over"><div class="mode">${esc(modeLine)}</div><h2 class="${titleFit(name)}" title="${esc(name)}">${esc(name)}</h2></div></div>
+      <div class="join-now"><div><b>${esc(step)}</b><p>${esc(st.join.sub || step)}</p></div><span class="num" title="${esc(t('join.progress'))}">${pct}<em>%</em></span></div>
+      <div class="slots"><i style="width:${pct}%"></i></div>
       <div class="body-pane">
         <div class="stats">
-          <div><small>${esc(t('join.progress'))}</small><b class="num">${pct}<em>%</em></b></div>
+          <div><small>${esc(t('join.phase'))}</small><b>${esc(joinMode())}</b></div>
           <div><small>${esc(t('stat.resources'))}</small><b>${res.length || st.join.resourceCount || 0}</b></div>
-          <div><small>${esc(t('join.phase'))}</small><b style="font-size:22px">${esc(joinMode())}</b></div>
         </div>
-        <p>${esc(st.join.sub || step)}</p>
         ${res.length ? `<div><h3>${esc(t('detail.resources'))}</h3>${fiveResources(res)}</div>` : ''}
         <div><h3>${esc(t('join.log'))}</h3><div class="join-log">${log.length ? log.map((l, i) => `<div class="${i === log.length - 1 ? 'cur' : ''}">${esc(l)}</div>`).join('') : `<div class="cur">${esc(t('join.waiting'))}</div>`}</div></div>
-        <div class="join-bar"><div class="slots"><i style="width:${pct}%"></i></div></div>
       </div>
-      <div class="enter"><div class="connect no"><span>${esc(step)}</span><small class="num">${pct}%</small></div></div>
       </aside>`;
     if (top) { const pane = el.querySelector('.body-pane'); if (pane) pane.scrollTop = top; }
+    // The newest line of the log stays in sight.
+    const lines = el.querySelector('.join-log'); lines.scrollTop = lines.scrollHeight;
   };
   // `action`: the player has a step to do on this PC (the server did not refuse anything): the panel says so and
   // stays longer, as it is read, until a click closes it.
@@ -1608,7 +1623,7 @@
       st.join.log = [...(st.join.log || []), t('join.handoff')];
       drawJoin();
     }
-    // The panel goes; the Connect button and the footer say the game is starting until it is in (st.session).
+    // The panel goes; the Connect button and the side menu say the game is starting until it is in (st.session).
     setTimeout(() => { st.join = null; drawJoin(); }, 3000);
   };
   const startJoin = (s) => {
@@ -1906,11 +1921,11 @@
   document.addEventListener('dblclick', (e) => {
     if (st.setup && e.target.closest('#setup')) return;
     if (e.target.closest('tr[data-id]')) return connect();
-    if (e.target.closest('.titlebar') && !e.target.closest('nav, .profile, .win')) send({ cmd: 'win', what: 'max' });
+    if (e.target.closest('.titlebar') && !e.target.closest('.ver-chip, .field, .win')) send({ cmd: 'win', what: 'max' });
   });
-  // The title bar moves the window (the host has no frame of its own).
+  // The top of the window (the name in the side menu and the bar beside it) moves it: the host has no frame of its own.
   document.addEventListener('mousedown', (e) => {
-    if (e.button === 0 && e.detail === 1 && e.target.closest('.titlebar') && !e.target.closest('nav, .profile, .win')) send({ cmd: 'win', what: 'drag' });
+    if (e.button === 0 && e.detail === 1 && e.target.closest('.titlebar') && !e.target.closest('.ver-chip, .field, .win')) send({ cmd: 'win', what: 'drag' });
   });
   $('#search').addEventListener('input', (e) => { st.q = e.target.value; drawList(); });
   // The quick setup's fields: checked a moment after the typing stops.

@@ -38,9 +38,9 @@ Play (join a friend's server)
 3. The first time, a quick setup looks for your build on this PC (or asks for its folder), and asks for the
    game exe if the build does not know it and for your player name, with a tick on each one it finds.
    (Later: Settings > Run quick setup, or set the same fields in Settings and Save.)
-   The window then copies ViceHook.dll and vidino.asi into larp\mods by itself (and vidino.ini the first time),
-   and updates them when this zip has newer ones. The footer shows their state. Close the game first
-   if it is open, or it cannot replace them.
+   The window then copies ViceHook.dll and vidino.asi into your build's mods folder by itself (and vidino.ini
+   the first time), and updates them when this zip has newer ones. The Status card (foot of the side menu) shows their
+   state. Close the game first if it is open, or it cannot replace them.
 4. Type the host's address (IP:7788, or just the IP) in "Direct connect" and press Enter, or select the
    server in the list. If the server is locked, type its password in the box that appears. Press Connect.
 
@@ -90,7 +90,7 @@ Settings > Updates > Channel, or from a terminal:
 Changing the channel alone does not downgrade: you stay on the beta until a newer stable release is out.
 
 Version to play (to join a server that runs another version, or to go back from a beta): in the
-window, Settings > Updates > Version to play, or press the VI-DINO version in the footer. A server
+window, Settings > Updates > Version to play, or press the version beside the VI-DINO name. A server
 that runs another version than yours also shows "Play vX.Y.Z" in its details. Stable or Staging
 installs the newest release of that channel (older than yours too) and follows it from then on;
 one version of its own stays until you pick Stable or Staging again (automatic updates wait

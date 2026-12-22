@@ -23,7 +23,7 @@ final class AppAssets: NSObject, WKURLSchemeHandler {
         budget += value.count
     }
 
-    private let types = ["html": "text/html", "css": "text/css", "js": "text/javascript", "ttf": "font/ttf"]
+    private let types = ["html": "text/html", "css": "text/css", "js": "text/javascript", "ttf": "font/ttf", "webp": "image/webp"]
 
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         guard let url = task.request.url, url.scheme == landing.scheme, url.host == landing.host,
@@ -39,7 +39,9 @@ final class AppAssets: NSObject, WKURLSchemeHandler {
         let parts = url.pathComponents.dropFirst()
         let file = url.lastPathComponent
         let web = ["index.html", "app.js", "launcher.css"]
-        let allowed = (parts.count == 2 && parts.first == "launcher" && web.contains(file))
+        let picture = parts.count == 3 && parts.first == "launcher" && parts.dropFirst().first == "art"
+            && file.range(of: #"^[a-z]+\.webp$"#, options: .regularExpression) != nil
+        let allowed = picture || (parts.count == 2 && parts.first == "launcher" && web.contains(file))
             || url.path == "/design/vidino.css"
             || (parts.count == 3 && parts.first == "assets" && parts.dropFirst().first == "fonts"
                 && file.range(of: #"^[-A-Za-z]+\.ttf$"#, options: .regularExpression) != nil)

@@ -48,6 +48,10 @@ body { background: var(--night-0); color: var(--sand); font-family: var(--body);
 .vidino .hy { flex: none; width: 0.26em; height: 0.15em; margin: 0.1em 0.055em 0 0.07em; transform: skewX(-12deg);
   background: linear-gradient(90deg, var(--flamingo) 50%, var(--aqua) 50%); }
 .vidino.mono .hy { background: currentColor; }
+/* The window's and the page's version: "VI" in orange bands, the hyphen in one orange. */
+.vidino.warm { color: #f5f4ee; }
+.vidino.warm .vi.sun { background-image: linear-gradient(180deg, #ffc89a 0 30%, #ff9a5c 30% 52%, #ff6a1a 52% 74%, #d94c00 74% 100%); }
+.vidino.warm .hy { background: #ff5e06; }
 /* "VI" with the sunset bands (flat, no gradient) */
 .vidino .vi.sun { color: transparent; -webkit-background-clip: text; background-clip: text; padding-right: 0.06em; margin-right: -0.06em;
   background-image: linear-gradient(180deg, var(--sun) 0 30%, var(--sunset) 30% 52%, var(--flamingo) 52% 74%, #c2378f 74% 100%); }

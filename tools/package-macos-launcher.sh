@@ -181,6 +181,7 @@ ui="$app/Contents/Resources/UI"
 mkdir -p "$ui/launcher" "$ui/design" "$ui/assets"
 cp "$root/launcher/"{index.html,app.js,launcher.css} "$ui/launcher/"
 ditto "$root/launcher/locales" "$ui/launcher/locales"
+ditto "$root/launcher/art" "$ui/launcher/art"
 cp "$root/design/vidino.css" "$ui/design/"
 ditto "$root/assets/fonts" "$ui/assets/fonts"
 

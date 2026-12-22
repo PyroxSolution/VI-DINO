@@ -28,7 +28,7 @@ network requests, and cannot block Play, updates, or version selection.
 ## Picking a version (Stable, Staging, or one release)
 
 To play on a server that runs another version, or to leave a beta for Stable at once, a player picks the
-version to play: Settings > Updates > Version to play (the version in the footer opens it), "Play vX.Y.Z"
+version to play: Settings > Updates > Version to play (the version beside the name opens it), "Play vX.Y.Z"
 in the details of a server that runs another version, or `vidino update --to stable|staging|X.Y.Z`
 (`vidino update --list` shows them). The pick is installed like an update (same SHA-256 checks), older than
 this one or not, and VI-DINO restarts on it.
@@ -37,8 +37,8 @@ this one or not, and VI-DINO restarts on it.
   or `beta`, so it keeps following that channel.
 - **One version**: `update_pin=X.Y.Z` in config.ini, and nothing updates it away (the window says a newer
   one is out, status `pinned`). Because an older vidino.exe knows no pin, `auto_update=auto` becomes
-  `notify` meanwhile (the old mode waits in `update_pin_mode`). The footer then reads "Pinned ·
-  vX.Y.Z is out · Resume updates": Resume updates (also in Settings > Updates) takes the pin away, gives
+  `notify` meanwhile (the old mode waits in `update_pin_mode`). The Status card then says "Pinned",
+  "vX.Y.Z is out" and "Resume updates": Resume updates (also in Settings > Updates) takes the pin away, gives
   the mode back and checks again, so with auto the newest of the channel installs. Picking Stable or
   Staging again does the same; so does any other way of leaving that version (a pin that is not the
   running version is dropped when the window or `vidino update` starts, and only then: the window that

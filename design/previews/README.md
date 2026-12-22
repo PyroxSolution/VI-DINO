@@ -1,12 +1,7 @@
-# Connect / join previews
+# Connect preview
 
-Use only assets that match `design/vidino.css` and `docs/IDENTITY.md`.
+`join.png` is what the launcher shows between Connect and the game. It is taken from the real page with sample data:
+`node design/shots.mjs join`. The rest of the pictures are in `../screenshots`, and the rules of the look in
+[docs/IDENTITY.md](../../docs/IDENTITY.md).
 
-| File | What it is |
-|------|------------|
-| `join-launcher-demo.html` | Open in a browser; same markup as the launcher join overlay (`.detail` column). |
-| `join-detail-brand.png` | Headless screenshot of that HTML (when generated). |
-| `../screenshots/launcher.png` | Official launcher reference (repo). |
-| `../screenshots/ingame.png` | Official in-game overlay reference (repo). |
-
-Do not use AI-generated “FiveM style” mockups here; they are not part of the brand kit.
+Do not add mockups made by an image generator here: a picture of the interface is always a picture of the real one.
