@@ -1961,9 +1961,10 @@ int libraryTest() {
 
 // debug.getinfo's func in the whole environment (script_guard_test has it with the sandbox alone): everything that the
 // environment offers a script is called with functions, and with tables whose metamethods are functions, that look at who
-// is above them. Every function they are given there has to be one that the script made.
-int funcTest() {
+// is above them. Every function they are given there has to be one that the script made. `name`: the resource's.
+bool funcTestAs(const std::string& name) {
     static std::vector<std::string> said;
+    said.clear();
     scripts::Env env;
     env.log = [](const char* line) {
         const char* at = std::strstr(line, "func: ");
@@ -1979,12 +1980,12 @@ int funcTest() {
     startTestResource("neighbour", R"lua(
         exports('call', function(f, ...) local r = table.pack(f(...)) return table.unpack(r, 1, r.n) end)
         exports('later', function(f) Wait(1) f() return true end)
-        exports('back', function() local r = exports.looker:look() return r end)
+        exports('back', function(who) local r = exports[who]:look() return r end)
         AddEventHandler('look', function(f) f() end)
     )lua");
-    startTestResource("looker", R"lua(
+    startTestResource(name, R"lua(
         local getinfo, unpack, pcall, thread, wait, say = debug.getinfo, table.unpack, pcall, CreateThreadNow, Wait, print
-        local mine, taken, place, looks, kept = { [getinfo(1, 'f').func] = true }, {}, '', 0, 0
+        local me, mine, taken, place, looks, kept = GetCurrentResourceName(), { [getinfo(1, 'f').func] = true }, {}, '', 0, 0
         local function own(f) mine[f] = true return f end
         local look = own(function()
             looks += 1
@@ -2014,10 +2015,10 @@ int funcTest() {
         AddStateBagChangeHandler(nil, nil, look)
         thread(own(function()
             way('an event', own(function() TriggerEvent('look', look) end))
-            way('its own export', own(function() exports.looker:look() end))
+            way('its own export', own(function() exports[me]:look() end))
             way('a function given to another resource', own(function() exports.neighbour:call(look) end))
             way('one that is called later', own(function() exports.neighbour:later(look) end))
-            way('there and back', own(function() exports.neighbour:back() end))
+            way('there and back', own(function() exports.neighbour:back(me) end))
             way('a command', own(function() ExecuteCommand('look') end))
             way('a thread', own(function() CreateThread(look) end))
             way('a thread at once', own(function() CreateThreadNow(look) end))
@@ -2025,9 +2026,10 @@ int funcTest() {
             way('a promise', own(function() local p = promise.new() p:next(look) p:resolve(1) end))
             way('a state bag', own(function() LocalPlayer.state:set('look', 1, false) end))
             way('a page', own(function() RegisterNUICallback('look', look) __vidino_nui_call('look', '', 1) end))
+            way('a reader function', own(function() load(look) end))  -- under it, the original load: it takes binary chunks
             for level = 0, 9 do  -- getinfo itself, called by the runtime and by another resource
                 place = 'getinfo as an export'
-                for _, i in ipairs({ exports.looker:getinfo(level, 'fS'), exports.neighbour:call(getinfo, level, 'fS') }) do
+                for _, i in ipairs({ exports[me]:getinfo(level, 'fS'), exports.neighbour:call(getinfo, level, 'fS') }) do
                     if type(i.func) == 'function' and not mine[i.func] then taken[place .. ' <- ' .. i.source] = true end
                 end
             end
@@ -2095,8 +2097,16 @@ int funcTest() {
     scripts::reset();
     fs::remove_all(data, ec);
     const bool ok = said.size() == 1 && said[0] == "done";
-    std::printf(ok ? "func test passed\n" : "func test failed\n");
-    return ok ? 0 : 1;
+    if (!ok) std::printf("FAIL: func test of a resource called %s\n", name.c_str());
+    return ok;
+}
+
+int funcTest() {
+    const bool ok = funcTestAs("looker");
+    // A server may call a resource this, and then the names of its files start as those of our own Lua do.
+    const bool okByOurName = funcTestAs("vidino");
+    std::printf(ok && okByOurName ? "func test passed\n" : "func test failed\n");
+    return ok && okByOurName ? 0 : 1;
 }
 
 // Scripts of another resource (`client_script '@lib/init.lua'`): which ones a resource gets, by which name, and the order

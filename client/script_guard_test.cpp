@@ -191,11 +191,11 @@ constexpr const char* kOurs = R"lua(
     function Thread(f, ...) return coroutine.wrap(function(...) local r = table.pack(hidden(f, ...)) return table.unpack(r, 1, r.n) end)(...) end
     function Index(t, k) local v = t[k] return v end)lua";
 
-// Runs `code` in the sandboxed state of resource "shop", as the file `chunk` ("@shop/client.lua": how scripts.cpp
-// names a resource's files), with the file's own function as its argument; true when it returns true.
-bool lua(const std::string& code, const std::string& chunk = "@shop/client.lua") {
+// Runs `code` in the sandboxed state of `resource`, as the file `chunk` ("@shop/client.lua": how scripts.cpp names a
+// resource's files), with the file's own function as its argument; true when it returns true.
+bool lua(const std::string& code, const std::string& chunk = "@shop/client.lua", const char* resource = "shop") {
     lua_State* L = luaL_newstate();
-    script_sandbox::open(L, "shop");
+    script_sandbox::open(L, resource);
     if (script_sandbox::loadOurs(L, kOurs, "@vidino/prelude.lua") != LUA_OK || lua_pcall(L, 0, 0, 0) != LUA_OK) check(false, lua_tostring(L, -1));
     bool ok = false;
     if (luaL_loadbuffer(L, code.data(), code.size(), chunk.c_str()) == LUA_OK && (lua_pushvalue(L, -1), lua_pcall(L, 1, 1, 0)) == LUA_OK) ok = lua_toboolean(L, -1) != 0;
@@ -359,8 +359,8 @@ void getinfoFunc() {
           "getinfo: a method of the class asks for a private field");
 
     // Wherever the script's function is called from, by any letters: plain values, and of functions only those it made
-    // itself. Under a reader function is the original load, which would take binary chunks.
-    check(lua(R"lua(
+    // itself.
+    const char* wherever = R"lua(
         local mine, looks, given, kept, deepest = { [(...)] = true }, 0, 0, 0, 0
         local function own(f) mine[f] = true return f end
         local kinds = { source = 'string', short_src = 'string', currentline = 'number', namewhat = 'string' }
@@ -437,8 +437,47 @@ void getinfoFunc() {
         _ = Index(t, 'x') at('ours, __index')
         setmetatable({}, { __gc = look }) collectgarbage() at('__gc')
         assert(#wrong == 0, table.concat(wrong, ', '))
-        return looks > 60 and given > 200 and kept > 200 and deepest >= 7)lua"),
-          "getinfo: only the script's own functions, wherever it is asked");
+        return looks > 60 and given > 200 and kept > 200 and deepest >= 7)lua";
+    check(lua(wherever), "getinfo: only the script's own functions, wherever it is asked");
+    // A server may call a resource `vidino`: the names of its files start as ours do, up to "@vidino/".
+    for (const char* file : {"@vidino/client.lua", "@vidino/pre.lua", "@vidino/client/prelude.lua"})
+        check(lua(wherever, file, "vidino"), (std::string("getinfo: a resource called vidino, only its own functions: ") + file).c_str());
+
+    // The original load takes binary chunks, and is on the stack while a reader function runs: right under it, and then
+    // the one that scripts have. Neither comes out, nor when getinfo is what handles the reader's error (the error is the
+    // level it looks at).
+    check(lua(R"lua(
+        local main = ...
+        local levels, asked, at = nil, 0, 0
+        local function is(i, level)
+            local want = levels[level + 1] or nil
+            assert(i.func == want and (want ~= nil or i.source == '=[C]'), 'level ' .. level)
+        end
+        local function reader()
+            for level = 0, #levels - 1 do is(debug.getinfo(level, 'fS'), level) end
+            assert(debug.getinfo(#levels) == nil)
+            asked = asked + 1
+        end
+        local function fails() error(at) end
+        levels = { false, reader, false, false, main }
+        assert(load(reader))
+        assert(load(reader, 'x', 'b'))
+        levels = { false, reader, false, false }
+        assert(coroutine.wrap(load)(reader))
+        levels = { false, false, fails, false, false, false, main }
+        for level = 0, 6 do
+            at = level
+            local ok, none, i = xpcall(load, debug.getinfo, fails)
+            assert(ok and none == nil)
+            is(i, level)
+        end
+        for _, mode in ipairs({ 'b', 'bt', 't', false }) do  -- the one that scripts have reads text only from a reader too
+            local text = '\27Lua'
+            local f, why = load(function() local s = text text = nil return s end, 'x', mode or nil)
+            assert(f == nil and why:find('binary', 1, true), why)
+        end
+        return asked == 3)lua"),
+          "getinfo: the original load never comes out from under a reader function");
 
     // getinfo as the function that C or ours call: level 1 is who calls it.
     check(lua(R"lua(
