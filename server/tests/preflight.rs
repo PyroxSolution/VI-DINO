@@ -411,6 +411,49 @@ fn doctor_does_not_scan_a_declared_file_outside_its_resource() {
 }
 
 #[test]
+fn doctor_checks_client_includes_against_what_the_provider_sends() {
+    let lua = Lua::new();
+    let f = Fixture::new("doctor-includes");
+    let root = &f.0;
+    write(root, "server.cfg", "ensure shop\nensure lib");
+    write(
+        root,
+        "resources/shop/fxmanifest.lua",
+        "client_scripts {'@lib/init.lua','@lib/secret.lua','@lib/gone.lua','@none/x.lua'}",
+    );
+    write(
+        root,
+        "resources/lib/fxmanifest.lua",
+        "files {'*nit.lua','gone.lua'}\nserver_script 'secret.lua'",
+    );
+    write(root, "resources/lib/init.lua", "");
+    write(root, "resources/lib/secret.lua", "");
+    let t = check(
+        &lua,
+        root,
+        &[
+            "--cfg",
+            "server.cfg",
+            "--bind",
+            "127.0.0.1:0",
+            "--resource-doctor",
+        ],
+        1,
+    );
+    // In the manifest's order: init.lua is sent (only the advice to depend on lib), secret.lua is not, gone.lua is no
+    // file, and no resource called none starts.
+    assert_eq!(
+        codes(&t),
+        [
+            "shared_script_without_direct_dependency",
+            "client_shared_script_not_packaged",
+            "shared_script_missing",
+            "client_shared_script_not_packaged",
+        ]
+    );
+}
+
+#[test]
 fn doctor_reports_unshipped_client_includes_and_bounds_lua_scan() {
     let lua = Lua::new();
     let f = Fixture::new("doctor-client");
@@ -427,7 +470,7 @@ fn doctor_reports_unshipped_client_includes_and_bounds_lua_scan() {
         "resources/a/env.js",
         "throw new Error('DO_NOT_PRINT');",
     );
-    write(root, "resources/b/fxmanifest.lua", "files {'local.lua'}");
+    write(root, "resources/b/fxmanifest.lua", "fx_version 'cerulean'");
     write(root, "resources/b/local.lua", "error('DO_NOT_PRINT')");
     let t = check(
         &lua,

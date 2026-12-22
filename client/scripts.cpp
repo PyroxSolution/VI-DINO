@@ -231,14 +231,15 @@ uint64_t g_scriptsHelloAt = 0;
 // The resource cache (filecache.h): VIDINO_CACHE_DIR, set by the vidino.exe that started the game. Empty: no cache, and
 // no HELLO_CACHE (the server sends the files whole, as before).
 std::filesystem::path g_cacheDir;
-// The files a resource still waits for (asked with KIND_FILE_WANT), and its START when it came before them: it
-// runs once the last one is in.
+// The files a resource still waits for (asked with KIND_FILE_WANT), and its START when it cannot run yet (startWaiting).
 struct Waiting {
     std::set<std::string> paths;
     bool start = false;
     std::vector<std::string> scripts;
+    uint64_t turn = 0;  // which START it was
 };
 std::map<std::string, Waiting> g_waiting;
+uint64_t g_turns = 0;
 // The key this server seals its cached files with (KIND_FILE_KEY); none: they are plain.
 bool g_hasFileKey = false;
 filecache::Key g_fileKey{};
@@ -3344,6 +3345,24 @@ bool csFile(const std::string& res, const std::string& name, std::string& out) {
     return true;
 }
 
+// The bytes of a script of `res`: a file of its own, or `@other/file`, one of those the server sent this game for `other`.
+// Nothing else is looked at, so a script gets here what LoadResourceFile('other', 'file') gives it. Null: `why` says it.
+const std::string* scriptFile(const std::string& res, const std::string& path, std::string& why) {
+    std::string owner = res, file = path;
+    const bool imported = !path.empty() && path[0] == '@';
+    if (imported && !script_guard::importedFile(path, owner, file)) {
+        why = "not a file of another resource (@resource/file.lua)";
+        return nullptr;
+    }
+    const auto r = g_files.find(owner);
+    if (r != g_files.end())
+        if (const auto f = r->second.find(file); f != r->second.end()) return &f->second;
+    if (!imported) why = "not received";
+    else if (r == g_files.end() && !findVm(owner)) why = "not received: " + owner + " has not started";
+    else why = "not received: " + owner + " does not send that file to the game (its client scripts and `files` are sent)";
+    return nullptr;
+}
+
 void stopResource(const std::string& name);
 
 // Shows the loading screen's page (loadscreen.h): from the launcher's folder as the game starts, or as its resource
@@ -3612,18 +3631,18 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
             reportError(name, "its C# did not start: " + e, "cs");
         }
     }
-    const auto& files = g_files[name];
     for (const auto& path : scriptsList) {
-        auto f = files.find(path);
-        if (f == files.end()) {
-            reportError(name, path + ": not received", isJsFile(path) ? "js" : isCsFile(path) ? "cs" : "lua");
+        std::string why;
+        const std::string* bytes = scriptFile(name, path, why);
+        if (!bytes) {
+            reportError(name, path + ": " + why, isJsFile(path) ? "js" : isCsFile(path) ? "cs" : "lua");
             continue;
         }
         if (isJsFile(path)) {
             if (!raw->js) continue;
             const int64_t t0 = qpcNow();
             const ProfCall prof(name, "load", path);
-            const std::string e = js::run(name, path, f->second);
+            const std::string e = js::run(name, path, *bytes);
             charge(raw, t0);
             if (!e.empty()) reportError(name, e, "js");
             continue;
@@ -3632,15 +3651,16 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
             if (!raw->cs) continue;
             const int64_t t0 = qpcNow();
             const ProfCall prof(name, "load", path);
-            const std::string e = cs::load(name, path, f->second);
+            const std::string e = cs::load(name, path, *bytes);
             charge(raw, t0);
             if (!e.empty()) reportError(name, path + ": " + e, "cs");
             continue;
         }
-        std::string chunkName = "@" + name + "/" + path;
+        // Another resource's file keeps its own name, FiveM's "@@ox_lib/init.lua": libraries look there for theirs.
+        const std::string chunkName = path[0] == '@' ? "@" + path : "@" + name + "/" + path;
         // Through the prelude: FiveM's `hash` literals become numbers first.
         lua_getglobal(L, "__vidino_load");
-        lua_pushlstring(L, f->second.data(), f->second.size());
+        lua_pushlstring(L, bytes->data(), bytes->size());
         lua_pushstring(L, chunkName.c_str());
         if (lua_pcall(L, 2, 2, 0) != LUA_OK || lua_isnil(L, -2)) {
             reportError(name, lua_tostring(L, -1) ? lua_tostring(L, -1) : "?");
@@ -3649,7 +3669,7 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
         }
         lua_pop(L, 1);  // the error slot (nil)
         // Run it as a thread, so its top level may Wait (as on the server).
-        lua_getglobal(L, "CreateThreadNow");
+        lua_getglobal(L, "__vidino_run");
         lua_insert(L, -2);
         const int64_t t0 = qpcNow();
         const size_t depth = g_prof.on() ? g_prof.enter(name, "load [" + path + "]", profNow()) : prof::kOff;
@@ -3788,22 +3808,47 @@ void runStart(const std::string& res, const std::vector<std::string>& list) {
     if (!startResource(res, list)) logLine("scripts: could not start " + res);
 }
 
+// Whether files of a resource are still on their way.
+bool filesDue(const std::string& res) {
+    const auto w = g_waiting.find(res);
+    return w != g_waiting.end() && !w->second.paths.empty();
+}
+
+// Starts the resources that waited, in the order their STARTs came, up to one that has to wait more: for its files, or
+// for those of a resource its scripts include files from, which may start after it. The rest wait behind it, as in FiveM:
+// the server starts a resource after the ones it depends on, and the game must not start them the other way round because
+// their files took longer.
+void startWaiting() {
+    for (;;) {
+        auto next = g_waiting.end();
+        for (auto w = g_waiting.begin(); w != g_waiting.end(); ++w)
+            if (w->second.start && (next == g_waiting.end() || w->second.turn < next->second.turn)) next = w;
+        if (next == g_waiting.end() || filesDue(next->first)) return;
+        std::string other, file;
+        for (const auto& s : next->second.scripts)
+            if (script_guard::importedFile(s, other, file) && filesDue(other)) return;
+        const std::string res = next->first;
+        const std::vector<std::string> list = std::move(next->second.scripts);
+        g_waiting.erase(next);
+        runStart(res, list);
+    }
+}
+
 // Whether we asked for this file (KIND_FILE_WANT) and wait for it.
 bool wanted(const std::string& res, const std::string& path) {
     auto w = g_waiting.find(res);
     return w != g_waiting.end() && w->second.paths.count(path);
 }
 
-// A file we asked for came (or was left out: the resource must not wait for it forever). The last one starts the
-// resource if its START already came.
+// A file we asked for came (or was left out: the resource must not wait for it forever). With the last one, what waited
+// for it may start.
 void arrived(const std::string& res, const std::string& path) {
     auto w = g_waiting.find(res);
     if (w == g_waiting.end()) return;
     w->second.paths.erase(path);
     if (!w->second.paths.empty()) return;
-    Waiting done = std::move(w->second);
-    g_waiting.erase(w);
-    if (done.start) runStart(res, done.scripts);
+    if (!w->second.start) g_waiting.erase(w);
+    startWaiting();
 }
 
 }  // namespace
@@ -3957,20 +4002,17 @@ void onBlob(uint8_t kind, const std::vector<uint8_t>& body) {
     case KIND_START: {
         if (!g_scriptsHelloAt) g_scriptsHelloAt = GetTickCount64();
         std::string res, s;
-        std::vector<std::string> list;
         if (!takeStr(p, n, res)) break;
         if (!script_guard::validResourceName(res)) {
             refusedName(res);
             break;
         }
-        while (n && takeStr(p, n, s)) list.push_back(s);
-        // Files it asked for are still on their way: it starts when the last one is in (arrived).
-        if (auto w = g_waiting.find(res); w != g_waiting.end() && !w->second.paths.empty()) {
-            w->second.start = true;
-            w->second.scripts = std::move(list);
-            break;
-        }
-        runStart(res, list);
+        Waiting& w = g_waiting[res];
+        w.start = true;
+        w.turn = ++g_turns;
+        w.scripts.clear();
+        while (n && takeStr(p, n, s)) w.scripts.push_back(s);
+        startWaiting();
         break;
     }
     case KIND_STOP: {
@@ -3983,6 +4025,7 @@ void onBlob(uint8_t kind, const std::vector<uint8_t>& body) {
             for (auto& [path, bytes] : rf->second) g_fileBudget.dropped(bytes.size());
             g_files.erase(rf);
         }
+        startWaiting();
         break;
     }
     case KIND_EVENT: {

@@ -19,7 +19,7 @@ function Citizen.SetTimeout(ms, fn)
 		Wait(ms)
 		if timers[id] then
 			timers[id] = nil
-			fn()
+			fn(id)
 		end
 	end, nil)
 	return id
@@ -118,10 +118,67 @@ if host.manifest then
 		end)
 	end
 else
-	-- The client does not get the manifests (server/src/manager.rs), so no key has a value there. Scripts that read
-	-- an option of theirs this way go on with their default (ox_lib, the folder of its translations, as it loads).
-	function GetNumResourceMetadata() return 0 end
-	function GetResourceMetadata() return nil end
+	-- The game does not get the manifests, only the entries that a library asks for there as it loads, in a file of
+	-- their own (server/src/manager.rs, GAME_METADATA). Any other key has no value: scripts go on with their default.
+	local function entries(res, key)
+		local file = host.load_file(tostring(res), '__vidino_manifest')
+		local found = file and json.decode(file)[tostring(key)]
+		return found or {}
+	end
+	function GetNumResourceMetadata(res, key) return #entries(res, key) end
+	function GetResourceMetadata(res, key, index) return entries(res, key)[(tonumber(index) or 0) + 1] end
+end
+
+-- ---- msgpack's options -------------------------------------------------------------------------------
+-- VI-DINO packs one way, FiveM's: tables without holes as arrays, an empty one too, the others as maps, numbers as
+-- doubles, and what cannot travel (a coroutine, a userdata) as nil. So an option is taken and changes nothing, and
+-- getoption says how it is. The names are those of FiveM's library: a wrong one is an error there too.
+local PACKING = {
+	unsigned = true, integer = false, float = false, double = true,
+	string_compat = false, string_binary = false,
+	empty_table_as_array = true, without_hole = true, with_hole = false, always_as_map = false,
+	small_lua = false, full64bits = true, long_double = false, sentinel = false, ignore_invalid = true,
+}
+local function packing(fn, option)
+	local set = PACKING[option]
+	if set == nil then error(("bad argument #1 to '%s' (invalid option '%s')"):format(fn, tostring(option)), 3) end
+	return set
+end
+function msgpack.getoption(option) return packing('getoption', option) end
+function msgpack.setoption(option, value)
+	packing('setoption', option)
+	if type(value) ~= 'boolean' then error(("bad argument #2 to 'setoption' (boolean expected, got %s)"):format(type(value)), 2) end
+end
+
+-- ---- io.readdir (server) -------------------------------------------------------------------------------
+-- FiveM's list of a folder: its files and folders by name, one by one from `lines()`. The folder is a path, or
+-- `@resource/folder`.
+if host.read_dir then
+	local directory = {}
+	directory.__index = directory
+	directory.__name = 'DIRECTORY*'
+	function directory:lines()
+		if not self.names then error('directory is closed', 2) end
+		local i = 0
+		return function()
+			i = i + 1
+			return self.names and self.names[i]
+		end
+	end
+	function directory:close()
+		self.names = nil
+		return true
+	end
+	directory.__close, directory.__gc = directory.close, directory.close
+	function directory:__tostring() return self.names and table.concat(self.names, '\n') or 'directory (closed)' end
+	function io.readdir(path)
+		if type(path) ~= 'string' then error(("bad argument #1 to 'readdir' (string expected, got %s)"):format(type(path)), 2) end
+		local res, folder = path:match('^@([^/\\]+)[/\\]*(.*)$')
+		local from = res and host.resource_path(res)
+		local names, why, code = host.read_dir(res and (from and from .. '/' .. folder or '') or path)
+		if not names then return nil, ('%s: %s'):format(path, why), code end
+		return setmetatable({ names = names }, directory)
+	end
 end
 
 -- ---- state bags -------------------------------------------------------------------------------------
@@ -526,7 +583,8 @@ function ProfilerExitScope()
 	if host.prof_exit then host.prof_exit() end
 end
 
--- GetGameName() says 'fivem' so that scripts that check it run as they are; this tells VI-DINO apart.
+-- GetGameName() says what FiveM's does (`fivem`, `fxserver` on the server), so that scripts that check it run as they
+-- are; this tells VI-DINO apart.
 function IsVidino() return true end
 
 -- ---- the names from before VI-DINO -------------------------------------------------------------------

@@ -445,10 +445,14 @@ pub(super) fn inspect(root: &Path, resources: &[Resource]) -> Report {
                         report.add("invalid_shared_script_reference", true, site, None);
                         continue;
                     };
+                    let not_sent = || {
+                        // The game only has the client files of the started resources (client/scripts.cpp, scriptFile).
+                        let from = resources.iter().find(|p| p.name == provider);
+                        !from.is_some_and(|p| p.client_files().iter().any(|f| f == file))
+                    };
                     if !symbol(provider) || !safe_name(file) {
                         report.add("invalid_shared_script_reference", true, site, None);
-                    } else if side == "client" {
-                        // client_files excludes these paths; runStart only looks in this resource's package.
+                    } else if side == "client" && not_sent() {
                         report.add("client_shared_script_not_packaged", true, site, None);
                     } else if let Some(provider_dir) = dirs.get(provider) {
                         if safe_file(provider_dir, file).is_none() {

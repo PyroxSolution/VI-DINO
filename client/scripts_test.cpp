@@ -8,6 +8,7 @@
 // Prints what the scripts log. Exit code 0 when resources started and no script error happened.
 // VIDINO_TEST_REMOTE=1: there is also another player, whose copy is made again after 4 s and who leaves after 8 s,
 // and the blips the scripts add and remove on it are counted.
+// VIDINO_CACHE_DIR=<folder>: the files are kept there, as in the game, and only the missing ones are asked for.
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -362,6 +363,11 @@ void receive() {
                 g_id = got;
                 printf("welcome, id %d\n", g_id);
                 sendBlob(14, {});  // HELLO_LATENT
+                if (scripts::caching()) {  // as vidino.asi: only the files that are not in VIDINO_CACHE_DIR come
+                    const auto seal = scripts::sealHello();
+                    if (!seal.empty()) sendBlob(61, seal);  // HELLO_SEAL
+                    sendBlob(32, {});                       // HELLO_CACHE
+                }
                 if (scripts::javascript()) sendBlob(50, {});
                 if (scripts::csharp()) sendBlob(51, {});
                 sendBlob(1, {});   // HELLO_SCRIPTS
@@ -409,31 +415,46 @@ void putTestString(std::vector<uint8_t>& out, const std::string& s) {
     out.insert(out.end(), s.begin(), s.end());
 }
 
-// A resource of several files (path, content); the .lua ones under `resource/` are its client scripts, in that order.
-void startTestFiles(const std::string& name, const std::vector<std::pair<std::string, std::string>>& files) {
+// What a server sends of a resource, piece by piece: a file, a file of which only the hash comes (the game asks for it
+// and waits), START with its scripts, and STOP.
+void sendTestFile(const std::string& name, const std::string& path, const std::string& content) {
+    std::vector<uint8_t> file;
+    putTestString(file, name);
+    putTestString(file, path);
+    file.insert(file.end(), content.begin(), content.end());
+    scripts::onBlob(3, file);
+}
+
+void announceTestFile(const std::string& name, const std::string& path) {
+    std::vector<uint8_t> ref;
+    putTestString(ref, name);
+    putTestString(ref, path);
+    ref.insert(ref.end(), 36, 1);  // its hash and its size
+    scripts::onBlob(33, ref);
+}
+
+void sendTestStart(const std::string& name, const std::vector<std::string>& list) {
     std::vector<uint8_t> start;
     putTestString(start, name);
-    for (const auto& [path, content] : files) {
-        std::vector<uint8_t> file;
-        putTestString(file, name);
-        putTestString(file, path);
-        file.insert(file.end(), content.begin(), content.end());
-        scripts::onBlob(3, file);
-        if (path.rfind("resource/", 0) == 0) putTestString(start, path);
-    }
+    for (const auto& path : list) putTestString(start, path);
     scripts::onBlob(4, start);
 }
 
+void sendTestStop(const std::string& name) { scripts::onBlob(5, std::vector<uint8_t>(name.begin(), name.end())); }
+
+// A resource of several files (path, content); the .lua ones under `resource/` are its client scripts, in that order.
+void startTestFiles(const std::string& name, const std::vector<std::pair<std::string, std::string>>& files) {
+    std::vector<std::string> list;
+    for (const auto& [path, content] : files) {
+        sendTestFile(name, path, content);
+        if (path.rfind("resource/", 0) == 0) list.push_back(path);
+    }
+    sendTestStart(name, list);
+}
+
 void startTestResource(const std::string& name, const std::string& code) {
-    std::vector<uint8_t> file;
-    putTestString(file, name);
-    putTestString(file, "client.lua");
-    file.insert(file.end(), code.begin(), code.end());
-    scripts::onBlob(3, file);
-    std::vector<uint8_t> start;
-    putTestString(start, name);
-    putTestString(start, "client.lua");
-    scripts::onBlob(4, start);
+    sendTestFile(name, "client.lua", code);
+    sendTestStart(name, {"client.lua"});
 }
 
 int npcOutfitTest() {
@@ -1907,6 +1928,124 @@ int libraryTest() {
     return g_errors ? 1 : 0;
 }
 
+// Scripts of another resource (`client_script '@lib/init.lua'`): which ones a resource gets, by which name, and the order
+// in which resources start when their files take their time.
+int includeTest() {
+    scripts::Env env;
+    env.log = [](const char* line) {
+        std::printf("%s\n", line);
+        g_shownLines.push_back(line);
+    };
+    scripts::init(env, ".");
+    // The lines with `mark` said since the last time, in order.
+    size_t from = 0;
+    auto expectSaid = [&](const char* mark, const std::vector<std::string>& want) {
+        std::vector<std::string> got;
+        for (; from < g_shownLines.size(); ++from)
+            if (const size_t at = g_shownLines[from].find(mark); at != std::string::npos) got.push_back(g_shownLines[from].substr(at + std::strlen(mark)));
+        if (got == want) return;
+        ++g_errors;
+        std::printf("FAIL: expected");
+        for (const auto& w : want) std::printf(" [%s]", w.c_str());
+        std::printf(", got");
+        for (const auto& g : got) std::printf(" [%s]", g.c_str());
+        std::printf("\n");
+    };
+    const std::string init = R"lua(
+        local at = debug.getinfo(1, 'S')
+        assert(at.source == '@@lib/init.lua' and at.short_src == '@lib/init.lua', at.source)
+        assert(select('#', ...) == 0 and GetResourceState('lib') == 'started' and exports.lib:ready())
+        msgpack.setoption('ignore_invalid', true)
+        local own = GetCurrentResourceName()
+        lib = { of = own, parts = {}, words = GetResourceMetadata(own, 'locales_path', 0) }
+        for i = 1, GetNumResourceMetadata(own, 'ox_lib') do lib.parts[i] = GetResourceMetadata(own, 'ox_lib', i - 1) end
+        -- As ox_lib's: the thread's number is the interval's id.
+        function every(ms, fn)
+            local id
+            CreateThreadNow(function(number) id = number while true do Wait(ms) fn() end end)
+            return id
+        end)lua";
+    const std::string uses = "print('order: ' .. GetCurrentResourceName() .. ' has ' .. type(lib) .. ' of ' .. tostring(lib and lib.of))";
+    startTestFiles("lib", {{"init.lua", init}, {"resource/main.lua", "exports('ready', function() return true end)"}});
+
+    // 1. Files that lib sent, under their own name; its own by its whole name; the options of its manifest.
+    sendTestFile("shop", "client.lua", R"lua(
+        assert(lib.of == 'shop' and #lib.parts == 2 and lib.parts[1] == 'locale' and lib.parts[2] == 'math' and lib.words == 'words')
+        assert(GetResourceMetadata('shop', 'ox_lib', 2) == nil and GetResourceMetadata('shop', 'author', 0) == nil)
+        assert(GetNumResourceMetadata('lib', 'ox_lib') == 0 and GetNumResourceMetadata('nobody', 'ox_lib') == 0)
+        assert(math.type(every(0, function() end)) == 'integer' and every(0, function() end) ~= every(0, function() end))
+        assert(own == '@@shop/extra.lua' and debug.getinfo(1, 'S').source == '@@shop/client.lua')
+        assert(not pcall(msgpack.setoption, 'no_such', true) and not pcall(msgpack.setoption, 'unsigned', 1))
+        assert(msgpack.getoption('ignore_invalid') == true and not pcall(msgpack.getoption, 'no_such'))
+        print('said: shop'))lua");
+    sendTestFile("shop", "extra.lua", "own = debug.getinfo(1, 'S').source");
+    sendTestFile("shop", "__vidino_manifest", R"({"ox_lib":["locale","math"],"locales_path":["words"]})");
+    sendTestStart("shop", {"@lib/init.lua", "@shop/extra.lua", "client.lua"});
+    expectSaid("said: ", {"shop"});
+    expectLines(g_shownLines, "script error", 0);
+
+    // 2. What it does not get, not even when it has a file of that name: only that script is missing.
+    sendTestFile("bad", "client.lua", "print('said: bad')");
+    sendTestFile("bad", "secret.lua", "print('said: its own')");
+    sendTestStart("bad", {"@lib/secret.lua", "@none/x.lua", "@lib/../x.lua", "@lib", "@/x.lua", "@li b/init.lua", "@lib/C:/x.lua", "@bad/x.lua", "client.lua"});
+    expectSaid("[bad] ", {
+        "@lib/secret.lua: not received: lib does not send that file to the game (its client scripts and `files` are sent)",
+        "@none/x.lua: not received: none has not started",
+        "@lib/../x.lua: not a file of another resource (@resource/file.lua)",
+        "@lib: not a file of another resource (@resource/file.lua)",
+        "@/x.lua: not a file of another resource (@resource/file.lua)",
+        "@li b/init.lua: not a file of another resource (@resource/file.lua)",
+        "@lib/C:/x.lua: not a file of another resource (@resource/file.lua)",
+        "@bad/x.lua: not received: bad does not send that file to the game (its client scripts and `files` are sent)",
+        "said: bad",
+    });
+    for (const char* name : {"bad", "shop", "lib"}) sendTestStop(name);
+
+    // 3. lib's files are still on their way: whoever comes after it waits, and they start in the server's order.
+    auto send = [&](const std::string& name, const std::vector<std::string>& list) {
+        sendTestFile(name, "client.lua", uses);
+        sendTestStart(name, list);
+    };
+    for (const char* path : {"init.lua", "main.lua"}) announceTestFile("lib", path);
+    sendTestStart("lib", {"main.lua"});
+    send("c", {"client.lua"});
+    send("b", {"@lib/init.lua", "client.lua"});
+    send("a", {"client.lua"});
+    sendTestFile("lib", "init.lua", init);
+    expectSaid("scripts: starting ", {});
+    sendTestFile("lib", "main.lua", "exports('ready', function() return true end) print('order: lib')");
+    expectSaid("order: ", {"lib", "c has nil of nil", "b has table of b", "a has nil of nil"});
+
+    // 4. A library that the server starts last: its files come first, and are waited for.
+    announceTestFile("zones", "box.lua");
+    announceTestFile("zones", "client.lua");
+    send("jobs", {"@zones/box.lua", "client.lua"});
+    send("tail", {"client.lua"});
+    sendTestFile("zones", "box.lua", "lib = { of = debug.getinfo(1, 'S').short_src }");
+    expectSaid("order: ", {});
+    sendTestFile("zones", "client.lua", uses);
+    expectSaid("order: ", {"jobs has table of @zones/box.lua", "tail has nil of nil"});
+    sendTestStart("zones", {"client.lua"});
+    expectSaid("order: ", {"zones has nil of nil"});
+
+    // 5. One that stops before its files came: the others go on without it.
+    announceTestFile("gone", "init.lua");
+    sendTestStart("gone", {"init.lua"});
+    send("late", {"@gone/init.lua", "client.lua"});
+    expectSaid("order: ", {});
+    sendTestStop("gone");
+    expectSaid("[late] ", {"@gone/init.lua: not received: gone has not started", "order: late has nil of nil"});
+
+    // 6. Restarted: the files of the new version, and none of the old one.
+    sendTestStop("jobs");
+    sendTestStop("zones");
+    send("jobs", {"@zones/box.lua", "client.lua"});
+    expectSaid("[jobs] ", {"@zones/box.lua: not received: zones has not started", "order: jobs has nil of nil"});
+    scripts::reset();
+    std::printf(g_errors ? "include test failed: %d\n" : "include test passed\n", g_errors);
+    return g_errors ? 1 : 0;
+}
+
 // The F8 console's `profiler` on real resources: what it records, and the file it saves (in a folder of the test's).
 int profilerTest() {
     scripts::Env env;
@@ -2195,6 +2334,7 @@ int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--outfit-test") == 0) return outfitReadTest();
     if (argc > 1 && std::strcmp(argv[1], "--error-test") == 0) return errorTest();
     if (argc > 1 && std::strcmp(argv[1], "--library-test") == 0) return libraryTest();
+    if (argc > 1 && std::strcmp(argv[1], "--include-test") == 0) return includeTest();
     if (argc > 1 && std::strcmp(argv[1], "--marker-test") == 0) return markerTest();
     if (argc > 1 && std::strcmp(argv[1], "--plate-test") == 0) return plateTest();
     if (argc > 1 && std::strcmp(argv[1], "--ped-test") == 0) return pedTest();
@@ -2213,7 +2353,11 @@ int main(int argc, char** argv) {
     inet_pton(AF_INET, addr.substr(0, colon).c_str(), &g_server.sin_addr);
 
     scripts::Env env;
-    env.sendBlob = [](uint8_t kind, const std::vector<uint8_t>& body) { sendBlob(kind, body); };
+    static int asked = 0;
+    env.sendBlob = [](uint8_t kind, const std::vector<uint8_t>& body) {
+        if (kind == 34) ++asked;  // FILE_WANT
+        sendBlob(kind, body);
+    };
     env.pending = []() { return g_tx.pending.size(); };
     env.log = [](const char* line) {
         printf("%s\n", line);
@@ -2325,6 +2469,7 @@ int main(int argc, char** argv) {
     send(Writer(BYE));
     printf("resources running: %zu, natives called: %d, script errors: %d, prompts registered: %d\n", scripts::running(), g_nativeCalls,
            g_errors, g_prompts);
+    if (scripts::caching()) printf("files not in the cache: %d\n", asked);
     if (fakeRemote)
         printf("blips: %d added, %d removed, last removed %llu\n", g_blipsAdded, g_blipsRemoved, (unsigned long long)g_lastRemoved);
     return scripts::running() > 0 && g_errors == 0 ? 0 : 1;

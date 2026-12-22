@@ -23,7 +23,7 @@ use crate::bridge::Bridge;
 use crate::colshapes::Colshapes;
 use crate::luaval;
 use crate::profiler::{self, Profiler};
-use crate::resources::{Manifest, Resource, Val};
+use crate::resources::{Manifest, Resource};
 
 const PRELUDE: &str = include_str!("prelude.lua");
 const COMMAND_FALLBACK: &str = "__cfx_internal:commandFallback";
@@ -36,6 +36,48 @@ pub(crate) struct StagedScript {
     pub name: String,
     pub path: PathBuf,
     pub data: Vec<u8>,
+}
+
+/// Makes `debug.getinfo` name files as FiveM does: `@@resource/file`, and `@citizen:/...` for the runtime. Here they are
+/// `@resource/file` and `@vidino/...`, so that errors and tracebacks say `resource/file:12`. Libraries look for FiveM's
+/// names to know who calls them (ox_lib registers no export without them). The game's gives the same names, and less
+/// (client/script_sandbox.cpp). A function in Lua would not do: called last (`return debug.getinfo(2)`), it takes the
+/// place of its caller, which is a level less.
+fn fivem_names(lua: &Lua, res: &str) -> mlua::Result<()> {
+    const RUNTIME: &str = "@citizen:/scripting/lua/scheduler.lua";
+    const SHORT: usize = 59; // Lua's LUA_IDSIZE, without its zero
+    let debug: mlua::Table = lua.globals().get("debug")?;
+    let getinfo: Function = debug.get("getinfo")?;
+    let own = format!("@{res}/");
+    let named = lua.create_function(move |lua, args: MultiValue| {
+        let mut args = args.into_vec();
+        let thread = match args.first() {
+            Some(Value::Thread(t)) => Some(*t == lua.current_thread()),
+            _ => None,
+        };
+        // This function is one level more than Lua's, but not on another coroutine.
+        if let Some(level) = args.get_mut(usize::from(thread.is_some())).filter(|_| thread != Some(false)) {
+            if let Some(n) = lua.coerce_integer(level.clone())?.filter(|n| *n >= 0) {
+                *level = Value::Integer(n.saturating_add(1));
+            }
+        }
+        let info: Value = getinfo.call(MultiValue::from_vec(args))?;
+        let Value::Table(t) = &info else { return Ok(info) };
+        let Value::String(source) = t.raw_get("source")? else { return Ok(info) };
+        let source = source.as_bytes();
+        let name = if source.starts_with(b"@vidino/prelude") {
+            RUNTIME.as_bytes().to_vec()
+        } else if source.starts_with(own.as_bytes()) {
+            [b"@", &*source].concat()
+        } else {
+            return Ok(info);
+        };
+        let short = if name.len() - 1 <= SHORT { name[1..].to_vec() } else { [b"...", &name[name.len() - (SHORT - 3)..]].concat() };
+        t.raw_set("source", lua.create_string(&name)?)?;
+        t.raw_set("short_src", lua.create_string(&short)?)?;
+        Ok(info)
+    })?;
+    debug.set("getinfo", named)
 }
 
 /// Use the same loader as the real runtime, including Cfx backtick hashes, without a live host.
@@ -258,23 +300,6 @@ struct Vm {
     lua: Lua,
     manifest: Manifest,
     langs: Vec<Lang>,
-}
-
-/// FiveM's metadata of a manifest: `key 'v'` is an entry of `key`; `keys { 'a', 'b' }` (a table
-/// under a name that ends in s) is two entries of `key`.
-fn metadata(m: &Manifest, key: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    for (k, v) in &m.directives {
-        let hit = match v {
-            Val::Str(_) => k == key,
-            Val::List(_) => k.strip_suffix('s').unwrap_or(k) == key || k == key,
-        };
-        if hit {
-            out.extend(v.strings());
-        }
-    }
-    out.extend(m.extras.iter().filter(|e| e.key == key).map(|e| e.json.clone()));
-    out
 }
 
 #[derive(Default)]
@@ -886,7 +911,7 @@ impl Runtime {
         t.set(
             "manifest",
             lua.create_function(move |_, (r, key): (String, String)| {
-                Ok(v.lock().unwrap().iter().find(|x| x.name == r).map(|x| metadata(&x.manifest, &key)))
+                Ok(v.lock().unwrap().iter().find(|x| x.name == r).map(|x| x.manifest.metadata(&key)))
             })?,
         )?;
         let h = host.clone();
@@ -1124,6 +1149,23 @@ impl Runtime {
                 let running = v.lock().unwrap().iter().find(|x| x.name == r).map(|x| x.dir.clone());
                 let path = running.or_else(|| h.lock().unwrap().resource_catalog.get(&r).cloned());
                 Ok(path.map(|p| p.to_string_lossy().into_owned()))
+            })?,
+        )?;
+        t.set(
+            "read_dir",
+            lua.create_function(|lua, dir: mlua::LuaString| {
+                let list = || -> std::io::Result<Vec<String>> {
+                    let entries = std::fs::read_dir(&*dir.to_string_lossy())?;
+                    let mut names = entries.map(|e| Ok(e?.file_name().to_string_lossy().into_owned())).collect::<std::io::Result<Vec<_>>>()?;
+                    names.sort();
+                    Ok(names)
+                };
+                Ok(match list() {
+                    Ok(names) => (Value::Table(lua.create_sequence_from(names)?), None, None),
+                    // Said as Lua's io says it, in English whatever the system's language is.
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => (Value::Nil, Some("No such file or directory".to_string()), Some(2)),
+                    Err(e) => (Value::Nil, Some(e.to_string()), e.raw_os_error()),
+                })
             })?,
         )?;
         let (h, v) = (host.clone(), vms.clone());
@@ -1649,6 +1691,7 @@ impl Runtime {
             // The prelude takes `__host` away; the second layer gets it again, and takes it away too.
             lua.globals().set("__host", host.clone())?;
             lua.load(PRELUDE_COMPAT).set_name("@vidino/prelude_compat.lua").exec()?;
+            fivem_names(&lua, &r.name)?;
             if !on.is_empty() {
                 lua.globals().set("__host", host)?;
                 lua.load(PRELUDE_RUNTIMES).set_name("@vidino/prelude_runtimes.lua").exec()?;
@@ -1726,13 +1769,14 @@ impl Runtime {
             // A script runs as a thread, so its top level may Wait (FiveM allows it).
             let t = timed(&self.host, &r.name, || format!("load [{f}]"));
             let run = (|| -> mlua::Result<()> {
+                // Another resource's file keeps its own name, FiveM's "@@ox_lib/init.lua": libraries look there for theirs.
+                let name = if f.starts_with('@') { format!("@{f}") } else { format!("@{}/{f}", r.name) };
                 // Through the prelude: FiveM's `hash` literals become numbers first.
                 let loader: Function = lua.globals().get("__vidino_load")?;
-                let (chunk, err): (Option<Function>, Option<String>) =
-                    loader.call((lua.create_string(&src)?, format!("@{}/{f}", r.name)))?;
+                let (chunk, err): (Option<Function>, Option<String>) = loader.call((lua.create_string(&src)?, name))?;
                 let chunk = chunk.ok_or_else(|| lerr(err.unwrap_or_default()))?;
-                let ct: Function = lua.globals().get("CreateThreadNow")?;
-                ct.call::<()>(chunk)
+                let run: Function = lua.globals().get("__vidino_run")?;
+                run.call::<()>(chunk)
             })();
             t.done(&self.host, &r.name);
             if let Err(e) = run {
@@ -2672,6 +2716,179 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// What a library that a script includes (`@lib/init.lua`) sees of the files: FiveM's names, from `debug.getinfo`.
+    #[test]
+    fn getinfo_names_files_as_fivem_does() {
+        let root = tmp("getinfo");
+        let long = format!("{}/x.lua", "a".repeat(60));
+        res(&root, "lib", &[
+            ("fxmanifest.lua", "server_script 'own.lua'"),
+            ("own.lua", ""),
+            ("init.lua", r#"
+                local at = debug.getinfo(1, 'S')
+                assert(at.source == '@@lib/init.lua' and at.short_src == '@lib/init.lua' and at.what == 'main')
+                assert(select('#', ...) == 0)
+                function where(level) return debug.getinfo(level, 'Sl') end  -- called last: this function keeps its level
+                function whose() return debug.getinfo(3, 'S').source:match('^@@([^/]+)/') end
+                function fail() error('no') end
+            "#),
+        ]);
+        let shop = res(&root, "shop", &[
+            ("fxmanifest.lua", &format!("server_scripts {{ '@lib/init.lua', 'server.lua', '{long}' }}")),
+            (&long, "print('long ' .. debug.getinfo(1, 'S').short_src)"),
+            ("server.lua", r#"
+                assert(debug.getinfo(1, 'S').source == '@@shop/server.lua' and debug.getinfo(1).short_src == '@shop/server.lua')
+                assert(where(1).source == '@@lib/init.lua' and where(1).currentline == 5)
+                local at = where(2)
+                assert(at.source == '@@shop/server.lua' and at.currentline == 4, at.currentline)
+                local function ask() local r = whose() return r end
+                assert(ask() == 'shop')
+                -- A function, and what it is, as Lua says them.
+                local me = debug.getinfo(ask, 'Sf')
+                assert(me.func == ask and me.source == '@@shop/server.lua' and me.linedefined == 6)
+                assert(debug.getinfo(1, 'f').func == debug.getinfo(where(2) and 1, 'f').func)
+                assert(debug.getinfo(string.format, 'S').source == '=[C]' and debug.getinfo(0, 'S').what == 'C')
+                assert(debug.getinfo(load('return 1', '=mine'), 'S').source == '=mine')
+                assert(load('return debug.getinfo(1, "S").source', '@@lib/imports/x.lua')() == '@@lib/imports/x.lua')
+                -- The runtime is FiveM's.
+                assert(debug.getinfo(CreateThread, 'S').source == '@citizen:/scripting/lua/scheduler.lua')
+                assert(debug.getinfo(GetNumResourceMetadata, 'S').short_src == 'citizen:/scripting/lua/scheduler.lua')
+                -- Levels that are not there, and what is no level.
+                assert(debug.getinfo(100) == nil and debug.getinfo(-1) == nil and debug.getinfo(math.maxinteger) == nil)
+                assert(debug.getinfo('1', 'S').source == '@@shop/server.lua')
+                assert(not pcall(debug.getinfo) and not pcall(debug.getinfo, 1.5) and not pcall(debug.getinfo, 1, '!'))
+                -- Another coroutine has its own levels; this one, given, has these.
+                local co = coroutine.create(function() coroutine.yield() end)
+                coroutine.resume(co)
+                assert(debug.getinfo(co, 1, 'S').source == '@@shop/server.lua' and debug.getinfo(co, 0, 'S').what == 'C')
+                assert(debug.getinfo(co, 2) == nil and debug.getinfo(coroutine.running(), 1, 'l').currentline == 26)
+                -- Errors keep the short name.
+                local _, own = pcall(function() error('no') end)
+                local _, theirs = pcall(fail)
+                print(own, theirs)
+            "#),
+        ]);
+        let mut rt = Runtime::new(HashMap::new());
+        rt.start(&shop).unwrap();
+        assert_eq!(prints(&mut rt), vec![
+            "[shop] shop/server.lua:28: no @lib/init.lua:7: no".to_string(),
+            format!("[shop] long ...{}/x.lua", "a".repeat(50)),
+        ]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// ox_lib's SetInterval keeps the number that FiveM gives each thread; its server tells itself by the game's name.
+    #[test]
+    fn threads_get_a_number_and_the_server_its_name() {
+        let root = tmp("threadnumber");
+        let r = res(&root, "loops", &[
+            ("fxmanifest.lua", "server_script 's.lua'"),
+            ("s.lua", r#"
+                assert(select('#', ...) == 0)
+                Wait(0)  -- a script may wait at its top level
+                local ids, n = {}, 0
+                local function add(...)
+                    assert(select('#', ...) == 1 and math.type(...) == 'integer' and not ids[...])
+                    ids[...], n = true, n + 1
+                    assert(select('#', coroutine.yield(0)) == 0)  -- the number comes once
+                end
+                CreateThread(add)
+                CreateThreadNow(add)
+                Citizen.CreateThread(add)
+                Citizen.CreateThreadNow(add)
+                SetTimeout(0, function(id) assert(math.type(id) == 'integer') print('timeout') end)
+                Wait(5)
+                print(n, GetGameName())
+            "#),
+        ]);
+        let mut rt = Runtime::new(HashMap::new());
+        rt.start(&r).unwrap();
+        for _ in 0..5 {
+            std::thread::sleep(std::time::Duration::from_millis(4));
+            rt.tick();
+        }
+        let mut said = prints(&mut rt);
+        said.sort();
+        assert_eq!(said, ["[loops] 4 fxserver", "[loops] timeout"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// msgpack's `null` packs as nil wherever it is, and its options are taken: what they ask for is how it packs.
+    #[test]
+    fn msgpack_has_fivems_null_and_options() {
+        let root = tmp("msgpacknull");
+        let r = res(&root, "mp", &[
+            ("fxmanifest.lua", "server_script 's.lua'"),
+            ("s.lua", r#"
+                local null = msgpack.null
+                assert(type(null) == 'function' and null == msgpack.sentinel and null() == null)
+                assert(msgpack.pack(null) == msgpack.pack(nil))
+                local a = table.pack(msgpack.unpack_args(msgpack.pack_args(1, null, 3, null)))
+                assert(a.n == 4 and a[1] == 1 and a[2] == nil and a[3] == 3)
+                local t = msgpack.unpack(msgpack.pack({ x = null, list = { 1, null, 3 }, f = function() return 7 end }))
+                assert(t.x == nil and #t.list == 3 and t.list[2] == nil and t.f() == 7)
+                exports('kind', function(...) return select('#', ...), type((...)) end)
+                local n, kind = exports.mp:kind(null)
+                assert(n == 1 and kind == 'nil')
+                for _, option in ipairs({ 'ignore_invalid', 'empty_table_as_array', 'unsigned', 'without_hole' }) do
+                    assert(select('#', msgpack.setoption(option, true)) == 0 and msgpack.getoption(option) == true)
+                end
+                msgpack.setoption('with_hole', true)
+                assert(msgpack.getoption('with_hole') == false)
+                assert(msgpack.pack({}) == '\x90' and msgpack.pack({ coroutine.create(print) }) == '\x91\xc0')
+                local ok, why = pcall(msgpack.setoption, 'no_such', true)
+                assert(not ok and why:find("invalid option 'no_such'", 1, true))
+                ok, why = pcall(msgpack.setoption, 'unsigned', 1)
+                assert(not ok and why:find('boolean expected, got number', 1, true))
+                assert(not pcall(msgpack.getoption, 'no_such') and not pcall(msgpack.getoption))
+                print('packed')
+            "#),
+        ]);
+        let mut rt = Runtime::new(HashMap::new());
+        rt.start(&r).unwrap();
+        assert_eq!(prints(&mut rt), ["[mp] packed"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn io_readdir_lists_a_folder() {
+        let root = tmp("readdir");
+        res(&root, "other", &[("fxmanifest.lua", ""), ("data/b.txt", ""), ("data/a.txt", ""), ("data/sub/c.txt", "")]);
+        let r = res(&root, "ls", &[
+            ("fxmanifest.lua", "server_script 's.lua'"),
+            ("mine/one.lua", ""),
+            ("s.lua", r#"
+                local function list(path)
+                    local dir <close> = assert(io.readdir(path))
+                    local names = {}
+                    for name in dir:lines() do names[#names + 1] = name end
+                    return table.concat(names, ' ')
+                end
+                print(list('@other/data'))
+                print(list('@ls'), list('@ls/'), list('@ls/mine'), list(GetResourcePath('ls') .. '/mine'))
+                local dir = io.readdir('@ls')
+                assert(tostring(dir) == 'fxmanifest.lua\nmine\ns.lua')
+                local lines = dir:lines()
+                assert(lines() == 'fxmanifest.lua' and dir:close() and lines() == nil and not pcall(dir.lines, dir))
+                print(io.readdir('@ls/none'))
+                print(io.readdir('@none/data'))
+                print(select('#', io.readdir('@ls/s.lua')), (io.readdir('@ls/s.lua')))
+                assert(not pcall(io.readdir) and not pcall(io.readdir, {}))
+            "#),
+        ]);
+        let mut rt = Runtime::new(HashMap::new());
+        rt.set_resource_catalog(BTreeMap::from([("other".to_string(), root.join("other"))]));
+        rt.start(&r).unwrap();
+        assert_eq!(prints(&mut rt), [
+            "[ls] a.txt b.txt sub",
+            "[ls] fxmanifest.lua mine s.lua fxmanifest.lua mine s.lua one.lua one.lua",
+            "[ls] nil @ls/none: No such file or directory 2",
+            "[ls] nil @none/data: No such file or directory 2",
+            "[ls] 3 nil",
+        ]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn the_server_time_is_the_cores_clock() {
         let root = tmp("server_time");
@@ -3576,8 +3793,8 @@ mod tests {
         assert!(has("[consumer] same object 2"), "{p:#?}");
         assert!(has("[consumer] cfxlua 3 5 nil 5 nil true 5.0 7.0 vector3"), "{p:#?}");
         assert!(has(r#"[consumer] vectors vector3 true true quat 1.0 {"p":{"x":3,"y":4,"z":0}} vector3"#), "{p:#?}");
-        assert!(has("[consumer] ids license:00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff license:00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff 5 fivem true"), "{p:#?}");
-        assert!(has("[consumer] ids nil vidino:Eva 3 fivem true"), "{p:#?}");
+        assert!(has("[consumer] ids license:00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff license:00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff 5 fxserver true"), "{p:#?}");
+        assert!(has("[consumer] ids nil vidino:Eva 3 fxserver true"), "{p:#?}");
         assert!(has("[bridge] convar changed voice_x = yes") && !has("convar changed other_thing"), "{p:#?}");
         assert!(has("[consumer] commands of bridge 2"), "{p:#?}");
         // A resource's ExecuteCommand runs as the resource: it may not use another's restricted command.

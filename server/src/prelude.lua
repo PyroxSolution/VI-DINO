@@ -87,6 +87,7 @@ local current = nil
 -- The profiler (docs/CONSOLE.md): while it records, each run of a thread or a handler is a scope named after where its
 -- function was written ("chat/client.lua:12"). Our own wrappers have no name: what they run is told apart by `of`.
 local labels = setmetatable({}, { __mode = 'k' })
+local getinfo = debug and debug.getinfo  -- Lua's: scripts get FiveM's names from theirs (script.rs, fivem_names)
 local function label(fn)
 	local l = labels[fn]
 	if l == nil then
@@ -95,7 +96,7 @@ local function label(fn)
 		if type(fn) ~= 'function' then from = nil
 		elseif host.fn_where then from, line = host.fn_where(fn)
 		else
-			local i = debug.getinfo(fn, 'S')
+			local i = getinfo(fn, 'S')
 			from, line = i.source, i.linedefined
 		end
 		from = from and from:match('^@(.+)$')
@@ -136,9 +137,21 @@ end
 local function spawn(fn, src, ...) spawn_for(fn, fn, src, ...) end
 __vidino_spawn_for = spawn_for -- for the second layer (prelude_compat.lua)
 
+-- The host runs each script file with this: a thread, so its top level may Wait. Its `...` is empty.
+function __vidino_run(chunk) spawn(chunk, nil) end
+
+-- As in FiveM, a thread's function gets a number of its own as its argument: ox_lib's SetInterval makes it the id of the
+-- interval (SetTimeout's too, in prelude_compat.lua).
+local lastThread = 0
+local function threadNumber()
+	lastThread = lastThread + 1
+	return lastThread
+end
 Citizen = {}
-function Citizen.CreateThread(fn) threads[#threads + 1] = { co = coroutine.create(fn), of = fn, src = nil, wake = 0 } end
-function Citizen.CreateThreadNow(fn) spawn(fn, nil) end
+function Citizen.CreateThread(fn)
+	threads[#threads + 1] = { co = coroutine.create(fn), of = fn, src = nil, wake = 0, number = threadNumber() }
+end
+function Citizen.CreateThreadNow(fn) spawn(fn, nil, threadNumber()) end
 local function requireWaitThread()
 	if not current or coroutine.running() ~= current.co or not coroutine.isyieldable() then
 		error('Wait() outside a thread: use CreateThread', 3)
@@ -168,7 +181,15 @@ function __vidino_tick()
 		if t.wake <= now then due[#due + 1] = t else keep[#keep + 1] = t end
 	end
 	threads = keep
-	for _, t in ipairs(due) do step(t) end
+	for _, t in ipairs(due) do
+		local number = t.number
+		if number then -- its first turn
+			t.number = nil
+			step(t, number)
+		else
+			step(t)
+		end
+	end
 end
 
 -- promises (the subset resources use)
@@ -252,7 +273,16 @@ end
 -- ---- function references -------------------------------------------------------------------------
 -- A function passed to another resource (or over the network) travels as "resource:id".
 local refs, nextRef = {}, 0
+-- msgpack.null, also msgpack.sentinel: a value that stands for nil where a table cannot hold one, and packs as nil. As
+-- in FiveM's library it is a function that returns itself. The game's host has its own (client/scripts.cpp).
+local null = msgpack and msgpack.null
+if msgpack and not null then
+	null = function() return null end
+	msgpack.null, msgpack.sentinel = null, null
+end
+-- The name a function travels under; nil for msgpack.null.
 function __vidino_reffunc(fn)
+	if fn == null then return nil end
 	nextRef = nextRef + 1
 	refs[nextRef] = fn
 	return RES .. ':' .. nextRef
@@ -438,7 +468,9 @@ exports = setmetatable({}, {
 						-- As in FiveM, a function passed to an export arrives as a callable table, on a self call too.
 						for i = 1, args.n do
 							local a = args[i]
-							if type(a) == 'function' then
+							if a == null then
+								args[i] = nil
+							elseif type(a) == 'function' then
 								args[i] = setmetatable({ __cfx_functionReference = __vidino_reffunc(a) }, { __call = function(_, ...) return a(...) end })
 							end
 						end
@@ -1336,7 +1368,7 @@ end
 -- ---- the rest -------------------------------------------------------------------------------------
 function GetCurrentResourceName() return RES end
 function IsDuplicityVersion() return IS_SERVER end
-function GetGameName() return host.get_convar('gamename') or 'fivem' end
+function GetGameName() return host.get_convar('gamename') or IS_SERVER and 'fxserver' or 'fivem' end
 function GetGameTimer() return host.now() end
 -- VI-DINO extension: the server's clock in ms, the same on the server and in every game connected to it (the clock the
 -- poses are stamped with). On the server it is exact; in a game it is the estimate from the pings (see

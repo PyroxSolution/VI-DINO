@@ -30,6 +30,7 @@ NATIVE_SEED = (
 )
 NATIVE_SLOT = {"b": "boolean", "e": "VidinoEntityHandle", "f": "number", "h": "VidinoModelKey|string", "i": "integer", "v": "VidinoVector3"}
 AUDIO_AND_CODEC_ALIASES = {"CreateAudioSubmix", "FormatStackTrace", "json.encode", "msgpack.pack", "vector3"}
+LUA_TABLES = {"io"}  # Lua's own: the editor has them, and `io = {}` would hide what is in them
 
 COMMON = """
 --- Full-width GTA VI model key; Lua integers preserve all 64 bits as a signed bit pattern.
@@ -207,6 +208,7 @@ def generate(api: dict) -> dict[str, str]:
         # used together on the client/server; do not erase Citizen's other methods.
         if side != "shared":
             default_names -= {name.split(".")[0] for name in declare["shared"] if "." in name}
+        default_names -= LUA_TABLES
         lines.extend(f"{n} = {{}}" for n in sorted(default_names))
         if default_names:
             lines.append("")

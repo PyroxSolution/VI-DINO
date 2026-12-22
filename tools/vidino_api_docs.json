@@ -8,11 +8,11 @@
       "side": "shared",
       "origin": "fivem",
       "params": [
-        {"name": "fn", "type": "function", "desc": "Coroutine body to run. May call Wait() and Citizen.Await()."}
+        {"name": "fn", "type": "function", "desc": "Coroutine body to run. May call Wait() and Citizen.Await(). Its argument is the thread's number, as in FiveM."}
       ],
       "returns": [],
       "summary": "Spawns a scheduled Lua coroutine thread.",
-      "notes": "Starts running immediately until its first Wait(ms) yield or completion. Uncaught errors are logged with a stack trace.",
+      "notes": "Starts running on the next tick; CreateThreadNow starts at once. Uncaught errors are logged with a stack trace.",
       "example": "CreateThread(function()\n    while true do\n        Wait(1000)\n        print('tick', GetGameTimer())\n    end\nend)"
     },
     {
@@ -22,11 +22,11 @@
       "side": "shared",
       "origin": "fivem",
       "params": [
-        {"name": "fn", "type": "function", "desc": "Coroutine body to execute immediately."}
+        {"name": "fn", "type": "function", "desc": "Coroutine body to execute immediately. Its argument is the thread's number, as in FiveM."}
       ],
       "returns": [],
       "summary": "Runs a coroutine thread immediately on the current tick.",
-      "notes": "Equivalent to CreateThread in VI-DINO.",
+      "notes": "As CreateThread, but it runs until its first Wait(ms) yield or completion before returning.",
       "example": "CreateThreadNow(function()\n    print('runs immediately')\nend)"
     },
     {
@@ -51,7 +51,7 @@
       "origin": "fivem",
       "params": [
         {"name": "ms", "type": "number", "units": "ms", "desc": "Delay in milliseconds before invoking fn."},
-        {"name": "fn", "type": "function", "desc": "Callback function to run once the delay elapses."}
+        {"name": "fn", "type": "function", "desc": "Callback function to run once the delay elapses. Its argument is the timerId."}
       ],
       "returns": [
         {"name": "timerId", "type": "integer", "desc": "Handle that can be passed to ClearTimeout()."}
@@ -2673,7 +2673,7 @@
         {"name": "count", "type": "integer", "desc": "Number of entries for that metadata key."}
       ],
       "summary": "Returns how many metadata entries exist for a key in a resource's fxmanifest.lua.",
-      "notes": "The client does not get the manifests: always 0 there.",
+      "notes": "The client only gets the entries ox_lib and locales_path of the manifests: 0 there for any other key.",
       "example": "local n = GetNumResourceMetadata('myres', 'my_custom_key')"
     },
     {
@@ -2690,7 +2690,7 @@
         {"name": "value", "type": "string|nil", "desc": "Metadata string value, or nil if absent."}
       ],
       "summary": "Reads a metadata entry from a resource's fxmanifest.lua.",
-      "notes": "The client does not get the manifests: always nil there.",
+      "notes": "The client only gets the entries ox_lib and locales_path of the manifests: nil there for any other key.",
       "example": "local ver = GetResourceMetadata(GetCurrentResourceName(), 'version', 0)"
     },
     {
@@ -2726,9 +2726,9 @@
       "origin": "fivem",
       "params": [],
       "returns": [
-        {"name": "gameName", "type": "string", "desc": "Value of convar 'gamename', defaulting to 'fivem'."}
+        {"name": "gameName", "type": "string", "desc": "Value of convar 'gamename'; without it, 'fxserver' on the server and 'fivem' in the game."}
       ],
-      "summary": "Returns the game compatibility identifier ('fivem' by default).",
+      "summary": "Returns the game compatibility identifier, as FiveM does: 'fxserver' on the server, 'fivem' in the game.",
       "notes": "Use IsVidino() to distinguish VI-DINO from FiveM.",
       "example": "print(GetGameName())"
     },
@@ -2805,8 +2805,53 @@
         {"name": "data", "type": "string|any", "desc": "Binary msgpack string (pack) or decoded Lua value(s) (unpack)."}
       ],
       "summary": "Binary MessagePack serialization supporting tables, vectors, quats, and function references.",
-      "notes": "Uses FiveM extension types (10 for funcref, 20-23 for vector2/3/4/quat).",
+      "notes": "Uses FiveM extension types (10 for funcref, 20-23 for vector2/3/4/quat). msgpack.null (or msgpack.sentinel) packs as nil. msgpack.setoption takes FiveM's options and changes nothing: values are always packed as FiveM does by default.",
       "example": "local bin = msgpack.pack({ pos = vector3(1, 2, 3) })\nlocal tbl = msgpack.unpack(bin)"
+    },
+    {
+      "name": "msgpack.setoption",
+      "category": "Utilities",
+      "side": "shared",
+      "origin": "fivem",
+      "params": [
+        {"name": "option", "type": "string", "desc": "Name of a packing option of FiveM's msgpack ('ignore_invalid', 'empty_table_as_array', 'unsigned'...). Any other name is an error."},
+        {"name": "value", "type": "boolean", "desc": "Whether to set it."}
+      ],
+      "returns": [],
+      "summary": "Takes FiveM's packing options, so that libraries that set them load. It changes nothing.",
+      "notes": "VI-DINO always packs as FiveM does by default, and packs as nil what cannot travel (a coroutine, a userdata).",
+      "example": "msgpack.setoption('ignore_invalid', true)"
+    },
+    {
+      "name": "msgpack.getoption",
+      "category": "Utilities",
+      "side": "shared",
+      "origin": "fivem",
+      "params": [
+        {"name": "option", "type": "string", "desc": "Name of a packing option of FiveM's msgpack."}
+      ],
+      "returns": [
+        {"name": "set", "type": "boolean", "desc": "Whether VI-DINO packs that way."}
+      ],
+      "summary": "Says how values are packed.",
+      "notes": "It does not change with msgpack.setoption.",
+      "example": "print(msgpack.getoption('empty_table_as_array')) -- true"
+    },
+    {
+      "name": "io.readdir",
+      "category": "Utilities",
+      "side": "server",
+      "origin": "fivem",
+      "params": [
+        {"name": "path", "type": "string", "desc": "A folder: '@resource/folder', or a path of the system."}
+      ],
+      "returns": [
+        {"name": "directory", "type": "table|nil", "desc": "Its lines() gives the names of the files and folders in it, one by one, and its close() ends it. Nil when the folder cannot be read."},
+        {"name": "err", "type": "string|nil", "desc": "Why it cannot be read."},
+        {"name": "code", "type": "integer|nil", "desc": "The system's error code."}
+      ],
+      "summary": "Lists the files and folders of a folder, by name.",
+      "example": "local dir = io.readdir('@' .. GetCurrentResourceName() .. '/locales')\nif dir then\n    for name in dir:lines() do print(name) end\n    dir:close()\nend"
     },
     {
       "name": "json.encode",

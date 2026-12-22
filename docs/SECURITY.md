@@ -180,6 +180,12 @@ Server resources can send Lua scripts and HTML pages to the players' games, as i
   (`load` takes text only, `string.dump` is gone), `os` reduced to the clock and date, and `debug` reduced to
   `traceback` and a `getinfo` of VI-DINO's own that says where code is (a file of a resource and a line). It never
   gives a function, a local variable or anything of another resource.
+- A client script may be a file of another resource (`@ox_lib/init.lua`). It is taken only from what the server sends
+  every player for that resource (its client scripts and its `files`), which a script can read with
+  `LoadResourceFile` too; for any other file the server's copy stays on the server, and `vidino.log` says it was not
+  received. It runs in the state of the resource that asked for it, not in the other's.
+- Of a resource's manifest the game gets two entries, `ox_lib` and `locales_path`, when it has them. The rest, such as
+  the list of server scripts, is not sent.
 - Resource names may only use `A-Z a-z 0-9 _ -`, and file paths inside a resource must be plain relative paths;
   anything else is refused and logged. Data a script stores (`SetResourceKvp`) stays in one file per resource in the
   game's `mods` folder, and the client checks that the final path is inside that folder.

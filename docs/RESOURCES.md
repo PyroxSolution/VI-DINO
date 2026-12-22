@@ -75,6 +75,29 @@ end
   older servers read all of them, and the console says the line to correct: `resource shop: its manifest has an error and was
   read as plain text: fxmanifest.lua:5: ...`. Plain text does not know variables, loops or conditions.
 
+### Scripts of other resources
+
+`@resource/path` in a list of scripts runs a file of another resource, as in FiveM. It runs in the resource that names
+it, in its place in the list, and `debug.getinfo` gives it FiveM's name, `@@resource/path`:
+
+```lua
+dependency 'ox_lib'
+shared_scripts { '@ox_lib/init.lua', 'config.lua' }
+server_script '@oxmysql/lib/MySQL.lua'
+```
+
+- **On the server** the file is read from the other resource's folder.
+- **In the game** it is one of the files the server sends for the other resource: a client script of its own, or one of
+  its `files`. So that resource has to run, and nothing it keeps to itself can be had this way. Any other file is one
+  line in the F8 console and in `vidino.log` (`@lib/secret.lua: not received: ...`), and the rest of the resource goes
+  on without it.
+- **Which one starts first.** With `dependency` the other one does, whatever the order in `server.cfg`. Without it, a
+  player who joins still gets the other's files first, even when `server.cfg` starts it last; but a resource started
+  while players are in finds only what already runs. The game starts the resources in the server's order, also when the
+  files of the first ones take longer to arrive.
+- **What a library reads of the manifest** in the game: `GetResourceMetadata` gives the entries `ox_lib` and
+  `locales_path` there, and nil for any other.
+
 ## The server decides: chat, player list, name tags, blips
 
 Chat, the player list, the name tags and the player blips are drawn by the client itself (native, so they look
@@ -247,9 +270,9 @@ without running the replacement scripts. A missing file, malformed manifest, mis
 syntax error keeps the running versions and their client files in place. The console says what failed; the next
 edit to the watched resource triggers another attempt. The validated entry point bytes and client files are
 used for the restart, even if old stop handlers write over the edited files. Staging is limited to 128 resources,
-4,096 files and 64 MiB per restart (1 MiB per manifest). Server scripts can still import a file with
-`@resource/path`. The client does not receive these external paths, so declaring one as a client or shared
-script blocks automatic restart; put the distributable client script inside the consuming resource instead.
+4,096 files and 64 MiB per restart (1 MiB per manifest). A client or shared script of another resource
+(`@resource/path`, "Scripts of other resources" above) is checked too: when that resource does not run before the one
+that names it, or does not send the file to the game, the restart is refused.
 
 This check does not validate JavaScript or C# syntax, dynamic includes, code that throws at startup, or a later
 `onResourceStarting` veto; it does not roll back after the restart begins. The manual `restart` and `ensure`
@@ -274,6 +297,7 @@ The command runs once the script that asked has returned, so a resource may rest
 | Events: AddEventHandler, RegisterNetEvent, TriggerEvent, TriggerClientEvent(Internal), `source`, GetInvokingResource | done |
 | Threads: CreateThread, Wait, SetTimeout, promise, Citizen.Await | done |
 | Exports between resources, function references | done |
+| Scripts of other resources, `@resource/file`, on the server and in the game | done |
 | Convars, commands, msgpack, json, vector2/3/4, GetHashKey | done |
 | State bags: Player(id).state, GlobalState, Entity(id).state, AddStateBagChangeHandler | done; replicated to clients |
 | Players: GetPlayers, GetPlayerName, GetPlayerPed, GetEntityCoords, DropPlayer, `vidino:<name>` identifiers | done |

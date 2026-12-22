@@ -51,10 +51,11 @@ copied.
 ### Lua
 
 **Exists.** CfxLua (FiveM's Lua 5.4) on the server (mlua) and in `vidino.asi`, one state per resource, with the same prelude
-(`server/src/prelude.lua`). Threads (`CreateThread`, `Wait`, `SetTimeout`), basic promises, `Citizen.Await`,
+(`server/src/prelude.lua`). Threads (`CreateThread`, `Wait`, `SetTimeout`; as in FiveM, their functions get a number of
+their own), basic promises, `Citizen.Await`,
 `Citizen.InvokeNative` with its result markers and pointer values, `msgpack`, `json`, vectors as tables,
-`` `hash` `` literals, `debug.traceback` and `debug.getinfo` (in the game, a limited one: "What client scripts can
-reach").
+`` `hash` `` literals, `debug.traceback` and `debug.getinfo` with FiveM's names for files (in the game, a limited one:
+"What client scripts can reach"), and `io.readdir` on the server.
 
 **Possible and clear.**
 
@@ -97,6 +98,10 @@ for them, as untrusted.
   past the last one gives nil. A resource's files have FiveM's names there, `@@resource/file` (`@resource/file` in
   `short_src`), while errors and tracebacks still say `resource/file:line`. VI-DINO's own Lua goes by the name of
   FiveM's, `citizen:/scripting/lua/scheduler.lua`, which libraries look for.
+- **Files of other resources** (`@ox_lib/init.lua` in a list of scripts): only those the server sent this game for that
+  resource, its client scripts and its `files`, which `LoadResourceFile` gives too. Nothing is asked of the server for
+  them: any other file is `not received`, one line in the log, and that script is missing. Of a manifest the game gets
+  the entries `ox_lib` and `locales_path` and nothing else (`GAME_METADATA` in `server/src/manager.rs`).
 - **Names and paths** (`client/script_guard.h`): a resource name is 1 to 64 of `A-Z a-z 0-9 _ -` and not a
   Windows device name (`CON`, `NUL`, `COM1`...); a blob with any other name is dropped (and said once in
   `vidino.log`). The path of a file in a resource is relative, `/`-separated, with no empty, `.` or `..` part, no
@@ -395,8 +400,9 @@ without a stamp return `0`; the server still returns `0` because it does not loa
 **Exists.** `fxmanifest.lua` and `__resource.lua`, run as Lua (`docs/RESOURCES.md`, "The manifest"), globs,
 `dependency`, `server.cfg` with `ensure`, `start`,
 `stop`, `exec`, `set`, `setr`, `sets`, `[category]` folders, sending client scripts, `LoadResourceFile`,
-`GetResourceState`, `GetResourcePath`, `GetResourceMetadata`, `GetNumResourceMetadata` (nil and 0 on the client, which
-does not get the manifests); on the server, KVP kept on
+`GetResourceState`, `GetResourcePath`, `GetResourceMetadata`, `GetNumResourceMetadata` (on the client only for `ox_lib`
+and `locales_path`; nil and 0 for any other key), scripts of other resources (`@resource/file.lua`) on both sides, with
+the resources started in the server's order in the game too; on the server, KVP kept on
 disk, `SaveResourceFile` and SQL through oxmysql's calls on SQLite (`docs/RESOURCES.md`, "Saving data"). While the server runs:
 the console commands `restart`, `ensure`, `start`, `stop` and `refresh` (also through `ExecuteCommand` with the
 `command.<name>` right), `onResourceStop`, cancelable server `onResourceStarting`, `onResourceListRefresh`, and `vidino_autoreload` (`docs/RESOURCES.md`).
@@ -409,8 +415,7 @@ the console commands `restart`, `ensure`, `start`, `stop` and `refresh` (also th
 | `provide` | A resource alias |
 | `dependency` constraints (`/server:5000`, `/onesync`, `/gameBuild:...`) | Accept them and answer yes where it makes sense |
 | `server_only`, `lua54`, `game`, `fx_version`, `this_is_a_map` | Accept without complaining. `game 'gta5'` must not prevent loading |
-| `@resource/file.lua` in `shared_script` | This is how ox_lib is loaded. The server runs it (from 0.2.9-beta.2; before, it was not found); the client does not find it today, even when its own resource sends it, as ox_lib does (`files`) |
-| A resource's metadata on the client | The server would have to send it: the entries a client may know, not the manifest's list of server files |
+| The rest of a resource's metadata on the client | The server sends two entries, those ox_lib asks for there. For more: the entries a client may know, not the manifest's list of server files |
 | Cached, verified download | Pending |
 
 **Needs research.**
@@ -427,7 +432,8 @@ the console commands `restart`, `ensure`, `start`, `stop` and `refresh` (also th
   `mapmanager` and `baseevents` are missing.
 
 **Decided (2026-12-10).** `GetGameName()` answers `fivem`, as in FiveM, so that resources that check it run
-unchanged. `IsVidino()` answers `true` for those who want to tell the difference.
+unchanged. On the server it answers `fxserver`, as FiveM's does (from 2026-12-22; it said `fivem` there too, and a
+library that asks it which side it is on, as ox_lib's callbacks do, took the server for a game). `IsVidino()` answers `true` for those who want to tell the difference.
 
 ## 7. NUI
 
@@ -596,7 +602,7 @@ Tested with `cargo test`, the pma-voice server with a bot joining radio 5, and t
 
 ## Proposed order
 
-1. `@resource/file` on the client (manifest as real Lua and hot stop of resources: done).
+1. `@resource/file` on the client, manifest as real Lua and hot stop of resources: done.
 2. `playerConnecting` with deferrals: done (`docs/RESOURCES.md`).
 3. The server's entity registry, network identifiers and routing buckets.
 4. CfxLua with native vectors: done.
@@ -620,7 +626,7 @@ Tested with `cargo test`, the pma-voice server with a bot joining radio 5, and t
 4. **JavaScript: a native `oxmysql`.** The plan is an `oxmysql` resource of our own, written in Rust, with the same
    exports (`query`, `single`, `scalar`, `insert`, `update`, `prepare`, `transaction` and their `_async` variants,
    plus `MySQL.*`). Done, on SQLite. Full Node, for server resources in JavaScript, came after: `vidino_js`.
-5. **`GetGameName()` answers `fivem`.** Done, with `IsVidino()`.
+5. **`GetGameName()` answers `fivem`** (`fxserver` on the server). Done, with `IsVidino()`.
 6. **Lua: CfxLua.** Done, with native vectors; see section 1.
 
 2026-12-11:
@@ -640,41 +646,60 @@ These are comparisons with the FiveM server and NUI implementation at
 | A delayed state-bag callback sees an entity that already left. | [FiveM server resolver](https://github.com/citizenfx/fivem/blob/7ed0acb05ce13a581b6b244ccddee724dfe4a9ea/code/components/citizen-server-impl/src/state/ServerGameState_Scripting.cpp#L2428-L2491) consults live registries. VI-DINO's legacy `GetEntityFromStateBagName` and `GetPlayerFromStateBagName` still only parse the numeric suffix. Use VI-DINO's explicit `GetEntityHandleFromStateBagName` for a live gameplay handle on the client, or the tracked network ID on the server; use `GetEntityStateBagNameFromHandle` for the reverse conversion. Neither changes `Entity(id).state`'s network-ID contract. | Check a live, removed and never-seen ID and wrong bag type on the server. On the client, verify an overlapping handle and network ID resolve to different objects, and an out-of-scope bag resolves to 0. |
 | A garage UI needs an explicit layer relative to passive HUD resources. | [FiveM SetNuiZindex](https://github.com/citizenfx/fivem/blob/7ed0acb05ce13a581b6b244ccddee724dfe4a9ea/code/components/nui-resources/src/ResourceUIScripting.cpp#L445-L473) changes the invoking resource's frame ordering. VI-DINO's Windows root page (`cli/src/nui.rs`) assigns its own layers; the shared Lua NUI API has no setter. **Separate client work:** keep drawing order distinct from keyboard focus. | Open two overlapping pages in both orders. Change the visual layer without stealing input, then close/restart the top resource. Repeat on each renderer that implements the feature. |
 
-## ox_lib on the client (2026-12-22)
+## ox_lib (2026-12-22)
 
-Each version of ox_lib, as published but without its update check, was run with a real server and the client's script
-host outside the game (`scripts_test`: the natives are stubs and no page is drawn). None of its code is in this
-repository. Before, every client file of it that gives `lib` a function stopped at `debug.getinfo`, and none of its
-functions could be called.
+Four versions of ox_lib, as published but without their update check, were run with a real server and the client's
+script host outside the game (`scripts_test`: the natives are stubs and no page is drawn), together with resources of
+ours that use it as others do. None of its code is in this repository. Before, every client file of it that gives `lib`
+a function stopped at `debug.getinfo`, its exports were not registered on the server, and so no other resource could
+have `lib` on either side.
 
-| Version | Client scripts that load | Functions other resources can call, of 43 | Private fields of `lib.class`, and `lib.timer` |
+| Version | Its client scripts that load | Client functions other resources can call, of 43 | In the game, private fields of `lib.class`, and `lib.timer` |
 |---|---|---|---|
 | 3.30.0 | 19 of 19 | 43 | work |
 | 3.32.3, CommunityOx's | 19 of 19 | 43 | work |
 | 3.38.0 | 19 of 19 | 43 | do not |
 | 3.43.2, its Lua files only, with the `require` resource 1.0.2 | 19 of 19 | 43 | do not |
 
-As they start they need `debug.getinfo` (which file gives `lib` a function, which resource asks for a module),
-`GetResourceMetadata` (where the translations are; without an answer, in `locales`) and, for that `require` resource,
-`msgpack.sentinel`. Called in 3.38.0 as a resource would, these run without errors up to where the page has to answer:
-notifications, text UI, context, list and radial menus, the alert and input dialogs, progress bars, skill checks, the
-clipboard and the translations.
+**In other resources**, with `shared_script '@ox_lib/init.lua'` and `ox_libs`, these ran without errors in the four:
+
+- In the game: `cache` and `onCache`, the modules of `ox_libs`, `lib.locale`, `math`, `table`, `string`, `array` and
+  `class`, notifications, text UI, context, list and radial menus, `lib.points`, `lib.grid`, `lib.marker`,
+  `lib.addKeybind`, `lib.disableControls`, `lib.requestModel` and `lib.requestAnimDict` (with the stubs, up to saying
+  that the model does not exist), `lib.getClosestPlayer` and its kin, `lib.waitFor`, `lib.print`, `require`,
+  `lib.require`, `lib.load` and `lib.loadJson`, `SetInterval`, and callbacks to the server and from it.
+- On the server: the same shared modules, `lib.addCommand` (the older way too), callbacks to a player and from one,
+  `lib.triggerClientEvent`, `lib.cron`, `lib.getFilesInDirectory`, `lib.getNearbyPlayers`, `lib.checkDependency`,
+  `lib.timer`, and private fields of `lib.class`. `lib.logger` loads; nothing was sent with it.
+
+PolyZone and qb-core's `locale.lua`, included the same way, work too, PolyZone also when `server.cfg` starts it last.
+
+What ox_lib needs of VI-DINO, on both sides unless it says otherwise: FiveM's names in `debug.getinfo` (which file gives
+`lib` a function, which resource asks for a module); a file of another resource as a script, and in the game only once
+the resource that sends it has started; `GetResourceMetadata` for `ox_lib` and `locales_path`, the two entries the game
+gets; `msgpack.setoption`, `null` and `sentinel`; the number a thread's function gets, which is the id of a
+`SetInterval`; on the server, `io.readdir`, and `GetGameName()` saying `fxserver`, by which a callback tells the side it
+is on.
 
 What does not work yet:
 
 | What | Why |
 |---|---|
-| Private fields of `lib.class` from 3.34 on, and what uses them: `lib.timer` stops with an error; by their code, also `lib.dui`, `lib.scaleform`, `lib.heap`, `lib.lru`, `lib.map`, `lib.set`, `lib.ringbuffer`, `lib.selector` and the vehicle, ped, prop and player classes | They look for the method that is asking with `getinfo`'s `func`, which the sandbox never gives |
+| In the game, private fields of `lib.class` from 3.34 on, and what uses them: `lib.timer` stops with an error; by their code, also `lib.scaleform`, `lib.heap`, `lib.lru`, `lib.map`, `lib.set`, `lib.ringbuffer`, `lib.selector` and the vehicle, ped, prop and player classes | They look for the method that is asking with `getinfo`'s `func`, which the sandbox never gives |
 | `lib.zones`, `lib.raycast`, `lib.getRelativeCoords` | They need the `glm` library, which VI-DINO leaves out |
+| `lib.dui` | `CreateDui`: VI-DINO does not draw pages on the game's textures |
 | `lib.getVehicleProperties`, `lib.setVehicleProperties` | `GetVehicleExtraColours`, a GTA V native that is not there. In the same way `lib.showMenu` opens, but its loop that holds the player's shots back stops at `HudWeaponWheelIgnoreSelection` |
 | `lib.progressBar` and `lib.progressCircle` with a scenario and, by their code, with an object in the hand | `TaskStartScenarioInPlace` and `CreateObject`, GTA V natives that are not there |
-| `lib` in the client scripts of other resources | The client looks for `@ox_lib/init.lua` among the files of the resource that asks for it, and logs `@ox_lib/init.lua: not received`, although ox_lib has sent it (section 6). `init.lua` also calls `msgpack.setoption`, which is missing: with both by hand, `lib` works there. `exports.ox_lib` works |
-| `lib.checkDependency` on the client | It finds no version: the client does not get the manifests |
-| On the server, the exports of its server scripts, and so `lib` in those of other resources: their `@ox_lib/init.lua` stops asking for one, `hasLoaded` | The server names a resource's files `@resource/file`, and ox_lib looks for FiveM's `@@resource/file`. `io.readdir` is missing there too |
+| `lib.checkDependency` in the game | It finds no version: the game gets only two entries of the manifests |
+
+Not tried: in 3.43.2, what it builds from TypeScript (its page, and on the server the exports `getLocaleKey` and
+`addAce`, without which `lib.locale` and `lib.addCommand` with a `restricted` stop there).
 
 **Not tried in the game:** that its page draws and answers, and its functions with the game's own natives (a progress
 bar with an animation stops in this test, because the stubs say that no animation exists).
 
 To repeat it, put ox_lib in a server's `resources` with only the `index.html` of its page (`web/build`, or `dist/web`
 from 3.43 on: the whole page takes longer to arrive than the test lasts), `ensure` it and run
-`scripts_test <address:port> 8`. `scripts_test --library-test` checks the same steps with a small library of ours.
+`scripts_test <address:port> 8`. With `VIDINO_CACHE_DIR` set to a folder, it keeps the files there and joins as a game
+does the second time. `scripts_test --library-test` and `--include-test` check the same steps with small resources of
+ours.

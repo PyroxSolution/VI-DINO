@@ -86,19 +86,19 @@ function Citizen.Await(p) end
 function Citizen.ClearTimeout(timerId) end
 
 --- Spawns a scheduled Lua coroutine thread.
---- Starts running immediately until its first Wait(ms) yield or completion. Uncaught errors are logged with a stack trace.
----@param fn function #Coroutine body to run. May call Wait() and Citizen.Await().
+--- Starts running on the next tick; CreateThreadNow starts at once. Uncaught errors are logged with a stack trace.
+---@param fn function #Coroutine body to run. May call Wait() and Citizen.Await(). Its argument is the thread's number, as in FiveM.
 function Citizen.CreateThread(fn) end
 
 --- Runs a coroutine thread immediately on the current tick.
---- Equivalent to CreateThread in VI-DINO.
----@param fn function #Coroutine body to execute immediately.
+--- As CreateThread, but it runs until its first Wait(ms) yield or completion before returning.
+---@param fn function #Coroutine body to execute immediately. Its argument is the thread's number, as in FiveM.
 function Citizen.CreateThreadNow(fn) end
 
 --- Schedules a one-shot callback after a delay in milliseconds.
 --- Runs inside its own coroutine, so Wait() is allowed inside fn.
 ---@param ms number #Delay in milliseconds before invoking fn.
----@param fn function #Callback function to run once the delay elapses.
+---@param fn function #Callback function to run once the delay elapses. Its argument is the timerId.
 ---@return integer #Handle that can be passed to ClearTimeout().
 function Citizen.SetTimeout(ms, fn) end
 
@@ -118,13 +118,13 @@ function Citizen.Wait(ms) end
 function ClearTimeout(timerId) end
 
 --- Spawns a scheduled Lua coroutine thread.
---- Starts running immediately until its first Wait(ms) yield or completion. Uncaught errors are logged with a stack trace.
----@param fn function #Coroutine body to run. May call Wait() and Citizen.Await().
+--- Starts running on the next tick; CreateThreadNow starts at once. Uncaught errors are logged with a stack trace.
+---@param fn function #Coroutine body to run. May call Wait() and Citizen.Await(). Its argument is the thread's number, as in FiveM.
 function CreateThread(fn) end
 
 --- Runs a coroutine thread immediately on the current tick.
---- Equivalent to CreateThread in VI-DINO.
----@param fn function #Coroutine body to execute immediately.
+--- As CreateThread, but it runs until its first Wait(ms) yield or completion before returning.
+---@param fn function #Coroutine body to execute immediately. Its argument is the thread's number, as in FiveM.
 function CreateThreadNow(fn) end
 
 --- Documented with FormatStackTrace; this alias has no separate typed signature.
@@ -236,9 +236,9 @@ function GetEntityStateBagNameFromHandle(entity) end
 ---@type function
 GetGameBuildNumber = function(...) end
 
---- Returns the game compatibility identifier ('fivem' by default).
+--- Returns the game compatibility identifier, as FiveM does: 'fxserver' on the server, 'fivem' in the game.
 --- Use IsVidino() to distinguish VI-DINO from FiveM.
----@return string #Value of convar 'gamename', defaulting to 'fivem'.
+---@return string #Value of convar 'gamename'; without it, 'fxserver' on the server and 'fivem' in the game.
 function GetGameName() end
 
 --- Returns monotonic uptime in milliseconds.
@@ -270,7 +270,7 @@ function GetInvokingResource() end
 GetNumPlayerTokens = function(...) end
 
 --- Returns how many metadata entries exist for a key in a resource's fxmanifest.lua.
---- The client does not get the manifests: always 0 there.
+--- The client only gets the entries ox_lib and locales_path of the manifests: 0 there for any other key.
 ---@param resourceName string #Resource name.
 ---@param metadataKey string #Directive key from fxmanifest.lua (e.g. 'author', 'version', 'dependency').
 ---@return integer #Number of entries for that metadata key.
@@ -334,7 +334,7 @@ function GetResourceKvpInt(key) end
 function GetResourceKvpString(key) end
 
 --- Reads a metadata entry from a resource's fxmanifest.lua.
---- The client does not get the manifests: always nil there.
+--- The client only gets the entries ox_lib and locales_path of the manifests: nil there for any other key.
 ---@param resourceName string #Resource name.
 ---@param metadataKey string #Directive key from fxmanifest.lua.
 ---@param index integer #Zero-based index.
@@ -521,7 +521,7 @@ function SetStateBagValue(bagName, key, payload, len, replicated) end
 --- Schedules a one-shot callback after a delay in milliseconds.
 --- Runs inside its own coroutine, so Wait() is allowed inside fn.
 ---@param ms number #Delay in milliseconds before invoking fn.
----@param fn function #Callback function to run once the delay elapses.
+---@param fn function #Callback function to run once the delay elapses. Its argument is the timerId.
 ---@return integer #Handle that can be passed to ClearTimeout().
 function SetTimeout(ms, fn) end
 
@@ -576,8 +576,14 @@ json.decode = function(...) end
 ---@return string|any #JSON string or decoded Lua value.
 function json.encode(value) end
 
+--- Says how values are packed.
+--- It does not change with msgpack.setoption.
+---@param option string #Name of a packing option of FiveM's msgpack.
+---@return boolean #Whether VI-DINO packs that way.
+function msgpack.getoption(option) end
+
 --- Binary MessagePack serialization supporting tables, vectors, quats, and function references.
---- Uses FiveM extension types (10 for funcref, 20-23 for vector2/3/4/quat).
+--- Uses FiveM extension types (10 for funcref, 20-23 for vector2/3/4/quat). msgpack.null (or msgpack.sentinel) packs as nil. msgpack.setoption takes FiveM's options and changes nothing: values are always packed as FiveM does by default.
 ---@param value any #Lua value (or varargs for pack_args) to encode/decode.
 ---@return string|any #Binary msgpack string (pack) or decoded Lua value(s) (unpack).
 function msgpack.pack(value) end
@@ -585,6 +591,12 @@ function msgpack.pack(value) end
 --- Documented with msgpack.pack; this alias has no separate typed signature.
 ---@type function
 msgpack.pack_args = function(...) end
+
+--- Takes FiveM's packing options, so that libraries that set them load. It changes nothing.
+--- VI-DINO always packs as FiveM does by default, and packs as nil what cannot travel (a coroutine, a userdata).
+---@param option string #Name of a packing option of FiveM's msgpack ('ignore_invalid', 'empty_table_as_array', 'unsigned'...). Any other name is an error.
+---@param value boolean #Whether to set it.
+function msgpack.setoption(option, value) end
 
 --- Documented with msgpack.pack; this alias has no separate typed signature.
 ---@type function

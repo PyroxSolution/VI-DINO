@@ -291,3 +291,10 @@ function VidinoDbTransaction(queries, sharedParams) end
 --- Server-only. Call immediately after TriggerEvent().
 ---@return boolean #True if any handler called CancelEvent() during the last TriggerEvent.
 function WasEventCanceled() end
+
+--- Lists the files and folders of a folder, by name.
+---@param path string #A folder: '@resource/folder', or a path of the system.
+---@return table|nil #Its lines() gives the names of the files and folders in it, one by one, and its close() ends it. Nil when the folder cannot be read.
+---@return string|nil #Why it cannot be read.
+---@return integer|nil #The system's error code.
+function io.readdir(path) end

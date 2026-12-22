@@ -25,7 +25,9 @@ Every resource runs in its own isolated **CfxLua (Lua 5.4 + LuaGLM)** state:
 
 - **Extra FiveM syntax:** compound assignments (`+=`, `-=`, `..=`), safe navigation (`a?.b`), `/* */` block comments, backtick compile-time JOAAT hashes (`` `INPUT_ENTER` ``), and `in` table unpacking.
 - **Native vectors:** `vector2(x, y)`, `vector3(x, y, z)`, `vector4(x, y, z, w)`, and `quat(w, x, y, z)` are first-class Lua types (`type(v) == 'vector3'`, `#v` magnitude in meters, `v.xy` swizzling) serialized natively across `msgpack`, `json`, events, exports, and state bags.
-- **Serialization:** global `msgpack` (`pack`, `unpack`, `pack_args`, `unpack_args`) and `json` (`encode`, `decode`).
+- **Serialization:** global `msgpack` (`pack`, `unpack`, `pack_args`, `unpack_args`) and `json` (`encode`, `decode`). `msgpack.null` (the same as `sentinel`) is a value that packs as nil, as in FiveM. `msgpack.setoption(name, on)` takes FiveM's options and changes nothing: VI-DINO always packs as FiveM does by default, and `getoption` says how.
+- **Where code is:** `debug.getinfo` gives files FiveM's names, `@@resource/file.lua` (`@resource/file.lua` in `short_src`); errors and tracebacks say `resource/file.lua:line`. On the server it is Lua's in everything else; in the game it gives less ([CLIENT-API.md](CLIENT-API.md#client-scripting-runtime--security-sandbox)).
+- **Folders (server):** `io.readdir('@resource/folder')`, or a path, as in FiveM: `for name in dir:lines() do ... end`, then `dir:close()`; nil, why and a code when it cannot be read.
 - **JavaScript:** server scripts run in Node.js with FiveM's server JS API when `set vidino_js 1` is in `server.cfg` (off by default; [JAVASCRIPT.md](JAVASCRIPT.md)). Otherwise `.js` scripts are skipped with a warning.
 - **C#:** server assemblies (`.net.dll`) run in .NET 10 with FiveM's server C# API when `set vidino_csharp 1` is in `server.cfg` (off by default; [CSHARP.md](CSHARP.md)). Otherwise they are skipped with a warning.
 
@@ -69,9 +71,10 @@ server_export 'getPlayerProfile'
 export 'openMenu'
 ```
 
-- Cross-resource `@resource/path.lua` includes are supported when a script loads **on the server**. Client scripts
-  must be packaged in their own resource; a cross-resource entry in `shared_scripts` only works on the server.
-  [Resource Doctor](HOSTING.md#resource-doctor-opt-in) flags these client entries before startup.
+- A script may be a file of another resource, `@resource/path.lua`, on both sides. In the game it has to be one that
+  the other resource sends (a client script of its own, or one of its `files`):
+  [Scripts of other resources](RESOURCES.md#scripts-of-other-resources).
+  [Resource Doctor](HOSTING.md#resource-doctor-opt-in) flags the ones that will not be there before startup.
 - `server_export 'fn'` and `export 'fn'` automatically register the matching global function as an export.
 
 ---
@@ -82,10 +85,10 @@ export 'openMenu'
 
 | Function | Arguments & units | Returns | Notes |
 |---|---|---|---|
-| `CreateThread(fn)` / `Citizen.CreateThread(fn)` | `fn: function` | — | Runs coroutine immediately until its first `Wait` or return. |
-| `CreateThreadNow(fn)` / `Citizen.CreateThreadNow(fn)` | `fn: function` | — | Runs immediately (alias of `CreateThread`). |
+| `CreateThread(fn)` / `Citizen.CreateThread(fn)` | `fn: function` | — | Runs `fn` in a coroutine of its own, from the next tick on. As in FiveM, `fn` gets the thread's number as its argument. |
+| `CreateThreadNow(fn)` / `Citizen.CreateThreadNow(fn)` | `fn: function` | — | The same, but it runs at once until its first `Wait` or return. |
 | `Wait(ms)` / `Citizen.Wait(ms)` | `ms: number` (**ms**) | — | Yields coroutine for at least `ms` milliseconds (`0` = next tick). Must be called inside a thread. |
-| `SetTimeout(ms, fn)` / `Citizen.SetTimeout(ms, fn)` | `ms: number` (**ms**), `fn: function` | `timerId: integer` | Schedules one-shot callback in a new coroutine. |
+| `SetTimeout(ms, fn)` / `Citizen.SetTimeout(ms, fn)` | `ms: number` (**ms**), `fn: function` | `timerId: integer` | Schedules one-shot callback in a new coroutine. `fn` gets the `timerId`. |
 | `ClearTimeout(timerId)` / `Citizen.ClearTimeout(timerId)` | `timerId: integer` | — | Cancels a pending timeout. |
 | `promise.new()` | — | `promise` | Methods: `p:resolve(v)`, `p:reject(err)`, `p:next(fn)`. |
 | `Citizen.Await(p)` | `p: promise` | `any` | Yields thread until `p` resolves; raises on reject. |
@@ -307,7 +310,7 @@ A refused query raises an error that names `vidino_db_strict`. `set vidino_db_st
 
 ### Resources & utilities (shared)
 
-`GetCurrentResourceName()`, `GetResourceState(res)`, `GetResourcePath(res)`, `GetNumResources()`, `GetResourceByFindIndex(i)`, `GetNumResourceMetadata(res, key)`, `GetResourceMetadata(res, key, i)` *(the client does not get the manifests: 0 and `nil` there)*, `IsDuplicityVersion()`, `IsVidino()` *(VI-DINO extension — returns `true`)*, `GetGameName()` *(returns `'fivem'` by default)*, `GetGameTimer()` *(uptime in **ms**)*, `GetHashKey(s)` / `joaat(s)` *(32-bit JOAAT hash)*.
+`GetCurrentResourceName()`, `GetResourceState(res)`, `GetResourcePath(res)`, `GetNumResources()`, `GetResourceByFindIndex(i)`, `GetNumResourceMetadata(res, key)`, `GetResourceMetadata(res, key, i)` *(in the game only the entries `ox_lib` and `locales_path`: 0 and `nil` for any other)*, `IsDuplicityVersion()`, `IsVidino()` *(VI-DINO extension — returns `true`)*, `GetGameName()` *(`'fxserver'` on the server and `'fivem'` in the game, as in FiveM; the convar `gamename` changes it)*, `GetGameTimer()` *(uptime in **ms**)*, `GetHashKey(s)` / `joaat(s)` *(32-bit JOAAT hash)*.
 
 `GetVidinoServerTime()` *(VI-DINO extension)* gives the **shared clock** in ms: the server's own clock, which every
 connected client also follows. `GetGameTimer()` is each side's own uptime, so a time sent from the server means

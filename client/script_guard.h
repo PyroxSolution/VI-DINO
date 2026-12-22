@@ -69,6 +69,18 @@ inline bool validResourceFile(std::string_view s) {
     return true;
 }
 
+// A script a manifest takes from another resource (`@ox_lib/init.lua`): that resource and its file. False when `s` is not
+// one, or names what no resource can have here.
+inline bool importedFile(std::string_view s, std::string& resource, std::string& file) {
+    const size_t slash = s.find('/');
+    if (s.empty() || s.front() != '@' || slash == std::string_view::npos) return false;
+    const std::string_view r = s.substr(1, slash - 1), f = s.substr(slash + 1);
+    if (!validResourceName(r) || !validResourceFile(f)) return false;
+    resource = r;
+    file = f;
+    return true;
+}
+
 // A manifest's ui_page as a file path: '/' for '\\', and no leading "./" or '/' (as the server writes
 // its files' paths). Check the result with validResourceFile.
 inline std::string normalizedPagePath(std::string_view s) {

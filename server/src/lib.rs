@@ -610,6 +610,11 @@ pub struct ClientResource {
 }
 
 impl ClientResource {
+    /// The other resources whose files its scripts include (`@ox_lib/init.lua`).
+    fn providers(&self) -> impl Iterator<Item = &str> {
+        self.scripts.iter().filter_map(|s| Some(s.strip_prefix('@')?.split_once('/')?.0)).filter(|r| *r != self.name)
+    }
+
     /// Works out `cached` if it is not there for every file.
     fn prepare(&mut self, key: Option<&[u8; 32]>) {
         if self.cached.len() != self.files.len() {
@@ -763,10 +768,9 @@ fn push_blob(tx: &mut RelSend, kind: u8, body: &[u8]) {
     }
 }
 
-/// A resource's client files, then its START, onto a player's reliable lane. A player that keeps files on disk
-/// (HELLO_CACHE) gets the key they are sealed with (once), then each file's hash, and asks for the ones it does not
-/// have (KIND_FILE_WANT).
-fn push_resource(p: &mut Player, cr: &ClientResource, key: Option<&[u8; 32]>) {
+/// A resource's client files, onto a player's reliable lane. A player that keeps files on disk (HELLO_CACHE) gets the
+/// key they are sealed with (once), then each file's hash, and asks for the ones it does not have (KIND_FILE_WANT).
+fn push_files(p: &mut Player, cr: &ClientResource, key: Option<&[u8; 32]>) {
     if p.cache && !p.key_sent {
         if let Some(k) = key {
             let items = match &p.session_key {
@@ -794,6 +798,10 @@ fn push_resource(p: &mut Player, cr: &ClientResource, key: Option<&[u8; 32]>) {
             p.tx.push(it);
         }
     }
+}
+
+/// A resource's START, onto a player's reliable lane: after its files (push_files).
+fn push_start(p: &mut Player, cr: &ClientResource) {
     let scripts: Vec<String> = cr
         .scripts
         .iter()
@@ -1548,11 +1556,20 @@ impl Core {
         }
     }
 
-    /// Every client file of the started resources, each resource followed by its START.
+    /// Every client file of the started resources, each resource followed by its START. The files of one that others
+    /// include files from (`@PolyZone/client.lua`) go before the first of these: a FiveM game has every resource's files
+    /// before it starts any, and many a server.cfg starts the library last.
     pub fn send_resources(&mut self, id: u16) {
         let Some(p) = self.players.get_mut(&id) else { return };
+        let mut sent = HashSet::new();
         for cr in &self.client_resources {
-            push_resource(p, cr, self.file_key.as_ref());
+            let from = cr.providers().filter_map(|name| self.client_resources.iter().find(|c| c.name == name));
+            for c in from.chain([cr]) {
+                if sent.insert(&c.name) {
+                    push_files(p, c, self.file_key.as_ref());
+                }
+            }
+            push_start(p, cr);
         }
     }
 
@@ -1562,7 +1579,8 @@ impl Core {
     pub fn start_client_resource(&mut self, mut cr: ClientResource) {
         cr.prepare(self.file_key.as_ref());
         for p in self.players.values_mut().filter(|p| p.scripts) {
-            push_resource(p, &cr, self.file_key.as_ref());
+            push_files(p, &cr, self.file_key.as_ref());
+            push_start(p, &cr);
         }
         match self.client_resources.iter_mut().find(|c| c.name == cr.name) {
             Some(c) => *c = cr,

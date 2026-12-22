@@ -32,6 +32,8 @@ class MetadataTest(unittest.TestCase):
         self.assertNotIn("function PlayerPedId(", lib["shared"] + lib["server"])
         self.assertNotIn("function DropPlayer(", lib["shared"] + lib["client"])
         self.assertIn("function DropPlayer(", lib["server"])
+        self.assertIn("function io.readdir(path) end", lib["server"])
+        self.assertNotIn("\nio = {}", lib["server"])
         self.assertNotIn("function N_0x", lib["client"])
 
 

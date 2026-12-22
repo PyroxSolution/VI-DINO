@@ -102,12 +102,14 @@ resolved resources only; it does not execute their scripts. It reports the resou
 available, Lua line and client/server side, not source text, command/export literals, convar values or secrets.
 
 - **Advisory:** possible case-insensitive collisions between literal `RegisterCommand` calls on the same side;
-  repeated literal exports inside a resource on the same side; literal calls to unverified exports; server
-  `@resource/file` includes without a direct dependency or without a resolved provider; patterns matching no files.
+  repeated literal exports inside a resource on the same side; literal calls to unverified exports;
+  `@resource/file` includes without a direct dependency and, on the server, without a resolved provider; patterns
+  matching no files.
   Exports with the same name in different resources and commands on different sides are not collisions.
 - **Error:** ambiguous case in package paths (e.g. two files differing only by case), invalid/outside package
-  paths, a missing script in a resolved server-side include, or a client-side `@resource/file` include that
-  the current runtime will not package. Errors fail the check; advisories do not.
+  paths, a missing script in a resolved include, or a client-side `@resource/file` include that the game will not
+  have: its resource does not start, or does not send that file (a client script of its own, or one of its `files`).
+  Errors fail the check; advisories do not.
 
 This is a conservative scan of simple Lua literals and manifest metadata, not a Luacheck replacement or a
 compatibility verdict. Dynamic names and expressions remain unknown. Non-Lua, external, oversized

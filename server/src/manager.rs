@@ -12,6 +12,7 @@ use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use crate::http;
 use crate::resources::{self, Resource};
 use crate::script::{LuaPreflight, Runtime, StagedScript};
 use crate::{ClientResource, Core};
@@ -100,7 +101,28 @@ impl ReloadPlan {
         self.lua.check(&format!("{}/{f}", r.name), data).map_err(|e| format!("{}: {f}: {e}", r.name))
     }
 
-    fn add(&mut self, m: &mut Manager, name: &str) -> Result<(), String> {
+    /// The bytes a game has for `f`, a script of `c` that is a file of another resource (`@provider/file`): `provider`
+    /// is started before `c` and sends it. Never treat a readable file on the server as proof that it was sent:
+    /// copying it for the game could publish a server-only file that the provider never exposed.
+    fn imported<'a>(&'a self, core: &'a Core, c: &'a ClientResource, f: &str) -> Result<&'a [u8], String> {
+        let Some((provider, file)) = f.strip_prefix('@').and_then(|x| x.split_once('/')) else {
+            return Err(format!("{}: invalid import {f}", c.name));
+        };
+        let from = if provider == c.name {
+            Some(c)
+        } else if self.active.contains(provider) {
+            self.order.iter().map(|s| &s.client).chain(&core.client_resources).find(|x| x.name == provider)
+        } else {
+            None
+        };
+        let Some(from) = from else { return Err(format!("{}: {f}: {provider} is not started before it", c.name)) };
+        match from.files.iter().find(|(_, path, _)| path == file) {
+            Some((_, _, data)) => Ok(data.as_slice()),
+            None => Err(format!("{}: {f}: {provider} does not send that file to the game", c.name)),
+        }
+    }
+
+    fn add(&mut self, m: &mut Manager, core: &Core, name: &str) -> Result<(), String> {
         if self.active.contains(name) { return Ok(()) }
         if self.stack.iter().any(|n| n == name) {
             return Err(format!("circular dependency ({} -> {name})", self.stack.join(" -> ")));
@@ -114,19 +136,13 @@ impl ReloadPlan {
         self.stack.push(name.to_string());
         for d in r.manifest.dependencies() {
             if !d.starts_with('/') {
-                self.add(m, &d)?;
+                self.add(m, core, &d)?;
             }
         }
         self.stack.pop();
         self.available.insert(name.to_string(), dir.clone());
 
         let client_scripts = r.client_scripts();
-        // The client loads START entries only from the receiving resource's file table.
-        // Never treat a readable @provider file on the server as proof it was sent to this client.
-        // Automatically copying it could publish a server-only file the provider never exposed.
-        if let Some(f) = client_scripts.iter().find(|f| f.starts_with('@')) {
-            return Err(format!("{}: {f}: external client scripts are not delivered by VI-DINO", r.name));
-        }
         let server = r.server_files().iter().map(|f| self.script(&r, f, !f.ends_with(".js") && !is_net_dll(f))).collect::<Result<Vec<_>, _>>()?;
         let mut files = Vec::new();
         for f in r.client_files() {
@@ -137,6 +153,12 @@ impl ReloadPlan {
             files.push((r.name.clone(), f, data.into()));
         }
         let client = client_resource_with_files(&r, files, client_scripts);
+        for f in client.scripts.iter().filter(|f| f.starts_with('@')) {
+            let data = self.imported(core, &client, f)?;
+            if f.ends_with(".lua") {
+                self.check_lua(&r, f, data)?;
+            }
+        }
         if fingerprint(&dir) != fp {
             return Err(format!("{name}: files changed while staging; save the complete edit again"));
         }
@@ -170,6 +192,12 @@ pub const UI_PAGE_FILE: &str = "__vimp_ui_page";
 pub const LOADSCREEN_FILE: &str = "__vimp_loadscreen";
 /// The name of the file that lists a resource's `map` files to the client, one path a line (client/mapper.h).
 pub const MAPS_FILE: &str = "__vimp_maps";
+/// The name of the file that gives the client the entries of the manifest it may know: `{"key":["value",...]}`
+/// (`GetResourceMetadata` in prelude_compat.lua).
+pub const MANIFEST_FILE: &str = "__vidino_manifest";
+/// Those entries: what ox_lib's `init.lua` asks for in the game, in each resource that includes it (the modules of
+/// `ox_libs { 'locale', 'math' }`, and the folder of its translations). The rest of a manifest stays on the server.
+const GAME_METADATA: [&str; 2] = ["ox_lib", "locales_path"];
 
 pub fn is_net_dll(path: &str) -> bool {
     path.len() > 8 && path.as_bytes()[path.len() - 8..].eq_ignore_ascii_case(b".net.dll")
@@ -207,6 +235,16 @@ fn client_resource_with_files(r: &Resource, mut files: Vec<crate::ClientFile>, s
     let maps = r.map_files();
     if !maps.is_empty() {
         files.push((r.name.clone(), MAPS_FILE.to_string(), maps.join("\n").into_bytes().into()));
+    }
+    // The same for the entries of its manifest that scripts read in the game.
+    let known: Vec<String> = GAME_METADATA
+        .iter()
+        .map(|k| (k, r.manifest.metadata(k)))
+        .filter(|(_, v)| !v.is_empty())
+        .map(|(k, v)| format!("{}:[{}]", http::esc(k), v.iter().map(|x| http::esc(x)).collect::<Vec<_>>().join(",")))
+        .collect();
+    if !known.is_empty() {
+        files.push((r.name.clone(), MANIFEST_FILE.to_string(), format!("{{{}}}", known.join(",")).into_bytes().into()));
     }
     let scripts = scripts.into_iter().filter(|s| s.ends_with(".lua") || s.ends_with(".js") || is_net_dll(s)).collect();
     ClientResource { name: r.name.clone(), files, scripts, dir: r.dir.clone(), cached: Vec::new() }
@@ -466,7 +504,7 @@ impl Manager {
             };
             let pending: Vec<String> = self.started.iter().filter(|r| affected.contains(&r.name)).map(|r| r.name.clone()).collect();
             for n in pending {
-                plan.add(self, &n)?;
+                plan.add(self, core, &n)?;
             }
             Ok(plan.order)
         })();
@@ -492,7 +530,7 @@ impl Manager {
             }
             let bytes: usize = client.files.iter().map(|f| f.2.len()).sum();
             log.push(format!("started {} ({} server script(s), {} client file(s), {:.1} KB)",
-                r.name, server.len(), client.files.iter().filter(|(_, f, _)| f != UI_PAGE_FILE && f != MAPS_FILE).count(),
+                r.name, server.len(), client.files.iter().filter(|(_, f, _)| ![UI_PAGE_FILE, MAPS_FILE, MANIFEST_FILE].contains(&f.as_str())).count(),
                 bytes as f64 / 1024.0));
             core.start_client_resource(client);
             self.started.push(r);
@@ -624,6 +662,24 @@ mod tests {
         let cr = client_resource(&crate::resources::Resource::load("auto", &d.join("auto")).unwrap(), &mut log);
         let ls = cr.files.iter().find(|(_, p, _)| p == LOADSCREEN_FILE).expect("the loadscreen file");
         assert_eq!(ls.2.as_slice(), b"index.html");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// Of its manifest, the game gets what ox_lib's init.lua asks for there, and only when it is written.
+    #[test]
+    fn two_entries_of_the_manifest_go_to_the_client() {
+        let d = tmp("game-metadata");
+        let of = |manifest: &str| {
+            write(&d, "shop/fxmanifest.lua", manifest);
+            let r = crate::resources::Resource::load("shop", &d.join("shop")).unwrap();
+            let cr = client_resource(&r, &mut Vec::new());
+            assert_eq!(cr.files.iter().filter(|(_, p, _)| !p.ends_with(".lua")).count(), usize::from(manifest.contains("ox_lib")));
+            cr.files.iter().find(|(_, p, _)| p == MANIFEST_FILE).map(|f| String::from_utf8(f.2.to_vec()).unwrap())
+        };
+        assert_eq!(of("fx_version 'cerulean'\nauthor 'Ana'\nversion '1.0'"), None);
+        let said = of("fx_version 'cerulean'\nauthor 'Ana'\nmy_secret 'a \"token\"'\nserver_script 'server.lua'\ndependency 'ox_lib'\n\
+                       ox_libs { 'locale', 'math' }\nox_lib 'a \"b\"'\nlocales_path 'data/words'");
+        assert_eq!(said.as_deref(), Some(r#"{"ox_lib":["locale","math","a \"b\""],"locales_path":["data/words"]}"#));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -831,8 +887,9 @@ dependency 'user'
 server_script 's.lua'", "print('candidate ran')", "circular"),
             ("fx_version 'cerulean'
 server_script 'absent.lua'", "print('candidate ran')", "absent.lua"),
-            ("fx_version 'cerulean'\nclient_script '@provider/lib.lua'", "print('candidate ran')", "external client scripts"),
-            ("fx_version 'cerulean'\nshared_script '@provider/lib.lua'", "print('candidate ran')", "external client scripts"),
+            ("fx_version 'cerulean'\nclient_script '@provider/lib.lua'", "print('candidate ran')", "provider is not started"),
+            ("fx_version 'cerulean'\nshared_script '@provider/lib.lua'", "print('candidate ran')", "provider is not started"),
+            ("fx_version 'cerulean'\nclient_script '@provider.lua'", "print('candidate ran')", "invalid import"),
             (good, "SetConvar('bad_candidate', 'ran')
 local =", "s.lua"),
         ] {
@@ -892,6 +949,54 @@ print('new base')");
         std::fs::remove_dir_all(root).unwrap();
     }
 
+
+    /// A script from another resource (`@lib/init.lua`): a restart that would leave the game without it, or with one that
+    /// does not compile, is refused; the others go on.
+    #[test]
+    fn autoreload_checks_client_scripts_of_other_resources() {
+        let root = tmp("auto-import");
+        let lib = "fx_version 'cerulean'\nserver_script 'secret.lua'\nclient_script 'cl.lua'\nfile 'init.lua'";
+        let shop = "fx_version 'cerulean'\ndependency 'lib'\nshared_script '@lib/init.lua'\nclient_script 'cl.lua'";
+        write(&root, "lib/fxmanifest.lua", lib);
+        for f in ["secret.lua", "cl.lua", "init.lua"] {
+            write(&root, &format!("lib/{f}"), "-- v1");
+        }
+        write(&root, "shop/fxmanifest.lua", shop);
+        write(&root, "shop/cl.lua", "-- v1");
+        let mut rt = Runtime::new(HashMap::from([(AUTORELOAD_CONVAR.to_string(), ("1".to_string(), false))]));
+        let mut core = Core::new(Config::default());
+        let mut m = Manager::new(root.clone(), Vec::new());
+        assert!(m.run(&mut rt, &mut core, "start", Some("shop")).iter().any(|l| l.starts_with("started shop")));
+        let mut now = Instant::now();
+        let mut save = |file: &str, text: &str| {
+            now += POLL_EVERY;
+            m.poll(&mut rt, &mut core, now); // a resource that has just started is looked at from here on
+            write(&root, file, text);
+            now += POLL_EVERY;
+            assert!(m.poll(&mut rt, &mut core, now).is_empty());
+            now += SETTLE;
+            let log = m.poll(&mut rt, &mut core, now);
+            let shop = core.client_resources.iter().find(|c| c.name == "shop").unwrap();
+            assert_eq!(shop.files.iter().map(|f| f.1.as_str()).collect::<Vec<_>>(), ["cl.lua"], "lib's file is not sent again as shop's");
+            (log, shop.scripts.clone())
+        };
+        let (log, scripts) = save("shop/cl.lua", "-- v2, and longer");
+        assert!(log.iter().any(|l| l.starts_with("started shop")), "{log:?}");
+        assert_eq!(scripts, ["@lib/init.lua", "cl.lua"]);
+        for (file, text, back, reason) in [
+            ("shop/fxmanifest.lua", format!("{shop}\nclient_script '@lib/secret.lua'"), shop, "@lib/secret.lua: lib does not send that file"),
+            ("lib/fxmanifest.lua", lib.replace("file 'init.lua'", ""), lib, "shop: @lib/init.lua: lib does not send that file"),
+            ("lib/init.lua", "local =".into(), "-- v1", "shop: @lib/init.lua: "),
+        ] {
+            let (log, scripts) = save(file, &text);
+            assert!(log.iter().any(|l| l.contains("kept running") && l.contains(reason)), "{log:?}");
+            assert!(!log.iter().any(|l| l.starts_with("stopped ")), "{log:?}");
+            assert_eq!(scripts, ["@lib/init.lua", "cl.lua"]);
+            let (log, _) = save(file, back);
+            assert!(log.iter().any(|l| l.starts_with("started shop")), "{log:?}");
+        }
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn autoreload_uses_staged_bytes_after_old_stop_callback() {

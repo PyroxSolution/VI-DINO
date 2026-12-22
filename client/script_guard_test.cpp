@@ -117,6 +117,19 @@ void gate() {
     }
 }
 
+void imports() {
+    using script_guard::importedFile;
+    std::string res, file;
+    check(importedFile("@ox_lib/init.lua", res, file) && res == "ox_lib" && file == "init.lua", "import: resource and file");
+    check(importedFile("@qb-core/shared/locale.lua", res, file) && res == "qb-core" && file == "shared/locale.lua", "import: a file in a folder");
+    for (const char* bad : {"", "@", "init.lua", "ox_lib/init.lua", "@ox_lib", "@ox_lib/", "@/init.lua", "@@ox_lib/init.lua", "@../init.lua", "@ox lib/init.lua",
+                            "@ox_lib/../init.lua", "@ox_lib//init.lua", "@ox_lib/C:/init.lua", "@ox_lib/a\\b.lua", " @ox_lib/init.lua"}) {
+        res = file = "as it was";
+        check(!importedFile(bad, res, file) && res == "as it was" && file == res, (std::string("import refused: ") + bad).c_str());
+    }
+    check(!importedFile(std::string_view("@ox_lib/a\0.lua", 14), res, file), "import: a zero byte");
+}
+
 void budget() {
     using namespace script_guard;
     FileBudget b;
@@ -346,6 +359,7 @@ int main() {
     files();
     containment();
     gate();
+    imports();
     budget();
     untyped();
     sandbox();

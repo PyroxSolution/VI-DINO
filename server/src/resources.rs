@@ -55,6 +55,23 @@ impl Manifest {
         self.all(&[key]).into_iter().next()
     }
 
+    /// FiveM's metadata: `key 'v'` is an entry of `key`; `keys { 'a', 'b' }` (a table under a name that ends in s) is
+    /// two entries of `key`.
+    pub fn metadata(&self, key: &str) -> Vec<String> {
+        let mut out = Vec::new();
+        for (k, v) in &self.directives {
+            let hit = match v {
+                Val::Str(_) => k == key,
+                Val::List(_) => k.strip_suffix('s').unwrap_or(k) == key || k == key,
+            };
+            if hit {
+                out.extend(v.strings());
+            }
+        }
+        out.extend(self.extras.iter().filter(|e| e.key == key).map(|e| e.json.clone()));
+        out
+    }
+
     pub fn client_scripts(&self) -> Vec<String> {
         self.all(&["client_script", "client_scripts"])
     }

@@ -121,8 +121,10 @@ pub fn pack_value(lua: &Lua, v: &Value, out: &mut Vec<u8>, depth: u32) -> Result
         }
         Value::Function(f) => {
             let reffunc: mlua::Function = lua.globals().get("__vidino_reffunc")?;
-            let id: String = reffunc.call(f.clone())?;
-            put_ext(out, EXT_FUNCREF, id.as_bytes());
+            match reffunc.call::<Option<String>>(f.clone())? {
+                Some(id) => put_ext(out, EXT_FUNCREF, id.as_bytes()),
+                None => out.push(0xc0), // msgpack.null
+            }
         }
         Value::Table(t) => {
             if let Some(n) = vec_size(t) {

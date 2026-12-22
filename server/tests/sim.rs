@@ -1302,6 +1302,42 @@ fn javascript_and_csharp_client_scripts_are_listed_only_to_clients_that_run_them
     assert_eq!(w.cl[lua].blobs.iter().filter(|b| b.0 == blob::KIND_FILE).count(), 3);
 }
 
+/// `client_script '@zones/box.lua'` with zones started later: its files go before the resource that includes them, once,
+/// and every START keeps its place.
+#[test]
+fn the_files_a_resource_includes_from_a_later_one_go_first() {
+    use vidino_proto::blob;
+    let mut w = World::new(Conditions::bad(0.20), 11);
+    let r = |name: &str, scripts: &[&str]| vidino_server::ClientResource {
+        name: name.into(),
+        files: vec![(name.into(), "own.lua".into(), name.as_bytes().to_vec().into())],
+        scripts: scripts.iter().map(|s| s.to_string()).collect(),
+        ..Default::default()
+    };
+    w.core.set_client_resources(vec![
+        r("core", &["own.lua"]),
+        r("jobs", &["@zones/own.lua", "@none/own.lua", "@jobs/own.lua", "@core/own.lua", "own.lua"]),
+        r("shops", &["@zones/own.lua", "own.lua"]),
+        r("zones", &["own.lua"]),
+    ]);
+    let a = w.add("Ana");
+    w.cl[a].send_blob(blob::KIND_HELLO_SCRIPTS, &[]);
+    w.run(3_000, |_| {});
+    let id = w.id(a);
+    w.core.take_script_in();
+    w.core.send_resources(id);
+    w.run(5_000, |_| {});
+    let got: Vec<String> = w.cl[a]
+        .blobs
+        .iter()
+        .map(|b| match b.0 {
+            blob::KIND_FILE => format!("file {}", blob::read_file(&b.1).unwrap().0),
+            _ => format!("start {}", blob::read_start(&b.1).unwrap().0),
+        })
+        .collect();
+    assert_eq!(got, ["file core", "start core", "file zones", "file jobs", "start jobs", "file shops", "start shops", "start zones"]);
+}
+
 /// A resource restarted while players are in: those who run scripts get STOP, the new files and
 /// START, in that order; a player who joins later gets only the new version; a stopped resource
 /// is not sent to later players.
