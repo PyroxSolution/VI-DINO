@@ -1,5 +1,5 @@
 // Animation sync: the pure decisions (no game calls), so anim_test.exe can check them without the game.
-// vimp.cpp turns them into natives (docs/PROTOCOL.md: NODE_MOTION, NODE_CONTROLS, EVENT_MELEE).
+// vidino.cpp turns them into natives (docs/PROTOCOL.md: NODE_MOTION, NODE_CONTROLS, EVENT_MELEE).
 //   - motion   : one exclusive movement state per player, sent beside the pose flags (which stay as they were).
 //   - jump     : our own jump, from IS_PED_JUMPING or from how fast we rise on foot (IS_PED_JUMPING is not reliable).
 //   - boarding : a remote player getting into or out of a vehicle with the animation (TASK_ENTER_VEHICLE /

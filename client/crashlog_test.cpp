@@ -75,7 +75,7 @@ static void originTests() {
     check(!crashlog::originMatches(marker, "server-a", {11, {22}, 44}), "reused file identity with different creation time is refused");
     check(!crashlog::originMatches(marker, "server-a", {99, {22}, 33}), "the same file number on another volume is not enough");
     check(!crashlog::originMatches(marker, "server-a", {}), "missing OS metadata is not enough");
-    check(!crashlog::originHasScope("VI:MP is running since yesterday.\n", "server-a"), "legacy markers cannot attribute any file");
+    check(!crashlog::originHasScope("VI-DINO is running since yesterday.\n", "server-a"), "legacy markers cannot attribute any file");
     check(!crashlog::originMatches(marker.substr(0, marker.size() - 1), "server-a", file), "a truncated marker is not enough");
     check(!crashlog::originMatches(marker, "", file), "an unknown current server is not enough");
     check(crashlog::mayOpenPrevious(true, true, true, true, marker, "server-a"), "same server with both uploads enabled may open an archive");

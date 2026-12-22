@@ -1,5 +1,5 @@
 // Win64 macOS trial helper. Route only the NUI subcommand to the private relay.
-// Other known plugin commands go verbatim to sibling vimp.exe, never through a shell.
+// Other known plugin commands go verbatim to sibling vidino.exe, never through a shell.
 #define _WIN32_WINNT 0x0601
 #define main nui_shim_main
 #include "nui_shim_impl.c"
@@ -13,8 +13,8 @@ static int forward_legacy(void) {
     DWORD n=GetModuleFileNameW(NULL,path,32768);
     if (!n || n>=32768) return 10;
     wchar_t *file=wcsrchr(path,L'\\');
-    if (!file || (size_t)(file-path)+1+9>=32768 || !wcsicmp(file+1,L"vimp.exe")) return 10;
-    wcscpy(file+1,L"vimp.exe");
+    if (!file || (size_t)(file-path)+1+11>=32768 || !wcsicmp(file+1,L"vidino.exe")) return 10;
+    wcscpy(file+1,L"vidino.exe");
     // argv[0] can be quoted or unquoted, and may contain quoted sections. Leave
     // the original raw argument tail untouched, including spaces/escaped quotes.
     const wchar_t *p=GetCommandLineW();
@@ -30,9 +30,9 @@ static int forward_legacy(void) {
     wchar_t *cmd=calloc(needed,sizeof(*cmd));
     if (!cmd) return 12;
     swprintf(cmd,needed,L"\"%ls\"%ls",path,p);
-    SetEnvironmentVariableW(L"VIMP_NUI_MAC_BROKER_TOKEN",NULL);
-    SetEnvironmentVariableW(L"VIMP_NUI_MAC_BROKER_PORT",NULL);
-    SetEnvironmentVariableW(L"VIMP_NUI_HOST",path);
+    SetEnvironmentVariableW(L"VIDINO_NUI_MAC_BROKER_TOKEN",NULL);
+    SetEnvironmentVariableW(L"VIDINO_NUI_MAC_BROKER_PORT",NULL);
+    SetEnvironmentVariableW(L"VIDINO_NUI_HOST",path);
     // Never inherit unrelated handles. Only pass stdin/stdout/stderr set by
     // the invoking launcher; lobby/stream-fetch consume stdout/exit status.
     STARTUPINFOEXW si={0}; PROCESS_INFORMATION pi={0}; DWORD exitCode=13;
@@ -72,7 +72,7 @@ int wmain(int argc,wchar_t **argv) {
     if(argc<2) return 2;
     if(!wcscmp(argv[1],L"nui")) {
       if(argc!=8 && argc!=9)return 2;
-      char fields[9][48]={0}, *converted[9]={"vimp-nui-dispatch.exe"};
+      char fields[9][48]={0}, *converted[9]={"vidino-nui-dispatch.exe"};
       for(int i=1;i<argc;i++){
         size_t len=wcslen(argv[i]);
         if(len>=sizeof fields[i]) return 2;

@@ -5,7 +5,7 @@
 //! archetypes, `.zmap` placements...) in a `stream/` folder. The game cannot take them once it runs (a new model's
 //! archetype must be there before the game reads its archetype files), so the launcher downloads them before it
 //! starts the game: `/vimp/stream.json` lists them with their SHA-256 and `/vimp/stream/<sha256>` sends each, read
-//! from disk (http.rs). The game loads them from the folder the launcher made (client/vimp_stream.cpp).
+//! from disk (http.rs). The game loads them from the folder the launcher made (client/vidino_stream.cpp).
 //!
 //! The list has a revision (a SHA-256 of what it holds). A game that loaded streamed files says which revision in
 //! KIND_HELLO_STREAM; one with another revision, or none, is put out with a message to join from the launcher.
@@ -16,11 +16,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use vimp_proto::sha256;
+use vidino_proto::sha256;
 
-pub use vimp_proto::streamfile::{path_allowed, EXTENSIONS, MAX_PATH};
-use vimp_proto::streamfile::{asset_name, platform_path};
-/// Defaults of `vimp_stream_max_file_mb` and `vimp_stream_max_total_mb`.
+pub use vidino_proto::streamfile::{path_allowed, EXTENSIONS, MAX_PATH};
+use vidino_proto::streamfile::{asset_name, platform_path};
+/// Defaults of `vidino_stream_max_file_mb` and `vidino_stream_max_total_mb`.
 pub const DEFAULT_MAX_FILE_MB: u64 = 64;
 pub const DEFAULT_MAX_TOTAL_MB: u64 = 2048;
 /// The most files listed.
@@ -211,11 +211,11 @@ pub fn check_hello(index: &StreamIndex, body: &[u8]) -> Option<String> {
         return None;
     }
     Some(if body == [0] {
-        "Your game could not load this server's custom models and maps (game build other than 1.0.2.1, or a game layer that loads no mods DLL). See vimp_stream.log.".into()
+        "Your game could not load this server's custom models and maps (game build other than 1.0.2.1, or a game layer that loads no mods DLL). See vidino_stream.log.".into()
     } else if body.is_empty() {
-        "This server streams custom models and maps. Join it from the VI:MP launcher: it downloads them before the game starts.".into()
+        "This server streams custom models and maps. Join it from the VI-DINO launcher: it downloads them before the game starts.".into()
     } else {
-        "This server's custom models and maps changed since the game started. Join again from the VI:MP launcher to get them.".into()
+        "This server's custom models and maps changed since the game started. Join again from the VI-DINO launcher to get them.".into()
     })
 }
 
@@ -227,7 +227,7 @@ mod tests {
     use super::*;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-stream-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-stream-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }

@@ -26,7 +26,7 @@ Sync:
 - [ ] No `version` changed in any `Cargo.toml`
 - [ ] English everywhere, Conventional Commits, no personal email as commit author
 - [ ] Docs updated with the code (`docs/PROTOCOL.md` for a wire change, `packaging/server.cfg.example` for a convar, `docs/README.md` for a new document)
-- [ ] Anything new is on by default, with no on/off switch; a new real setting can be set in the launcher's Settings, not only in `vimp.ini`
+- [ ] Anything new is on by default, with no on/off switch; a new real setting can be set in the launcher's Settings, not only in `vidino.ini`
 - [ ] Ported code is credited in `THIRD_PARTY.md`; no game files, no secrets
 - [ ] Old clients and servers still connect (new wire messages are behind a `HELLO_<feature>`)
 

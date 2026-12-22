@@ -4,10 +4,10 @@
 // nobody but each player's leftovers: 22 to 39 people within 150 m on 2026-12-12) and no two saw the same. FiveM
 // (OneSync) does it with GTA Online's own network objects, which this game does not give us; the idea is the same:
 // - Whose game makes a person drives it: it CLAIMs an ENTITY_PED entity for it, sends its model (APPEARANCE), its
-//   pose (MOVE, npc_rate a second, or the server's vimp_npc_rate) and its death (HEALTH), and GONE when its game removes it or it is left behind.
+//   pose (MOVE, npc_rate a second, or the server's vidino_npc_rate) and its death (HEALTH), and GONE when its game removes it or it is left behind.
 // - Everyone else makes a copy (a mission entity, as a player's copy) and drives it with the same follow and gait
 //   code as a player's copy. The server passes it to whoever is in range, as any entity.
-// - Only with a server that answers blob HELLO_NPCS (always, since vimp_npc_sync is ignored): an older server keeps
+// - Only with a server that answers blob HELLO_NPCS (always, since vidino_npc_sync is ignored): an older server keeps
 //   the people to each game, as before. There is no client setting.
 // What is shared: the people on foot within npc_radius (120 m) of us, the nearest npc_max (24, and no more than the
 // server allows) of them; not players, not our or anyone's copies, not people a script made (mission entities),
@@ -15,7 +15,7 @@
 // (npc_density of its usual number, so two players together do not see twice as many), and world_sweep deletes the
 // people within npc_radius that are not shared once we share all we may (clearworld.h): near us, everyone sees the
 // same people. Further off, a game's own people stay its own (the game culls them anyway).
-// Damage (npc_damage=1, with a server that says so: vimp_npc_damage on): a copy can be hurt. What our shot, blow or
+// Damage (npc_damage=1, with a server that says so: vidino_npc_damage on): a copy can be hurt. What our shot, blow or
 // car takes from it is found the way a player copy's is (combat.h, damage_by_me) and goes to the server as NPC_HIT;
 // the server tells the person's owner (NPC_HURT), whose game hurts the person (APPLY_DAMAGE_TO_PED, from the copy of
 // who did it, so it reacts to them), and its health (HEALTH node, 4 times a second at most) and death come back to
@@ -31,7 +31,7 @@
 // everyone twice (22 people within 150 m became 42 near a second player, 2026-12-16).
 // Not yet: a push without damage happens only where it was done.
 //
-// Included inside vimp.cpp's namespace, after clearworld.h (its pool walk and references).
+// Included inside vidino.cpp's namespace, after clearworld.h (its pool walk and references).
 // The log: "npcs:" when the server says yes, then every 60 s how many we share and how many copies we show.
 #pragma once
 #include "npcowner.h"
@@ -530,7 +530,7 @@ void step(Ped me, uint64_t now) {
     }
     copiesReact(now);
     unshield(now, false);
-    // npc_rate a second: the server's (vimp_npc_rate, vimp_sync_hz), else vimp.ini's.
+    // npc_rate a second: the server's (vidino_npc_rate, vidino_sync_hz), else vidino.ini's.
     double every = g_rates.everyMs(syncrates::kNpc, std::max(1, g_cfg.npcRate));
     for (auto& [local, m] : g.mine) {
         if (!m.net || now < m.nextMove) continue;

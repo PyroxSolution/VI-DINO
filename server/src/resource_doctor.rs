@@ -5,7 +5,7 @@ use std::{
     io::Read,
     path::{Component, Path, PathBuf},
 };
-use vimp_server::{
+use vidino_server::{
     http::esc,
     resources::{expand, Resource},
 };

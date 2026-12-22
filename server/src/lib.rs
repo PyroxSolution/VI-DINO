@@ -1,4 +1,4 @@
-//! The VI:MP server's logic, with no socket: datagrams in, datagrams out. main.rs puts it on a
+//! The VI-DINO server's logic, with no socket: datagrams in, datagrams out. main.rs puts it on a
 //! UDP socket; the tests put it on a simulated network.
 //!
 //! It knows the entities (players and what they claim), keeps the latest pose and the latest
@@ -49,8 +49,8 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 use plates::PlateSync;
-use vimp_proto::{blob, latent, seal, session, sha256};
-use vimp_proto::{
+use vidino_proto::{blob, latent, seal, session, sha256};
+use vidino_proto::{
     newer16, read_info_request, read_shot, read_vehicle, Item, Moved, Msg, Pose, RelRecv, RelSend, ServerInfo, DEFAULT_RANGE,
     DEFAULT_TICK_HZ, ENTITY_PED, ENTITY_PLAYER, ENTITY_VEHICLE, EVENT_SHOOT, MAX_RANGE, MAX_TICK_HZ, MIN_RANGE, MIN_TICK_HZ, NODE_IDENTITY,
     NODE_HEALTH, NODE_PLATE, NODE_VEHICLE, NODE_WEAPON, RANGE_HYSTERESIS, VA_MUTED, VERSION, VF_PROXIMITY,
@@ -74,19 +74,19 @@ struct Kicked {
 }
 
 /// What the ban list may know a client by, as GetPlayerIdentifiers gives them: `license:` of its
-/// install key, `vimp:<name>` and `ip:`.
+/// install key, `vidino:<name>` and `ip:`.
 fn identifiers_of(from: SocketAddr, name: &str, license: Option<&str>) -> Vec<String> {
     let mut v: Vec<String> = license.iter().map(|l| format!("license:{l}")).collect();
-    v.push(format!("vimp:{name}"));
+    v.push(format!("vidino:{name}"));
     v.push(format!("ip:{}", from.ip()));
     v
 }
 /// Entries per snapshot datagram at most (43 bytes each: under 1200 bytes; fewer when vehicles' spins ride along,
-/// vimp_proto::snapshot_chunks).
+/// vidino_proto::snapshot_chunks).
 pub const PER_PACKET: usize = 27;
 /// Entities a player may claim besides its own.
 pub const MAX_CLAIMS: usize = 16;
-/// People (ENTITY_PED) one player may share at once: vimp_npc_max, default and ceiling.
+/// People (ENTITY_PED) one player may share at once: vidino_npc_max, default and ceiling.
 pub const DEFAULT_NPC_CLAIMS: usize = 24;
 pub const MAX_NPC_CLAIMS: usize = 64;
 /// The most poses of one entity a snapshot carries besides its newest (those that came since the last tick).
@@ -113,9 +113,9 @@ pub const SEAT_HOLD_MS: u64 = 10_000;
 /// moment to get its ped out) without taking it back.
 pub const JACK_HOLD_MS: u64 = 6_000;
 /// A vehicle the server keeps (its owner left, no one near could take it) goes after this long, unless
-/// vimp_vehicle_keep says otherwise (`Config::vehicle_keep_ms`).
+/// vidino_vehicle_keep says otherwise (`Config::vehicle_keep_ms`).
 pub const KEPT_MS: u64 = 300_000;
-/// vimp_vehicle_keep's default: vehicles left parked stay in everyone's game this long (30 minutes).
+/// vidino_vehicle_keep's default: vehicles left parked stay in everyone's game this long (30 minutes).
 pub const DEFAULT_VEHICLE_KEEP_MS: u64 = 30 * 60_000;
 /// The most vehicles the server keeps at once: past it the one kept longest goes.
 pub const MAX_KEPT: usize = 256;
@@ -158,36 +158,36 @@ pub struct Config {
     pub spawn: Option<[f32; 4]>,
     /// sv_password: players must send it in their HELLO to join. None or empty: anyone joins.
     pub password: Option<String>,
-    /// vimp_pvp: who may hurt whom (`pvp`).
+    /// vidino_pvp: who may hurt whom (`pvp`).
     pub pvp: pvp::Rule,
-    /// vimp_jacking: a player may take a seat from another player (blob::SEAT_REQUEST_JACK). Off: such a request
+    /// vidino_jacking: a player may take a seat from another player (blob::SEAT_REQUEST_JACK). Off: such a request
     /// is refused as taken, as before.
     pub jacking: bool,
-    /// vimp_weapon_drops (on by default): weapons players drop lie on the ground for everyone and can be picked up
+    /// vidino_weapon_drops (on by default): weapons players drop lie on the ground for everyone and can be picked up
     /// (`drops`). Off: the server answers no HELLO_DROPS, so clients drop nothing.
     pub weapon_drops: bool,
-    /// vimp_client_logs (off by default): players' games that offer their log (HELLO_LOGS) are asked for it and send
+    /// vidino_client_logs (off by default): players' games that offer their log (HELLO_LOGS) are asked for it and send
     /// it as KIND_LOG; it goes to `client_logs_dir`/<date>/<time>-<name>-id<id>.log (UTC), one file per visit, for the
     /// server's owner to read when something went wrong. Each player is told so in the chat.
     pub client_logs: bool,
-    /// vimp_client_logs_dir: where those files go (default client-logs, beside the server).
+    /// vidino_client_logs_dir: where those files go (default client-logs, beside the server).
     pub client_logs_dir: String,
-    /// vimp_client_log_max_mb: one file stops growing at this size (default 50).
+    /// vidino_client_log_max_mb: one file stops growing at this size (default 50).
     pub client_log_max_mb: u64,
-    /// vimp_client_logs_total_mb: no more is written once the folder holds this much (default 2000).
+    /// vidino_client_logs_total_mb: no more is written once the folder holds this much (default 2000).
     pub client_logs_total_mb: u64,
-    /// vimp_server_log (off by default): the console is also written to `server_log_dir`/<UTC date>_<UTC time>.log,
+    /// vidino_server_log (off by default): the console is also written to `server_log_dir`/<UTC date>_<UTC time>.log,
     /// one file per start, so it outlives a restart (an auto-update recreates the container and its console with it).
     pub server_log: bool,
-    /// vimp_server_log_dir: where those files go (default server-logs, beside the server).
+    /// vidino_server_log_dir: where those files go (default server-logs, beside the server).
     pub server_log_dir: String,
-    /// vimp_server_log_total_mb: no more is written once the folder holds this much (default 500).
+    /// vidino_server_log_total_mb: no more is written once the folder holds this much (default 500).
     pub server_log_total_mb: u64,
-    /// Always true on a real server (the vimp_relay convar is gone): a pose goes on to the players who see its entity
+    /// Always true on a real server (the vidino_relay convar is gone): a pose goes on to the players who see its entity
     /// as it comes, and a reliable item (an event, a node) as soon as it is queued, not at the next tick (up to 50 ms
     /// later at 20 Hz). false, the old tick relay, is kept only for the tests and netbench to compare against.
     pub relay_instant: bool,
-    /// vimp_relay_batch_ms: with relay_instant, a player is sent poses at most once in this many ms: a pose goes at
+    /// vidino_relay_batch_ms: with relay_instant, a player is sent poses at most once in this many ms: a pose goes at
     /// once if the last went that long ago, else with the others at the end of the wait, one datagram (up to
     /// PER_PACKET poses), not one per pose. With 32 players a client got ~640 datagrams a second, the server ~20 000;
     /// 10 ms: at most ~100 a second per client, and no wait at all with a few players. 0: each at once.
@@ -197,62 +197,62 @@ pub struct Config {
     /// only): no answer to HELLO_NPCS, so no one shares any. true (tests only) is the old behaviour: where two players
     /// meet, the client of the lower id makes the people and the other removes its own (client/npcowner.h).
     pub npc_sync: bool,
-    /// vimp_npc_max: the most people one player shares at once (1..=MAX_NPC_CLAIMS, default 24); apart from the
+    /// vidino_npc_max: the most people one player shares at once (1..=MAX_NPC_CLAIMS, default 24); apart from the
     /// MAX_CLAIMS vehicles.
     pub npc_max: usize,
-    /// vimp_npc_damage (on by default): a player's hits on the copy of someone's shared person go to its owner,
+    /// vidino_npc_damage (on by default): a player's hits on the copy of someone's shared person go to its owner,
     /// whose game hurts the person (and its health and death come back to everyone). Off: copies stay invincible.
     pub npc_damage: bool,
-    /// vimp_vehicle_keep (minutes): how long a vehicle no one drives stays in everyone's game, kept by the server
+    /// vidino_vehicle_keep (minutes): how long a vehicle no one drives stays in everyone's game, kept by the server
     /// (left parked with KIND_PARK, or its owner left). 0: until the server stops (MAX_KEPT at most).
     pub vehicle_keep_ms: u64,
-    /// vimp_world (on by default): the server's clock and weather go to every game that takes them
+    /// vidino_world (on by default): the server's clock and weather go to every game that takes them
     /// (KIND_HELLO_WORLD), so all show the same time and sky. Off: each game keeps its own, as before.
     pub world: bool,
-    /// vimp_stream_max_file_mb / vimp_stream_max_total_mb.
+    /// vidino_stream_max_file_mb / vidino_stream_max_total_mb.
     pub stream_limits: stream::Limits,
-    /// vimp_move_max_speed: report player movement over this speed in metres per second (default 150).
+    /// vidino_move_max_speed: report player movement over this speed in metres per second (default 150).
     pub move_max_speed: f32,
-    /// server.cfg's world convars (`world::CONVARS`: vimp_time, vimp_weather, ...), in order, applied at the start.
+    /// server.cfg's world convars (`world::CONVARS`: vidino_time, vidino_weather, ...), in order, applied at the start.
     pub world_settings: Vec<(String, String)>,
-    /// vimp_recv_batch: datagrams read in one pass of the server's loop, those already waiting after the first
+    /// vidino_recv_batch: datagrams read in one pass of the server's loop, those already waiting after the first
     /// (default 64). The loop read one a pass, and did its other work (scripts, the info page, the master list,
     /// client logs to disk) between each: with 7 players it got 1000-1500 a second (12-13 test), each waiting for
     /// the ones before. Also waits for the next datagram no longer than until the next tick (a tick could be 5 ms
     /// late). 1: one a pass and a 5 ms wait, as before.
     pub recv_batch: usize,
-    /// vimp_min_client_version: the least client version let in. A client that says none in its HELLO (before
+    /// vidino_min_client_version: the least client version let in. A client that says none in its HELLO (before
     /// 0.2.9-beta.2) is older. The 12-13 test of 0.2.9-beta.1 had a player on 0.2.8 among betas, without their fixes.
-    /// vimp-server sets it to its own version unless server.cfg says otherwise ("off": anyone); None here: anyone.
+    /// vidino-server sets it to its own version unless server.cfg says otherwise ("off": anyone); None here: anyone.
     pub min_client: Option<String>,
-    /// vimp_allowed_files / vimp_blocked_files: the game files this server takes besides VI:MP's own, and the ones it
-    /// never takes (integrity.rs). Both empty by default: only VI:MP's files in mods, nothing unsigned from elsewhere.
+    /// vidino_allowed_files / vidino_blocked_files: the game files this server takes besides VI-DINO's own, and the ones it
+    /// never takes (integrity.rs). Both empty by default: only VI-DINO's files in mods, nothing unsigned from elsewhere.
     pub integrity: integrity::Lists,
-    /// vimp_server_keys (on by default): a HELLO that ends with a per-server key is known by it, and a license
+    /// vidino_server_keys (on by default): a HELLO that ends with a per-server key is known by it, and a license
     /// linked to one comes in only with it (keys.rs, docs/SERVER-KEYS.md). Off: the key at the end is not read.
     pub server_keys: bool,
     /// Anti-flood: MOVE and NODE token buckets and the budget for replies to addresses outside a session
-    /// (`vimp_flood_move`, `vimp_flood_move_entity`, `vimp_flood_node`, `vimp_flood_node_key`,
-    /// `vimp_unauth_reply_bps`, `vimp_unauth_reply_total_bps`; 0 = no limit).
+    /// (`vidino_flood_move`, `vidino_flood_move_entity`, `vidino_flood_node`, `vidino_flood_node_key`,
+    /// `vidino_unauth_reply_bps`, `vidino_unauth_reply_total_bps`; 0 = no limit).
     pub flood: ratelimit::FloodConfig,
-    /// vimp_bulk_kbps (default 8192 = 1 MB/s, 0 = no pacing): the pace of big blobs (a resource's files, a long script
+    /// vidino_bulk_kbps (default 8192 = 1 MB/s, 0 = no pacing): the pace of big blobs (a resource's files, a long script
     /// event) to each player, so they do not hold back entities, nodes and events queued after them.
     pub bulk_kbps: u32,
-    /// vimp_bulk_window (default 256 pieces, about 50 kB): how many pieces of big blobs may be on the wire unacked.
+    /// vidino_bulk_window (default 256 pieces, about 50 kB): how many pieces of big blobs may be on the wire unacked.
     pub bulk_window: usize,
     // Always on, each negotiated with the client in `HELLO_NET` (a client that never says it is served as before):
     // N1 multi-item REL_BATCH datagrams and piggybacked ACKs (`NET_BATCH`), N2 Jacobson/Karels SRTT + 4*RTTVAR
     // retransmission timeout and immediate resend when an ACK mask reports a hole, N3 quantized poses (~18 bytes,
     // `NET_QUANT`), N5 the distance/speed/kind priority accumulator for entity pose updates, N12 a per-datagram 32-bit
     // session token against IP spoofing (`NET_TOKEN`).
-    /// N11 (vimp_max_dgram_bytes, default 1200): largest snapshot / batch datagram the server emits.
+    /// N11 (vidino_max_dgram_bytes, default 1200): largest snapshot / batch datagram the server emits.
     pub max_dgram_bytes: usize,
-    /// N5 (vimp_net_budget_kbps, 512 by default, 0 = unlimited): per-client snapshot byte budget in kbit/s.
+    /// N5 (vidino_net_budget_kbps, 512 by default, 0 = unlimited): per-client snapshot byte budget in kbit/s.
     pub net_budget_kbps: u32,
     // Always on, each negotiated with the client in its HELLO_* (a client that never says it is served as before):
     // S4 broken and looted world objects kept for late joiners (HELLO_OBJECTS) and S17-S21
     // wanted/robbery/register/safe/alarm sync (HELLO_CRIME).
-    /// S10 (vimp_npc_handover, off by default): hand over shared NPCs to the nearest capable player when their
+    /// S10 (vidino_npc_handover, off by default): hand over shared NPCs to the nearest capable player when their
     /// owner disconnects or releases them instead of deleting them.
     pub npc_handover: bool,
     /// S13–S15: shared traffic and parked cars, off for now (no server.cfg setting; 2026-12-20: a police car one player
@@ -263,9 +263,9 @@ pub struct Config {
     pub traffic_sync: bool,
     pub parked_sync: bool,
     pub traffic_handover: bool,
-    /// vimp_traffic_max: shared traffic cars a player may own on top of its own vehicles.
+    /// vidino_traffic_max: shared traffic cars a player may own on top of its own vehicles.
     pub traffic_max: usize,
-    /// vimp_parked_max: shared parked cars a player may own on top of its own vehicles.
+    /// vidino_parked_max: shared parked cars a player may own on top of its own vehicles.
     pub parked_max: usize,
 }
 
@@ -286,7 +286,7 @@ impl Default for Config {
             tick_hz: DEFAULT_TICK_HZ,
             range_in: DEFAULT_RANGE,
             range_out: DEFAULT_RANGE + RANGE_HYSTERESIS,
-            name: "VI:MP".into(),
+            name: "VI-DINO".into(),
             spawn: None,
             password: None,
             pvp: pvp::Rule::default(),
@@ -316,7 +316,7 @@ impl Default for Config {
             flood: ratelimit::FloodConfig::default(),
             bulk_kbps: 8192,
             bulk_window: 256,
-            max_dgram_bytes: vimp_proto::SNAPSHOT_MAX_BYTES,
+            max_dgram_bytes: vidino_proto::SNAPSHOT_MAX_BYTES,
             net_budget_kbps: 512,
             npc_handover: false,
             traffic_sync: false,
@@ -475,7 +475,7 @@ struct Player {
     bucket: i32,
     /// Dead, as its HEALTH node last said.
     dead: bool,
-    /// vimp_client_logs: the file its log goes to (relative to client_logs_dir), once it offered it and was asked.
+    /// vidino_client_logs: the file its log goes to (relative to client_logs_dir), once it offered it and was asked.
     log_file: Option<String>,
     /// Its log, rate limited: the second it counts and the bytes in it; bytes dropped for the rate since the last note.
     log_window: (u64, usize),
@@ -545,7 +545,7 @@ pub enum ScriptIn {
     Joined { id: u16, name: String, old: Option<u16> },
     /// A player left (FiveM: playerDropped).
     Dropped { id: u16, reason: String },
-    /// A player's vimp.asi runs scripts: send it the replicated convars and state, then
+    /// A player's vidino.asi runs scripts: send it the replicated convars and state, then
     /// `Core::send_resources`.
     ScriptsReady { id: u16 },
     /// TriggerServerEvent from a player's scripts: name and msgpack arguments.
@@ -890,7 +890,7 @@ pub struct Core {
     next_id: u16,
     next_generation: u64,
     tick: u32,
-    /// The playerblips resource's `Config.Global` (VimpSetGlobalBlips): every player on everyone's map, not only
+    /// The playerblips resource's `Config.Global` (VidinoSetGlobalBlips): every player on everyone's map, not only
     /// those in range. Off until a running resource turns it on; off again when playerblips stops.
     global_blips: bool,
     global_blips_seq: u32,
@@ -982,9 +982,9 @@ pub struct Core {
     pub drops: drops::Drops,
     drops_logged: drops::DropStats,
     drops_log_at: u64,
-    /// vimp_client_logs: text for the players' log files (path under client_logs_dir, bytes), for the caller to append.
+    /// vidino_client_logs: text for the players' log files (path under client_logs_dir, bytes), for the caller to append.
     client_log_out: Vec<(String, Vec<u8>)>,
-    /// vimp_world: the clock and weather every game is told, and when they were last told.
+    /// vidino_world: the clock and weather every game is told, and when they were last told.
     pub clock: world::Clock,
     world_told_at: u64,
     /// The explosions players' games reported (`world`), and the counts last logged.
@@ -1010,7 +1010,7 @@ pub struct Core {
     area_wait: HashMap<u16, (u16, u64)>,
 }
 
-/// vimp_client_logs: the most of a player's log taken in one second (its game sends ~4 KB a second at most).
+/// vidino_client_logs: the most of a player's log taken in one second (its game sends ~4 KB a second at most).
 pub const CLIENT_LOG_RATE: usize = 32 * 1024;
 
 /// A unix time as (year, month, day, hour, minute, second), UTC.
@@ -1285,7 +1285,7 @@ impl Core {
             }
         }
         if let integrity::Official::Unknown(why) = &official {
-            self.log.push(format!("integrity: the files of VI:MP {version} could not be looked up: {why}"));
+            self.log.push(format!("integrity: the files of VI-DINO {version} could not be looked up: {why}"));
         }
         self.official.insert(version.to_string(), (official, self.now));
         let waiting: Vec<u16> = self
@@ -1363,7 +1363,7 @@ impl Core {
     }
 
     /// A client of this server's version or newer that sent no file report in time is put out. An older one (let in
-    /// only when vimp_min_client_version was lowered) cannot send one.
+    /// only when vidino_min_client_version was lowered) cannot send one.
     fn integrity_step(&mut self, now: u64) {
         let late: Vec<(u16, String)> = self
             .players
@@ -1372,7 +1372,7 @@ impl Core {
             .filter(|(_, p)| {
                 p.client_version
                     .as_deref()
-                    .and_then(|v| vimp_proto::version_cmp(v, env!("CARGO_PKG_VERSION")))
+                    .and_then(|v| vidino_proto::version_cmp(v, env!("CARGO_PKG_VERSION")))
                     .is_some_and(|o| o != std::cmp::Ordering::Less)
             })
             .map(|(&id, p)| (id, p.name.clone()))
@@ -1450,7 +1450,7 @@ impl Core {
             ids.push(format!("ip:{}", addr.ip()));
         }
         if ids.is_empty() {
-            ids.push(format!("vimp:{name}"));
+            ids.push(format!("vidino:{name}"));
         }
         let now = self.unix_time();
         let (ban, saved) = self.bans.add(&ids, &name, reason, by, minutes, now);
@@ -1462,7 +1462,7 @@ impl Core {
         Some((ban, saved))
     }
 
-    /// Bans an identifier (`license:..`, `ip:..`, `vimp:..`), and puts out whoever has it.
+    /// Bans an identifier (`license:..`, `ip:..`, `vidino:..`), and puts out whoever has it.
     pub fn ban_identifier(&mut self, identifier: &str, minutes: Option<u64>, reason: &str, by: &str) -> Option<(bans::Ban, Result<(), String>)> {
         let id = bans::clean_identifier(identifier)?;
         let now = self.unix_time();
@@ -1513,7 +1513,7 @@ impl Core {
         std::mem::take(&mut self.out)
     }
 
-    /// vimp_client_logs: what came of the players' logs since the last call, (file under client_logs_dir, text to
+    /// vidino_client_logs: what came of the players' logs since the last call, (file under client_logs_dir, text to
     /// append), in order.
     pub fn take_client_logs(&mut self) -> Vec<(String, Vec<u8>)> {
         std::mem::take(&mut self.client_log_out)
@@ -1742,7 +1742,7 @@ impl Core {
     /// whoever sees it later with the rest of its nodes.
     pub fn set_shown_name(&mut self, id: u16, name: &str) -> bool {
         let clean: String = name.chars().filter(|c| !c.is_control()).collect();
-        let clean = vimp_proto::clip(clean.trim()).trim_end().to_string();
+        let clean = vidino_proto::clip(clean.trim()).trim_end().to_string();
         let Some(p) = self.players.get_mut(&id) else { return false };
         let shown = if clean.is_empty() || clean == p.name { None } else { Some(clean) };
         if p.shown == shown {
@@ -1843,8 +1843,8 @@ impl Core {
         let person = e.kind != ENTITY_VEHICLE;
         let moving = e.owner != 0 && e.last_pose_at.is_some_and(|at| self.now.saturating_sub(at) <= STILL_AFTER_MS);
         let ragdoll = match e.kind {
-            ENTITY_PLAYER => node(vimp_proto::NODE_MOTION).and_then(vimp_proto::read_motion).is_some_and(|m| m.0 == vimp_proto::MOTION_RAGDOLL),
-            ENTITY_PED => node(vimp_proto::NODE_NPC_REACT).and_then(vimp_proto::read_npc_react).is_some_and(|r| r.0 == vimp_proto::REACT_KNOCKDOWN),
+            ENTITY_PLAYER => node(vidino_proto::NODE_MOTION).and_then(vidino_proto::read_motion).is_some_and(|m| m.0 == vidino_proto::MOTION_RAGDOLL),
+            ENTITY_PED => node(vidino_proto::NODE_NPC_REACT).and_then(vidino_proto::read_npc_react).is_some_and(|r| r.0 == vidino_proto::REACT_KNOCKDOWN),
             _ => false,
         };
         let sits = |(v, s): &(u16, i8)| {
@@ -1859,16 +1859,16 @@ impl Core {
             bucket: e.bucket,
             pos: e.pose.map(|(_, p)| p.pos),
             heading: e.pose.map_or(0.0, |(_, p)| p.heading),
-            model: node(vimp_proto::NODE_APPEARANCE).and_then(vimp_proto::read_appearance).map_or(0, |a| a.0),
-            health: node(NODE_HEALTH).and_then(vimp_proto::read_health).map_or(0, |(hp, dead)| if dead { 0 } else { hp }),
+            model: node(vidino_proto::NODE_APPEARANCE).and_then(vidino_proto::read_appearance).map_or(0, |a| a.0),
+            health: node(NODE_HEALTH).and_then(vidino_proto::read_health).map_or(0, |(hp, dead)| if dead { 0 } else { hp }),
             weapon: node(NODE_WEAPON).filter(|_| person).and_then(sync::read_weapon_node).map(|h| h.weapon),
             vehicle: node(NODE_VEHICLE).filter(|_| person).and_then(read_vehicle).filter(sits),
             tilt: e.pose.map_or([0.0; 2], |(_, p)| p.rot),
             velocity: e.pose.filter(|_| moving).map_or([0.0; 3], |(_, p)| p.vel),
             ragdoll,
             death: self.players.get(&net).and_then(|p| p.death),
-            state: (!person).then(|| node(vimp_proto::NODE_VEHSTATE).and_then(vimp_proto::read_vehstate).unwrap_or(vimp_proto::VehState::UNSAID)),
-            plate: node(NODE_PLATE).and_then(vimp_proto::read_plate),
+            state: (!person).then(|| node(vidino_proto::NODE_VEHSTATE).and_then(vidino_proto::read_vehstate).unwrap_or(vidino_proto::VehState::UNSAID)),
+            plate: node(NODE_PLATE).and_then(vidino_proto::read_plate),
         }
     }
 
@@ -1915,7 +1915,7 @@ impl Core {
         };
         if let Some(v) = Msg::hello_version(b) {
             if v != VERSION && !self.by_addr.contains_key(&from) {
-                let reason = format!("protocol {v}, server speaks {VERSION}: update vimp.asi");
+                let reason = format!("protocol {v}, server speaks {VERSION}: update vidino.asi");
                 self.send(from, &Msg::Refuse { reason });
                 return;
             }
@@ -1986,14 +1986,14 @@ impl Core {
                     let have = Msg::hello_client_version(b);
                     let older = match &have {
                         None => true,
-                        Some(h) => vimp_proto::version_cmp(h, &need).is_none_or(|o| o == std::cmp::Ordering::Less),
+                        Some(h) => vidino_proto::version_cmp(h, &need).is_none_or(|o| o == std::cmp::Ordering::Less),
                     };
                     if older {
                         let had = have.as_deref().unwrap_or("older than 0.2.9-beta.2");
                         // The short reason is cut at 32 bytes (what an older client shows); the text says the rest.
-                        let short = format!("Update VI:MP to {need}+");
+                        let short = format!("Update VI-DINO to {need}+");
                         let full = format!(
-                            "This server runs VI:MP {need} and lets in that version or newer; your game has {had}. Update with the launcher{}.",
+                            "This server runs VI-DINO {need} and lets in that version or newer; your game has {had}. Update with the launcher{}.",
                             if need.contains('-') { " (the Beta channel: this is a beta)" } else { "" }
                         );
                         self.log.push(format!("refused {from} ({name}): client {had}, the server wants {need} or newer"));
@@ -2202,12 +2202,12 @@ impl Core {
                 let (_, pose) = e.pose?;
                 pose.pos.iter().all(|v| v.is_finite()).then_some((id, pose.pos))
             })
-            .take(vimp_proto::GLOBAL_BLIPS_MAX_PLAYERS)
+            .take(vidino_proto::GLOBAL_BLIPS_MAX_PLAYERS)
             .collect();
         for (recipient, addr, token) in recipients {
             let visible: Vec<_> = positions.iter().copied().filter(|(id, _)| *id != recipient).collect();
-            let parts = visible.len().div_ceil(vimp_proto::GLOBAL_BLIPS_PER_PACKET).max(1) as u8;
-            for (part, players) in visible.chunks(vimp_proto::GLOBAL_BLIPS_PER_PACKET).enumerate() {
+            let parts = visible.len().div_ceil(vidino_proto::GLOBAL_BLIPS_PER_PACKET).max(1) as u8;
+            for (part, players) in visible.chunks(vidino_proto::GLOBAL_BLIPS_PER_PACKET).enumerate() {
                 let dgram = Msg::GlobalBlips { seq, part: part as u8, parts, players: players.to_vec() }.encode();
                 self.send_player_raw(addr, token, dgram);
             }
@@ -2251,7 +2251,7 @@ impl Core {
     fn flush_relay(&mut self, now: u64) {
         let ready: Vec<u16> = self.relay_out.iter().filter(|(_, (_, due))| *due <= now).map(|(&i, _)| i).collect();
         self.relay_last.retain(|i, _| self.players.contains_key(i));
-        let max_dgram = self.cfg.max_dgram_bytes.clamp(512, vimp_proto::SNAPSHOT_MAX_BYTES);
+        let max_dgram = self.cfg.max_dgram_bytes.clamp(512, vidino_proto::SNAPSHOT_MAX_BYTES);
         for i in ready {
             let Some((mut moved, _)) = self.relay_out.remove(&i) else { continue };
             let Some(p) = self.players.get_mut(&i) else { continue };
@@ -2277,7 +2277,7 @@ impl Core {
                 }
             } else {
                 let cap = if ack_opt.is_some() { max_dgram.saturating_sub(9) } else { max_dgram };
-                for chunk in vimp_proto::snapshot_chunks(&moved, PER_PACKET, cap) {
+                for chunk in vidino_proto::snapshot_chunks(&moved, PER_PACKET, cap) {
                     let dgram = Msg::snapshot_with_ack(self.tick, chunk, ack_opt.take());
                     self.send_player_raw(a, tok, dgram);
                 }
@@ -2289,7 +2289,7 @@ impl Core {
     /// relay_instant: the reliable items queued by this datagram (events, nodes, seats) go now, not at the next tick,
     /// and its sender gets its ack now (its resend wait follows the round trip it measures).
     fn flush_reliable(&mut self, now: u64, from: Option<u16>) {
-        let max_dgram = self.cfg.max_dgram_bytes.clamp(512, vimp_proto::SNAPSHOT_MAX_BYTES);
+        let max_dgram = self.cfg.max_dgram_bytes.clamp(512, vidino_proto::SNAPSHOT_MAX_BYTES);
         let mut sends: Vec<(SocketAddr, u32, Vec<u8>)> = Vec::new();
         for (&i, p) in self.players.iter_mut() {
             let tok = p.session_token;
@@ -2472,7 +2472,7 @@ impl Core {
                 let short = "Server key needed (server_keys)";
                 let full = format!(
                     "This server knows license:{license} by its per-server key, and this game did not say it. \
-                     Turn on server_keys=1 in vimp.ini on the PC you play from, or ask the server's owner to run \
+                     Turn on server_keys=1 in vidino.ini on the PC you play from, or ask the server's owner to run \
                      license_unlink {license} if you moved to another PC."
                 );
                 self.log.push(format!("refused {from} ({name}): license:{license} is linked to another server key"));
@@ -2684,9 +2684,9 @@ impl Core {
                 } else {
                     None
                 };
-                let model_change = if node == vimp_proto::NODE_APPEARANCE {
-                    let was = e.nodes.get(&node).and_then(|(_, d)| vimp_proto::read_appearance(d)).map_or(0, |a| a.0);
-                    let model = vimp_proto::read_appearance(&data).map(|a| a.0);
+                let model_change = if node == vidino_proto::NODE_APPEARANCE {
+                    let was = e.nodes.get(&node).and_then(|(_, d)| vidino_proto::read_appearance(d)).map_or(0, |a| a.0);
+                    let model = vidino_proto::read_appearance(&data).map(|a| a.0);
                     if model != Some(was) {
                         e.deformation = None;
                     }
@@ -2695,8 +2695,8 @@ impl Core {
                     None
                 };
                 e.nodes.insert(node, (version, data.clone()));
-                if node == vimp_proto::NODE_TRAFFIC {
-                    if let Some((tkind, _)) = vimp_proto::read_traffic_meta(&data) {
+                if node == vidino_proto::NODE_TRAFFIC {
+                    if let Some((tkind, _)) = vidino_proto::read_traffic_meta(&data) {
                         self.traffic.set_kind(net, tkind);
                     }
                 }
@@ -2724,7 +2724,7 @@ impl Core {
                         if self.players.get(&id).is_some_and(|p| p.name == "sync-shoot") {
                             let stage = if !taken { "reject" } else if seers.is_empty() { "no_observer" } else { "relay" };
                             // Relay means queued for the currently scoped peers, not delivered on a socket.
-                            if let Some(line) = vimp_proto::action_trace::record(stage, id, t, seers.len() as u16) {
+                            if let Some(line) = vidino_proto::action_trace::record(stage, id, t, seers.len() as u16) {
                                 self.log.push(line);
                             }
                         }
@@ -2733,19 +2733,19 @@ impl Core {
                             return;
                         }
                     }
-                    if event == vimp_proto::EVENT_EXPLOSION {
+                    if event == vidino_proto::EVENT_EXPLOSION {
                         let from = self.player_pos(id);
                         let now = self.now;
                         let fair = self.players.get_mut(&id).is_some_and(|p| p.explosions.take(now, world::EXPLOSION_RATE, world::EXPLOSION_BURST));
-                        let Some((at, _, _)) = vimp_proto::read_explosion(&data) else { return };
+                        let Some((at, _, _)) = vidino_proto::read_explosion(&data) else { return };
                         if net != id || !fair || !self.explosions.take(now, at, from) {
                             return;
                         }
                     }
-                    if event == vimp_proto::EVENT_PROJECTILE {
+                    if event == vidino_proto::EVENT_PROJECTILE {
                         let now = self.now;
                         let fair = self.players.get_mut(&id).is_some_and(|p| p.explosions.take(now, world::EXPLOSION_RATE, world::EXPLOSION_BURST));
-                        if net != id || !fair || vimp_proto::read_projectile(&data).is_none() {
+                        if net != id || !fair || vidino_proto::read_projectile(&data).is_none() {
                             return;
                         }
                     }
@@ -3030,7 +3030,7 @@ impl Core {
                         let (y, mo, d, h, mi, s) = utc(self.unix_at_zero + self.now / 1000);
                         let file = format!("{y:04}-{mo:02}-{d:02}/{h:02}-{mi:02}-{s:02}-{}-id{id}.log", file_safe(&p.name));
                         let head = format!(
-                            "# VI:MP client log of {} (id {id}{}), server \"{}\" v{}, from {y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02} UTC\n",
+                            "# VI-DINO client log of {} (id {id}{}), server \"{}\" v{}, from {y:04}-{mo:02}-{d:02} {h:02}:{mi:02}:{s:02} UTC\n",
                             p.name,
                             p.license.as_ref().map(|l| format!(", license:{l}")).unwrap_or_default(),
                             self.cfg.name,
@@ -3041,7 +3041,7 @@ impl Core {
                         self.client_log_out.push((file.clone(), head.into_bytes()));
                         self.blob_to(id, blob::KIND_HELLO_LOGS, &[]);
                         self.log.push(format!("client log: {name} (id {id}) sends its log to {file}"));
-                        self.chat_to(id, 0, "", "This server keeps your game's log (vimp.log) to fix problems. log_upload=0 in vimp.ini stops it.");
+                        self.chat_to(id, 0, "", "This server keeps your game's log (vidino.log) to fix problems. log_upload=0 in vidino.ini stops it.");
                     }
                     blob::KIND_HELLO_NPCS if !p.npcs && self.cfg.npc_sync => {
                         p.npcs = true;
@@ -3523,8 +3523,8 @@ impl Core {
         std::mem::replace(&mut self.features, f) != f
     }
 
-    /// VimpSetGlobalBlips, from the playerblips resource's config: every player on everyone's map (it shows where
-    /// everyone is), or only those in range (vimp_range).
+    /// VidinoSetGlobalBlips, from the playerblips resource's config: every player on everyone's map (it shows where
+    /// everyone is), or only those in range (vidino_range).
     pub fn set_global_blips(&mut self, on: bool) {
         if self.global_blips != on {
             self.global_blips = on;
@@ -3540,7 +3540,7 @@ impl Core {
         self.features
     }
 
-    /// `/passive`, `/pvp` or `/team N` from player `id` (the pvp resource's commands, VimpPvpCommand): the answer
+    /// `/passive`, `/pvp` or `/team N` from player `id` (the pvp resource's commands, VidinoPvpCommand): the answer
     /// goes to their chat, and a line to the others when their state changed.
     pub fn pvp_command(&mut self, id: u16, line: &str) {
         let Some(name) = self.players.get(&id).map(|p| p.name.clone()) else { return };
@@ -3651,7 +3651,7 @@ impl Core {
         let mut r = recorder::Recorder::start(&self.record_dir, &file, id, &name, self.now)?;
         // The player, and the vehicle it is in, as they stand now. Other entities its game hosts (traffic, NPCs) are
         // not its own doing: only a vehicle the player gets into joins the recording.
-        let car = self.entities.get(&id).and_then(|e| e.nodes.get(&NODE_VEHICLE)).and_then(|(_, d)| vimp_proto::read_vehicle(d)).map_or(0, |v| v.0);
+        let car = self.entities.get(&id).and_then(|e| e.nodes.get(&NODE_VEHICLE)).and_then(|(_, d)| vidino_proto::read_vehicle(d)).map_or(0, |v| v.0);
         for net in [id, car] {
             if let Some(e) = self.entities.get(&net).filter(|_| net != 0) {
                 r.entity(self.now, net, e.kind, e.nodes.iter().map(|(k, (_, d))| (*k, d.clone())));
@@ -3667,7 +3667,7 @@ impl Core {
         let r = self.recorders.remove(&id)?;
         let (secs, moves) = (r.since(self.now) as f32 / 1000.0, r.moves);
         let path = r.finish();
-        Some(format!("record: stopped player {id} after {secs:.1} s, {moves} poses: recordings/{} (vimp-bot --replay)", file_of(&path)))
+        Some(format!("record: stopped player {id} after {secs:.1} s, {moves} poses: recordings/{} (vidino-bot --replay)", file_of(&path)))
     }
 
     pub fn recording_players(&self) -> Vec<u16> {
@@ -3721,7 +3721,7 @@ impl Core {
             return;
         }
         self.rec_meet(id, net);
-        if let Some(at) = vimp_proto::rec::node_net_at(node) {
+        if let Some(at) = vidino_proto::rec::node_net_at(node) {
             if let Some(b) = data.get(at..at + 2) {
                 self.rec_meet(id, u16::from_le_bytes([b[0], b[1]]));
             }
@@ -3737,7 +3737,7 @@ impl Core {
             return;
         }
         self.rec_meet(id, net);
-        if let Some(at) = vimp_proto::rec::event_net_at(event) {
+        if let Some(at) = vidino_proto::rec::event_net_at(event) {
             if let Some(b) = data.get(at..at + 2) {
                 self.rec_meet(id, u16::from_le_bytes([b[0], b[1]]));
             }
@@ -4146,7 +4146,7 @@ impl Core {
     }
 
     /// `id` leaves its vehicle `net` behind (KIND_PARK): the nearest other player who can take it drives it from now,
-    /// else the server keeps it where it stands, for everyone (vimp_vehicle_keep). Not while someone drives it.
+    /// else the server keeps it where it stands, for everyone (vidino_vehicle_keep). Not while someone drives it.
     fn on_park(&mut self, id: u16, net: u16) {
         let Some(e) = self.entities.get(&net) else { return };
         if e.kind != ENTITY_VEHICLE || e.owner != id || e.seats.contains_key(&-1) {
@@ -4286,7 +4286,7 @@ impl Core {
         }
     }
 
-    /// A player asks to take a seat from the player in it (a jack). With vimp_jacking on and the asker within
+    /// A player asks to take a seat from the player in it (a jack). With vidino_jacking on and the asker within
     /// SEAT_REACH, the seat is theirs: the one pulled out is told (blob::SEAT_JACKED, their game gets their ped out),
     /// everyone who sees the vehicle is told who sits there now, and the wheel makes the asker its owner. A free
     /// seat is simply given. Otherwise it is refused as an ordinary request would be.
@@ -4299,7 +4299,7 @@ impl Core {
         };
         if !self.cfg.jacking {
             let name = self.who(id);
-            self.log.push(format!("vehicle {net}: seat {seat} refused to {name}: jacking is off (vimp_jacking)"));
+            self.log.push(format!("vehicle {net}: seat {seat} refused to {name}: jacking is off (vidino_jacking)"));
             self.blob_to(id, blob::KIND_SEAT, &blob::seat(net, seat, victim, blob::SEAT_TAKEN));
             return;
         }
@@ -4591,7 +4591,7 @@ impl Core {
                     // Coming into range: the entity and everything known of it, in that order.
                     if e.kind == ENTITY_PLAYER && p.net_caps & blob::NET_PLAYER_BASELINE != 0 {
                         // Actual player MOVEs have no spin; do not include the vehicle-only tail in the baseline.
-                        p.tx.push(Item::PlayerBaseline { net, t, pose: vimp_proto::Pose { spin: None, ..pose } });
+                        p.tx.push(Item::PlayerBaseline { net, t, pose: vidino_proto::Pose { spin: None, ..pose } });
                     } else {
                         p.tx.push(Item::Entity { net, owner: e.owner, kind: e.kind, local: 0 });
                     }
@@ -4659,7 +4659,7 @@ impl Core {
             let tok = p.session_token;
             let use_batch = (p.net_caps & blob::NET_BATCH) != 0;
             let use_quant = (p.net_caps & blob::NET_QUANT) != 0;
-            let max_dgram = self.cfg.max_dgram_bytes.clamp(512, vimp_proto::SNAPSHOT_MAX_BYTES);
+            let max_dgram = self.cfg.max_dgram_bytes.clamp(512, vidino_proto::SNAPSHOT_MAX_BYTES);
             let mut out: Vec<Vec<u8>> = Vec::new();
             let mut ack_opt = (use_batch && p.rx.is_ack_due()).then(|| p.rx.ack_pair());
             if use_quant {
@@ -4677,7 +4677,7 @@ impl Core {
                     out.push(Msg::snapshot_with_ack(self.tick, &[], ack_opt.take()));
                 }
                 let cap = if ack_opt.is_some() { max_dgram.saturating_sub(9) } else { max_dgram };
-                for chunk in vimp_proto::snapshot_chunks(moved, PER_PACKET, cap) {
+                for chunk in vidino_proto::snapshot_chunks(moved, PER_PACKET, cap) {
                     if ack_opt.is_some() {
                         p.rx.clear_ack_due();
                     }

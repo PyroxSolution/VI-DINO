@@ -1,5 +1,5 @@
 name: Idea or feature request
-description: Something VI:MP should do, or do better
+description: Something VI-DINO should do, or do better
 labels: ["enhancement"]
 body:
   - type: dropdown
@@ -10,7 +10,7 @@ body:
         - Players
         - Server owners
         - Resource developers
-        - Contributors to VI:MP
+        - Contributors to VI-DINO
     validations:
       required: true
   - type: textarea

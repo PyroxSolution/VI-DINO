@@ -3,13 +3,13 @@
 // A prompt made with the natives is valid and enabled but never drawn: the game's prompt manager only
 // evaluates prompts whose group (prompt +0xC48) is one of the groups added that frame, and every frame it
 // clears its groups; only the game's own systems add them again (no native does). So every frame we put
-// each prompt a script registered into VI:MP's group and add that group, the way the game's systems do.
+// each prompt a script registered into VI-DINO's group and add that group, the way the game's systems do.
 // The analysis is in VIctory-runs\prompt-test\NATIVO.md (game build 1.0.2.1, disassembled 2026-12-10).
 //
 // Everything is checked against the game's bytes first: on another build, or if any check fails, it stays off
-// and says so in vimp.log (the prompts are then made as before, just not shown).
+// and says so in vidino.log (the prompts are then made as before, just not shown).
 //
-// Runs on the game's script thread (scripts.cpp calls track/untrack, vimp.cpp calls tick).
+// Runs on the game's script thread (scripts.cpp calls track/untrack, vidino.cpp calls tick).
 #pragma once
 #include <cstdint>
 #include <string>

@@ -1,9 +1,9 @@
-// serverlist.h: the in-game server list (F2 > Servers, lobby.h) as text, no game: what `vimp servers --public --tsv`
+// serverlist.h: the in-game server list (F2 > Servers, lobby.h) as text, no game: what `vidino servers --public --tsv`
 // prints read into rows, put in the order they are shown, and the command line that starts the game on one.
 //
 // A line is one server, its fields split by tabs: group (saved or public), label, address, online (1/0), name,
 // players, max players, ping in ms, same protocol (1/0), password (1/0), official (1/0). A line that is not that is
-// skipped; fields an older vimp.exe does not print count as 0.
+// skipped; fields an older vidino.exe does not print count as 0.
 #pragma once
 
 #include <algorithm>
@@ -105,16 +105,16 @@ inline std::wstring quoteArg(const std::wstring& a) {
     return out;
 }
 
-// `"<vimp.exe>" play "<addr>" --larp "<the layer's program>" --after-pid <pid>`: the game closes itself, and this
-// vimp.exe starts it again on that server (cli/src/main.rs, cmd_play).
-inline std::wstring playCommand(const std::wstring& vimpExe, const std::wstring& addr, const std::wstring& layerExe, uint32_t pid) {
-    std::wstring c = quoteArg(vimpExe) + L" play " + quoteArg(addr);
+// `"<vidino.exe>" play "<addr>" --larp "<the layer's program>" --after-pid <pid>`: the game closes itself, and this
+// vidino.exe starts it again on that server (cli/src/main.rs, cmd_play).
+inline std::wstring playCommand(const std::wstring& vidinoExe, const std::wstring& addr, const std::wstring& layerExe, uint32_t pid) {
+    std::wstring c = quoteArg(vidinoExe) + L" play " + quoteArg(addr);
     if (!layerExe.empty()) c += L" --larp " + quoteArg(layerExe);
     c += L" --after-pid " + std::to_wstring(pid);
     return c;
 }
 
-// `"<vimp.exe>" servers --public --tsv`.
-inline std::wstring listCommand(const std::wstring& vimpExe) { return quoteArg(vimpExe) + L" servers --public --tsv"; }
+// `"<vidino.exe>" servers --public --tsv`.
+inline std::wstring listCommand(const std::wstring& vidinoExe) { return quoteArg(vidinoExe) + L" servers --public --tsv"; }
 
 }  // namespace serverlist

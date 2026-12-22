@@ -1,10 +1,10 @@
-// Windows resources for the programs VI:MP ships: a version resource (VERSIONINFO: product, company,
+// Windows resources for the programs VI-DINO ships: a version resource (VERSIONINFO: product, company,
 // description, licence, version) and an application manifest that asks for no administrator rights
 // (requestedExecutionLevel asInvoker). Without a manifest Windows guesses: it may treat a program as an
 // installer and ask for elevation. Without VERSIONINFO, Explorer's Properties > Details is empty, and
 // antivirus heuristics count both as signs of an unknown program. See docs/SECURITY.md.
 //
-// Shared by the build.rs of cli (vimp.exe), server (vimp-server.exe) and bot (vimp-bot.exe) through
+// Shared by the build.rs of cli (vidino.exe), server (vidino-server.exe) and bot (vidino-bot.exe) through
 // `include!`. The .rc and the manifest are written to OUT_DIR from the crate's Cargo version, then compiled by
 // embed-resource (rc.exe from the Windows SDK).
 
@@ -24,7 +24,7 @@ mod winres {
     }
 
     /// Copyright line: the one in README.md's License section, and the licence.
-    pub const COPYRIGHT: &str = "Copyright (C) 2026 VI:MP contributors. License: GPL-3.0-or-later.";
+    pub const COPYRIGHT: &str = "Copyright (C) 2026 VI-DINO contributors. License: GPL-3.0-or-later.";
 
     /// The text of the application manifest.
     pub fn manifest(exe: &Exe) -> String {
@@ -40,7 +40,7 @@ mod winres {
         format!(
             r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="VI-MP.{name}" version="{v}" processorArchitecture="amd64"/>
+  <assemblyIdentity type="win32" name="VI-DINO.{name}" version="{v}" processorArchitecture="amd64"/>
   <description>{desc}</description>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
@@ -89,13 +89,13 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "CompanyName", "VI:MP"
+      VALUE "CompanyName", "VI-DINO"
       VALUE "FileDescription", "{desc}"
       VALUE "FileVersion", "{v}"
       VALUE "InternalName", "{internal}"
       VALUE "LegalCopyright", "{COPYRIGHT}"
       VALUE "OriginalFilename", "{file}"
-      VALUE "ProductName", "VI:MP"
+      VALUE "ProductName", "VI-DINO"
       VALUE "ProductVersion", "{v}"
       VALUE "Comments", "Open source: https://github.com/VI-MP/VI-MP"
     END

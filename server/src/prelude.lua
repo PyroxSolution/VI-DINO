@@ -1,7 +1,7 @@
--- VI:MP's FiveM-compatible scripting layer, run in every resource's Lua state before its scripts.
+-- VI-DINO's FiveM-compatible scripting layer, run in every resource's Lua state before its scripts.
 -- The host (Rust) gives `__host` (primitives) and `msgpack`; this builds the FiveM API on them:
 -- the scheduler (CreateThread, Wait, SetTimeout, promises), events, exports, commands, convars,
--- state bags, vectors and function references. Shared by the server and, later, vimp.asi.
+-- state bags, vectors and function references. Shared by the server and, later, vidino.asi.
 
 local host = __host
 __host = nil
@@ -31,7 +31,7 @@ local function vop(op)
 end
 for n = 2, 4 do
 	vec_mt[n] = {
-		__vimp_vec = n,
+		__vidino_vec = n,
 		__index = function(v, k)
 			local i = names[k]
 			if i and i <= n then return rawget(v, i) end
@@ -99,7 +99,7 @@ local function label(fn)
 			from, line = i.source, i.linedefined
 		end
 		from = from and from:match('^@(.+)$')
-		l = from and from:sub(1, 5) ~= 'vimp/' and (line > 0 and ('%s:%d'):format(from, line) or from)
+		l = from and not from:find('^vidino/') and (line > 0 and ('%s:%d'):format(from, line) or from)
 		labels[fn] = l
 	end
 	return l
@@ -134,7 +134,7 @@ local function spawn_for(of, fn, src, ...)
 	step({ co = coroutine.create(fn), of = of, src = src, wake = 0 }, ...)
 end
 local function spawn(fn, src, ...) spawn_for(fn, fn, src, ...) end
-__vimp_spawn_for = spawn_for -- for the second layer (prelude_compat.lua)
+__vidino_spawn_for = spawn_for -- for the second layer (prelude_compat.lua)
 
 Citizen = {}
 function Citizen.CreateThread(fn) threads[#threads + 1] = { co = coroutine.create(fn), of = fn, src = nil, wake = 0 } end
@@ -161,7 +161,7 @@ Wait = Citizen.Wait
 SetTimeout = Citizen.SetTimeout
 
 -- The host calls this every tick: wake the threads that are due.
-function __vimp_tick()
+function __vidino_tick()
 	local now = host.now()
 	local due, keep = {}, {}
 	for _, t in ipairs(threads) do
@@ -208,7 +208,7 @@ local function settle(...)
 	first.__cfx_async_retval(deliver)
 	return table.unpack(Citizen.Await(p))
 end
-__vimp_settle = settle -- for the second layer (prelude_runtimes.lua)
+__vidino_settle = settle -- for the second layer (prelude_runtimes.lua)
 
 -- An export or a function called from outside this runtime runs in a coroutine of ours: it may Wait, as in
 -- FiveM. If it does, it carries on as a thread here and the caller gets what FiveM gives it, a table whose
@@ -252,12 +252,12 @@ end
 -- ---- function references -------------------------------------------------------------------------
 -- A function passed to another resource (or over the network) travels as "resource:id".
 local refs, nextRef = {}, 0
-function __vimp_reffunc(fn)
+function __vidino_reffunc(fn)
 	nextRef = nextRef + 1
 	refs[nextRef] = fn
 	return RES .. ':' .. nextRef
 end
-function __vimp_callref(id, payload)
+function __vidino_callref(id, payload)
 	local fn = refs[tonumber(id)]
 	if not fn then error('no such function reference ' .. tostring(id)) end
 	if once[fn] then refs[tonumber(id)] = nil end
@@ -268,7 +268,7 @@ local ref_mt = {
 		return settle(msgpack.unpack_args(host.call_ref(self.__cfx_functionReference, msgpack.pack_args(...))))
 	end,
 }
-function __vimp_makeref(r)
+function __vidino_makeref(r)
 	local res, id = r:match('^(.*):(%d+)$')
 	if res == RES then return refs[tonumber(id)] end
 	return setmetatable({ __cfx_functionReference = r }, ref_mt)
@@ -305,7 +305,7 @@ RegisterServerEvent = RegisterNetEvent
 AddNetEventHandler = RegisterNetEvent
 
 -- The host: event `name` with packed arguments. `src`: the player it came from (net events) or nil.
-function __vimp_dispatch(name, payload, src, fromNet, invoker)
+function __vidino_dispatch(name, payload, src, fromNet, invoker)
 	if fromNet and not netSafe[name] then return end
 	local list = handlers[name]
 	if not list or #list == 0 then return end
@@ -326,7 +326,7 @@ end
 -- FiveM's deferrals. The host keeps them (one per resource and connection) and decides; here they are
 -- only said. `id` is the temporary source of the player who is connecting.
 if IS_SERVER then
-	-- The text of an Adaptive Card's TextBlocks, in order: all of a card VI:MP shows.
+	-- The text of an Adaptive Card's TextBlocks, in order: all of a card VI-DINO shows.
 	local function cardText(node, out, depth)
 		if type(node) ~= 'table' or depth > 16 then return out end
 		if node.type == 'TextBlock' and type(node.text) == 'string' then out[#out + 1] = node.text end
@@ -338,7 +338,7 @@ if IS_SERVER then
 		return out
 	end
 
-	function __vimp_connecting(playerName, id)
+	function __vidino_connecting(playerName, id)
 		local list = handlers['playerConnecting']
 		if not list or #list == 0 then return end
 		local function say(op, text) host.deferral(id, op, text == nil and '' or tostring(text)) end
@@ -366,7 +366,7 @@ if IS_SERVER then
 					say('reject', type(reason) == 'string' and reason or 'Unknown error')
 				end
 			end,
-			-- Data for the client's loading screen: VI:MP has none.
+			-- Data for the client's loading screen: VI-DINO has none.
 			handover = function() end,
 		}
 		for _, h in ipairs({ table.unpack(list) }) do
@@ -411,7 +411,7 @@ end
 
 -- ---- exports -------------------------------------------------------------------------------------
 local myExports = {}
-function __vimp_export(name, payload, invoker)
+function __vidino_export(name, payload, invoker)
 	local fn = myExports[name]
 	if not fn then error(('no such export %s in resource %s'):format(name, RES)) end
 	local prev = invoking
@@ -439,7 +439,7 @@ exports = setmetatable({}, {
 						for i = 1, args.n do
 							local a = args[i]
 							if type(a) == 'function' then
-								args[i] = setmetatable({ __cfx_functionReference = __vimp_reffunc(a) }, { __call = function(_, ...) return a(...) end })
+								args[i] = setmetatable({ __cfx_functionReference = __vidino_reffunc(a) }, { __call = function(_, ...) return a(...) end })
 							end
 						end
 						return settle(fn(table.unpack(args, 1, args.n)))
@@ -459,7 +459,7 @@ function RegisterCommand(name, fn, restricted)
 	commands[name:lower()] = fn
 	host.register_command(name:lower(), restricted and true or false)
 end
-function __vimp_command(name, src, raw)
+function __vidino_command(name, src, raw)
 	local fn = commands[name]
 	if not fn then return end
 	local args = {}
@@ -483,7 +483,7 @@ function GetConvarBool(name, def)
 	return v == 'true' or v == '1'
 end
 if IS_SERVER then
-	-- VI:MP's own: a command on behalf of a player in the game, as if they had typed it in the chat (with their
+	-- VI-DINO's own: a command on behalf of a player in the game, as if they had typed it in the chat (with their
 	-- access rights). For a resource that carries the chat itself. True if a command of that name ran.
 	function ExecutePlayerCommand(id, line) return host.execute_as(tonumber(id) or 0, tostring(line or '')) end
 	function SetGameType(name) host.set_game_type(name) end
@@ -529,7 +529,7 @@ function AddStateBagChangeHandler(key, filter, fn)
 	return nextState
 end
 function RemoveStateBagChangeHandler(id) stateHandlers[id] = nil end
-function __vimp_statechange(bagName, key, payload, replicated)
+function __vidino_statechange(bagName, key, payload, replicated)
 	local value = msgpack.unpack(payload)
 	for _, h in pairs(stateHandlers) do
 		if (h.key == nil or h.key == '' or h.key == key) and (h.filter == nil or h.filter == '' or h.filter == bagName) then
@@ -598,7 +598,7 @@ if IS_SERVER then
 	function GetPlayerIdentifiers(id)
 		local n = GetPlayerName(id)
 		if not n then return {} end
-		return { 'vimp:' .. n }
+		return { 'vidino:' .. n }
 	end
 	function GetPlayerIdentifier(id, i) return GetPlayerIdentifiers(id)[(i or 0) + 1] end
 	function GetNumPlayerIdentifiers(id) return #GetPlayerIdentifiers(id) end
@@ -615,10 +615,10 @@ if IS_SERVER then
 		id = tonumber(id) or 0
 		host.voice_mute(id, m and true or false)
 	end
-	-- VI:MP: the PvP commands of a player (the pvp resource): '/passive', '/pvp', '/team 2', '/pvp status'.
-	function VimpPvpCommand(id, line) host.pvp_command(tonumber(id) or 0, tostring(line or '')) end
-	-- VI:MP: every player on everyone's map, not only those in range (the playerblips resource's Config.Global).
-	function VimpSetGlobalBlips(on) host.global_blips(on and true or false) end
+	-- VI-DINO: the PvP commands of a player (the pvp resource): '/passive', '/pvp', '/team 2', '/pvp status'.
+	function VidinoPvpCommand(id, line) host.pvp_command(tonumber(id) or 0, tostring(line or '')) end
+	-- VI-DINO: every player on everyone's map, not only those in range (the playerblips resource's Config.Global).
+	function VidinoSetGlobalBlips(on) host.global_blips(on and true or false) end
 	function MumbleIsPlayerMuted(id)
 		local n = math.tointeger(tonumber(id) or 0)
 		return n ~= nil and n > 0 and n <= 65535 and host.voice_is_muted(n)
@@ -633,13 +633,13 @@ if IS_SERVER then
 	end
 	function SetPlayerChatMuted(id, m) return chat_mute(id, m, nil) end
 	-- The bundled admin resource asks the server to report the result after it applies the request.
-	function VimpModeratePlayerChat(actor, id, m)
+	function VidinoModeratePlayerChat(actor, id, m)
 		local n = (type(actor) == 'number' or type(actor) == 'string') and tonumber(actor)
 		actor = n and math.tointeger(n)
 		if not actor or actor < 0 or actor > 65535 then return false, 'invalid actor id' end
 		return chat_mute(id, m, actor)
 	end
-	function VimpAllowTeleport(id, ms)
+	function VidinoAllowTeleport(id, ms)
 		local n = (type(id) == 'number' or type(id) == 'string') and tonumber(id)
 		id = n and math.tointeger(n)
 		if not id or id < 1 or id > 65535 then return false, 'invalid player id' end
@@ -652,7 +652,7 @@ end
 
 -- ---- players, voice, keys, NUI (client) ----------------------------------------------------------
 -- Player indices: ours is the game's own (GetPlayerIndex); another player's is 1000 + its server id
--- (the game has no index for them). Their peds are the ones VI:MP made.
+-- (the game has no index for them). Their peds are the ones VI-DINO made.
 if not IS_SERVER then
 	local REMOTE = 1000
 	local function nat(n) return host.native(n) end
@@ -719,11 +719,11 @@ if not IS_SERVER then
 	-- Voice (docs/VOICE.md). Scripts drive it as they drive FiveM's Mumble: the channel we are in,
 	-- the channels we listen to, the voice target we talk to (channels and players), the distance
 	-- we are heard at, and per-speaker volume and effects. What they set is kept here and handed
-	-- to vimp.asi's voice once a frame (host.voice), when it changed. Until a script sets a voice
-	-- target, vimp.asi talks to everyone near (its own proximity chat).
+	-- to vidino.asi's voice once a frame (host.voice), when it changed. Until a script sets a voice
+	-- target, vidino.asi talks to everyone near (its own proximity chat).
 	local voice = { proximity = 3.0, channel = 0, target = 0, targets = {}, listens = {}, overrides = {},
 		submixes = {}, muted = false }
-	__vimp_voice = voice
+	__vidino_voice = voice
 	local voiceDirty = false  -- only a resource that uses voice hands it over
 	local function changed() voiceDirty = true end
 	CreateThread(function()
@@ -773,20 +773,20 @@ if not IS_SERVER then
 		return host.voice_talking and host.voice_talking(GetPlayerServerId(p)) or false
 	end
 	NetworkIsPlayerTalking = MumbleIsPlayerTalking
-	-- VI:MP extension: our own voice for a voice HUD (talking, mode, key, micLevel, heardBy, ackAgo, muted,
+	-- VI-DINO extension: our own voice for a voice HUD (talking, mode, key, micLevel, heardBy, ackAgo, muted,
 	-- serverMuted, monitor), or nil while voice does not run (no resource uses it, or the player turned it off).
-	function GetVimpVoiceState() return host.voice_state and host.voice_state() or nil end
+	function GetVidinoVoiceState() return host.voice_state and host.voice_state() or nil end
 
-	-- VI:MP extension: a picture of the game's frame, without the resource pages on it (a phone's camera). `options`:
+	-- VI-DINO extension: a picture of the game's frame, without the resource pages on it (a phone's camera). `options`:
 	-- `width` (most pixels wide, 1280 by default, never wider than the game) and `quality` (JPEG, 0 < quality <= 1, 0.92).
 	-- `cb(data, err)`: data is "data:image/jpeg;base64,...", or nil and err says why (no access to the
 	-- game's frame, HDR10, no frame in 5 s...). Returns the request's number, or 0 when rejected.
 	local shots = {}
-	function TakeVimpScreenshot(options, cb)
+	function TakeVidinoScreenshot(options, cb)
 		if type(options) == 'function' then options, cb = nil, options end
 		options = type(options) == 'table' and options or {}
 		if not host.screenshot then
-			if cb then spawn(cb, nil, nil, 'this VI:MP cannot take pictures') end
+			if cb then spawn(cb, nil, nil, 'this VI-DINO cannot take pictures') end
 			return 0
 		end
 		local id = host.screenshot(tonumber(options.width) or 1280, tonumber(options.quality) or 0.92)
@@ -797,7 +797,7 @@ if not IS_SERVER then
 		shots[id] = cb or false
 		return id
 	end
-	function __vimp_shot(id, data, err)
+	function __vidino_shot(id, data, err)
 		local cb = shots[id]
 		shots[id] = nil
 		if cb then spawn(cb, nil, data, err) end
@@ -805,9 +805,9 @@ if not IS_SERVER then
 
 	-- GTA VI has no IS_PAUSE_MENU_ACTIVE: the client tells it from the game asking to pause (Escape's menu).
 	function IsPauseMenuActive() return host.pause_menu and host.pause_menu() or false end
-	-- VI:MP extension: the game sees its phone button (the arrow up) pressed for a moment, so the player takes out
+	-- VI-DINO extension: the game sees its phone button (the arrow up) pressed for a moment, so the player takes out
 	-- the game's own phone as if they had pressed it. It toggles, as the button does. False when it cannot.
-	function PressVimpPhoneButton() return host.press_phone and host.press_phone() or false end
+	function PressVidinoPhoneButton() return host.press_phone and host.press_phone() or false end
 	function MumbleSetVolumeOverrideByServerId(id, v) voice.overrides[id] = v; changed() end
 	MumbleSetVolumeOverride = function(p, v) MumbleSetVolumeOverrideByServerId(GetPlayerServerId(p), v) end
 	-- Any effect a script puts on a speaker plays as a radio (band-limited) voice.
@@ -832,7 +832,7 @@ if not IS_SERVER then
 	function SetAudioSubmixEffectParamFloat() end
 	function SetAudioSubmixOutputVolumes() end
 
-	-- NUI: the resource's `ui_page` in a browser over the game (vimp.exe's WebView2, client/nui.cpp).
+	-- NUI: the resource's `ui_page` in a browser over the game (vidino.exe's WebView2, client/nui.cpp).
 	-- SendNUIMessage encodes a table to JSON; SendNuiMessage takes a JSON string (or a table) directly.
 	-- The page's fetch('https://<resource>/<name>', body) or fetch('https://cfx-nui-<resource>/<name>', { method='POST', body=... })
 	-- calls RegisterNUICallback (or __cfx_nui:<name> registered via RegisterNuiCallbackType).
@@ -881,8 +881,8 @@ if not IS_SERVER then
 	function ShutdownLoadingScreenNui()
 		if host.loadscreen_close then host.loadscreen_close() end
 	end
-	-- Whether it still shows (VI:MP's own; FiveM's GetIsLoadingScreenActive is the game's).
-	function VimpIsLoadingScreenShown()
+	-- Whether it still shows (VI-DINO's own; FiveM's GetIsLoadingScreenActive is the game's).
+	function VidinoIsLoadingScreenShown()
 		return host.loadscreen_up and host.loadscreen_up() or false
 	end
 	function RegisterNUICallback(name, cb)
@@ -901,7 +901,7 @@ if not IS_SERVER then
 			if not nuiCallbacks[k] then maybeReadyFallback(k) end
 		end
 	end
-	function __vimp_nui_call(name, body, id)
+	function __vidino_nui_call(name, body, id)
 		local cb = nuiCallbacks[name]
 		local eventList = (not cb and nuiCallbackTypes[name]) and handlers['__cfx_nui:' .. name] or nil
 		local answered = false
@@ -1077,7 +1077,7 @@ if not IS_SERVER then
 	function GiveWeaponToPed(ped, weapon, ammo)
 		return host.give_weapon(ped, weapon, math.floor(tonumber(ammo) or 120))
 	end
-	-- World markers: the game's own marker drawn in the world (VI:MP extension, 64 at most, shared with the game's
+	-- World markers: the game's own marker drawn in the world (VI-DINO extension, 64 at most, shared with the game's
 	-- races). CreateWorldMarker(type, x, y, z, rotx, roty, rotz, scalex, scaley, scalez, colour, alpha) returns a
 	-- handle, or false and a reason ("unsupported", "not ready", "bad argument", "too many", "refused"). `type` is a
 	-- marker type hash or name (0x0C5B4035 is the race chevron), `colour` the name of a game colour ("COLOR_RED")
@@ -1174,7 +1174,7 @@ if not IS_SERVER then
 	function GetEntityModelNameHash(e) return host.entity_model_name_hash(e) end
 	-- The vehicle models loaded now, each once: { { key = <64-bit key>, nameHash = <joaat>, count = n }, ... }.
 	function GetLoadedVehicleModels() return host.loaded_vehicle_models() end
-	-- Petrol is local game state, not a VI:MP network field. Both native outputs must be
+	-- Petrol is local game state, not a VI-DINO network field. Both native outputs must be
 	-- written: a missing powertrain must not look like a successfully read empty tank.
 	local function fuelState(vehicle)
 		if type(vehicle) ~= 'number' or not math.tointeger(vehicle) or vehicle <= 0
@@ -1215,13 +1215,13 @@ if not IS_SERVER then
 
 	-- Keys: RegisterKeyMapping('+cmd', desc, 'keyboard', 'LMENU') runs +cmd on press and -cmd on release.
 	function RegisterKeyMapping(cmd, desc, mapper, key) host.key_mapping(cmd, tostring(mapper or 'keyboard'), tostring(key or '')) end
-	-- VI:MP: the game reads no keyboard while true (a page that takes only the mouse, so the game window stays in
+	-- VI-DINO: the game reads no keyboard while true (a page that takes only the mouse, so the game window stays in
 	-- front: an inventory, a phone, a chat whose keys come through RegisterRawKeymap). Keys bound by scripts still work.
 	function SetGameKeyboardBlocked(on) host.block_keys(on and true or false) end
-	-- VI:MP: the pad's buttons (XINPUT_GAMEPAD_* bits, A = 0x1000), or nil (no pad, game not in front).
+	-- VI-DINO: the pad's buttons (XINPUT_GAMEPAD_* bits, A = 0x1000), or nil (no pad, game not in front).
 	-- Works while a page holds the keyboard, when the game's own pad controls are blocked.
 	function GetGamepadButtons() return host.pad_buttons() end
-	-- VI:MP: the game reads no mouse while true (the camera does not turn, clicks do not reach it), for a page that
+	-- VI-DINO: the game reads no mouse while true (the camera does not turn, clicks do not reach it), for a page that
 	-- keeps the game's input (SetNuiFocusKeepInput) or a resource that drags or aims with the mouse itself. A page
 	-- that holds the cursor without SetNuiFocusKeepInput gets this without asking.
 	function SetGameMouseBlocked(on) host.block_mouse(on and true or false) end
@@ -1230,7 +1230,7 @@ if not IS_SERVER then
 		rawKeys[name] = { down = onDown, up = onUp }
 		host.raw_keymap(name, tonumber(vk) or 0)
 	end
-	function __vimp_rawkey(name, down)
+	function __vidino_rawkey(name, down)
 		local k = rawKeys[name]
 		local f = k and (down and k.down or k.up)
 		if f then spawn(f, nil) end
@@ -1246,9 +1246,9 @@ if not IS_SERVER then
 	function GetResourceKvpFloat(k) return tonumber(host.kvp_get(k)) or 0.0 end
 	function DeleteResourceKvp(k) host.kvp_set(k, nil) end
 
-	-- FiveM says the voice server is reached; VI:MP's is always "reached".
+	-- FiveM says the voice server is reached; VI-DINO's is always "reached".
 	-- Each resource hears it once, from its own state (not TriggerEvent: that would reach the others again).
-	SetTimeout(500, function() __vimp_dispatch('mumbleConnected', msgpack.pack_args('vimp', false), nil, false, RES) end)
+	SetTimeout(500, function() __vidino_dispatch('mumbleConnected', msgpack.pack_args('vidino', false), nil, false, RES) end)
 
 	-- Everything else by its FiveM name: the game's natives (natives_fivem.inc), looked up once.
 	local missing = {}
@@ -1327,7 +1327,7 @@ local function backticks(src)
 	return table.concat(out)
 end
 local loadText = load
-function __vimp_load(src, name)
+function __vidino_load(src, name)
 	return loadText(backticks(src), name, 't')
 end
 
@@ -1336,13 +1336,13 @@ function GetCurrentResourceName() return RES end
 function IsDuplicityVersion() return IS_SERVER end
 function GetGameName() return host.get_convar('gamename') or 'fivem' end
 function GetGameTimer() return host.now() end
--- VI:MP extension: the server's clock in ms, the same on the server and in every game connected to it (the clock the
+-- VI-DINO extension: the server's clock in ms, the same on the server and in every game connected to it (the clock the
 -- poses are stamped with). On the server it is exact; in a game it is the estimate from the pings (see
 -- docs/CLIENT-API.md), nil until the first answer. Not GetGameTimer: that one is each side's own uptime.
-function GetVimpServerTime() return host.server_time and host.server_time() or nil end
+function GetVidinoServerTime() return host.server_time and host.server_time() or nil end
 function LoadResourceFile(res, path) return host.load_file(res, path) end
 
--- ---- what a resource keeps on the server (vimp.db beside server.cfg; server/src/db.rs) --------------------------
+-- ---- what a resource keeps on the server (vidino.db beside server.cfg; server/src/db.rs) --------------------------
 if IS_SERVER then
 	-- FiveM's server KVP: this resource's keys, kept in the database (before 0.2.9-beta.2 only the game had KVP).
 	function SetResourceKvp(k, v) host.kvp_set(tostring(k), tostring(v)) end
@@ -1377,20 +1377,20 @@ if IS_SERVER then
 		return host.save_file(tostring(res), tostring(path), data)
 	end
 
-	-- VI:MP's own SQL (SQLite; MySQL's common forms are understood). The `oxmysql` resource that comes with the
+	-- VI-DINO's own SQL (SQLite; MySQL's common forms are understood). The `oxmysql` resource that comes with the
 	-- server builds FiveM's MySQL.* on these.
-	-- VimpDbQuery(sql, params): rows (a list of tables) for a SELECT, else { affectedRows, insertId }; an error
+	-- VidinoDbQuery(sql, params): rows (a list of tables) for a SELECT, else { affectedRows, insertId }; an error
 	-- raises. A SELECT also gives its column names in order, second. params: a list for `?`, or names for `@name` / `:name` (with the sign or without).
-	function VimpDbQuery(sql, params)
+	function VidinoDbQuery(sql, params)
 		local ok, r = host.db_query(tostring(sql), params)
 		if not ok then error(('SQL: %s'):format(r), 2) end
 		local cols = r.__cols
 		r.__rows, r.__cols = nil, nil
 		return r, cols
 	end
-	-- VimpDbTransaction({ { sql, params }, ... }) or ({ sql, ... }, sharedParams): all of them or none.
+	-- VidinoDbTransaction({ { sql, params }, ... }) or ({ sql, ... }, sharedParams): all of them or none.
 	-- true, or false and why.
-	function VimpDbTransaction(queries, shared)
+	function VidinoDbTransaction(queries, shared)
 		local list = {}
 		for i, q in ipairs(queries or {}) do
 			if type(q) == 'string' then
@@ -1404,7 +1404,7 @@ if IS_SERVER then
 	end
 
 	local httpDispatch = {}
-	function __vimp_http(token, status, body, headers, errorData)
+	function __vidino_http(token, status, body, headers, errorData)
 		local cb = httpDispatch[token]
 		if not cb then return end
 		httpDispatch[token] = nil

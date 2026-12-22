@@ -1,7 +1,7 @@
-// The passenger bench (dev=1 or VIMP_DEV=1 only): getting in by G, tried N times in a row without a key, for
-// tools\test-passenger.ps1 with a bot at the wheel (vimp-bot --scenario car --path park|line|circle).
+// The passenger bench (dev=1 or VIDINO_DEV=1 only): getting in by G, tried N times in a row without a key, for
+// tools\test-passenger.ps1 with a bot at the wheel (vidino-bot --scenario car --path park|line|circle).
 //
-// Lines appended to mods\vimp-paxtest-<name>.txt (read twice a second), one per run:
+// Lines appended to mods\vidino-paxtest-<name>.txt (read twice a second), one per run:
 //   paxtest name=<variant> n=10 warp=0 flags=1 speed=1.0 timeout=10000 wait_driver=0 lock=1 stay=1 phone=1
 // Each try: out of any car, put 3 m from the nearest player-driven car's passenger side, 2.5 s to settle, then the
 // same way as G (passenger::enterNearest) with those options; enter_lock_door, passenger_stay and disable_phone are
@@ -11,7 +11,7 @@
 //   WHEEL   at the wheel 1.5 s in a row;
 //   EJECT   out of the car after sitting in it;
 //   TIMEOUT none of these in timeout + 5 s.
-// vimp.log: "paxtest:" lines, one per try and "paxtest: <variant> done k/N" per run.
+// vidino.log: "paxtest:" lines, one per try and "paxtest: <variant> done k/N" per run.
 #pragma once
 
 namespace paxtest {
@@ -91,7 +91,7 @@ void readFile(uint64_t now) {
         std::string who;
         for (char c : g_cfg.name)
             if (std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_') who += c;
-        g.file = who.empty() ? "vimp-paxtest.txt" : "vimp-paxtest-" + who + ".txt";
+        g.file = who.empty() ? "vidino-paxtest.txt" : "vidino-paxtest-" + who + ".txt";
     }
     FILE* f = _fsopen((g_dir + g.file).c_str(), "rb", _SH_DENYNO);
     if (!f) return;

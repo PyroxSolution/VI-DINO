@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""A per-lane summary of how the synctest bots looked in one player's game, read from that player's vimp.log.
+"""A per-lane summary of how the synctest bots looked in one player's game, read from that player's vidino.log.
 
-The synctest bots (`vimp-bot --synctest`, server-data/resources/synctest) each repeat one thing a player does on
+The synctest bots (`vidino-bot --synctest`, server-data/resources/synctest) each repeat one thing a player does on
 their own lane. A game watching them writes, every second, how far each copy is from its pose, how fast it was sent
 and shown, how far behind it is drawn ("ent N (sync-walk): ..."), the same for each car ("car N: ..."), and a line
 for each jump, getting in or out, punch and shot it played. This reads those lines back and prints one row per lane,
 so a test run is a table to compare before and after a change instead of a video to watch.
 
-    python tools/synctest_report.py vimp-Atomik0.log
-    python tools/synctest_report.py --since 15:50 --until 16:05 vimp.log
-    python tools/synctest_report.py --lanes carride,park --csv out.csv vimp.log
+    python tools/synctest_report.py vidino-Atomik0.log
+    python tools/synctest_report.py --since 15:50 --until 16:05 vidino.log
+    python tools/synctest_report.py --lanes carride,park --csv out.csv vidino.log
 
-A server with `set vimp_client_logs on` keeps each player's log in client-logs/<UTC date>/ (docs/HOSTING.md), so the
+A server with `set vidino_client_logs on` keeps each player's log in client-logs/<UTC date>/ (docs/HOSTING.md), so the
 logs of other players who watched the bots can be read the same way.
 
 Flags in the last column point at what to look at; they are not a verdict (docs/SYNC-TEST-CHECKLIST.md says what
@@ -244,7 +244,7 @@ COLUMNS = [
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("logs", nargs="+", help="vimp.log files of a game that watched the bots")
+    ap.add_argument("logs", nargs="+", help="vidino.log files of a game that watched the bots")
     ap.add_argument("--since", help="from this time of the log (HH:MM or HH:MM:SS)")
     ap.add_argument("--until", help="up to this time of the log")
     ap.add_argument("--lanes", help="only these lanes, comma-separated (walk,carride,park...)")

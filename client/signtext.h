@@ -1,4 +1,4 @@
-// The number on a police car: on its roof, its sides and its plate. Included by vimp.cpp after localplate.h, on the
+// The number on a police car: on its roof, its sides and its plate. Included by vidino.cpp after localplate.h, on the
 // script thread.
 //
 // The game has no text per vehicle for it: the signs show the text of the mod item fitted in their slot, one of a fixed

@@ -7,7 +7,7 @@
 // - The previous session: previousExcerpt cuts the end of the last session's log, whole lines only, to send it to
 //   the same server (logup.h) when that session did not end cleanly and its file origin is known.
 //
-// Log lines start "crash:", "hang:" and "log:". VI:MP's own.
+// Log lines start "crash:", "hang:" and "log:". VI-DINO's own.
 #pragma once
 
 #include <array>
@@ -91,7 +91,7 @@ struct LogIdentity {
 };
 
 inline std::string originPrefix(const std::string& scope) {
-    return scope.empty() ? std::string() : "VI:MP crash origin 1 " + scope + " ";
+    return scope.empty() ? std::string() : "VI-DINO crash origin 1 " + scope + " ";
 }
 
 inline std::string logIdentityLine(LogIdentity file) {
@@ -117,7 +117,7 @@ inline std::string originLine(const std::string& scope, LogIdentity file) {
 // A second, local-only marker line. Intent is not proof of clean shutdown or of joining the new server.
 inline std::string switchIntentLine(LogIdentity file) {
     const auto id = logIdentityLine(file);
-    return id.empty() ? std::string() : "VI:MP switch intent 1 " + id;
+    return id.empty() ? std::string() : "VI-DINO switch intent 1 " + id;
 }
 inline constexpr char switchCloseMessage[] = "lobby: the game closes for the server picked";
 

@@ -88,7 +88,7 @@ impl Observer {
         let worker_state = state.clone();
         let worker_stop = stop.clone();
         let begun = Instant::now();
-        let worker = thread::Builder::new().name("vimp-health".into()).spawn(move || {
+        let worker = thread::Builder::new().name("vidino-health".into()).spawn(move || {
             while !worker_stop.load(Ordering::Relaxed) {
                 http.poll_observer(&host, || {
                     let sample = *worker_state.lock().unwrap();

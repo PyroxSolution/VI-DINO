@@ -9,7 +9,7 @@ use std::{
 struct Fixture(PathBuf);
 impl Fixture {
     fn new(name: &str) -> Self {
-        let root = std::env::temp_dir().join(format!("vimp-check-{}-{name}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-check-{}-{name}", std::process::id()));
         fs::create_dir(&root).unwrap();
         Self(root)
     }
@@ -21,7 +21,7 @@ impl Drop for Fixture {
 }
 
 fn check(lua: &Lua, dir: &Path, args: &[&str], expected: i32) -> Table {
-    let out = Command::new(env!("CARGO_BIN_EXE_vimp-server"))
+    let out = Command::new(env!("CARGO_BIN_EXE_vidino-server"))
         .current_dir(dir)
         .arg("check")
         .arg("--json")
@@ -33,7 +33,7 @@ fn check(lua: &Lua, dir: &Path, args: &[&str], expected: i32) -> Table {
     let stdout = String::from_utf8(out.stdout).unwrap();
     assert_eq!(stdout.lines().count(), 1, "{stdout}");
     assert!(!stdout.contains("DO_NOT_PRINT"), "{stdout}");
-    match vimp_server::luaval::json_decode(lua, &stdout).unwrap() {
+    match vidino_server::luaval::json_decode(lua, &stdout).unwrap() {
         Value::Table(t) => t,
         _ => panic!("expected one JSON object"),
     }
@@ -53,7 +53,7 @@ fn effective_config_resources_no_start_or_secrets() {
         fs::create_dir_all(root.join("chosen/[group]").join(name)).unwrap();
     }
     fs::write(root.join("cfg/server.cfg"), "exec settings.cfg\nensure a\n").unwrap();
-    fs::write(root.join("cfg/settings.cfg"), "set vimp_resources absent\nsv_maxclients 50\nsv_password DO_NOT_PRINT\nendpoint_add_udp 127.0.0.1:0\nset sv_master 1\nset sv_masterUrl DO_NOT_PRINT\n").unwrap();
+    fs::write(root.join("cfg/settings.cfg"), "set vidino_resources absent\nsv_maxclients 50\nsv_password DO_NOT_PRINT\nendpoint_add_udp 127.0.0.1:0\nset sv_master 1\nset sv_masterUrl DO_NOT_PRINT\n").unwrap();
     fs::write(
         root.join("chosen/[group]/a/fxmanifest.lua"),
         "print('DO_NOT_PRINT')\nwarn('DO_NOT_PRINT')\ndependency 'b'\nserver_script 'server.lua'\n",
@@ -216,7 +216,7 @@ fn opt_in_health_bind_probe_detects_external_and_public_listener_collisions() {
 
 #[test]
 fn malformed_cli_is_usage_not_a_report() {
-    let out = Command::new(env!("CARGO_BIN_EXE_vimp-server"))
+    let out = Command::new(env!("CARGO_BIN_EXE_vidino-server"))
         .args(["check", "--json", "--cfg"])
         .output()
         .unwrap();

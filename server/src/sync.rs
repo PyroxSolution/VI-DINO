@@ -16,7 +16,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use vimp_proto::blob::{
+use vidino_proto::blob::{
     SYNC_AIM_ON, SYNC_COMPARABLE, SYNC_GUN_TASK_MISS, SYNC_PLAYER_AIMS, SYNC_SPAWNED, SYNC_WEAPON_FAILED, SyncReport,
 };
 
@@ -287,7 +287,7 @@ fn hex(w: u32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vimp_proto::blob::SyncEntry;
+    use vidino_proto::blob::SyncEntry;
 
     fn name(id: u16) -> String {
         format!("p{id}")

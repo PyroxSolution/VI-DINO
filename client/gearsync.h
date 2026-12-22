@@ -1,17 +1,17 @@
 // What a player carries and does with their hands, in the game: every weapon they carry, shown on their copy's body
 // (loadout_sync), what they do with a gadget (gadget_sync) and pointing (point_sync, point_key). The decisions and the
 // nodes are gear.h's (see there for what each does, where it comes from and the nodes' layouts); this is the game side.
-// All three are on by default; each one turns off in vimp.ini (=0) or in the settings.
+// All three are on by default; each one turns off in vidino.ini (=0) or in the settings.
 //
 // - The loadout is read from our ped's own inventory with weaponsync.h's reads, so it needs a build whose functions
 //   match the dump; it is given to a copy with the inventory's own add, one
 //   weapon every 200 ms, none put in its hand (the hand is weaponsync.h's). body_weapons=1 (with loadout_sync) then
 //   shows the body attach points.
-// - Gadgets: binoculars at the eyes go as aiming (vimp.cpp asks binocularsUp() beside IS_PLAYER_FREE_AIMING), so the
+// - Gadgets: binoculars at the eyes go as aiming (vidino.cpp asks binocularsUp() beside IS_PLAYER_FREE_AIMING), so the
 //   copy raises them with aim_sync. The flashlight's light and the rod's item state go in the GADGET node.
 // - Pointing works offline too (our own character points); the others see it while we are connected.
 //
-// Included by vimp.cpp inside its namespace, after carry.h. Log lines start "gear:".
+// Included by vidino.cpp inside its namespace, after carry.h. Log lines start "gear:".
 #pragma once
 
 namespace gearsync {
@@ -316,7 +316,7 @@ void loadoutTheirs(uint16_t id, Remote& rm, Theirs& t, uint64_t now) {
 }
 
 // ---- gadgets ------------------------------------------------------------------------------------------------------
-// Binoculars at the eyes: sent as aiming (vimp.cpp's WEAPON node), so the copy raises them.
+// Binoculars at the eyes: sent as aiming (vidino.cpp's WEAPON node), so the copy raises them.
 bool binocularsUp(Ped me, uint64_t weapon) {
     return gadgetOn() && static_cast<uint32_t>(weapon) == gear::kBinoculars && callBoolPed(gear::kAimRaised, me) == 1;
 }

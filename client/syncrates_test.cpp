@@ -28,25 +28,25 @@ int main() {
         check(r.everyMs(kPose) == 1000.0 / 30 && r.everyMs(kNpc, 10) == 100.0 && r.everyMs(kAim) == 100.0, "their intervals");
     }
     {
-        Rates r = with({{"vimp_pose_hz", "128"}});
-        check(r.hz[kPose] == 30 && !r.server[kPose] && !r.server[kNpc] && r.hz[kAim] == 10, "vimp_pose_hz: ignored, the pose is fixed at 30");
+        Rates r = with({{"vidino_pose_hz", "128"}});
+        check(r.hz[kPose] == 30 && !r.server[kPose] && !r.server[kNpc] && r.hz[kAim] == 10, "vidino_pose_hz: ignored, the pose is fixed at 30");
         check(list(r).empty(), "nothing from the server in the log");
     }
     {
-        Rates r = with({{"vimp_sync_hz", "128"}});
+        Rates r = with({{"vidino_sync_hz", "128"}});
         check(r.hz[kPose] == 30 && r.hz[kNpc] == 60 && r.hz[kTraffic] == 60 && r.hz[kAim] == 60 && r.hz[kControls] == 60 &&
                   r.hz[kMotion] == 60,
-              "vimp_sync_hz 128: each up to its own top");
+              "vidino_sync_hz 128: each up to its own top");
         check(list(r) == "npc 60, traffic 60, aim 60, controls 60, motion 60", "the log line");
     }
     {
-        Rates r = with({{"vimp_sync_hz", "30"}, {"vimp_aim_hz", "15"}, {"vimp_pose_hz", "500"}});
-        check(r.hz[kPose] == 30 && r.hz[kAim] == 15 && r.hz[kNpc] == 30, "a kind's own convar wins over vimp_sync_hz");
+        Rates r = with({{"vidino_sync_hz", "30"}, {"vidino_aim_hz", "15"}, {"vidino_pose_hz", "500"}});
+        check(r.hz[kPose] == 30 && r.hz[kAim] == 15 && r.hz[kNpc] == 30, "a kind's own convar wins over vidino_sync_hz");
     }
     {
-        Rates r = with({{"vimp_sync_hz", "5"}});
+        Rates r = with({{"vidino_sync_hz", "5"}});
         check(r.hz[kPose] == 30 && r.hz[kNpc] == 5, "below a kind's least: its least");
-        Rates bad = with({{"vimp_sync_hz", "fast"}, {"vimp_pose_hz", "-3"}});
+        Rates bad = with({{"vidino_sync_hz", "fast"}, {"vidino_pose_hz", "-3"}});
         check(bad == with({}), "words and negative numbers say nothing");
     }
     {

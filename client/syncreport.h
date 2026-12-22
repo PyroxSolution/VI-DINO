@@ -3,7 +3,7 @@
 // The server compares it with what it relayed and with every player's weapon node, and logs what does not match
 // (server/src/sync.rs): a shot lost on the way, a shot that arrived and was not shown, a copy holding another weapon
 // than its player, a copy that does not aim while its player does. An older server ignores the report.
-// Included by vimp.cpp inside its namespace, after combatsync.h.
+// Included by vidino.cpp inside its namespace, after combatsync.h.
 #pragma once
 
 namespace syncrep {

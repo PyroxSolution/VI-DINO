@@ -1,4 +1,4 @@
-// One controller per game, for two games on one PC (pad= in vimp.ini). Each game polls the XInput slots whatever
+// One controller per game, for two games on one PC (pad= in vidino.ini). Each game polls the XInput slots whatever
 // window has the focus, so with two games both read every pad. larp.exe imports XInputGetState and XInputSetState
 // by name, so the game's own import slots are pointed at filters that show it only the chosen pad (as the first),
 // or none. pad= empty or all: nothing is changed. none: no pads. 1 to 4: only that controller.

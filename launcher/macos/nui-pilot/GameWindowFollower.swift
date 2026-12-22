@@ -42,7 +42,7 @@ final class VIGameWindowFollower: NSObject {
     private weak var panel: NSPanel?
     private var timer: Timer?, last: VIWindowDecision = .hidden, ready = false
     private let workspace = NSWorkspace.shared
-    private let traceViewport = ProcessInfo.processInfo.environment["VIMP_NUI_TRACE_VIEWPORT"] == "1"
+    private let traceViewport = ProcessInfo.processInfo.environment["VIDINO_NUI_TRACE_VIEWPORT"] == "1"
     private func trace(_ state: String, panelNumber: Int) {
         guard traceViewport else { return }
         // IDs only; no title, pixels, filesystem path or resource data.

@@ -8,7 +8,7 @@ using System.Runtime.Loader;
 using System.Text;
 using System.Threading;
 
-namespace Vimp.Host
+namespace Vidino.Host
 {
     internal static class Program
     {
@@ -173,7 +173,7 @@ namespace Vimp.Host
             if (Guests.ContainsKey(name)) Stop(name);
             var ctx = new ResourceContext(name, dir);
             Assembly runtime = ctx.Runtime;
-            MethodInfo start = runtime.GetType("Vimp.Runtime.Boot", true).GetMethod("Start", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            MethodInfo start = runtime.GetType("Vidino.Runtime.Boot", true).GetMethod("Start", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             Func<string, string, string, byte[], byte[]> host = (op, a, b, payload) => HostCall(name, op, a, b, payload);
             var entry = (Func<string, string, string, string, byte[], byte[]>)start.Invoke(null, new object[] { name, dir, natives, host, null });
             Guests[name] = new Guest { Name = name, Context = ctx, Op = entry };

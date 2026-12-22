@@ -1,4 +1,4 @@
-// concore.h: the F8 console without the game: the lines it shows (vimp.log as it is written), its commands' names,
+// concore.h: the F8 console without the game: the lines it shows (vidino.log as it is written), its commands' names,
 // the words of a line, on/off values, Tab completion and resmon's numbers as text.
 //
 // console.h draws it and runs the commands (they need the game); concore_test.cpp checks this part.
@@ -486,7 +486,7 @@ inline const std::vector<Spec>& specs() {
         {"say", "<text>", "a chat line, or a server command with /", BUILTIN},
         {"quit", "", "closes the game", BUILTIN},
         {"ents", "", "the remote players and cars, and marks over them", TEST},
-        {"mark", "<text>", "a line in vimp.log with the time and where you are", TEST},
+        {"mark", "<text>", "a line in vidino.log with the time and where you are", TEST},
         {"clearworld", "[peds | cars]", "the game's own people and cars within 150 m go", TEST},
         {"tasks", "", "the tasks of your character, in the log", TEST},
         {"scripts", "[kill <name>]", "the game scripts that run", TEST},

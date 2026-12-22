@@ -5,7 +5,7 @@ game's input or grabbing NUI focus. It's separate from Destruction Derby and has
 
 1. Copy `prompt_arbitration/` into the server's `resources/` folder and add
    `ensure prompt_arbitration` to its test configuration.
-2. On a supported VI:MP client, stand in open ground and type `/promptdemo arena`. Two interactions
+2. On a supported VI-DINO client, stand in open ground and type `/promptdemo arena`. Two interactions
    overlap where you stand; the nearer one wins as you move left/right, and Arena A wins an exact tie.
    Follow the game's displayed control to print the selected ID in the client console.
 3. Try `/promptdemo garage`: the garage gets priority while close enough, but the arenas remain

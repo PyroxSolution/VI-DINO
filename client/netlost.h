@@ -3,7 +3,7 @@
 // by itself after 8 s of silence, and a server that restarted lets it back in); at 0 we leave cleanly: a BYE, the
 // other players' copies taken away, no more HELLOs.
 //
-// The decision needs no game (netlost_test.exe); vimp.cpp sends the BYE, clears the world and draws the box
+// The decision needs no game (netlost_test.exe); vidino.cpp sends the BYE, clears the world and draws the box
 // (ui_kit.h, lostBox). Log lines start "net:".
 //
 // From elaaabozak's VI-MP (https://github.com/elaaabozak/VI-MP, commit 6a80b04, plugin/vimp_sync.cpp: the 15 s

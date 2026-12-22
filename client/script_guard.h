@@ -101,7 +101,7 @@ inline bool isScriptBlob(uint8_t kind) {
     return (kind >= 2 && kind <= 7) || kind == 33 || kind == 35 || (kind >= 61 && kind <= 63);  // FILE_REF, FILE_KEY, HELLO_SEAL..FILE_SEALED
 }
 
-// Whether the script host takes a blob: never while scripts are off (scripts=0 in vimp.ini).
+// Whether the script host takes a blob: never while scripts are off (scripts=0 in vidino.ini).
 inline bool acceptBlob(uint8_t kind, bool scriptsEnabled) { return scriptsEnabled && isScriptBlob(kind); }
 
 // ---- how much of the server's files the client keeps (KIND_FILE) ----

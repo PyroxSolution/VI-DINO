@@ -1,5 +1,5 @@
 //! The protocol side of a client, with no socket and no game: what to send, and what is known
-//! of the other entities. vimp-bot and the tests use it; client/vimp.cpp does the same in C++.
+//! of the other entities. vidino-bot and the tests use it; client/vidino.cpp does the same in C++.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;

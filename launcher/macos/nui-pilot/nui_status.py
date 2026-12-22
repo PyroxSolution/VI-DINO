@@ -38,15 +38,15 @@ def classify(lines):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--log", type=Path, help="one explicitly chosen VI:MP client log")
+    parser.add_argument("--log", type=Path, help="one explicitly chosen VI-DINO client log")
     args = parser.parse_args()
     if args.log:
         target = args.log
     else:
-        root = Path.home()/"Library/Application Support/VI-MP/Play"
-        if not root.is_dir(): raise SystemExit("No VI-MP play directory.")
-        logs = [p for p in root.glob("*/mods/vimp*.log") if p.is_file() and not p.is_symlink() and "cajanegra" not in p.name.lower()]
-        if not logs: raise SystemExit("No VI-MP client log.")
+        root = Path.home()/"Library/Application Support/VI-DINO/Play"
+        if not root.is_dir(): raise SystemExit("No VI-DINO play directory.")
+        logs = [p for p in root.glob("*/mods/vidino*.log") if p.is_file() and not p.is_symlink() and "cajanegra" not in p.name.lower()]
+        if not logs: raise SystemExit("No VI-DINO client log.")
         target = max(logs,key=lambda p:p.stat().st_mtime_ns)
     with target.open(encoding="utf-8",errors="replace") as f: events,status = classify(f)
     for row in events[-12:]: print(row)

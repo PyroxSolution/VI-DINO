@@ -1398,7 +1398,7 @@ bool install(std::string& why) {
     WNDCLASSEXW wc{sizeof wc};
     wc.lpfnWndProc = probeProc;
     wc.hInstance = inst;
-    wc.lpszClassName = L"VimpNuiFrameProbe";
+    wc.lpszClassName = L"VidinoNuiFrameProbe";
     RegisterClassExW(&wc);
     HWND wnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, L"", WS_POPUP, 0, 0, 16, 16, nullptr, nullptr, inst, nullptr);
     ID3D12Device* dev = nullptr;

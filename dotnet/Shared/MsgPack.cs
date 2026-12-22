@@ -9,7 +9,7 @@ using System.Text;
 using CitizenFX.Core;
 using CitizenFX.Core.Native;
 
-namespace Vimp.Runtime
+namespace Vidino.Runtime
 {
     internal static class MsgPack
     {

@@ -12,8 +12,8 @@
 use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
 
-use vimp_proto::client::Client;
-use vimp_proto::{
+use vidino_proto::client::Client;
+use vidino_proto::{
     appearance, vehicle, Pose, ENTITY_VEHICLE, EVENT_ENTER_VEHICLE, EVENT_LEAVE_VEHICLE, F_VEHICLE, NODE_APPEARANCE,
     NODE_IDENTITY, NODE_VEHICLE,
 };

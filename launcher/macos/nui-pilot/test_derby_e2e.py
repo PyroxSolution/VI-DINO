@@ -27,7 +27,7 @@ def run(bundle):
   game.bind(('127.0.0.1',0));game.listen(1);game.settimeout(10)
   broker=Session()
   def serve():
-   try:broker.serve(d,['/usr/bin/env','VIMP_NUI_OFFLINE_FIXTURE=1',str(ROOT/'Host')],(0,0,1280,720))
+   try:broker.serve(d,['/usr/bin/env','VIDINO_NUI_OFFLINE_FIXTURE=1',str(ROOT/'Host')],(0,0,1280,720))
    except BaseException as error: failures.append(error)
   worker=threading.Thread(target=serve,daemon=True);worker.start()
   with socket.create_connection(broker.listener.getsockname(),2) as shim:
@@ -48,9 +48,9 @@ def run(bundle):
       addEventListener('message', async (event)=>{
         if(event.data.type!=='isolation' && event.data.type!=='trainer-only') return;
         if(event.data.type==='trainer-only'){await post('pending',event.data);return}
-        const own=await script('vimppack://vimp-trainer/html/probe.js');
+        const own=await script('vidinopack://vimp-trainer/html/probe.js');
         const crossCallback=await fetch('https://vimp-derby/forbidden',{method:'POST'}).then(()=>false,()=>true);
-        const crossAsset=!(await script('vimppack://vimp-derby/html/probe.js'));
+        const crossAsset=!(await script('vidinopack://vimp-derby/html/probe.js'));
         const result=await post('trainerProof',{own:own && window.fixtureAssetOwner,crossCallback,crossAsset}).then(r=>r.json());
         await post('trainerReply',result);
       });

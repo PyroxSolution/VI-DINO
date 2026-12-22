@@ -12,7 +12,7 @@ fn valid(value: &str) -> bool {
 
 /// A bounded debug log line; does not transmit or include addresses, access keys, coordinates or chat.
 pub fn record(stage: &'static str, actor: u16, wire_ms: u32, value: u16) -> Option<String> {
-    let run = RUN_ID.get_or_init(|| std::env::var("VIMP_SYNCTEST_ACTION_RUN").ok().filter(|s| valid(s))).as_ref()?;
+    let run = RUN_ID.get_or_init(|| std::env::var("VIDINO_SYNCTEST_ACTION_RUN").ok().filter(|s| valid(s))).as_ref()?;
     let mut row = ROWS.load(Ordering::Relaxed);
     loop {
         if row > LIMIT { return None; }

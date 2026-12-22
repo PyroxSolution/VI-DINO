@@ -1,10 +1,10 @@
 // A copy that aims and fires like its player (aim.h decides): while its player aims, or for a moment after a shot,
 // the copy raises its weapon at that point with the game's weapon task (standing) or the walk-while-aiming task
 // (walking, in place of the walk order, toward the same goal). Its bullets leave the muzzle of the weapon in its hand.
-// vimp.ini: aim_sync=1 (default; 0: the copy is only turned to the aim, as before). A standing copy fires its own
+// vidino.ini: aim_sync=1 (default; 0: the copy is only turned to the aim, as before). A standing copy fires its own
 // weapon with the weapon task (the game's firing animation, muzzle flash and recoil) instead of our bullet; while it
 // does, our ped cannot be damaged by the copies' group here (animsync.h's melee guard), since its player's game
-// reports the real hits. Included by vimp.cpp inside its namespace, after
+// reports the real hits. Included by vidino.cpp inside its namespace, after
 // outfitsync.h; log lines start "aim:".
 //
 // Ported from gecko-vimp (https://github.com/Geckomacabre/vimp, commit c4a47fe), crates/vimp-asi/src/game.rs
@@ -12,7 +12,7 @@
 // Copyright (c) the vimp contributors.
 // The movement classes and re-order rules of GotTwoApples (https://github.com/TideOPL/GotTwoApples, GPL-3.0-or-later,
 // Based on GotTwoApples by TideOPL and contributors), crates/gottwoapples-game/src/ped/state.rs; see aim.h.
-// Changed: written in C++ for VI:MP's client; every call is guarded; a walking copy takes the walk-while-aiming task
+// Changed: written in C++ for VI-DINO's client; every call is guarded; a walking copy takes the walk-while-aiming task
 // with the walk order's own goal and gait, so follow.h keeps deciding where it goes.
 #pragma once
 
@@ -180,7 +180,7 @@ bool frame(uint16_t id, Remote& rm, const follow::Step& o, const float cur[3], c
         rm.aimPed = rm.ped;
         rm.aimState = aim::State{};
     }
-    // Its player reloads (vimp.cpp plays EVENT_RELOAD): a standing copy's aim orders wait for its reload (aim.h).
+    // Its player reloads (vidino.cpp plays EVENT_RELOAD): a standing copy's aim orders wait for its reload (aim.h).
     if (rm.reloadPed != rm.ped || rm.dead) rm.reloadAt = 0;
     if (rm.reloadAt) {
         const uint64_t since = now - rm.reloadAt;

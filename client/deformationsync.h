@@ -1,4 +1,4 @@
-// Included by vimp.cpp after the vehicle and traffic tables. All game access runs on the script thread.
+// Included by vidino.cpp after the vehicle and traffic tables. All game access runs on the script thread.
 #pragma once
 namespace deformationsync {
 struct Car {

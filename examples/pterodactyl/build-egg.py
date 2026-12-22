@@ -1,4 +1,4 @@
-"""Writes egg-vi-mp.json from start.sh: run it after changing start.sh or the egg's variables.
+"""Writes egg-vi-dino.json from start.sh: run it after changing start.sh or the egg's variables.
 
     python examples/pterodactyl/build-egg.py
 
@@ -12,11 +12,11 @@ import pathlib
 
 HERE = pathlib.Path(__file__).resolve().parent
 START = (HERE / "start.sh").read_text(encoding="utf-8").replace("\r\n", "\n")
-MARK = "VIMP_START_SH_EOF"
+MARK = "VIDINO_START_SH_EOF"
 assert MARK not in START
 
 INSTALL = f"""#!/bin/bash
-# VI:MP egg install: write start.sh, then clone the repository and move it to what UPDATE_FROM names.
+# VI-DINO egg install: write start.sh, then clone the repository and move it to what UPDATE_FROM names.
 # The server builds itself at its first start. "Reinstall" in the panel does this again and forces a
 # fresh build, keeping server.cfg, resources and every other file of the server.
 set -e
@@ -26,9 +26,9 @@ cd /mnt/server
 cat > start.sh << '{MARK}'
 {START}{MARK}
 chmod +x start.sh
-rm -f .vimp-built
-VIMP_ROOT=/mnt/server bash start.sh --fetch
-echo "Install done: the first start builds vimp-server (a minute or so)."
+rm -f .vidino-built
+VIDINO_ROOT=/mnt/server bash start.sh --fetch
+echo "Install done: the first start builds vidino-server (a minute or so)."
 """
 
 
@@ -46,25 +46,25 @@ def var(name, desc, env, default, rules):
 
 
 EGG = {
-    "_comment": "VI:MP (GTA VI multiplayer) server egg, made by examples/pterodactyl/build-egg.py. "
+    "_comment": "VI-DINO (GTA VI multiplayer) server egg, made by examples/pterodactyl/build-egg.py. "
     "Needs the image from examples/pterodactyl/Dockerfile on each node.",
     "meta": {"version": "PTDL_v2", "update_url": None},
     "exported_at": "2026-12-11T21:30:00+00:00",
-    "name": "VI:MP",
-    "author": "noreply@vi-mp.invalid",
-    "description": "VI:MP server (GTA VI multiplayer; UDP, and its info.json on TCP, same port). Built from "
+    "name": "VI-DINO",
+    "author": "noreply@vi-dino.invalid",
+    "description": "VI-DINO server (GTA VI multiplayer; UDP, and its info.json on TCP, same port). Built from "
     "source at the first start. With Auto update on, every start moves to the newest commit of the branch, "
     "or the newest stable or beta release (Update from), and rebuilds when the code changed; "
-    "examples/pterodactyl/vimp-autoupdate.sh on the node restarts it when there is something new. The "
+    "examples/pterodactyl/vidino-autoupdate.sh on the node restarts it when there is something new. The "
     "first build needs about 2 GB of RAM; the server itself uses a few MB. Build the image on the node "
     "first: docker build -t ghcr.io/bcortezf/vimp-pterodactyl:latest examples/pterodactyl",
     "features": None,
-    "docker_images": {"VI:MP (Rust + g++)": "ghcr.io/bcortezf/vimp-pterodactyl:latest"},
+    "docker_images": {"VI-DINO (Rust + g++)": "ghcr.io/bcortezf/vimp-pterodactyl:latest"},
     "file_denylist": [],
     "startup": "bash start.sh",
     "config": {
         "files": "{}",
-        "startup": json.dumps({"done": 'VI:MP server "'}),
+        "startup": json.dumps({"done": 'VI-DINO server "'}),
         "logs": "{}",
         "stop": "^C",
     },
@@ -76,7 +76,7 @@ EGG = {
         }
     },
     "variables": [
-        var("Git repository", "The VI:MP repository the server is built from.", "GIT_REPO",
+        var("Git repository", "The VI-DINO repository the server is built from.", "GIT_REPO",
             "https://github.com/VI-MP/VI-MP.git", "required|string|max:256"),
         var("Branch", "The branch followed when Update from is branch (main, develop, feat/...).",
             "GIT_BRANCH", "main", "required|string|max:128"),
@@ -84,9 +84,9 @@ EGG = {
             "players on the stable channel have). beta: the newest release, betas included (the beta channel).",
             "UPDATE_FROM", "branch", "required|in:branch,stable,beta"),
         var("Auto update", "1: every start moves to the newest code (Update from) and rebuilds when it "
-            "changed, and vimp-autoupdate on the node restarts the server when there is something new. "
+            "changed, and vidino-autoupdate on the node restarts the server when there is something new. "
             "0: keep the code as it is (Reinstall still updates).", "AUTO_UPDATE", "1", "required|in:0,1"),
-        var("Server name", "The name the server list shows.", "SERVER_NAME", "VI:MP", "required|string|max:64"),
+        var("Server name", "The name the server list shows.", "SERVER_NAME", "VI-DINO", "required|string|max:64"),
         var("Max players", "Players at once.", "MAX_PLAYERS", "32", "required|integer|between:1,1024"),
         var("Range", "Metres within which players see each other (50 to 1000). Smaller sends less.", "RANGE",
             "300", "required|integer|between:50,1000"),
@@ -96,11 +96,11 @@ EGG = {
             "nullable|string|max:64"),
         var("Spawn", "Where freeroam players start: x,y,z[,heading]. Empty: the server's default.", "SPAWN", "",
             "nullable|regex:/^-?[0-9.]+,-?[0-9.]+,-?[0-9.]+(,-?[0-9.]+)?$/"),
-        var("Extra arguments", "More vimp-server options, as typed after the command.", "EXTRA_ARGS", "",
+        var("Extra arguments", "More vidino-server options, as typed after the command.", "EXTRA_ARGS", "",
             "nullable|string|max:256"),
     ],
 }
 
-(HERE / "egg-vi-mp.json").write_text(json.dumps(EGG, indent=4, ensure_ascii=False) + "\n", encoding="utf-8",
+(HERE / "egg-vi-dino.json").write_text(json.dumps(EGG, indent=4, ensure_ascii=False) + "\n", encoding="utf-8",
                                      newline="\n")
-print("wrote", HERE / "egg-vi-mp.json")
+print("wrote", HERE / "egg-vi-dino.json")

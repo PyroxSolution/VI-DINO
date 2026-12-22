@@ -1,6 +1,6 @@
 // PvP in the game: copies of other players that can be aimed at and hurt (copy_target), our hits on them sent and
 // the others' hits on us taken (damage_sync). The decisions that need no game are in combat.h (combat_test.exe).
-// Included by vimp.cpp inside its namespace, after outfitsync.h. Log lines start "pvp:" and "combat:".
+// Included by vidino.cpp inside its namespace, after outfitsync.h. Log lines start "pvp:" and "combat:".
 //
 // - After WELCOME we send blob HELLO_COMBAT; a server that takes hits answers with its PvP rule. Until then (an
 //   older server) copies stay as they were made: invincible, and nothing is sent.
@@ -20,7 +20,7 @@
 // 0x5049640), GPL-3.0-or-later, Copyright (c) the vimp contributors; and from ReVIved-MP
 // (https://github.com/ReVIvedMP/ReVIved-MP, commit 60ea182), client/src/game/dedicated.rs (notes A79 and A112, a hit
 // on us set on our health), GPL-3.0-or-later, Copyright (c) the ReVIvedMP contributors.
-// Changed: written in C++ for VI:MP's client; hits go through the server as blobs (docs/PROTOCOL.md, PvP) with its
+// Changed: written in C++ for VI-DINO's client; hits go through the server as blobs (docs/PROTOCOL.md, PvP) with its
 // rule; only player copies are tracked.
 // A blow taken is felt (`blowFelt`, melee_react): the cry and the push are taken from Cookie Trainer
 // (https://github.com/sn7d/Cookie-Trainer, commit 4dc049c, src/animals.cpp, `hit`: PLAY_PAIN and APPLY_FORCE_TO_ENTITY

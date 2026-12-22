@@ -5,8 +5,8 @@
 //! The bots start at different points of the round, so all of it happens at once: every pose, node and event
 //! kind a player's game sends, for many entities (a bot and its car are two).
 
-use vimp_proto::client::Client;
-use vimp_proto::{
+use vidino_proto::client::Client;
+use vidino_proto::{
     controls, motion, shot, vehicle, weapon, Pose, ENTITY_VEHICLE, EVENT_ENTER_VEHICLE, EVENT_JUMP, EVENT_LEAVE_VEHICLE,
     EVENT_SHOOT, F_JUMP, F_VEHICLE, NODE_APPEARANCE, NODE_CONTROLS, NODE_MOTION, NODE_VEHICLE, NODE_WEAPON,
 };
@@ -241,7 +241,7 @@ impl Acts {
             self.car.net = cl.mine.get(&CAR_LOCAL).copied();
         }
         if let (Some(net), false) = (self.car.net, self.car.model_set) {
-            cl.set_node(net, NODE_APPEARANCE, vimp_proto::appearance(self.car_model, 0));
+            cl.set_node(net, NODE_APPEARANCE, vidino_proto::appearance(self.car_model, 0));
             self.car.model_set = true;
         }
         let dt = self.last.map_or(0.05, |l| (now.saturating_sub(l) as f32 / 1000.0).min(0.2));

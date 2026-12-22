@@ -3,7 +3,7 @@
 `vodka-macos27-fixes.diff` is a patch for VODKA's macOS port
 ([mathiash98/vodka-macos](https://github.com/mathiash98/vodka-macos), branch
 `crossarch-quick-start`). VODKA is GPL-3.0-or-later, as is this repository. The patch belongs
-upstream; it is kept here until it lands there, because without it a VI:MP session on a Mac
+upstream; it is kept here until it lands there, because without it a VI-DINO session on a Mac
 ends early about one time in four and waits for a click at the start.
 
 ## What it changes
@@ -16,7 +16,7 @@ ends early about one time in four and waits for a click at the start.
   Metal 3 path. With `LARP_PRIVATE_TAGS=0` no tag is set: memory accounting leaves those bytes
   out and the three reuse paths use resources of their own. The default stays on; set the
   variable to `0` for the launch.
-- **Quick start with `-skipToIIS`** (`crates/larp-hle`, `quick_start.rs`). VI:MP starts the
+- **Quick start with `-skipToIIS`** (`crates/larp-hle`, `quick_start.rs`). VI-DINO starts the
   title with `-skipToIIS`. The title then asks for one picker icon, not the three the quick
   start waits for, and takes no button for some seconds. The quick start now confirms after the
   first icon and again every three seconds until the picker goes or the player presses
@@ -25,14 +25,14 @@ ends early about one time in four and waits for a click at the start.
 ## Applying it
 
     cd /path/to/vodka-macos
-    patch -p1 < /path/to/VI-MP/tools/macos-vodka/vodka-macos27-fixes.diff
+    patch -p1 < /path/to/VI-DINO/tools/macos-vodka/vodka-macos27-fixes.diff
 
 Then rebuild `vodka.exe` as that checkout's own guide says, and start the game with
 `LARP_PRIVATE_TAGS=0` in the environment (its `macos/bridge.py` passes `LARP_` variables on).
 
 ## What was measured
 
-One Apple M5 Pro, macOS 27.0.1, MetalSharp Wine, VI:MP 0.3.5-beta.9 against a loopback server.
+One Apple M5 Pro, macOS 27.0.1, MetalSharp Wine, VI-DINO 0.3.5-beta.9 against a loopback server.
 
 | | Launches that reached the world | Ended by signal 11 |
 | --- | --- | --- |

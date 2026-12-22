@@ -47,7 +47,7 @@ struct ServerDetails: Decodable, Sendable {
 
     var description: String { Self.clean(vars?["sv_projectDesc"] ?? "", 400) }
     var names: [String] { (resources ?? []).prefix(200).map { Self.clean($0, 48) }.filter { !$0.isEmpty } }
-    var release: String? { server.flatMap { $0.hasPrefix("VI:MP ") ? Self.clean(String($0.dropFirst(6)), 24) : nil } }
+    var release: String? { server.flatMap { $0.hasPrefix("VI-DINO ") ? Self.clean(String($0.dropFirst(8)), 24) : nil } }
 
     private func regionCode(_ s: String) -> String {
         let code = String(s.split(whereSeparator: { $0 == "-" || $0 == "_" }).last ?? "").uppercased()
@@ -139,7 +139,7 @@ enum ServerHTTP {
         var waiting: CheckedContinuation<Data?, Never>?
 
         init(host: NWEndpoint.Host, port: NWEndpoint.Port, path: Path) {
-            line = Data("GET \(path.route) HTTP/1.0\r\nHost: vimp\r\nConnection: close\r\n\r\n".utf8)
+            line = Data("GET \(path.route) HTTP/1.0\r\nHost: vidino\r\nConnection: close\r\n\r\n".utf8)
             limit = path.limit
             connection = NWConnection(host: host, port: port, using: .tcp)
         }

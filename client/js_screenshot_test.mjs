@@ -7,12 +7,12 @@ const source = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const requests = [];
 const g = {};
 const api = runInNewContext(source('../server/src/js_api.js') + '\n' + source('js_client.js'), {
-	__vimp_utf8: (s) => new TextEncoder().encode(s),
-	__vimp_text: (b) => new TextDecoder().decode(b),
-	__vimp_now: Date.now,
-	__vimp_host(op, name, fn, _, payload) {
+	__vidino_utf8: (s) => new TextEncoder().encode(s),
+	__vidino_text: (b) => new TextDecoder().decode(b),
+	__vidino_now: Date.now,
+	__vidino_host(op, name, fn, _, payload) {
 		assert.equal(name, 'camera');
-		assert.equal(fn, 'TakeVimpScreenshot');
+		assert.equal(fn, 'TakeVidinoScreenshot');
 		if (op === 'has') return g.msgpack_pack(true);
 		assert.equal(op, 'call');
 		const [options, done] = g.msgpack_unpack(payload);
@@ -22,7 +22,7 @@ const api = runInNewContext(source('../server/src/js_api.js') + '\n' + source('j
 	},
 });
 api.start('camera', g);
-const take = api.native('camera', 'TakeVimpScreenshot');
+const take = api.native('camera', 'TakeVidinoScreenshot');
 const replies = [];
 const receive = (data, error) => { replies.push([data, error]); };
 assert.equal(take(receive), 1);

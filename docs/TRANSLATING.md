@@ -1,6 +1,6 @@
-# Translating VI:MP
+# Translating VI-DINO
 
-The launcher (`vimp.exe`'s window) shows its texts in the player's language: the one picked in
+The launcher (`vidino.exe`'s window) shows its texts in the player's language: the one picked in
 **Settings > Language**, or Windows' own when that is **Automatic**. Any text a language does not have yet
 shows in English, so a translation can be added a piece at a time.
 
@@ -37,7 +37,7 @@ Each file is a flat JSON object, key to text:
    leave English copies, so the count of what is missing stays true.
 3. Add a line to `languages.json`: `{ "code": "it", "name": "Italiano" }`, the name as its speakers write it.
 4. Check it (below) and open a pull request. Nothing else: `cli/build.rs` puts every file in that folder
-   into `vimp.exe`.
+   into `vidino.exe`.
 
 Windows' language picks the file by itself: `pt-PT` takes `pt-BR` while there is no `pt-PT.json`, `es-MX`
 takes `es`.
@@ -52,9 +52,9 @@ takes `es`.
   language with more forms adds them by [CLDR's names](https://www.unicode.org/cldr/charts/latest/supplemental/language_plural_rules.html)
   (`.few`, `.many`, `.two`, `.zero`): Polish has `.one`, `.few`, `.many`, `.other`. A `.one` may leave out
   `{n}` ("un servidor").
-- **Do not translate** names and things typed or seen elsewhere: VI:MP, larp, VIctory, Darner, ViceHook,
+- **Do not translate** names and things typed or seen elsewhere: VI-DINO, larp, VIctory, Darner, ViceHook,
   GTA VI, file and folder names (`config.ini`, `bin\larp.exe`, `server.cfg`), convars (`sv_hostname`,
-  `vimp_range`), keys (`F2`, `CTRL K`).
+  `vidino_range`), keys (`F2`, `CTRL K`).
 - **Short.** Buttons and tabs have room for about as much as English; German and French run longer, so
   prefer the shorter word on a button. Hints under a setting can be as long as they need.
 - **Tone.** Plain and direct, "you" (the informal one where a language has two: `tú`, `du`, `você`),
@@ -67,7 +67,7 @@ node tools/i18n-check.mjs
 ```
 
 It says what is wrong (a key English does not have, a lost `{placeholder}`, an empty text) and how much of
-each language is done. `cargo test -p vimp locales` checks the same files, and the release build runs it.
+each language is done. `cargo test -p vidino locales` checks the same files, and the release build runs it.
 
 To see it: open `launcher/index.html` through any local web server (it fills itself with sample data) and
 add `?lang=<code>`:
@@ -77,7 +77,7 @@ python -m http.server 8000      # in the repository's root
 # then http://localhost:8000/launcher/index.html?lang=es   (and ?lang=es&setup for the first-run setup)
 ```
 
-Or build `vimp.exe` and pick the language in Settings.
+Or build `vidino.exe` and pick the language in Settings.
 
 ## For developers
 
@@ -88,6 +88,6 @@ marks its own texts with `data-i18n`, `data-i18n-title` and `data-i18n-placehold
 changes its meaning, give it a new key, so the old translations drop out (and show English) instead of
 saying the old thing.
 
-What is not translated yet: the messages that `vimp.exe` itself sends (the notices at the bottom left, the
-quick setup's checks, errors), the `vimp` command line, the in-game interface (F2 menu, chat, notices) and
+What is not translated yet: the messages that `vidino.exe` itself sends (the notices at the bottom left, the
+quick setup's checks, errors), the `vidino` command line, the in-game interface (F2 menu, chat, notices) and
 vimp.app.

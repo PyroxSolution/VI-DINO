@@ -14,20 +14,20 @@ using ServerClockFn = bool (*)(uint32_t& outServerMs);
 struct Options {
     bool enabled = false;
     std::string file;       // full path to *.trace.jsonl
-    bool legacyLog = true;  // mirror human lines into vimp.log
+    bool legacyLog = true;  // mirror human lines into vidino.log
     Level minLevel = Level::Info;
     int snapshotHz = 0;  // sync.snapshot events; 0 = off
     bool csvCompat = false;
 };
 
-// Called once after vimp.ini is read (after log= is known). Rotates the previous trace file like vimp.log.
+// Called once after vidino.ini is read (after log= is known). Rotates the previous trace file like vidino.log.
 void configure(const Options& opt, const std::string& logBaseName);
 
 void setServerClock(ServerClockFn fn);
 
 bool enabled();
 bool csvCompat();
-bool skipsLegacyLog();  // trace on with trace_legacy_log=0: logf writes the JSONL only, no vimp.log line
+bool skipsLegacyLog();  // trace on with trace_legacy_log=0: logf writes the JSONL only, no vidino.log line
 
 // Returns false when this bucket is over its per-minute limit (emit trace.dropped separately).
 bool rateOk(uint64_t wallMs, const char* bucket);

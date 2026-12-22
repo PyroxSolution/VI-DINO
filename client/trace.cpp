@@ -1,4 +1,4 @@
-// trace.cpp — JSONL event bus for VI:MP client diagnostics.
+// trace.cpp — JSONL event bus for VI-DINO client diagnostics.
 #include "trace.h"
 
 #include <Windows.h>

@@ -1,5 +1,5 @@
 {
-  "_about": "Curated API documentation for VI:MP's FiveM-compatible scripting layer, VI:MP extensions, built-in events, and key GTA VI game natives. Consumed by tools/gen_docs_catalog.py to generate docs/NATIVES.md, docs/natives-named.json, and vimp.app/natives.",
+  "_about": "Curated API documentation for VI-DINO's FiveM-compatible scripting layer, VI-DINO extensions, built-in events, and key GTA VI game natives. Consumed by tools/gen_docs_catalog.py to generate docs/NATIVES.md, docs/natives-named.json, and vimp.app/natives.",
   "cfx": [
     {
       "name": "CreateThread",
@@ -26,7 +26,7 @@
       ],
       "returns": [],
       "summary": "Runs a coroutine thread immediately on the current tick.",
-      "notes": "Equivalent to CreateThread in VI:MP.",
+      "notes": "Equivalent to CreateThread in VI-DINO.",
       "example": "CreateThreadNow(function()\n    print('runs immediately')\nend)"
     },
     {
@@ -85,7 +85,7 @@
       ],
       "returns": [],
       "summary": "Writes a line to the resource host output log.",
-      "notes": "On the client, output appears in vimp.log and the F8 console.",
+      "notes": "On the client, output appears in vidino.log and the F8 console.",
       "example": "Citizen.Trace('resource initialized')"
     },
     {
@@ -239,7 +239,7 @@
       ],
       "returns": [],
       "summary": "Sends a reliable network event from the server to one client or all clients (-1).",
-      "notes": "TriggerClientEvent('chat:addMessage', target, msg) also prints directly into VI:MP's built-in chat (string or table with args, truncated at 150 chars).",
+      "notes": "TriggerClientEvent('chat:addMessage', target, msg) also prints directly into VI-DINO's built-in chat (string or table with args, truncated at 150 chars).",
       "example": "TriggerClientEvent('myres:notify', source, 'Welcome to Vice City!')"
     },
     {
@@ -556,7 +556,7 @@
       "name": "GetEntityHandleFromStateBagName",
       "category": "State Bags",
       "side": "shared",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "bagName", "type": "string", "desc": "Canonical state bag name such as 'entity:12'."}
       ],
@@ -571,7 +571,7 @@
       "name": "GetEntityStateBagNameFromHandle",
       "category": "State Bags",
       "side": "shared",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "entity", "type": "integer", "desc": "Local client entity handle, or a server entity network ID."}
       ],
@@ -591,7 +591,7 @@
         {"name": "entity", "type": "integer", "desc": "Entity handle."}
       ],
       "returns": [],
-      "summary": "Compatibility no-op; entity state bags are created lazily in VI:MP.",
+      "summary": "Compatibility no-op; entity state bags are created lazily in VI-DINO.",
       "notes": "",
       "example": "EnsureEntityStateBag(veh)"
     },
@@ -627,7 +627,7 @@
       "name": "ExecutePlayerCommand",
       "category": "Commands & ACE",
       "side": "server",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "playerId", "type": "integer", "desc": "Player server ID on whose behalf the command runs."},
         {"name": "commandString", "type": "string", "desc": "Command line (leading '/' optional), e.g. '/car sedan'."}
@@ -635,7 +635,7 @@
       "returns": [
         {"name": "ran", "type": "boolean", "desc": "True if a matching command existed and ran."}
       ],
-      "summary": "VI:MP extension: runs a command on behalf of a player using that player's ACE permissions.",
+      "summary": "VI-DINO extension: runs a command on behalf of a player using that player's ACE permissions.",
       "notes": "Built for custom chat resources that cancel chatMessage and dispatch commands themselves.",
       "example": "local ok = ExecutePlayerCommand(source, '/tp 2')"
     },
@@ -728,7 +728,7 @@
       ],
       "summary": "Reads a string convar value.",
       "notes": "Clients receive replicated convars set with `setr` or `SetConvarReplicated`.",
-      "example": "local host = GetConvar('sv_hostname', 'VI:MP')"
+      "example": "local host = GetConvar('sv_hostname', 'VI-DINO')"
     },
     {
       "name": "GetConvarInt",
@@ -789,8 +789,8 @@
       ],
       "returns": [],
       "summary": "Sets a server-only convar at runtime.",
-      "notes": "Updating live convars such as vimp_autoreload, vimp_time, vimp_weather, vimp_time_scale, or rateLimiter_* takes effect immediately.",
-      "example": "SetConvar('vimp_weather', 'am_rain')"
+      "notes": "Updating live convars such as vidino_autoreload, vidino_time, vidino_weather, vidino_time_scale, or rateLimiter_* takes effect immediately.",
+      "example": "SetConvar('vidino_weather', 'am_rain')"
     },
     {
       "name": "SetConvarReplicated",
@@ -805,7 +805,7 @@
       "returns": [],
       "summary": "Sets a convar and replicates it to every client.",
       "notes": "Triggers AddConvarChangeListener callbacks on both server and clients.",
-      "example": "SetConvarReplicated('vimp_builtin_ui', 'off')"
+      "example": "SetConvarReplicated('vidino_builtin_ui', 'off')"
     },
     {
       "name": "AddConvarChangeListener",
@@ -821,7 +821,7 @@
       ],
       "summary": "Registers a callback fired when a matching convar changes.",
       "notes": "",
-      "example": "AddConvarChangeListener('vimp_*', function(name)\n    print('changed:', name, GetConvar(name, ''))\nend)"
+      "example": "AddConvarChangeListener('vidino_*', function(name)\n    print('changed:', name, GetConvar(name, ''))\nend)"
     },
     {
       "name": "RemoveConvarChangeListener",
@@ -916,10 +916,10 @@
         {"name": "playerId", "type": "integer|string", "desc": "Player server ID (also works during playerConnecting with the temporary source ID)."}
       ],
       "returns": [
-        {"name": "identifiers", "type": "table", "desc": "Array of identifier strings: license:<key>, license2:<key>, vimp:<name>, ip:<addr>."}
+        {"name": "identifiers", "type": "table", "desc": "Array of identifier strings: license:<key>, license2:<key>, vidino:<name>, ip:<addr>."}
       ],
       "summary": "Returns all identifiers associated with a player.",
-      "notes": "VI:MP generates a stable cryptographic install key for license: / license2: (signed during handshake). There are no Steam/Discord/Cfx.re hardware tokens.",
+      "notes": "VI-DINO generates a stable cryptographic install key for license: / license2: (signed during handshake). There are no Steam/Discord/Cfx.re hardware tokens.",
       "example": "for _, ident in ipairs(GetPlayerIdentifiers(source)) do print(ident) end"
     },
     {
@@ -960,7 +960,7 @@
       "origin": "fivem",
       "params": [
         {"name": "playerId", "type": "integer|string", "desc": "Player server ID."},
-        {"name": "kind", "type": "string", "desc": "Prefix without colon: 'license', 'license2', 'vimp', or 'ip'."}
+        {"name": "kind", "type": "string", "desc": "Prefix without colon: 'license', 'license2', 'vidino', or 'ip'."}
       ],
       "returns": [
         {"name": "identifier", "type": "string|nil", "desc": "Matching identifier string (including '<kind>:') or nil."}
@@ -1040,7 +1040,7 @@
         {"name": "ped", "type": "integer", "desc": "Server: entity ID equal to player ID. Client: integer ped handle (0 if out of range / not spawned)."}
       ],
       "summary": "Returns the ped entity handle for a player.",
-      "notes": "On the client, remote players outside vimp_range (default 300 m) have no local ped and return 0.",
+      "notes": "On the client, remote players outside vidino_range (default 300 m) have no local ped and return 0.",
       "example": "local ped = GetPlayerPed(PlayerId())\nlocal pos = GetEntityCoords(ped)"
     },
     {
@@ -1096,7 +1096,7 @@
         {"name": "players", "type": "table", "desc": "Array of client player indices including the local player."}
       ],
       "summary": "Returns all active player indices known to the client.",
-      "notes": "Only includes remote players currently in scope (within vimp_range, default 300 m).",
+      "notes": "Only includes remote players currently in scope (within vidino_range, default 300 m).",
       "example": "for _, p in ipairs(GetActivePlayers()) do\n    print(GetPlayerServerId(p), GetPlayerName(p))\nend"
     },
     {
@@ -1327,7 +1327,7 @@
       ],
       "returns": [],
       "summary": "Stores a persistent string key-value pair for the current resource.",
-      "notes": "Server: stored immediately in vimp.db (SQLite beside server.cfg). Client: saved in vimp-kvp-<resource>.txt inside the client data folder.",
+      "notes": "Server: stored immediately in vidino.db (SQLite beside server.cfg). Client: saved in vimp-kvp-<resource>.txt inside the client data folder.",
       "example": "SetResourceKvp('welcome_msg', 'Hello!')"
     },
     {
@@ -1504,14 +1504,14 @@
         {"name": "ok", "type": "boolean", "desc": "True if the file was written."}
       ],
       "summary": "Writes a file inside a started server resource directory.",
-      "notes": "Server-only. Creates parent subdirectories automatically. With vimp_autoreload 1, writing inside a resource's own folder triggers a hot restart — use KVP/SQLite or a separate data resource instead.",
+      "notes": "Server-only. Creates parent subdirectories automatically. With vidino_autoreload 1, writing inside a resource's own folder triggers a hot restart — use KVP/SQLite or a separate data resource instead.",
       "example": "local text = json.encode(state)\nSaveResourceFile('my-data', 'data/state.json', text, -1)"
     },
     {
-      "name": "VimpDbQuery",
+      "name": "VidinoDbQuery",
       "category": "Storage & SQL",
       "side": "server",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "sql", "type": "string", "desc": "SQL query (SQLite syntax; common MySQL DDL/DML forms are translated automatically)."},
         {"name": "params", "type": "table", "optional": true, "desc": "Positional array for '?' or keyed table for '@name' / ':name' placeholders."}
@@ -1520,15 +1520,15 @@
         {"name": "result", "type": "table", "desc": "For SELECT: array of row tables keyed by column name. For INSERT/UPDATE/DELETE: { affectedRows, insertId, changedRows }."},
         {"name": "columns", "type": "table|nil", "desc": "For SELECT: ordered array of column names."}
       ],
-      "summary": "VI:MP extension: executes a synchronous SQL query against the server's built-in SQLite database (vimp.db).",
-      "notes": "Raises a Lua error on SQL failure. The bundled oxmysql resource builds FiveM's MySQL.* API on top of this function. Controlled by `set vimp_db` (default vimp.db, or 'off' for in-memory).",
-      "example": "local rows = VimpDbQuery('SELECT money FROM users WHERE license = ?', { license })\nprint(rows[1] and rows[1].money or 0)"
+      "summary": "VI-DINO extension: executes a synchronous SQL query against the server's built-in SQLite database (vidino.db).",
+      "notes": "Raises a Lua error on SQL failure. The bundled oxmysql resource builds FiveM's MySQL.* API on top of this function. Controlled by `set vidino_db` (default vidino.db, or 'off' for in-memory).",
+      "example": "local rows = VidinoDbQuery('SELECT money FROM users WHERE license = ?', { license })\nprint(rows[1] and rows[1].money or 0)"
     },
     {
-      "name": "VimpDbTransaction",
+      "name": "VidinoDbTransaction",
       "category": "Storage & SQL",
       "side": "server",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "queries", "type": "table", "desc": "List of { sql, params } or { query = sql, values = params } or plain SQL strings."},
         {"name": "sharedParams", "type": "table", "optional": true, "desc": "Fallback parameters applied to queries without their own params."}
@@ -1537,9 +1537,9 @@
         {"name": "ok", "type": "boolean", "desc": "True if all statements committed atomically, false if rolled back."},
         {"name": "err", "type": "string|nil", "desc": "Error message when ok is false."}
       ],
-      "summary": "VI:MP extension: runs multiple SQL statements inside a single atomic SQLite transaction.",
+      "summary": "VI-DINO extension: runs multiple SQL statements inside a single atomic SQLite transaction.",
       "notes": "All statements succeed together or roll back cleanly.",
-      "example": "local ok, err = VimpDbTransaction({\n    { 'UPDATE users SET money = money - ? WHERE id = ?', { 100, fromId } },\n    { 'UPDATE users SET money = money + ? WHERE id = ?', { 100, toId } },\n})"
+      "example": "local ok, err = VidinoDbTransaction({\n    { 'UPDATE users SET money = money - ? WHERE id = ?', { 100, fromId } },\n    { 'UPDATE users SET money = money + ? WHERE id = ?', { 100, toId } },\n})"
     },
     {
       "name": "SendNUIMessage",
@@ -1578,20 +1578,20 @@
       "params": [],
       "returns": [],
       "summary": "Closes the server's loading screen page.",
-      "notes": "With `loadscreen_manual_shutdown 'yes'` only this closes it (or VI:MP, three minutes after the player is in). ShutdownLoadingScreen() is the game's own native and does not touch the page.",
+      "notes": "With `loadscreen_manual_shutdown 'yes'` only this closes it (or VI-DINO, three minutes after the player is in). ShutdownLoadingScreen() is the game's own native and does not touch the page.",
       "example": "ShutdownLoadingScreenNui()"
     },
     {
-      "name": "VimpIsLoadingScreenShown",
+      "name": "VidinoIsLoadingScreenShown",
       "aliases": [],
       "category": "NUI",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [],
       "returns": [{"type": "boolean", "desc": "Whether the server's loading screen still shows."}],
       "summary": "Whether the server's loading screen page still covers the game.",
-      "notes": "VI:MP's own. FiveM's GetIsLoadingScreenActive() is the game's native.",
-      "example": "if VimpIsLoadingScreenShown() then ShutdownLoadingScreenNui() end"
+      "notes": "VI-DINO's own. FiveM's GetIsLoadingScreenActive() is the game's native.",
+      "example": "if VidinoIsLoadingScreenShown() then ShutdownLoadingScreenNui() end"
     },
     {
       "name": "RegisterNUICallback",
@@ -1755,27 +1755,27 @@
         {"name": "started", "type": "boolean", "desc": "True if the model change request was queued; false if one is already in progress."}
       ],
       "summary": "Changes the local player's ped model in freeroam.",
-      "notes": "GTA VI's own SET_PLAYER_MODEL does nothing in freeroam. VI:MP creates a ped of the target model on foot and transfers player control over several frames. Poll completion with GetPlayerModelChangeState().",
+      "notes": "GTA VI's own SET_PLAYER_MODEL does nothing in freeroam. VI-DINO creates a ped of the target model on foot and transfers player control over several frames. Poll completion with GetPlayerModelChangeState().",
       "example": "if SetPlayerModel(PlayerId(), '0x32EDCFD0174003E8') then\n    while GetPlayerModelChangeState() == 1 do Wait(50) end\nend"
     },
     {
       "name": "GetPlayerModelChangeState",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [],
       "returns": [
         {"name": "state", "type": "integer", "desc": "0 = idle/none requested, 1 = in progress, 2 = completed, -1 = last request failed."}
       ],
-      "summary": "VI:MP extension: returns the status of the latest SetPlayerModel() request.",
-      "notes": "If -1 is returned, check vimp.log for the failure reason.",
+      "summary": "VI-DINO extension: returns the status of the latest SetPlayerModel() request.",
+      "notes": "If -1 is returned, check vidino.log for the failure reason.",
       "example": "local st = GetPlayerModelChangeState()"
     },
     {
       "name": "SetPlayerOutfitRefs",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "snapshot", "type": "string", "desc": "A string GetPlayerOutfitRefs() returned, unchanged, for the same game build and player model."}
       ],
@@ -1783,7 +1783,7 @@
         {"name": "started", "type": "boolean", "desc": "True once the outfit is loading."},
         {"name": "reason", "type": "string", "desc": "Why not, when false."}
       ],
-      "summary": "VI:MP extension: dresses the local player in the model's look a snapshot was taken in.",
+      "summary": "VI-DINO extension: dresses the local player in the model's look a snapshot was taken in.",
       "notes": "SetPlayerModel() gives a random look of the model (face, skin and base clothes); this gives a chosen one back. It replaces what the player wears: call it once GetPlayerModelChangeState() is 2, and SetPlayerOutfit() after it for other clothes. Poll completion with GetPlayerOutfitRefsState(). Not defined in older clients.",
       "example": "if SetPlayerOutfitRefs and SetPlayerOutfitRefs(saved) then\n    while GetPlayerOutfitRefsState() == 1 do Wait(50) end\nend"
     },
@@ -1791,20 +1791,20 @@
       "name": "GetPlayerOutfitRefsState",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [],
       "returns": [
         {"name": "state", "type": "integer", "desc": "0 = none requested, 1 = loading, 2 = completed, -1 = last request failed."}
       ],
-      "summary": "VI:MP extension: returns the status of the latest SetPlayerOutfitRefs() request.",
-      "notes": "If -1 is returned, check vimp.log for the failure reason.",
+      "summary": "VI-DINO extension: returns the status of the latest SetPlayerOutfitRefs() request.",
+      "notes": "If -1 is returned, check vidino.log for the failure reason.",
       "example": "local st = GetPlayerOutfitRefsState()"
     },
     {
       "name": "SetPlayerOutfit",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "items", "type": "table", "desc": "Array of up to 64 GTA VI item database hashes (integers or '0x...' strings) for clothes, hair, beards, etc."}
       ],
@@ -1812,7 +1812,7 @@
         {"name": "ok", "type": "boolean", "desc": "True if applied."},
         {"name": "reason", "type": "string|nil", "desc": "'refused' or 'not available' when ok is false."}
       ],
-      "summary": "VI:MP extension: dresses the local player using GTA VI MetaPed item database hashes.",
+      "summary": "VI-DINO extension: dresses the local player using GTA VI MetaPed item database hashes.",
       "notes": "Replaces the player's current outfit with the given list (unlisted items come off) and syncs to other players within 1-2 seconds.",
       "example": "local ok, err = SetPlayerOutfit({ '0x12345678', '0x9ABCDEF0' })"
     },
@@ -1820,7 +1820,7 @@
       "name": "SetPedBodyShape",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "ped", "type": "integer", "desc": "Any ped on this client: the player's own or another player's copy."},
         {"name": "controls", "type": "table", "desc": "Offsets on the ped's own values, by control id or name: { ['334633c1'] = 0.4 } or { neck_fat = 0.4, biceps = -0.2 }. Ids are 1 to 8 hex digits or numbers; names are listed in docs/CLIENT-API.md; at most 256 controls."}
@@ -1829,7 +1829,7 @@
         {"name": "ok", "type": "boolean", "desc": "True once held."},
         {"name": "reason", "type": "string|nil", "desc": "Why not, when ok is false: 'no ped', 'not ready' (try again), 'bad value', 'too many peds' or 'unsupported' (an unknown game build). Also 'bad control id', 'too many controls', 'none of the controls is on this ped'."}
       ],
-      "summary": "VI:MP extension: holds a ped's body shape on this client, as offsets on its own values.",
+      "summary": "VI-DINO extension: holds a ped's body shape on this client, as offsets on its own values.",
       "notes": "Replaces the whole set held on the ped; {} gives its own body back. Results stay within -0.5 and 1.5. A control the ped lacks is skipped. Held until the ped is gone or the resource stops; a new ped needs it again. Not defined in older clients.",
       "example": "if SetPedBodyShape then SetPedBodyShape(PlayerPedId(), { ['334633c1'] = 0.4 }) end"
     },
@@ -1837,14 +1837,14 @@
       "name": "GetPedBodyShape",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "ped", "type": "integer", "desc": "Any ped on this client: the player's own or another player's copy."}
       ],
       "returns": [
         {"name": "controls", "type": "table|nil", "desc": "{ [id] = offset } on the ped now, or nil when nothing is held."}
       ],
-      "summary": "VI:MP extension: the body offsets held on a ped.",
+      "summary": "VI-DINO extension: the body offsets held on a ped.",
       "notes": "Without controls the ped lacks and those left to the game's animation.",
       "example": "local shape = GetPedBodyShape(PlayerPedId())"
     },
@@ -1852,7 +1852,7 @@
       "name": "GetPedBodyControls",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "ped", "type": "integer", "desc": "Any ped on this client: the player's own or another player's copy."}
       ],
@@ -1860,7 +1860,7 @@
         {"name": "controls", "type": "table|nil", "desc": "Array of { id = string, value = number, name = string|nil, less = boolean|nil }: the controls of this ped with its own values; name and less for a control that has a name."},
         {"name": "reason", "type": "string|nil", "desc": "Why not, when nil: 'no ped', 'not ready' or 'unsupported'."}
       ],
-      "summary": "VI:MP extension: the body controls a ped has, with its own values.",
+      "summary": "VI-DINO extension: the body controls a ped has, with its own values.",
       "notes": "Which controls exist depends on the model.",
       "example": "for _, c in ipairs(GetPedBodyControls(PlayerPedId()) or {}) do print(c.id, c.value) end"
     },
@@ -1868,7 +1868,7 @@
       "name": "SetPedBodyScale",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "ped", "type": "integer", "desc": "Any ped on this client: the player's own or another player's copy."},
         {"name": "scale", "type": "number", "desc": "Times the ped's own size; 1.0 = its own."}
@@ -1877,7 +1877,7 @@
         {"name": "ok", "type": "boolean", "desc": "True once held."},
         {"name": "reason", "type": "string|nil", "desc": "Why not, when ok is false: 'no ped', 'not ready' (try again), 'bad value', 'too many peds' or 'unsupported' (an unknown game build)."}
       ],
-      "summary": "VI:MP extension: holds a ped's size on this client.",
+      "summary": "VI-DINO extension: holds a ped's size on this client.",
       "notes": "The result stays between 0.942 and 1.15 of a full-sized body. Held until the ped is gone or the resource stops. Not defined in older clients.",
       "example": "SetPedBodyScale(PlayerPedId(), 1.04)"
     },
@@ -1885,7 +1885,7 @@
       "name": "ResetPedBody",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {"name": "ped", "type": "integer", "desc": "Any ped on this client: the player's own or another player's copy."}
       ],
@@ -1893,7 +1893,7 @@
         {"name": "ok", "type": "boolean", "desc": "True once the shape and the size are back."},
         {"name": "reason", "type": "string|nil", "desc": "Why not: 'no ped' or 'unsupported'."}
       ],
-      "summary": "VI:MP extension: gives a ped its own body shape and size back.",
+      "summary": "VI-DINO extension: gives a ped its own body shape and size back.",
       "notes": "Whichever resource set them.",
       "example": "ResetPedBody(PlayerPedId())"
     },
@@ -1901,12 +1901,12 @@
       "name": "GetPlayerOutfit",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [],
       "returns": [
         {"name": "items", "type": "table", "desc": "Array of { hash = integer, variant = integer, category = integer } last read from the local ped."}
       ],
-      "summary": "VI:MP extension: returns the MetaPed outfit items currently worn by the local player.",
+      "summary": "VI-DINO extension: returns the MetaPed outfit items currently worn by the local player.",
       "notes": "Updated once per second; returns an empty table before the first read.",
       "example": "for _, item in ipairs(GetPlayerOutfit()) do\n    print(('0x%X cat=%d var=%d'):format(item.hash, item.category, item.variant))\nend"
     },
@@ -2017,7 +2017,7 @@
       ],
       "summary": "Sets a locally controlled vehicle's plate or pins the text from a server resource.",
       "notes": "A client cannot change another owner's vehicle or override a server assignment. A server assignment survives ownership changes until a server resource replaces it or the vehicle is removed.",
-      "example": "local ok = SetVehicleNumberPlateText(vehicle, 'VIMP 42')"
+      "example": "local ok = SetVehicleNumberPlateText(vehicle, 'DINO 42')"
     },
     {
       "name": "GetVehicleSignText",
@@ -2053,7 +2053,7 @@
       "name": "GetVehicleFuelState",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {
           "name": "vehicle",
@@ -2124,7 +2124,7 @@
       "name": "SetVehicleFuelFraction",
       "category": "Game Helpers",
       "side": "client",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [
         {
           "name": "vehicle",
@@ -2173,7 +2173,7 @@
         {"name": "paused", "type": "boolean", "desc": "True while the game's pause/Escape menu is open."}
       ],
       "summary": "Returns whether the GTA VI pause menu is currently open.",
-      "notes": "GTA VI has no IS_PAUSE_MENU_ACTIVE native; VI:MP detects it from the game's pause state.",
+      "notes": "GTA VI has no IS_PAUSE_MENU_ACTIVE native; VI-DINO detects it from the game's pause state.",
       "example": "if IsPauseMenuActive() then return end"
     },
     {
@@ -2307,7 +2307,7 @@
         {"name": "muted", "type": "boolean", "desc": "True to prevent the player's voice frames from being routed to anyone."}
       ],
       "returns": [],
-      "summary": "Server-side mutes or unmutes a player in VI:MP's built-in Opus voice chat.",
+      "summary": "Server-side mutes or unmutes a player in VI-DINO's built-in Opus voice chat.",
       "notes": "The muted player sees 'THE SERVER MUTED YOU' on their voice HUD indicator.",
       "example": "MumbleSetPlayerMuted(targetId, true)"
     },
@@ -2333,7 +2333,7 @@
       "origin": "fivem",
       "params": [],
       "returns": [
-        {"name": "connected", "type": "boolean", "desc": "Always true (VI:MP voice runs over the server's UDP socket)."}
+        {"name": "connected", "type": "boolean", "desc": "Always true (VI-DINO voice runs over the server's UDP socket)."}
       ],
       "summary": "Returns whether the voice transport is connected.",
       "notes": "Each client resource also receives a local 'mumbleConnected' event 500 ms after start.",
@@ -2350,7 +2350,7 @@
       ],
       "returns": [],
       "summary": "Places the local player into a voice channel.",
-      "notes": "Handed to vimp.asi's Opus voice engine once per frame when changed.",
+      "notes": "Handed to vidino.asi's Opus voice engine once per frame when changed.",
       "example": "MumbleSetVoiceChannel(10)"
     },
     {
@@ -2426,7 +2426,7 @@
       ],
       "returns": [],
       "summary": "Selects the active voice target slot for outgoing voice frames.",
-      "notes": "Once a script sets a voice target, it replaces VI:MP's default plain proximity routing.",
+      "notes": "Once a script sets a voice target, it replaces VI-DINO's default plain proximity routing.",
       "example": "MumbleSetVoiceTarget(1)"
     },
     {
@@ -2556,7 +2556,7 @@
       ],
       "returns": [],
       "summary": "Applies a band-limited radio voice effect to a specific speaker.",
-      "notes": "Any non-negative submix ID plays that speaker with VI:MP's built-in radio filter.",
+      "notes": "Any non-negative submix ID plays that speaker with VI-DINO's built-in radio filter.",
       "example": "MumbleSetSubmixForServerId(radioSpeakerId, radioSubmix)"
     },
     {
@@ -2586,7 +2586,7 @@
         {"name": "submixId", "type": "integer", "desc": "Unique incrementing submix handle usable with MumbleSetSubmixForServerId()."}
       ],
       "summary": "Allocates an audio submix handle for compatibility with FiveM voice resources (pma-voice).",
-      "notes": "Parameter-tuning submix calls are no-ops; assigning any submix via MumbleSetSubmixForServerId activates VI:MP's radio filter.",
+      "notes": "Parameter-tuning submix calls are no-ops; assigning any submix via MumbleSetSubmixForServerId activates VI-DINO's radio filter.",
       "example": "local radioMix = CreateAudioSubmix('Radio')"
     },
     {
@@ -2707,17 +2707,17 @@
       "example": "if IsDuplicityVersion() then print('server') else print('client') end"
     },
     {
-      "name": "IsVimp",
+      "name": "IsVidino",
       "category": "Utilities",
       "side": "shared",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [],
       "returns": [
-        {"name": "isVimp", "type": "boolean", "desc": "Always true on VI:MP."}
+        {"name": "isVidino", "type": "boolean", "desc": "Always true on VI-DINO."}
       ],
-      "summary": "VI:MP extension: reliably detects that a resource is running on VI:MP.",
-      "notes": "GetGameName() returns 'fivem' by default so FiveM resources run unchanged; check `IsVimp and IsVimp()` to enable VI:MP-specific behavior.",
-      "example": "if IsVimp and IsVimp() then\n    print('Running on VI:MP (GTA VI)')\nend"
+      "summary": "VI-DINO extension: reliably detects that a resource is running on VI-DINO.",
+      "notes": "GetGameName() returns 'fivem' by default so FiveM resources run unchanged; check `IsVidino and IsVidino()` to enable VI-DINO-specific behavior.",
+      "example": "if IsVidino and IsVidino() then\n    print('Running on VI-DINO (GTA VI)')\nend"
     },
     {
       "name": "GetGameName",
@@ -2729,7 +2729,7 @@
         {"name": "gameName", "type": "string", "desc": "Value of convar 'gamename', defaulting to 'fivem'."}
       ],
       "summary": "Returns the game compatibility identifier ('fivem' by default).",
-      "notes": "Use IsVimp() to distinguish VI:MP from FiveM.",
+      "notes": "Use IsVidino() to distinguish VI-DINO from FiveM.",
       "example": "print(GetGameName())"
     },
     {
@@ -2746,17 +2746,17 @@
       "example": "local t0 = GetGameTimer()\nWait(250)\nprint('elapsed ms:', GetGameTimer() - t0)"
     },
     {
-      "name": "GetVimpServerTime",
+      "name": "GetVidinoServerTime",
       "category": "Utilities",
       "side": "shared",
-      "origin": "vimp",
+      "origin": "vidino",
       "params": [],
       "returns": [
-        {"name": "serverMs", "type": "integer|nil", "units": "ms", "desc": "The server's clock: milliseconds since vimp-server started. nil on a client that has not heard from the server yet."}
+        {"name": "serverMs", "type": "integer|nil", "units": "ms", "desc": "The server's clock: milliseconds since vidino-server started. nil on a client that has not heard from the server yet."}
       ],
-      "summary": "VI:MP extension: returns the shared server clock, the same on the server and on every connected client.",
-      "notes": "Unlike GetGameTimer(), which is each side's own uptime, this is one clock for everyone, the one the network stamps poses with. On the server it is exact. On a client it is an estimate from the pings (one a second; of the last 8 answers the one with the shortest round trip, assuming half of it each way), off by at most half that round trip and usually a few ms. It moves smoothly (at most 5 % faster or slower while it corrects) and only jumps when it was more than 250 ms off. Use it to schedule things at the same moment everywhere: send a server time, then wait until GetVimpServerTime() reaches it. Not defined in older clients and servers.",
-      "example": "-- server: start a countdown 3 s from now for everyone\nTriggerClientEvent('race:start', -1, GetVimpServerTime() + 3000)\n\n-- client\nRegisterNetEvent('race:start', function(at)\n    while (GetVimpServerTime() or at) < at do Wait(0) end\n    print('go!')\nend)"
+      "summary": "VI-DINO extension: returns the shared server clock, the same on the server and on every connected client.",
+      "notes": "Unlike GetGameTimer(), which is each side's own uptime, this is one clock for everyone, the one the network stamps poses with. On the server it is exact. On a client it is an estimate from the pings (one a second; of the last 8 answers the one with the shortest round trip, assuming half of it each way), off by at most half that round trip and usually a few ms. It moves smoothly (at most 5 % faster or slower while it corrects) and only jumps when it was more than 250 ms off. Use it to schedule things at the same moment everywhere: send a server time, then wait until GetVidinoServerTime() reaches it. Not defined in older clients and servers.",
+      "example": "-- server: start a countdown 3 s from now for everyone\nTriggerClientEvent('race:start', -1, GetVidinoServerTime() + 3000)\n\n-- client\nRegisterNetEvent('race:start', function(at)\n    while (GetVidinoServerTime() or at) < at do Wait(0) end\n    print('go!')\nend)"
     },
     {
       "name": "GetHashKey",
@@ -2789,7 +2789,7 @@
         {"name": "v", "type": "vector3", "desc": "Native CfxLua vector value supporting arithmetic, #v length, swizzling (v.xy), msgpack, and json."}
       ],
       "summary": "Constructs native CfxLua vector2/vector3/vector4/quat values.",
-      "notes": "VI:MP embeds CfxLua (LuaGLM 5.4), so type(v) == 'vector3', #(a - b) gives distance in meters, and vectors serialize natively across events, state bags, exports, and JSON.",
+      "notes": "VI-DINO embeds CfxLua (LuaGLM 5.4), so type(v) == 'vector3', #(a - b) gives distance in meters, and vectors serialize natively across events, state bags, exports, and JSON.",
       "example": "local a = vector3(10.0, 20.0, 30.0)\nlocal b = vector3(13.0, 24.0, 30.0)\nprint('distance (m):', #(a - b)) -- 5.0"
     },
     {
@@ -2852,7 +2852,7 @@
       ],
       "summary": "Fired when a player initiates connection, before joining the session.",
       "notes": "Call deferrals.defer() synchronously to hold the connection for async checks (whitelist, DB lookup, queue), then finish with deferrals.done() to allow or deferrals.done('reason') to reject. GetPlayerIdentifiers(source) works during this event. Adaptive Card presentCard() extracts and displays TextBlock text only.",
-      "example": "AddEventHandler('playerConnecting', function(name, setKickReason, deferrals)\n    local src = source\n    deferrals.defer()\n    Wait(0)\n    local lic = GetPlayerIdentifierByType(src, 'license')\n    if not lic then\n        deferrals.done('Missing VI:MP identity key')\n        return\n    end\n    deferrals.done()\nend)"
+      "example": "AddEventHandler('playerConnecting', function(name, setKickReason, deferrals)\n    local src = source\n    deferrals.defer()\n    Wait(0)\n    local lic = GetPlayerIdentifierByType(src, 'license')\n    if not lic then\n        deferrals.done('Missing VI-DINO identity key')\n        return\n    end\n    deferrals.done()\nend)"
     },
     {
       "name": "playerJoining",
@@ -2889,7 +2889,7 @@
         {"name": "message", "type": "string", "desc": "Chat text sent by the player."}
       ],
       "summary": "Fired for non-command chat lines sent by a player; cancelable to filter or replace chat routing.",
-      "notes": "Call CancelEvent() to prevent VI:MP from broadcasting the line globally (for example, to implement proximity RP chat or mute filtering). Built-in PvP/admin/registered commands do not raise chatMessage.",
+      "notes": "Call CancelEvent() to prevent VI-DINO from broadcasting the line globally (for example, to implement proximity RP chat or mute filtering). Built-in PvP/admin/registered commands do not raise chatMessage.",
       "example": "AddEventHandler('chatMessage', function(id, name, msg)\n    CancelEvent()\n    -- re-broadcast only to players within 20 m\nend)"
     },
     {
@@ -2914,7 +2914,7 @@
         {"name": "player", "type": "integer", "desc": "Player server ID who entered scope."},
         {"name": "forPlayer", "type": "integer", "desc": "Observer player server ID."}
       ],
-      "summary": "Fired when one player enters another player's visibility scope (vimp_range, default 300 m, same routing bucket).",
+      "summary": "Fired when one player enters another player's visibility scope (vidino_range, default 300 m, same routing bucket).",
       "notes": "Paired with playerLeftScope.",
       "example": "AddEventHandler('playerEnteredScope', function(player, forPlayer)\n    print(player, 'visible to', forPlayer)\nend)"
     },
@@ -2955,7 +2955,7 @@
         {"name": "modelHex", "type": "string", "units": "64-bit hex ('0x...')", "desc": "New 64-bit model key as '0x' + 16 uppercase hex digits."},
         {"name": "previousModelHex", "type": "string", "units": "64-bit hex ('0x...')", "desc": "Previous 64-bit model key ('0x0000000000000000' on first report)."}
       ],
-      "summary": "VI:MP event: fired when a player's character model is first reported or changes.",
+      "summary": "VI-DINO event: fired when a player's character model is first reported or changes.",
       "notes": "Useful for validating allowed ped models server-side.",
       "example": "AddEventHandler('playerModelChanged', function(id, model, prev)\n    print(('player %d model %s -> %s'):format(id, prev, model))\nend)"
     },
@@ -2971,7 +2971,7 @@
         {"name": "modelHex", "type": "string", "units": "64-bit hex ('0x...')", "desc": "New 64-bit model key."},
         {"name": "previousModelHex", "type": "string", "units": "64-bit hex ('0x...')", "desc": "Previous 64-bit model key."}
       ],
-      "summary": "VI:MP event: fired when a non-player synced entity reports or changes its model.",
+      "summary": "VI-DINO event: fired when a non-player synced entity reports or changes its model.",
       "notes": "",
       "example": "AddEventHandler('entityModelChanged', function(ent, owner, kind, model)\n    print('entity', ent, 'model', model)\nend)"
     },
@@ -2984,7 +2984,7 @@
         {"name": "playerId", "type": "integer", "desc": "Player server ID."},
         {"name": "weaponHex", "type": "string", "units": "64-bit hex ('0x...')", "desc": "Currently equipped weapon key ('0x0000000000000000' when unarmed)."}
       ],
-      "summary": "VI:MP event: fired whenever a player's client reports a different weapon in hand.",
+      "summary": "VI-DINO event: fired whenever a player's client reports a different weapon in hand.",
       "notes": "Useful for server-side inventory / anti-cheat validation.",
       "example": "AddEventHandler('playerWeaponChanged', function(id, weaponHex)\n    print(('player %d holds %s'):format(id, weaponHex))\nend)"
     },
@@ -2997,7 +2997,7 @@
         {"name": "playerId", "type": "integer", "desc": "Player server ID who died."},
         {"name": "killerId", "type": "integer", "desc": "Credited killer player server ID (last player hit within 10 s), or 0 if not killed by a player."}
       ],
-      "summary": "VI:MP event: fired when a player dies.",
+      "summary": "VI-DINO event: fired when a player dies.",
       "notes": "Paired with playerRevived.",
       "example": "AddEventHandler('playerDied', function(victim, killer)\n    print(('player %d died (killer=%d)'):format(victim, killer))\nend)"
     },
@@ -3009,7 +3009,7 @@
       "params": [
         {"name": "playerId", "type": "integer", "desc": "Player server ID who respawned/revived."}
       ],
-      "summary": "VI:MP event: fired when a dead player becomes alive again.",
+      "summary": "VI-DINO event: fired when a dead player becomes alive again.",
       "notes": "",
       "example": "AddEventHandler('playerRevived', function(id) print('revived:', id) end)"
     },
@@ -3027,7 +3027,7 @@
         {"name": "y", "type": "number", "units": "meters", "desc": "World Y coordinate."},
         {"name": "z", "type": "number", "units": "meters", "desc": "World Z coordinate."}
       ],
-      "summary": "VI:MP event: fired when a player drops a weapon on the ground (when vimp_weapon_drops is on).",
+      "summary": "VI-DINO event: fired when a player drops a weapon on the ground (when vidino_weapon_drops is on).",
       "notes": "Paired with weaponPickedUp(dropId, playerId) and weaponDropGone(dropId).",
       "example": "AddEventHandler('weaponDropped', function(dropId, by, weaponHex, ammo, x, y, z)\n    print(('drop #%d: %s (%d rounds)'):format(dropId, weaponHex, ammo))\nend)"
     },
@@ -3040,7 +3040,7 @@
         {"name": "dropId", "type": "integer", "desc": "Drop ID from weaponDropped."},
         {"name": "playerId", "type": "integer", "desc": "Player who picked up the weapon."}
       ],
-      "summary": "VI:MP event: fired when a player claims a ground weapon drop.",
+      "summary": "VI-DINO event: fired when a player claims a ground weapon drop.",
       "notes": "If a drop expires or is evicted without being picked up, weaponDropGone(dropId) fires instead.",
       "example": "AddEventHandler('weaponPickedUp', function(dropId, playerId)\n    print(('player %d took drop #%d'):format(playerId, dropId))\nend)"
     },
@@ -3052,7 +3052,7 @@
       "params": [
         {"name": "dropId", "type": "integer", "desc": "Drop ID that expired or was removed."}
       ],
-      "summary": "VI:MP event: fired when a ground weapon drop expires without being picked up.",
+      "summary": "VI-DINO event: fired when a ground weapon drop expires without being picked up.",
       "notes": "",
       "example": "AddEventHandler('weaponDropGone', function(dropId) print('expired:', dropId) end)"
     },
@@ -3098,7 +3098,7 @@
       "source": "nil",
       "cancelable": false,
       "params": [
-        {"name": "address", "type": "string", "desc": "Always 'vimp'."},
+        {"name": "address", "type": "string", "desc": "Always 'vidino'."},
         {"name": "isReconnecting", "type": "boolean", "desc": "Always false."}
       ],
       "summary": "Dispatched locally to each client resource 500 ms after start for FiveM voice compatibility.",
@@ -3111,7 +3111,7 @@
       "params": [],
       "returns": [{"name": "ped", "type": "entity", "desc": "Integer entity handle of the local player's ped."}],
       "summary": "Returns the ped entity handle for the local player.",
-      "notes": "VI:MP automatically translates GTA VI's 128-bit entity GUID to a FiveM-style integer handle.",
+      "notes": "VI-DINO automatically translates GTA VI's 128-bit entity GUID to a FiveM-style integer handle.",
       "example": "local ped = PlayerPedId()\nprint(GetEntityCoords(ped))"
     },
     "GetEntityCoords": {
@@ -3212,7 +3212,7 @@
       ],
       "returns": [],
       "summary": "Creates an explosion at world coordinates.",
-      "notes": "VI:MP syncs player-triggered explosions across clients within 400 m (rate-limited server-side).",
+      "notes": "VI-DINO syncs player-triggered explosions across clients within 400 m (rate-limited server-side).",
       "example": "AddExplosion(vector3(10.0, 20.0, 30.0), 2, 1.0, true, false, 0.5)"
     },
     "SetClockTime": {
@@ -3223,14 +3223,14 @@
       ],
       "returns": [],
       "summary": "Sets the local in-game clock time.",
-      "notes": "When a client script calls SetClockTime or any weather native, VI:MP pauses server world-sync overrides locally so the script stays in control.",
+      "notes": "When a client script calls SetClockTime or any weather native, VI-DINO pauses server world-sync overrides locally so the script stays in control.",
       "example": "SetClockTime(21, 30, 0)"
     },
     "UiPromptRegisterBegin": {
       "params": [],
       "returns": [{"name": "prompt", "type": "int", "desc": "New prompt handle."}],
       "summary": "Starts creating a native GTA VI bottom-right interaction prompt.",
-      "notes": "VI:MP automatically attaches script prompts to VI:MP's prompt group on UiPromptRegisterEnd() and draws them every frame, and deletes them automatically when the resource stops.",
+      "notes": "VI-DINO automatically attaches script prompts to VI-DINO's prompt group on UiPromptRegisterEnd() and draws them every frame, and deletes them automatically when the resource stops.",
       "example": "local p = UiPromptRegisterBegin()\nUiPromptSetControlAction(p, `INPUT_ENTER`)\nUiPromptSetText(p, 'Open Shop')\nUiPromptSetStandardMode(p, 1)\nUiPromptRegisterEnd(p)"
     },
     "UiPromptSetControlAction": {
@@ -3246,17 +3246,17 @@
     "UiPromptSetText": {
       "params": [
         {"name": "prompt", "type": "int", "desc": "Prompt handle."},
-        {"name": "textOrHash", "type": "uint|string", "desc": "Game text label hash OR (VI:MP extension) a plain Lua string."}
+        {"name": "textOrHash", "type": "uint|string", "desc": "Game text label hash OR (VI-DINO extension) a plain Lua string."}
       ],
       "returns": [],
       "summary": "Sets the label text displayed on a native GTA VI UI prompt.",
-      "notes": "Named by VI:MP (0x62CFE87AB90C8339). VI:MP extension: accepts a plain Lua string directly (e.g. 'Open the shop') in addition to a game label hash.",
+      "notes": "Named by VI-DINO (0x62CFE87AB90C8339). VI-DINO extension: accepts a plain Lua string directly (e.g. 'Open the shop') in addition to a game label hash.",
       "example": "UiPromptSetText(prompt, 'Open the shop')"
     },
     "UiPromptRegisterEnd": {
       "params": [{"name": "prompt", "type": "int", "desc": "Prompt handle."}],
       "returns": [],
-      "summary": "Finalizes and registers a native UI prompt so VI:MP renders it every frame.",
+      "summary": "Finalizes and registers a native UI prompt so VI-DINO renders it every frame.",
       "notes": "Call UiPromptDelete(prompt) when done; stopping the resource also cleans it up automatically.",
       "example": "UiPromptRegisterEnd(prompt)"
     },

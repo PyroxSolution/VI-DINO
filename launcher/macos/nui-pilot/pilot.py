@@ -64,15 +64,15 @@ def supervise(env,args,mods,dispatcher,host,host_prefix,bounds,live=None,verbose
         raise KeyboardInterrupt
     previous={sig: signal.signal(sig,interrupt) for sig in (signal.SIGTERM,signal.SIGINT)}
     try:
-        with tempfile.TemporaryDirectory(prefix='vimp-nui.',dir='/tmp') as directory:
+        with tempfile.TemporaryDirectory(prefix='vidino-nui.',dir='/tmp') as directory:
             try:
                 mods=P(mods); dispatcher=P(dispatcher); host=P(host)
                 if not (mods.is_dir() and not mods.is_symlink() and mods.stat().st_uid==os.getuid()
-                        and not (mods.stat().st_mode & 0o077) and (mods/'vimp.exe').is_file()
-                        and not (mods/'vimp.exe').is_symlink() and dispatcher.is_file() and not dispatcher.is_symlink()
+                        and not (mods.stat().st_mode & 0o077) and (mods/'vidino.exe').is_file()
+                        and not (mods/'vidino.exe').is_symlink() and dispatcher.is_file() and not dispatcher.is_symlink()
                         and host.is_file() and not host.is_symlink() and os.access(host,os.X_OK)):
                     raise ValueError('pilot components missing or session permissions are unsafe')
-                target=mods/'vimp-nui-dispatch.exe'
+                target=mods/'vidino-nui-dispatch.exe'
                 with dispatcher.open('rb') as src, target.open('xb') as dst:
                     staged=target;shutil.copyfileobj(src,dst)
                 session=Session();listener=session.listener
@@ -82,7 +82,7 @@ def supervise(env,args,mods,dispatcher,host,host_prefix,bounds,live=None,verbose
                     stdout=None if verbose else subprocess.DEVNULL,stderr=None if verbose else subprocess.DEVNULL,
                     pass_fds=(childfd,listener.fileno()),start_new_session=True)
                 os.close(childfd);childfd=None
-                trial={**env,**session.environment(geometry=bool(live)),'VIMP_NUI_HOST':'Z:'+str(target.resolve()).replace('/','\\')}
+                trial={**env,**session.environment(geometry=bool(live)),'VIDINO_NUI_HOST':'Z:'+str(target.resolve()).replace('/','\\')}
                 listener.close();listener=None
             except (OSError,ValueError,RuntimeError):
                 if broker is not None: stop_group(broker);broker=None
@@ -131,5 +131,5 @@ def main():
             p.error('live pilot requires an explicit identity probe and exact native Wine executable or trusted bundle')
         live=(a.live_probe,wine)
     return supervise(os.environ.copy(),a.command[1:],a.mods,a.dispatcher,a.host,
-                     ['/usr/bin/env','VIMP_NUI_OFFLINE_FIXTURE=1'],a.bounds,live=live,verbose=a.verbose)
+                     ['/usr/bin/env','VIDINO_NUI_OFFLINE_FIXTURE=1'],a.bounds,live=live,verbose=a.verbose)
 if __name__=='__main__':raise SystemExit(main())

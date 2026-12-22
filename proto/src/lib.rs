@@ -1,8 +1,8 @@
-//! VI:MP wire protocol, version 2 (docs/PROTOCOL.md, design in docs/SYNC-V2.md).
+//! VI-DINO wire protocol, version 2 (docs/PROTOCOL.md, design in docs/SYNC-V2.md).
 //!
 //! One UDP datagram is one message. Every message starts with the magic
 //! `b"VM"` and a type byte; numbers are little-endian, floats are IEEE f32.
-//! The C++ client (client/vimp.cpp) speaks the same layout by hand.
+//! The C++ client (client/vidino.cpp) speaks the same layout by hand.
 //!
 //! What travels:
 //! - **Entities**: anything the network knows (a player, later a vehicle or a ped). Each has a
@@ -35,18 +35,18 @@ pub const MAGIC: [u8; 2] = *b"VM";
 pub const VERSION: u16 = 2;
 pub const DEFAULT_PORT: u16 = 7788;
 /// The server's tick rate: snapshots of poses per second. WELCOME tells the client; the client sends its
-/// own pose 30 times a second (fixed since 0.3.3; older clients: vimp_pose_hz, 20 by default) whatever this is, so above that a snapshot often repeats the
+/// own pose 30 times a second (fixed since 0.3.3; older clients: vidino_pose_hz, 20 by default) whatever this is, so above that a snapshot often repeats the
 /// last one.
 pub const DEFAULT_TICK_HZ: u16 = 20;
 /// Below 10 Hz the gap between snapshots (100 ms) nears the client's interpolation delay (delay_ms, 120).
 pub const MIN_TICK_HZ: u16 = 10;
-/// 128: for servers that want to try high rates (vimp_tick_hz with vimp_pose_hz); 30 until 0.2.8, 60 until 0.3.1.
+/// 128: for servers that want to try high rates (vidino_tick_hz with vidino_pose_hz); 30 until 0.2.8, 60 until 0.3.1.
 pub const MAX_TICK_HZ: u16 = 128;
-/// The most poses a second a client sends (`setr vimp_pose_hz`, client/vimp.cpp reads it, 10 to this). Never more
+/// The most poses a second a client sends (`setr vidino_pose_hz`, client/vidino.cpp reads it, 10 to this). Never more
 /// than one a frame: a game at 60 fps sends 60 even when the server asks 128. Clients before 0.3.1 stop at 60.
 pub const MAX_POSE_HZ: u16 = 128;
 
-/// Orders two VI:MP versions such as "0.2.8", "0.2.9-beta.1", "0.2.9-beta.10": by major, minor and patch, then a
+/// Orders two VI-DINO versions such as "0.2.8", "0.2.9-beta.1", "0.2.9-beta.10": by major, minor and patch, then a
 /// release above its betas, then the betas by number. None: one of them is not such a version.
 pub fn version_cmp(a: &str, b: &str) -> Option<std::cmp::Ordering> {
     fn parse(v: &str) -> Option<(u32, u32, u32, Option<u32>)> {
@@ -907,7 +907,7 @@ impl Msg {
         None
     }
 
-    /// Wraps an encoded VI:MP datagram with a 4-byte per-session token (`TOKEN_WRAP`, N12).
+    /// Wraps an encoded VI-DINO datagram with a 4-byte per-session token (`TOKEN_WRAP`, N12).
     pub fn wrap_token(token: u32, dgram: &[u8]) -> Vec<u8> {
         if dgram.len() < 3 || dgram[..2] != MAGIC {
             return dgram.to_vec();
@@ -1204,7 +1204,7 @@ impl Msg {
     }
 
     /// A HELLO with everything `hello_with_session` sends and then the client's own version ("0.2.9-beta.2"): u8
-    /// length, then the bytes. A server that wants a least version (vimp_min_client_version) reads it; an older
+    /// length, then the bytes. A server that wants a least version (vidino_min_client_version) reads it; an older
     /// server reads nothing past the session number.
     pub fn hello_with_version(name: &str, key: &str, password: &str, session: u64, version: &str) -> Vec<u8> {
         let mut b = Self::hello_with_session(name, key, password, session);
@@ -1345,7 +1345,7 @@ impl Msg {
 
 // ---- server info (the server list and freeroam spawn) ------------------------------------------
 
-/// What a server says about itself to anyone who asks with INFO (the `vimp servers` list, and the
+/// What a server says about itself to anyone who asks with INFO (the `vidino servers` list, and the
 /// game client in freeroam, which asks where to put the player). Not part of a session: no HELLO needed.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ServerInfo {
@@ -2391,7 +2391,7 @@ mod tests {
             Msg::Rel { seq: 5, item: Item::Claim { local: 1, kind: ENTITY_VEHICLE } },
             Msg::Rel { seq: 6, item: Item::Blob { kind: blob::KIND_EVENT, more: true, data: vec![1, 2, 3] } },
             Msg::Rel { seq: 7, item: Item::Blob { kind: blob::KIND_HELLO_PLATES, more: false, data: vec![] } },
-            Msg::Rel { seq: 8, item: Item::Node { net: 4, node: NODE_PLATE, version: 1, data: b"\0VIMP 01".to_vec() } },
+            Msg::Rel { seq: 8, item: Item::Node { net: 4, node: NODE_PLATE, version: 1, data: b"\0DINO 01".to_vec() } },
             Msg::Ack { upto: 10, mask: 0b101 },
             Msg::Voice { seq: 65535, flags: VF_PROXIMITY, range: 3.0, channels: vec![1, -1, 70000], players: vec![2, 9], data: vec![0xFC; 80] },
             Msg::VoiceState { channel: 5, listens: vec![5, 6] },

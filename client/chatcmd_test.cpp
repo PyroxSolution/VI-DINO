@@ -22,9 +22,9 @@ int main() {
         check(!clock("24", h, m) && !clock("12:60", h, m) && !clock("x", h, m) && !clock("", h, m), "not a time");
     }
     {
-        ServerChat none = serverChat(R"({"resources":[],"server":"VI:MP 0.2.8","version":0})");
+        ServerChat none = serverChat(R"({"resources":[],"server":"VI-DINO 0.2.8","version":0})");
         check(!none.listed, "an older server lists nothing");
-        ServerChat s = serverChat(R"({"server":"VI:MP 0.2.9","version":0,"vimpChat":{"commands":["passive","pvp","team","kick","Car"]}})");
+        ServerChat s = serverChat(R"({"server":"VI-DINO 0.2.9","version":0,"vimpChat":{"commands":["passive","pvp","team","kick","Car"]}})");
         check(s.listed && s.commands.size() == 5 && s.commands[4] == "car", "the server's commands");
         ServerChat no = serverChat(R"({"vimpChat":{"commands":[],"tp":false}})");
         check(no.listed && no.commands.empty(), "none (an older server's \"tp\" is left aside)");

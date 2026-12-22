@@ -9,7 +9,7 @@ final class MacNUIHost: @unchecked Sendable {
         var errorDescription: String? {
             switch self {
             case .missingPackage: return "The bundled macOS resource page helper is incomplete."
-            case .missingClient: return "The session has no VI:MP client for the resource page helper."
+            case .missingClient: return "The session has no VI-DINO client for the resource page helper."
             case .random: return "Could not create a private session for the macOS resource page helper."
             case .log: return "Could not create the macOS resource page helper log."
             case .readiness: return "The macOS resource page helper did not start. See its session log."
@@ -35,31 +35,31 @@ final class MacNUIHost: @unchecked Sendable {
     }
 
     static func isAvailable(in directory: URL) -> Bool {
-        let host = directory.appendingPathComponent("vimp-nui-host")
+        let host = directory.appendingPathComponent("vidino-nui-host")
         return regular(host) && FileManager.default.isExecutableFile(atPath: host.path)
-            && regular(directory.appendingPathComponent("vimp-nui-mac.exe"))
+            && regular(directory.appendingPathComponent("vidino-nui-mac.exe"))
             && regular(directory.appendingPathComponent("page.js"))
     }
 
     // Call off the main thread. Only the disposable session's mods folder is changed.
     static func start(directory: URL, modsDirectory: URL, logURL: URL, timeout: TimeInterval = 10) throws -> MacNUIHost {
         let fm = FileManager.default
-        let executable = directory.appendingPathComponent("vimp-nui-host")
-        let shim = directory.appendingPathComponent("vimp-nui-mac.exe")
-        let real = modsDirectory.appendingPathComponent("vimp.exe")
+        let executable = directory.appendingPathComponent("vidino-nui-host")
+        let shim = directory.appendingPathComponent("vidino-nui-mac.exe")
+        let real = modsDirectory.appendingPathComponent("vidino.exe")
         guard isAvailable(in: directory) else { throw Failure.missingPackage }
-        guard regular(real), regular(modsDirectory.appendingPathComponent("vimp.asi")) else { throw Failure.missingClient }
+        guard regular(real), regular(modsDirectory.appendingPathComponent("vidino.asi")) else { throw Failure.missingClient }
 
         var bytes = [UInt8](repeating: 0, count: 32)
         guard bytes.withUnsafeMutableBytes({ SecRandomCopyBytes(kSecRandomDefault, $0.count, $0.baseAddress!) }) == errSecSuccess
         else { throw Failure.random }
         let token = bytes.map { String(format: "%02x", $0) }.joined()
 
-        // Keep this outside the original runtime and its mods. vimp.asi should not try to hook Present
+        // Keep this outside the original runtime and its mods. vidino.asi should not try to hook Present
         // for a helper whose picture is drawn in a separate macOS window.
-        let marker = modsDirectory.appendingPathComponent("vimp-nui-frame-trial.txt")
+        let marker = modsDirectory.appendingPathComponent("vidino-nui-frame-trial.txt")
         if !fm.fileExists(atPath: marker.path) {
-            try Data("VI:MP macOS draws resource pages in a native window.\r\n".utf8).write(to: marker, options: .withoutOverwriting)
+            try Data("VI-DINO macOS draws resource pages in a native window.\r\n".utf8).write(to: marker, options: .withoutOverwriting)
         }
 
         let fd = Darwin.open(logURL.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
@@ -71,7 +71,7 @@ final class MacNUIHost: @unchecked Sendable {
         process.executableURL = executable
         let allowed = Set(["HOME", "TMPDIR", "USER", "LOGNAME", "LANG", "LC_ALL"])
         var env = ProcessInfo.processInfo.environment.filter { allowed.contains($0.key) }
-        env["VIMP_NUI_MAC_TOKEN"] = token
+        env["VIDINO_NUI_MAC_TOKEN"] = token
         process.environment = env
         process.standardInput = input
         process.standardOutput = ready
@@ -80,16 +80,16 @@ final class MacNUIHost: @unchecked Sendable {
             try process.run()
             let port = try readPort(ready.fileHandleForReading.fileDescriptor, timeout: timeout)
             guard process.isRunning else { throw Failure.readiness }
-            // The known VODKA bridge uses this switch only for its own helper and preserves the VIMP_ values.
+            // The known VODKA bridge uses this switch only for its own helper and preserves the VIDINO_ values.
             func winePath(_ url: URL) -> String {
                 "Z:" + url.resolvingSymlinksInPath().path.replacingOccurrences(of: "/", with: "\\")
             }
             return MacNUIHost(process: process, input: input.fileHandleForWriting, wineEnvironment: [
-                "VIMP_NUI_MAC": "0",
-                "VIMP_NUI_HOST": winePath(shim),
-                "VIMP_NUI_MAC_PORT": String(port),
-                "VIMP_NUI_MAC_TOKEN": token,
-                "VIMP_NUI_MAC_VIMP": winePath(real),
+                "VIDINO_NUI_MAC": "0",
+                "VIDINO_NUI_HOST": winePath(shim),
+                "VIDINO_NUI_MAC_PORT": String(port),
+                "VIDINO_NUI_MAC_TOKEN": token,
+                "VIDINO_NUI_MAC_VIDINO": winePath(real),
             ])
         } catch {
             try? input.fileHandleForWriting.close()

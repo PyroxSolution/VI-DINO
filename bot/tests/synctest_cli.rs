@@ -1,9 +1,9 @@
 use std::net::UdpSocket;
 use std::process::Command;
-use vimp_proto::Msg;
+use vidino_proto::Msg;
 
 fn bot() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_vimp-bot"))
+    Command::new(env!("CARGO_BIN_EXE_vidino-bot"))
 }
 
 #[test]
@@ -64,7 +64,7 @@ fn suite_requires_a_bounded_local_group() {
 
 #[test]
 fn repeated_lanes_have_distinct_plates() {
-    use vimp_bot::synctest::{Kind, Lane};
+    use vidino_bot::synctest::{Kind, Lane};
     let plate = |i| Lane::solo(Kind::Car, i, 0, true).plate_text();
     assert_ne!(plate(0), plate(29));
     assert_eq!(plate(199), "SYNC 200");

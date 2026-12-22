@@ -1,4 +1,4 @@
-// VI:MP voice chat (docs/VOICE.md): the microphone in 20 ms Opus frames over UDP (VOICE), and the
+// VI-DINO voice chat (docs/VOICE.md): the microphone in 20 ms Opus frames over UDP (VOICE), and the
 // frames of others (VOICE_FROM) decoded, held a little against network jitter and mixed in stereo.
 //
 // Core is the part with no devices, so a test can feed it a tone and read what it plays.
@@ -136,7 +136,7 @@ private:
     std::string inId_, outId_;          // under devMu
 };
 
-// An audio device as Windows knows it: its endpoint id (stable: what vimp.ini keeps) and its name.
+// An audio device as Windows knows it: its endpoint id (stable: what vidino.ini keeps) and its name.
 struct Device {
     std::string id, name;
     bool isDefault = false;
@@ -166,10 +166,10 @@ struct Scripted {
     uint64_t pttUntil = 0;                // a script holds push to talk (SetControlNormal 249)
 };
 Scripted& scripted();
-// Is this server id talking (ourselves included)? Set by vimp.asi; false until then.
+// Is this server id talking (ourselves included)? Set by vidino.asi; false until then.
 extern bool (*talkingFn)(int serverId);
 
-// Our own voice, for a resource that draws a voice HUD (GetVimpVoiceState). Set by vimp.asi when voice starts.
+// Our own voice, for a resource that draws a voice HUD (GetVidinoVoiceState). Set by vidino.asi when voice starts.
 struct State {
     bool on = false;           // the microphone and speakers run (a resource uses voice, the player has it on)
     bool talking = false;      // our voice is going out now

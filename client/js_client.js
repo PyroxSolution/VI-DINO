@@ -1,10 +1,10 @@
 'use strict';
 
 (() => {
-	const host = __vimp_host;
-	const utf8 = __vimp_utf8;
-	const text = __vimp_text;
-	const nowMs = __vimp_now;
+	const host = __vidino_host;
+	const utf8 = __vidino_utf8;
+	const text = __vidino_text;
+	const nowMs = __vidino_now;
 	const EMPTY = new Uint8Array(0);
 
 	const fresh = () => Object.assign(new Set(), { left: 12000 });
@@ -139,7 +139,7 @@
 
 	let nextTimer = 0;
 
-	const api = vimpJs({
+	const api = vidinoJs({
 		side: 'client',
 		host,
 		utf8,

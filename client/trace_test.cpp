@@ -9,7 +9,7 @@
 
 FILE* g_log = nullptr;
 std::string g_dir;
-std::string g_logName = "vimp.log";
+std::string g_logName = "vidino.log";
 
 static bool fakeClock(uint32_t& ms) {
     ms = 424242;

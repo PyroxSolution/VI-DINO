@@ -1,20 +1,20 @@
-//! vimp-netbench: the real server (`vimp_server::Core`) and N protocol clients (`vimp_proto::client::Client`) over a
+//! vidino-netbench: the real server (`vidino_server::Core`) and N protocol clients (`vidino_proto::client::Client`) over a
 //! simulated network, measured. Each player replays a real recording (testdata/rec-larp1.csv) at its own offset in
 //! time and place, at the frame rhythm of a game; every client draws every other one as the game client does (the
 //! adaptive delay of client/jitter.h, or a fixed delay) and the drawn place is compared with where that player really
 //! was. Reliable items (shots, state nodes, a late joiner's full state) are timed from send to delivery.
 //!
-//! The point (docs/NETBENCH.md): decide the network's options by measuring them against what VI:MP does today, on
+//! The point (docs/NETBENCH.md): decide the network's options by measuring them against what VI-DINO does today, on
 //! the same seeded runs.
 //!
-//!   vimp-netbench [--profile lan|good|normal|bad|awful|all] [--players N] [--secs S] [--seed K]
+//!   vidino-netbench [--profile lan|good|normal|bad|awful|all] [--players N] [--secs S] [--seed K]
 //!                 [--delay adaptive|<ms>] [--tick HZ] [--pose-hz HZ] [--fps LO-HI] [--relay instant|tick] [--csv]
 //!                 [--phase0] [--npcs N] [--traffic N] [--parked N] [--npc-hz HZ] [--churn]
 
 mod net;
 mod play;
 mod suite;
-use vimp_bot::{suite::Suite, synctest::Lane};
+use vidino_bot::{suite::Suite, synctest::Lane};
 
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
@@ -22,11 +22,11 @@ use std::time::Instant;
 
 use net::{Link, Profile, PROFILES};
 use play::{PlayCfg, Playback, Stats};
-use vimp_proto::blob;
-use vimp_proto::client::Client;
-use vimp_proto::sim::Rng;
-use vimp_proto::{appearance, rec, Pose, EVENT_JUMP, NODE_APPEARANCE, NODE_HEALTH, NODE_IDENTITY, NODE_OUTFIT, NODE_WEAPON};
-use vimp_server::{Config, Core};
+use vidino_proto::blob;
+use vidino_proto::client::Client;
+use vidino_proto::sim::Rng;
+use vidino_proto::{appearance, rec, Pose, EVENT_JUMP, NODE_APPEARANCE, NODE_HEALTH, NODE_IDENTITY, NODE_OUTFIT, NODE_WEAPON};
+use vidino_server::{Config, Core};
 
 const REC: &str = include_str!("../../../testdata/rec-larp1.csv");
 
@@ -44,7 +44,7 @@ struct Opts {
     delay_pct: f64,
     delay_margin: f32,
     tick: u16,
-    /// setr vimp_pose_hz: poses a second each client sends (never more than one a frame).
+    /// setr vidino_pose_hz: poses a second each client sends (never more than one a frame).
     pose_hz: u16,
     /// The games' frame rates, lowest and highest (each client gets one in between).
     fps: (f64, f64),
@@ -101,7 +101,7 @@ impl Default for Opts {
             hermite: false,
             extrap_ms: 250,
             blend_back_ms: 0.0,
-            max_dgram: vimp_proto::SNAPSHOT_MAX_BYTES,
+            max_dgram: vidino_proto::SNAPSHOT_MAX_BYTES,
             session_token: false,
             npcs: 0,
             traffic: 0,
@@ -242,7 +242,7 @@ struct Player {
     /// Its game's frames: the next one, and when it last sent a pose.
     next_frame: u64,
     frame_ms: f64,
-    /// When its next pose goes (ms), as client/vimp.cpp's g_nextPose: every 1000 / pose_hz on average.
+    /// When its next pose goes (ms), as client/vidino.cpp's g_nextPose: every 1000 / pose_hz on average.
     next_pose: f64,
     skew: u64,
     shooter: bool,
@@ -275,7 +275,7 @@ struct Owned {
 
 impl Owned {
     fn kind(&self) -> u8 {
-        if self.what == Shared::Ped { vimp_proto::ENTITY_PED } else { vimp_proto::ENTITY_VEHICLE }
+        if self.what == Shared::Ped { vidino_proto::ENTITY_PED } else { vidino_proto::ENTITY_VEHICLE }
     }
 
     /// Where it is at `t` ms: a ped walks a small circle, a car a big one, a parked car stands.
@@ -358,7 +358,7 @@ impl Run {
         for (what, count) in [(Shared::Ped, opts.npcs), (Shared::Traffic, opts.traffic), (Shared::Parked, opts.parked)] {
             for k in 0..count {
                 let owner = k % opts.players;
-                if pl[owner].owned.len() >= vimp_server::MAX_NPC_CLAIMS {
+                if pl[owner].owned.len() >= vidino_server::MAX_NPC_CLAIMS {
                     continue;
                 }
                 let (r, speed) = match what {
@@ -555,8 +555,8 @@ impl Run {
     fn stock_frame(&mut self, i: usize, id: u16, now: u64, l: u64) {
         self.shared_frame(i, l);
         if now as f64 >= self.pl[i].next_pose {
-            // As vimp.asi: on average every `every` ms whatever the frame rate, at most one a frame.
-            let every = 1000.0 / self.opts.pose_hz.clamp(10, vimp_proto::MAX_POSE_HZ) as f64;
+            // As vidino.asi: on average every `every` ms whatever the frame rate, at most one a frame.
+            let every = 1000.0 / self.opts.pose_hz.clamp(10, vidino_proto::MAX_POSE_HZ) as f64;
             self.pl[i].next_pose = (self.pl[i].next_pose + every).max(now as f64 + every / 2.0);
             let p = self.truth(i, now);
             self.pl[i].cl.send_move(id, p, l);
@@ -576,7 +576,7 @@ impl Run {
     fn shared_frame(&mut self, i: usize, l: u64) {
         let now = self.now;
         let Some(id) = self.pl[i].cl.id else { return };
-        let every = 1000.0 / self.opts.npc_hz.clamp(1, vimp_proto::MAX_POSE_HZ) as f64;
+        let every = 1000.0 / self.opts.npc_hz.clamp(1, vidino_proto::MAX_POSE_HZ) as f64;
         let churn = self.opts.churn;
         let mut churn_tick = false;
         if churn && now as f64 >= self.pl[i].next_churn {
@@ -588,12 +588,12 @@ impl Run {
             // A player: the stick wobbles at 10 Hz, its state changes now and then (walk, run, sprint, stand).
             let c = &mut self.pl[i].cl;
             let ph = t + i as f64;
-            c.set_node(id, vimp_proto::NODE_CONTROLS, vimp_proto::controls((ph * 1.7).sin() as f32, (0.6 + 0.4 * (ph * 0.9).sin()) as f32, 0.0, 0.0));
+            c.set_node(id, vidino_proto::NODE_CONTROLS, vidino_proto::controls((ph * 1.7).sin() as f32, (0.6 + 0.4 * (ph * 0.9).sin()) as f32, 0.0, 0.0));
             let state = match motion(i) {
-                Motion::Car | Motion::Fast => vimp_proto::MOTION_VEHICLE,
-                _ => [vimp_proto::MOTION_WALK, vimp_proto::MOTION_RUN, vimp_proto::MOTION_SPRINT, vimp_proto::MOTION_IDLE][((t / 2.5) as usize + i) % 4],
+                Motion::Car | Motion::Fast => vidino_proto::MOTION_VEHICLE,
+                _ => [vidino_proto::MOTION_WALK, vidino_proto::MOTION_RUN, vidino_proto::MOTION_SPRINT, vidino_proto::MOTION_IDLE][((t / 2.5) as usize + i) % 4],
             };
-            c.set_node(id, vimp_proto::NODE_MOTION, vimp_proto::motion(state, 0, 0, -1));
+            c.set_node(id, vidino_proto::NODE_MOTION, vidino_proto::motion(state, 0, 0, -1));
         }
         for k in 0..self.pl[i].owned.len() {
             let (local, what, at, due) = {
@@ -607,7 +607,7 @@ impl Run {
                 self.pl[i].cl.send_move(net, at, l);
                 if what == Shared::Parked {
                     // (a node that has not changed is not sent again)
-                    self.pl[i].cl.set_node(net, vimp_proto::NODE_TRAFFIC, vimp_proto::traffic_meta(2, 0));
+                    self.pl[i].cl.set_node(net, vidino_proto::NODE_TRAFFIC, vidino_proto::traffic_meta(2, 0));
                 }
             }
             if churn_tick && what != Shared::Parked {
@@ -615,13 +615,13 @@ impl Run {
                 let c = &mut self.pl[i].cl;
                 match what {
                     Shared::Traffic => {
-                        c.set_node(net, vimp_proto::NODE_CONTROLS, vimp_proto::controls((ph * 1.3).sin() as f32 * 0.3, 0.5 + 0.5 * (ph * 0.4).sin() as f32, 0.0, 0.0));
-                        c.set_node(net, vimp_proto::NODE_MOTION, vimp_proto::motion(vimp_proto::MOTION_VEHICLE, 0, 0, -1));
+                        c.set_node(net, vidino_proto::NODE_CONTROLS, vidino_proto::controls((ph * 1.3).sin() as f32 * 0.3, 0.5 + 0.5 * (ph * 0.4).sin() as f32, 0.0, 0.0));
+                        c.set_node(net, vidino_proto::NODE_MOTION, vidino_proto::motion(vidino_proto::MOTION_VEHICLE, 0, 0, -1));
                     }
                     _ => {
-                        c.set_node(net, vimp_proto::NODE_CONTROLS, vimp_proto::controls((ph * 0.8).sin() as f32 * 0.5, 0.3, 0.0, 0.0));
-                        let state = if (t / 4.0 + local as f64 * 0.37).fract() < 0.3 { vimp_proto::MOTION_IDLE } else { vimp_proto::MOTION_WALK };
-                        c.set_node(net, vimp_proto::NODE_MOTION, vimp_proto::motion(state, 0, 0, -1));
+                        c.set_node(net, vidino_proto::NODE_CONTROLS, vidino_proto::controls((ph * 0.8).sin() as f32 * 0.5, 0.3, 0.0, 0.0));
+                        let state = if (t / 4.0 + local as f64 * 0.37).fract() < 0.3 { vidino_proto::MOTION_IDLE } else { vidino_proto::MOTION_WALK };
+                        c.set_node(net, vidino_proto::NODE_MOTION, vidino_proto::motion(state, 0, 0, -1));
                     }
                 }
             }
@@ -837,7 +837,7 @@ fn main() {
                 eprintln!("{e}");
             }
             eprintln!(
-                "vimp-netbench [--synctest SUITE] [--profile lan|good|normal|bad|awful|all] [--players N] [--secs S] [--seed K] \
+                "vidino-netbench [--synctest SUITE] [--profile lan|good|normal|bad|awful|all] [--players N] [--secs S] [--seed K] \
                  [--delay adaptive|<ms>] [--tick HZ] [--pose-hz HZ] [--fps LO-HI] [--relay instant|tick] [--csv] [--phase0] \
                  [--npcs N] [--traffic N] [--parked N] [--npc-hz HZ] [--churn]"
             );
@@ -859,7 +859,7 @@ fn main() {
         println!("{}", head.join(","));
     } else {
         println!(
-            "vimp-netbench: {} players, {} s measured, seed {}, delay {delay}, tick {} Hz, relay {relay}, {} people, {} cars, {} parked{}\n",
+            "vidino-netbench: {} players, {} s measured, seed {}, delay {delay}, tick {} Hz, relay {relay}, {} people, {} cars, {} parked{}\n",
             opts.players, opts.secs, opts.seed, opts.tick, opts.npcs, opts.traffic, opts.parked, if opts.churn { ", node churn" } else { "" }
         );
         println!("| {} |", head.join(" | "));

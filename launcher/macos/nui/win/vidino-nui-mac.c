@@ -1,20 +1,20 @@
-// vimp-nui-mac.exe: the half of the macOS page host for VI:MP that runs inside Wine.
+// vidino-nui-mac.exe: the half of the macOS page host for VI-DINO that runs inside Wine.
 //
-// vimp.asi starts "the page window" as `<VIMP_NUI_HOST> nui --port P --hwnd H --pid PID [--surface]`.
-// On Windows that is vimp.exe with WebView2, which does not run under Wine. On a Mac the pages are drawn by a
-// native program (macos/vimp-nui/host). It cannot see Windows windows, sections or events, so this small
+// vidino.asi starts "the page window" as `<VIDINO_NUI_HOST> nui --port P --hwnd H --pid PID [--surface]`.
+// On Windows that is vidino.exe with WebView2, which does not run under Wine. On a Mac the pages are drawn by a
+// native program (macos/vidino-nui/host). It cannot see Windows windows, sections or events, so this small
 // program does that part for it, over one local connection:
 //
 //   - says which local port the game listens on (the native host then talks to the game itself);
 //   - reports where the game's client area is on the screen, and whether the game is in front;
-//   - with --surface, makes the two named sections of VI:MP's in-game mode (cli/src/nui_surface.rs in the
-//     VI:MP source has the layouts) so the game keeps the foreground and puts the keys and the mouse a page
+//   - with --surface, makes the two named sections of VI-DINO's in-game mode (cli/src/nui_surface.rs in the
+//     VI-DINO source has the layouts) so the game keeps the foreground and puts the keys and the mouse a page
 //     should get into the input ring, and passes those events on.
 //
 // The picture section stays empty: the native host shows the pages in a window of its own over the game.
-// Other subcommands (servers, play, stream-fetch) go to the real vimp.exe unchanged.
+// Other subcommands (servers, play, stream-fetch) go to the real vidino.exe unchanged.
 //
-// Build: x86_64-w64-mingw32-gcc -municode -O2 -Wall -Wextra vimp-nui-mac.c -lws2_32 -o vimp-nui-mac.exe
+// Build: x86_64-w64-mingw32-gcc -municode -O2 -Wall -Wextra vidino-nui-mac.c -lws2_32 -o vidino-nui-mac.exe
 #define _WIN32_WINNT 0x0A00
 #include <winsock2.h>
 #include <windows.h>
@@ -25,7 +25,7 @@
 #include <string.h>
 #include <wchar.h>
 
-// ---- layouts shared with vimp.asi (client/nui_surface.h) ------------------------------------------------
+// ---- layouts shared with vidino.asi (client/nui_surface.h) ------------------------------------------------
 enum { kHeaderBytes = 4096, kOffMagic = 0, kOffVersion = 4, kOffWidth = 8, kOffHeight = 12, kOffStride = 16,
        kOffMiddle = 20 };
 #define SURFACE_MAGIC 0x49554E56u  // "VNUI"
@@ -65,16 +65,16 @@ static int number(const wchar_t *text, unsigned long long max, unsigned long lon
     return 1;
 }
 
-// ---- everything but `nui`: the real vimp.exe, with our standard handles ---------------------------------
+// ---- everything but `nui`: the real vidino.exe, with our standard handles ---------------------------------
 static int forward(void) {
     wchar_t path[32768];
-    DWORD got = GetEnvironmentVariableW(L"VIMP_NUI_MAC_VIMP", path, 32768);
+    DWORD got = GetEnvironmentVariableW(L"VIDINO_NUI_MAC_VIDINO", path, 32768);
     if (!got || got >= 32768) {
-        // No name given: vimp.exe beside us.
+        // No name given: vidino.exe beside us.
         DWORD n = GetModuleFileNameW(NULL, path, 32768);
         wchar_t *file = n && n < 32768 ? wcsrchr(path, L'\\') : NULL;
-        if (!file || (size_t)(file - path) + 10 >= 32768) return 10;
-        wcscpy(file + 1, L"vimp.exe");
+        if (!file || (size_t)(file - path) + 12 >= 32768) return 10;
+        wcscpy(file + 1, L"vidino.exe");
     }
     if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return 10;
     // Our own name ends where the first unquoted space is. The rest goes on as it came.
@@ -88,10 +88,10 @@ static int forward(void) {
     wchar_t *cmd = calloc(need, sizeof *cmd);
     if (!cmd) return 12;
     swprintf(cmd, need, L"\"%ls\"%ls", path, tail);
-    // The real vimp.exe must not come back to us, and has no use for the Mac host's port.
-    SetEnvironmentVariableW(L"VIMP_NUI_HOST", path);
-    SetEnvironmentVariableW(L"VIMP_NUI_MAC_PORT", NULL);
-    SetEnvironmentVariableW(L"VIMP_NUI_MAC_TOKEN", NULL);
+    // The real vidino.exe must not come back to us, and has no use for the Mac host's port.
+    SetEnvironmentVariableW(L"VIDINO_NUI_HOST", path);
+    SetEnvironmentVariableW(L"VIDINO_NUI_MAC_PORT", NULL);
+    SetEnvironmentVariableW(L"VIDINO_NUI_MAC_TOKEN", NULL);
     STARTUPINFOW si = {0};
     PROCESS_INFORMATION pi = {0};
     si.cb = sizeof si;
@@ -109,7 +109,7 @@ static int forward(void) {
     return (int)code;
 }
 
-// ---- the sections of VI:MP's in-game mode --------------------------------------------------------------
+// ---- the sections of VI-DINO's in-game mode --------------------------------------------------------------
 static HANDLE g_inputEvent;
 static uint8_t *g_ring;
 static unsigned g_generation;
@@ -123,8 +123,8 @@ static uint8_t *make_section(const char *name, uint64_t bytes, HANDLE *handle) {
 
 // The ring and its event are made once. False when Wine cannot give them: the pages then use the window mode.
 static int make_input(DWORD me, char *ring_name, char *event_name, size_t size) {
-    snprintf(ring_name, size, "Local\\vimp-nui-input-%lu", me);
-    snprintf(event_name, size, "Local\\vimp-nui-input-event-%lu", me);
+    snprintf(ring_name, size, "Local\\vidino-nui-input-%lu", me);
+    snprintf(event_name, size, "Local\\vidino-nui-input-event-%lu", me);
     HANDLE map = CreateFileMappingA(INVALID_HANDLE_VALUE, NULL, PAGE_READWRITE, 0,
                                     kInOffEvents + kInputCapacity * kEventBytes, ring_name);
     g_ring = map ? MapViewOfFile(map, FILE_MAP_ALL_ACCESS, 0, 0, 0) : NULL;
@@ -138,8 +138,8 @@ static int make_input(DWORD me, char *ring_name, char *event_name, size_t size) 
 // A picture section of the game's size. It is never written: all of it stays transparent.
 static int announce_surface(DWORD me, int w, int h, const char *ring_name, const char *event_name) {
     char name[96], frame_event[96];
-    snprintf(name, sizeof name, "Local\\vimp-nui-surface-%lu-%u", me, ++g_generation);
-    snprintf(frame_event, sizeof frame_event, "Local\\vimp-nui-frame-%lu", me);
+    snprintf(name, sizeof name, "Local\\vidino-nui-surface-%lu-%u", me, ++g_generation);
+    snprintf(frame_event, sizeof frame_event, "Local\\vidino-nui-frame-%lu", me);
     static HANDLE frame;
     if (!frame) frame = CreateEventA(NULL, FALSE, FALSE, frame_event);
     HANDLE map;
@@ -153,7 +153,7 @@ static int announce_surface(DWORD me, int w, int h, const char *ring_name, const
     return sendf("S %s %d %d %s %s %s\n", name, w, h, frame_event, ring_name, event_name);
 }
 
-// Passes on what vimp.asi put in the ring since the last look.
+// Passes on what vidino.asi put in the ring since the last look.
 static int drain_ring(void) {
     volatile uint32_t *head = (volatile uint32_t *)(g_ring + kInOffHead);
     volatile uint32_t *tail = (volatile uint32_t *)(g_ring + kInOffTail);
@@ -205,7 +205,7 @@ static void measure(HWND game, DWORD game_pid, Place *p) {
 }
 
 static int nui(int argc, wchar_t **argv) {
-    // `nui --port P --hwnd H --pid PID [--surface]`. An option a later vimp.asi adds is passed over.
+    // `nui --port P --hwnd H --pid PID [--surface]`. An option a later vidino.asi adds is passed over.
     unsigned long long game_port = 0, hwnd = 0, game_pid = 0, host_port;
     int surface = 0;
     for (int i = 2; i < argc; ++i) {
@@ -218,9 +218,9 @@ static int nui(int argc, wchar_t **argv) {
     if (!game_port || !game_pid) return 2;
     wchar_t port_text[8];
     char token[65];
-    DWORD got = GetEnvironmentVariableW(L"VIMP_NUI_MAC_PORT", port_text, 8);
+    DWORD got = GetEnvironmentVariableW(L"VIDINO_NUI_MAC_PORT", port_text, 8);
     if (!got || got >= 8 || !number(port_text, 65535, &host_port) || !host_port ||
-        GetEnvironmentVariableA("VIMP_NUI_MAC_TOKEN", token, sizeof token) != 64 ||
+        GetEnvironmentVariableA("VIDINO_NUI_MAC_TOKEN", token, sizeof token) != 64 ||
         strspn(token, "0123456789abcdef") != 64)
         return 3;
     // Real pixels, whatever scale Wine was given: the native host turns them into the screen's points.
@@ -249,8 +249,8 @@ static int nui(int argc, wchar_t **argv) {
     ioctlsocket(g_host, FIONBIO, &nonblocking);
 
     char ring_name[96] = "", event_name[96] = "", off[4];
-    // VIMP_NUI_MAC_INGAME=0: no in-game sections. A page that wants the keyboard then takes the front itself.
-    int ingame = surface && !(GetEnvironmentVariableA("VIMP_NUI_MAC_INGAME", off, sizeof off) == 1 && off[0] == '0') &&
+    // VIDINO_NUI_MAC_INGAME=0: no in-game sections. A page that wants the keyboard then takes the front itself.
+    int ingame = surface && !(GetEnvironmentVariableA("VIDINO_NUI_MAC_INGAME", off, sizeof off) == 1 && off[0] == '0') &&
                  make_input(me, ring_name, event_name, sizeof ring_name);
     HANDLE game_process = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)game_pid);
     Place last = {-1, -1, 0, 0, 0, 0, 0, 0}, now;

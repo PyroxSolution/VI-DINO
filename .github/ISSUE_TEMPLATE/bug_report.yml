@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in VI:MP does not work as it should
+description: Something in VI-DINO does not work as it should
 labels: ["bug"]
 body:
   - type: markdown
@@ -39,7 +39,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: VI:MP version
+      label: VI-DINO version
       description: Shown in the launcher's footer. Say Stable or Beta too.
       placeholder: "0.3.3-beta.10 (Beta)"
     validations:
@@ -63,6 +63,6 @@ body:
       label: Logs
       description: |
         Drag the file here, or paste the last lines. Remove anything private first (passwords, IP addresses you do not want public).
-        - The game: `vimp.log` in the game layer's `mods` folder.
+        - The game: `vidino.log` in the game layer's `mods` folder.
         - A server: its console output.
       render: text

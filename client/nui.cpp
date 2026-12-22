@@ -1,4 +1,4 @@
-// NUI (see nui.h): the vimp.asi side of resource pages.
+// NUI (see nui.h): the vidino.asi side of resource pages.
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -66,7 +66,7 @@ uint64_t g_saidSince = 0;
 int g_saidCount[2] = {};
 bool (*g_devtoolsOff)() = nullptr;
 std::vector<PageError> g_errors;
-const char* const kDevtoolsVars[] = {"VIMP_NUI_DEVTOOLS", "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"};
+const char* const kDevtoolsVars[] = {"VIDINO_NUI_DEVTOOLS", "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"};
 
 void log(const std::string& s) {
     if (g_log) g_log(("nui: " + s).c_str());
@@ -122,13 +122,13 @@ void sendFocus(const std::string& res, bool keyboard, bool cursor, bool keep) {
     frame(TO_FOCUS, {&res, &kb, &cu, &ki});
 }
 
-// Listens on a free local port and starts `vimp.exe nui` pointed at it and at the game's window.
+// Listens on a free local port and starts `vidino.exe nui` pointed at it and at the game's window.
 void start() {
     if (g_proc || g_failed) return;
     const bool off = g_devtoolsOff && g_devtoolsOff();
     if (g_exe.empty() || GetFileAttributesA(g_exe.c_str()) == INVALID_FILE_ATTRIBUTES) {
         g_failed = true;
-        log("no vimp.exe to show resource pages (nui_host in vimp.ini, or VIMP_NUI_HOST); pages stay off");
+        log("no vidino.exe to show resource pages (nui_host in vidino.ini, or VIDINO_NUI_HOST); pages stay off");
         return;
     }
     HWND game = findGameHwnd();
@@ -165,7 +165,7 @@ void start() {
     const DWORD error = GetLastError();
     for (auto& [name, value] : hidden) SetEnvironmentVariableA(name.c_str(), value.c_str());
     SetLastError(error);
-    if (!hidden.empty()) log("this server turns DevTools off (vimp_nui_devtools off): the page window starts without VIMP_NUI_DEVTOOLS and WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
+    if (!hidden.empty()) log("this server turns DevTools off (vidino_nui_devtools off): the page window starts without VIDINO_NUI_DEVTOOLS and WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
     if (!made) {
         g_failed = true;
         log("cannot start " + g_exe + " (error " + std::to_string(GetLastError()) + "); pages stay off");

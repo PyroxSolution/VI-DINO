@@ -1,7 +1,7 @@
 //! The server's own commands to put players out: `kick`, `ban`, `unban`, `banlist`. From the
 //! console, or from a player or a resource with ACE `command.<name>` (script.rs checks it). A
 //! resource that registers a command of one of these names takes its place. `record` writes what one player's game
-//! sends into `recordings/` for `vimp-bot --replay` (recorder.rs, docs/RECORDING.md).
+//! sends into `recordings/` for `vidino-bot --replay` (recorder.rs, docs/RECORDING.md).
 
 use crate::Core;
 
@@ -20,14 +20,14 @@ pub fn run_from(core: &mut Core, words: &[String], by: &str, src: u16) -> Vec<St
         a.parse::<u16>().ok().filter(|&id| core.known_name(id).is_some()).or_else(|| crate::uids::parse(a).and_then(|n| core.player_by_uid(n)))
     };
     match words.first().map(|w| w.to_ascii_lowercase()).as_deref() {
-        // vimp_world: the clock and weather every game shows.
+        // vidino_world: the clock and weather every game shows.
         Some("worldtime") => {
             let Some((h, m)) = args.first().and_then(|a| crate::world::Clock::parse_time(a)) else {
                 let now = match core.clock.time(core.now()) {
                     Some((h, m, _)) => format!("it is {h:02}:{m:02}"),
                     None => "no clock now".into(),
                 };
-                return vec![format!("usage: worldtime HH:MM ({now}); vimp_time real or off in server.cfg or SetConvar")];
+                return vec![format!("usage: worldtime HH:MM ({now}); vidino_time real or off in server.cfg or SetConvar")];
             };
             core.set_world_time(h, m);
             vec![format!("the time is {h:02}:{m:02} in every game")]
@@ -50,7 +50,7 @@ pub fn run_from(core: &mut Core, words: &[String], by: &str, src: u16) -> Vec<St
         }
         // record [id] [file] | record stop [id] | record list
         Some("record") => {
-            let usage = "usage: record <id> [file] | record stop [id] | record list  (files go in recordings/; vimp-bot --replay plays one)";
+            let usage = "usage: record <id> [file] | record stop [id] | record list  (files go in recordings/; vidino-bot --replay plays one)";
             match args.first().map(|a| a.to_ascii_lowercase()).as_deref() {
                 Some("list") => core.recordings(),
                 Some("stop") => {

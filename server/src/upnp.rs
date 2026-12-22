@@ -20,7 +20,7 @@ pub const LEASE_S: u32 = 3600;
 pub const RETRY: Duration = Duration::from_secs(15 * 60);
 const SSDP: &str = "239.255.255.250:1900";
 const WAIT: Duration = Duration::from_secs(3);
-const DESCRIPTION: &str = "VI:MP server";
+const DESCRIPTION: &str = "VI-DINO server";
 
 /// The SSDP search for an Internet gateway (`version` 1 or 2 of the device; a router answers the ones it is).
 pub fn search_request(version: u8) -> String {
@@ -456,7 +456,7 @@ mod tests {
         assert!(describe(7788, inside, "192.168.1.1", 0, Some(Ipv4Addr::new(192, 168, 0, 2))).line.contains("behind another router"));
     }
 
-    /// The router of the PC the tests run on, if it has UPnP: `cargo test -p vimp-server --lib upnp -- --ignored`.
+    /// The router of the PC the tests run on, if it has UPnP: `cargo test -p vidino-server --lib upnp -- --ignored`.
     /// Only looks; no port is asked for.
     #[test]
     #[ignore]

@@ -122,13 +122,13 @@ mod tests {
 
     #[test]
     fn reads_sets_and_keeps_comments() {
-        let mut i = Ini::parse("; hello\n[vimp]\nlarp = C:\\x\n\n[servers]\nHome=1.2.3.4:7788\n");
-        assert_eq!(i.get("vimp", "LARP").as_deref(), Some("C:\\x"));
-        assert_eq!(i.get("vimp", "name"), None);
-        i.set("vimp", "name", "Alex");
+        let mut i = Ini::parse("; hello\n[vidino]\nlarp = C:\\x\n\n[servers]\nHome=1.2.3.4:7788\n");
+        assert_eq!(i.get("vidino", "LARP").as_deref(), Some("C:\\x"));
+        assert_eq!(i.get("vidino", "name"), None);
+        i.set("vidino", "name", "Alex");
         i.set("servers", "Friend", "5.6.7.8");
         i.set("nueva", "a", "1");
-        assert_eq!(i.get("vimp", "name").as_deref(), Some("Alex"));
+        assert_eq!(i.get("vidino", "name").as_deref(), Some("Alex"));
         assert_eq!(i.pairs("servers").len(), 2);
         assert!(i.remove("servers", "home"));
         assert_eq!(i.pairs("servers"), vec![("Friend".to_string(), "5.6.7.8".to_string())]);

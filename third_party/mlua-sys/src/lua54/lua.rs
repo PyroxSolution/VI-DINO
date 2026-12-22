@@ -52,7 +52,7 @@ pub const LUA_TNIL: c_int = 0;
 pub const LUA_TBOOLEAN: c_int = 1;
 pub const LUA_TLIGHTUSERDATA: c_int = 2;
 pub const LUA_TNUMBER: c_int = 3;
-// VI:MP: CfxLua's numbers (its lua.h): vectors are a basic type, 4, and the rest move up.
+// VI-DINO: CfxLua's numbers (its lua.h): vectors are a basic type, 4, and the rest move up.
 pub const LUA_TVECTOR: c_int = 4;
 pub const LUA_TSTRING: c_int = 5;
 pub const LUA_TTABLE: c_int = 6;

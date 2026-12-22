@@ -37,7 +37,7 @@
   "GetVehicleDoorStatus",
   "GetVehicleEngineHealth",
   "GetVehicleLightsState",
-  "GetVimpVoiceState",
+  "GetVidinoVoiceState",
   "IsColshapeEntityTypeSet",
   "IsPedAPlayer",
   "IsPedInAnyVehicle",
@@ -55,7 +55,7 @@
   "NetworkRequestControlOfNetworkId",
   "PerformHttpRequest",
   "PerformHttpRequestAwait",
-  "PressVimpPhoneButton",
+  "PressVidinoPhoneButton",
   "PreviewPlayerBones",
   "SetColshapeEntityType",
   "SetGameKeyboardBlocked",
@@ -66,10 +66,10 @@
   "SetPlayerDisplayName",
   "SetPlayerOutfitItem",
   "SetPlayerOutfitPiece",
-  "TakeVimpScreenshot",
+  "TakeVidinoScreenshot",
   "TaskPlayAnim",
-  "VimpAllowTeleport",
-  "VimpModeratePlayerChat",
-  "VimpPvpCommand",
-  "VimpSetGlobalBlips"
+  "VidinoAllowTeleport",
+  "VidinoModeratePlayerChat",
+  "VidinoPvpCommand",
+  "VidinoSetGlobalBlips"
 ]

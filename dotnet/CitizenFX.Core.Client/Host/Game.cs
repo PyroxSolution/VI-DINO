@@ -7,7 +7,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Vimp.Host
+namespace Vidino.Host
 {
     [StructLayout(LayoutKind.Sequential)]
     internal unsafe struct Buf
@@ -127,7 +127,7 @@ namespace Vimp.Host
             if (Guests.ContainsKey(name)) Stop(name);
             Func<string, byte[]> file = n => File(name, n);
             var ctx = new ResourceContext(name, "", file);
-            MethodInfo start = ctx.Runtime.GetType("Vimp.Runtime.Boot", true).GetMethod("Start", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+            MethodInfo start = ctx.Runtime.GetType("Vidino.Runtime.Boot", true).GetMethod("Start", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             Func<string, string, string, byte[], byte[]> call = (op, a, b, payload) => HostCall(name, op, a, b, payload);
             var entry = (Func<string, string, string, string, byte[], byte[]>)start.Invoke(null, new object[] { name, "", "", call, file });
             Guests[name] = new Guest { Context = ctx, Op = entry };

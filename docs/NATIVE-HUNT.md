@@ -10,7 +10,7 @@ what it logs.
 
 ## 1. Count while doing the action
 
-In game, open ViceHook's console with the key left of 1 (\`). VI:MP's F8 console is a different one.
+In game, open ViceHook's console with the key left of 1 (\`). VI-DINO's F8 console is a different one.
 
 1. Stand still somewhere quiet and type `trace count 10`. This is the **base**: what the scripts call anyway.
 2. Type `trace count 10` again, and do the action during those 10 seconds: take cover, crouch, open a door, start
@@ -56,7 +56,7 @@ Before you name a native, check it a second way:
 - **Read its handler in the exe.** What it builds or changes, such as a task type or a ped flag.
 - **Or call it from the console** with the arguments the game used, and watch what happens.
 
-Then add the name to `tools/natives_vimp_names.json` and say in `how` how it was found. `tools/gen_docs_catalog.py`
+Then add the name to `tools/natives_vidino_names.json` and say in `how` how it was found. `tools/gen_docs_catalog.py`
 and `tools/gen_fivem_natives.py` use that name instead of `N_0x<hash>`. A native the NativeDB names wrongly goes
 under `corrections` instead, with its right name (or `null` to leave it unnamed) and the evidence in `how`. One piece
 of evidence is the hash rule: a GTA VI id is the GTA V or RDR2 id with its 32-bit halves swapped and every bit
@@ -65,8 +65,8 @@ inverted, so a match in alloc8or's GTA V or RDR2 NativeDB names it. Never use a 
 
 ## Notes
 
-- Calls made by ViceHook and its plugins (`vimp.asi` included) are left out. Only the game's own scripts are seen,
-  so with other players nearby, the natives VI:MP calls on their copies do not show up.
+- Calls made by ViceHook and its plugins (`vidino.asi` included) are left out. Only the game's own scripts are seen,
+  so with other players nearby, the natives VI-DINO calls on their copies do not show up.
 - ViceHook traces at most 1,000 natives at once and logs 40 distinct calls of each.
 - `tools/native_hunt.py` needs ViceHook's checkout beside this repo for names and parameters (`--vicehook` to point
   elsewhere). Without it, it still compares the counts.

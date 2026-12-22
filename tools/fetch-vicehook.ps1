@@ -1,7 +1,7 @@
 # Fetches and builds ViceHook the way the release does (.github/workflows/release.yml): ACDevkit/vicehook at the
 # commit the release pins, with third_party/vicehook-patches applied, targets ViceHook and ViceHookLoader.
 #   tools\fetch-vicehook.ps1 [-Dest <folder>]
-# The default folder is `vicehook` beside this repo, where a vimp.exe built from the repo looks for ViceHook.dll
+# The default folder is `vicehook` beside this repo, where a vidino.exe built from the repo looks for ViceHook.dll
 # (cli/src/main.rs) and what tools\build.cmd and install.cmd take with that folder as their argument.
 # Uses the CMake on PATH, else the one Visual Studio (or its Build Tools) brings.
 param([string]$Dest = '')

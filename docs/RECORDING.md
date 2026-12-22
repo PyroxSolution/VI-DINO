@@ -1,7 +1,7 @@
 # Recording a player for the bots
 
 The server can record what one player's game sends while they play (walking, getting into a car, driving it,
-getting out) and `vimp-bot --replay` plays that file back as another player, in a loop. A drive you did once
+getting out) and `vidino-bot --replay` plays that file back as another player, in a loop. A drive you did once
 becomes a bot that drives the same way, as often as a test needs it: in its own car of the same model, with the
 same path, speed, wheel, throttle, brake, lights and seat.
 
@@ -32,7 +32,7 @@ exact poses the game sent, not what another player happened to see.
 ## Play it back
 
 ```
-vimp-bot --server 127.0.0.1:7788 --replay recordings/drive-port.vrec --offset 0,4
+vidino-bot --server 127.0.0.1:7788 --replay recordings/drive-port.vrec --offset 0,4
 ```
 
 The bot joins, claims one car of its own for each car in the recording (with the recorded model), and once the
@@ -46,9 +46,9 @@ again.
   Jason or Lucia. Without `--model`, the bot's usual model.
 - `--names Rep` names the bot; `--seconds N` stops it (and takes its car with it).
 
-For several bots, start one `vimp-bot --replay` per file, each with its own `--offset` and name.
+For several bots, start one `vidino-bot --replay` per file, each with its own `--offset` and name.
 
-The old client recording (`record=1` in a development build's `vimp.ini`, `vimp-rec-<name>.csv`, poses on foot
+The old client recording (`record=1` in a development build's `vidino.ini`, `vidino-rec-<name>.csv`, poses on foot
 only) still plays with `--replay`.
 
 ## What it does not do
@@ -64,7 +64,7 @@ only) still plays with `--replay`.
 Text, one line each, times in ms from the start (`proto/src/rec.rs` reads and writes it):
 
 ```
-vimp-rec 2 player <net> name <name> t0 <shared clock at the start>
+vidino-rec 2 player <net> name <name> t0 <shared clock at the start>
 <ms> ent <net> <kind>                          an entity first seen (1 player, 2 vehicle); its nodes follow
 <ms> move <net> x y z heading vx vy vz flags pitch roll [spin_pitch spin_roll spin_heading]
 <ms> node <net> <node> <hex data>              a state node (docs/PROTOCOL.md), "-" when empty

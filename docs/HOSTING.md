@@ -1,4 +1,4 @@
-# Host your own VI:MP server
+# Host your own VI-DINO server
 
 This guide takes you from nothing to a server other people can join, and optionally to the launcher's **Public**
 tab. Every setting the server reads is in [packaging/server.cfg.example](../packaging/server.cfg.example); this page
@@ -19,13 +19,13 @@ The same guide is on [vimp.app/host](https://vimp.app/host).
 
 ## What you need
 
-- **Windows 10 or 11, 64-bit**, with the VI:MP release (the installer or the zip from
-  [GitHub Releases](https://github.com/VI-MP/VI-MP/releases)): it has `vimp-server.exe`. The server does **not**
+- **Windows 10 or 11, 64-bit**, with the VI-DINO release (the installer or the zip from
+  [GitHub Releases](https://github.com/VI-MP/VI-MP/releases)): it has `vidino-server.exe`. The server does **not**
   need the game: a PC or VPS without GTA VI can host. To play on the same PC you host on, you need the game as usual.
-  To host without the launcher, take only the server: `VI-MP-server-v<version>-win64.zip` from the same release
+  To host without the launcher, take only the server: `VI-DINO-server-v<version>-win64.zip` from the same release
   ([below](#the-server-alone-windows-and-linux)).
 - **Or Linux**, x86_64 or arm64 with glibc 2.35 or newer (Ubuntu 22.04 and newer, Debian 12 and newer):
-  `VI-MP-server-v<version>-linux-x64.tar.gz` (or `-linux-arm64`) from the release, nothing to build
+  `VI-DINO-server-v<version>-linux-x64.tar.gz` (or `-linux-arm64`) from the release, nothing to build
   ([below](#the-server-alone-windows-and-linux)). Building from source (Rust and `g++`) works too, as the
   [Pterodactyl egg](#pterodactyl-and-linux) does. `curl` must be installed for the Public tab.
 - **One port**, 7788 by default, open for **UDP and TCP** (below).
@@ -36,9 +36,9 @@ The same guide is on [vimp.app/host](https://vimp.app/host).
 
 ### From the launcher (easiest)
 
-Open VI:MP, go to **Host server**, fill in the name, port, who can join, max players, password, spawn and the
-resources to start, and press **Save & start**. It writes a FiveM-style `server.cfg` in `%APPDATA%\ViMP\server\`
-(with its `resources\` folder and `server.log`) and runs `vimp-server` while the window is open. The tab shows a
+Open VI-DINO, go to **Host server**, fill in the name, port, who can join, max players, password, spawn and the
+resources to start, and press **Save & start**. It writes a FiveM-style `server.cfg` in `%APPDATA%\VI-DINO\server\`
+(with its `resources\` folder and `server.log`) and runs `vidino-server` while the window is open. The tab shows a
 green mark while it runs.
 
 Pick **Who can join: Network and internet** for anyone but you to see it. **This PC** listens on `127.0.0.1` only:
@@ -49,18 +49,18 @@ good for testing, invisible to everyone else.
 The zip has a ready example in `server\` (a `server.cfg` with the default resources):
 
 ```
-vimp-server --cfg server\server.cfg --bind 0.0.0.0:7788
+vidino-server --cfg server\server.cfg --bind 0.0.0.0:7788
 ```
 
-or `vimp host --cfg <file>` to run the launcher's file without the window (or take [the server alone](#the-server-alone-windows-and-linux)). Flags win over the cfg:
+or `vidino host --cfg <file>` to run the launcher's file without the window (or take [the server alone](#the-server-alone-windows-and-linux)). Flags win over the cfg:
 
 ```text
-  vimp-server [--bind 127.0.0.1:7788] [--max 32] [--range 300] [--hz 20] [--name VI:MP]
+  vidino-server [--bind 127.0.0.1:7788] [--max 32] [--range 300] [--hz 20] [--name VI-DINO]
               [--spawn x,y,z[,heading]] [--password P] [--cfg server.cfg] [--resources dir]
 ```
 
 Without `--bind` (or `endpoint_add_udp` in the cfg) it listens on this PC only. The console prints
-`VI:MP server "<name>" ... on 0.0.0.0:7788` once it runs, and takes commands (below). To keep it running after you
+`VI-DINO server "<name>" ... on 0.0.0.0:7788` once it runs, and takes commands (below). To keep it running after you
 log off, run it as a service or a scheduled task, or under a panel such as Pterodactyl.
 
 ### Check a deployment without starting it
@@ -69,8 +69,8 @@ Before the first start (or with the instance stopped), run the same binary from 
 directory with the same flags as normal, adding `check` first:
 
 ```sh
-./vimp-server check --cfg server/server.cfg
-./vimp-server check --json --cfg server/server.cfg
+./vidino-server check --cfg server/server.cfg
+./vidino-server check --json --cfg server/server.cfg
 ```
 
 The JSON form writes **one object** to stdout. Exit **0** means the local checks passed, **1** means
@@ -93,8 +93,8 @@ a port, exercise game clients, validate firewall/NAT or establish public reachab
 Use the same preflight to review a resource pack before starting it:
 
 ```sh
-./vimp-server check --cfg server/server.cfg --resource-doctor
-./vimp-server check --cfg server/server.cfg --resource-doctor --json
+./vidino-server check --cfg server/server.cfg --resource-doctor
+./vidino-server check --cfg server/server.cfg --resource-doctor --json
 ```
 
 This adds a `resource_doctor` object to the JSON without changing ordinary preflight output. It checks the
@@ -120,17 +120,17 @@ Each release also has the server without the launcher or the game's files, for a
 
 | File | For |
 |---|---|
-| `VI-MP-server-v<version>-win64.zip` | Windows 10 or 11, 64-bit |
-| `VI-MP-server-v<version>-linux-x64.tar.gz` | Linux on x86_64 (glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+) |
-| `VI-MP-server-v<version>-linux-arm64.tar.gz` | Linux on arm64 (the same distributions; ARM VPS such as Oracle's or Hetzner's) |
+| `VI-DINO-server-v<version>-win64.zip` | Windows 10 or 11, 64-bit |
+| `VI-DINO-server-v<version>-linux-x64.tar.gz` | Linux on x86_64 (glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+) |
+| `VI-DINO-server-v<version>-linux-arm64.tar.gz` | Linux on arm64 (the same distributions; ARM VPS such as Oracle's or Hetzner's) |
 
-Each has `vimp-server`, a start script, an example server (`server/server.cfg` and the default resources) that
+Each has `vidino-server`, a start script, an example server (`server/server.cfg` and the default resources) that
 listens on port 7788 for everyone, `server.cfg.example`, the C# host and `README-SERVER.txt`. On Linux:
 
 ```
-curl -LO https://github.com/VI-MP/VI-MP/releases/download/v<version>/VI-MP-server-v<version>-linux-x64.tar.gz
-tar xzf VI-MP-server-v<version>-linux-x64.tar.gz
-cd VI-MP-server-v<version>-linux-x64
+curl -LO https://github.com/VI-MP/VI-MP/releases/download/v<version>/VI-DINO-server-v<version>-linux-x64.tar.gz
+tar xzf VI-DINO-server-v<version>-linux-x64.tar.gz
+cd VI-DINO-server-v<version>-linux-x64
 ./start.sh
 ```
 
@@ -151,7 +151,7 @@ The server uses **one port number for two protocols**:
 Open **both**. With only UDP, players can still join, but the launcher cannot download the resources ahead (the
 game then gets them over the game connection, which is slower) and the server never appears in the Public tab.
 
-1. **Firewall.** The first time `vimp-server.exe` listens on `0.0.0.0`, Windows asks to allow it: allow it on
+1. **Firewall.** The first time `vidino-server.exe` listens on `0.0.0.0`, Windows asks to allow it: allow it on
    private and public networks. If you missed the prompt, add an inbound rule for UDP and TCP 7788 in Windows
    Defender Firewall. On a VPS, open the port in the provider's firewall (security group) too.
 2. **Router (home connection).** A server listed in the Public tab (`set sv_master 1`) asks the router to forward
@@ -177,11 +177,11 @@ Same syntax as FiveM's: `set`/`setr`/`sets`, `ensure`/`start`, `exec`, `sv_hostn
 endpoint_add_udp "0.0.0.0:7788"
 endpoint_add_tcp "0.0.0.0:7788"
 
-set sv_hostname "My VI:MP server"
+set sv_hostname "My VI-DINO server"
 set sv_maxclients 32
 sets tags "freeroam, english"
 
-set vimp_pvp "opt-in"
+set vidino_pvp "opt-in"
 
 ensure sessionmanager
 ensure spawnmanager
@@ -202,7 +202,7 @@ The settings most servers touch (all of them, with defaults, are in
 
 | Convar | Default | What it does |
 |---|---|---|
-| `sv_hostname` | `VI:MP` | The name in server lists: up to 64 characters (a launcher from before 0.3.2 shows the first 32 bytes) |
+| `sv_hostname` | `VI-DINO` | The name in server lists: up to 64 characters (a launcher from before 0.3.2 shows the first 32 bytes) |
 | `sv_maxclients` | `32` | Most players at once (1 to 255) |
 | `load_server_icon` | none | The picture server lists show before the name: `load_server_icon icon.png`, a file beside the cfg. A square PNG, 16 to 256 pixels a side (96x96 is the usual), 64 KiB at most; another file is refused with a line in the log. The server gives it at `/icon.png`, and info.json says which one it is (`iconVersion`) |
 | `load_server_banner` | none | The wide picture a list shows over the server's details: `load_server_banner banner.png`, a file beside the cfg. A PNG 480 to 1920 pixels wide and 120 to 600 high, at least twice as wide as high (1280x400 is a good one), 512 KiB at most. Given at `/banner.png`; info.json says which one it is (`bannerVersion`), and the launcher asks for it only when a player looks at the server |
@@ -211,27 +211,27 @@ The settings most servers touch (all of them, with defaults, are in
 | `sets tags` | none | Shown next to the name in the list. `roleplay` (or `rp`), `racing` or `freeroam` among them sets the mode the launcher shows and filters by |
 | `sets gametype` | none | The mode the launcher shows, when it is not one of those three: shown as written (for example `Survival`). A server that says neither is listed as freeroam |
 | `sets mapname` | none | Map name for server panels. Server resources can update this and the mode with [browser label natives](RESOURCES.md#server-browser-labels) |
-| `vimp_pvp` | `on` | `on`, `opt-in` (`/pvp`), `teams` (`/team N`) or `off` |
-| `vimp_world_mode` | `empty` | `empty`: players only; `local`: each game keeps its own people and traffic |
-| `vimp_spawn` | the game's start | Where players start: `x,y,z[,heading]` |
-| `vimp_big_map_key` | none | The key that opens the game's full map for every player, also in freeroam with no save (`M`). Game 1.0.2.1 only; a key a player set in `vimp.ini` stays theirs |
-| `vimp_map_reveal` | not set: each player's own `map_reveal` | `on` lifts the fog over the whole map for every player; `off` keeps it for every player, even one who lifted it in `vimp.ini`. Game 1.0.2.1 only |
-| `vimp_range` | `300` | Metres within which players see each other (50 to 1000) |
-| `vimp_tick_hz` | `20` | Snapshots a second (10 to 128) |
-| `setr vimp_pose_hz` | `20` | Only for clients before 0.3.3: poses a second they send. Newer clients always send 30 |
-| `setr vimp_error_blend_ms` | `200` | A late pose's step is eased out over this many ms instead of being followed at once; `0` follows it at once, as before ([sync rates](SERVER-API.md#sync-rates)) |
-| `setr vimp_car_predict_ms` | `300` | A remote car is drawn where its driver is now, carried past its newest pose by at most this many ms (`0` to `500`) |
-| `setr vimp_ped_run_on_ms` | `150` | How long a person's copy keeps moving past its newest pose (`0` to `250`; `250` as before) |
-| `setr vimp_sync_hz` | none | Every send rate at once (poses, people, traffic, aim, car controls, motion), each within its range: [the list](SERVER-API.md#sync-rates) |
-| `vimp_min_client_version` | `server` | The oldest game version let in ([below](#7-versions-and-updates)) |
-| `vimp_server_log` | `off` | Keep the console in `server-logs/`, one file per start |
-| `vimp_db` | `vimp.db` | Where resources keep their data (SQLite; for MariaDB or MySQL see [RESOURCES.md](RESOURCES.md)) |
-| `vimp_db_strict` | `1` | Keeps a resource's SQL inside the database: no other files (`ATTACH`, `VACUUM`), no `load_extension`, no `vimp_kvp`. Resources still share all their tables. `0` only for a resource that needs it |
-| `vimp_server_keys` | `1` | Players with per-server keys keep their license and cannot be impersonated with a key taken elsewhere ([SERVER-KEYS.md](SERVER-KEYS.md)) |
-| `vimp_js` | `0` | `1` runs the resources' server JavaScript, in the Node.js of the `node` folder beside `vimp-server` ([JAVASCRIPT.md](JAVASCRIPT.md)) |
-| `vimp_csharp` | `0` | `1` runs the resources' server C#, in the .NET of the `dotnet` folder beside `vimp-server`, with the C# host of its `cs` folder ([CSHARP.md](CSHARP.md)) |
+| `vidino_pvp` | `on` | `on`, `opt-in` (`/pvp`), `teams` (`/team N`) or `off` |
+| `vidino_world_mode` | `empty` | `empty`: players only; `local`: each game keeps its own people and traffic |
+| `vidino_spawn` | the game's start | Where players start: `x,y,z[,heading]` |
+| `vidino_big_map_key` | none | The key that opens the game's full map for every player, also in freeroam with no save (`M`). Game 1.0.2.1 only; a key a player set in `vidino.ini` stays theirs |
+| `vidino_map_reveal` | not set: each player's own `map_reveal` | `on` lifts the fog over the whole map for every player; `off` keeps it for every player, even one who lifted it in `vidino.ini`. Game 1.0.2.1 only |
+| `vidino_range` | `300` | Metres within which players see each other (50 to 1000) |
+| `vidino_tick_hz` | `20` | Snapshots a second (10 to 128) |
+| `setr vidino_pose_hz` | `20` | Only for clients before 0.3.3: poses a second they send. Newer clients always send 30 |
+| `setr vidino_error_blend_ms` | `200` | A late pose's step is eased out over this many ms instead of being followed at once; `0` follows it at once, as before ([sync rates](SERVER-API.md#sync-rates)) |
+| `setr vidino_car_predict_ms` | `300` | A remote car is drawn where its driver is now, carried past its newest pose by at most this many ms (`0` to `500`) |
+| `setr vidino_ped_run_on_ms` | `150` | How long a person's copy keeps moving past its newest pose (`0` to `250`; `250` as before) |
+| `setr vidino_sync_hz` | none | Every send rate at once (poses, people, traffic, aim, car controls, motion), each within its range: [the list](SERVER-API.md#sync-rates) |
+| `vidino_min_client_version` | `server` | The oldest game version let in ([below](#7-versions-and-updates)) |
+| `vidino_server_log` | `off` | Keep the console in `server-logs/`, one file per start |
+| `vidino_db` | `vidino.db` | Where resources keep their data (SQLite; for MariaDB or MySQL see [RESOURCES.md](RESOURCES.md)) |
+| `vidino_db_strict` | `1` | Keeps a resource's SQL inside the database: no other files (`ATTACH`, `VACUUM`), no `load_extension`, no `vimp_kvp`. Resources still share all their tables. `0` only for a resource that needs it |
+| `vidino_server_keys` | `1` | Players with per-server keys keep their license and cannot be impersonated with a key taken elsewhere ([SERVER-KEYS.md](SERVER-KEYS.md)) |
+| `vidino_js` | `0` | `1` runs the resources' server JavaScript, in the Node.js of the `node` folder beside `vidino-server` ([JAVASCRIPT.md](JAVASCRIPT.md)) |
+| `vidino_csharp` | `0` | `1` runs the resources' server C#, in the .NET of the `dotnet` folder beside `vidino-server`, with the C# host of its `cs` folder ([CSHARP.md](CSHARP.md)) |
 
-VI:MP itself gives players no commands to make cars or teleport, and the `empty` world has no traffic: a freeroam
+VI-DINO itself gives players no commands to make cars or teleport, and the `empty` world has no traffic: a freeroam
 server that wants them adds a resource (`CreateVehicle`, `SetEntityCoords`), for example the trainer, `vimp-trainer`.
 The default `admin` resource has `/tp` and `/bring`, for admins only.
 
@@ -297,21 +297,21 @@ refuse (`integrity: <player> would be refused: ...`) and the player stays. The c
 whose game was clean, so it only watches until every game build is known to pass. What follows is what it checks
 and what the lists do to that log line.
 
-The server checks the program files of every player's game: VI:MP's own files must be the
+The server checks the program files of every player's game: VI-DINO's own files must be the
 ones of the release the player has, no other `.asi`, `.dll` or `.exe` may be in the game's mods folder, and no
 unsigned DLL may be loaded into the game from outside the folders of its game layer (larp, VODKA...). A player who fails is put out with a text that
 names the files, and the server's log has an `integrity:` line for every player. There is nothing to turn on. Two
 lists tune it:
 
 ```
-# Files this server takes besides VI:MP's own: SHA-256 hashes (64 hex digits) or file names.
-set vimp_allowed_files "mymenu.asi 3f5a...e1"
+# Files this server takes besides VI-DINO's own: SHA-256 hashes (64 hex digits) or file names.
+set vidino_allowed_files "mymenu.asi 3f5a...e1"
 # Files this server never takes, wherever they are loaded from.
-set vimp_blocked_files "trainer.asi"
+set vidino_blocked_files "trainer.asi"
 ```
 
-A name is easy to fake by renaming a file; a hash is not. To let in a build of VI:MP of your own (not a published
-release), allow its three files: `set vimp_allowed_files "vimp.asi ViceHook.dll xinput1_4.dll"`, or better their
+A name is easy to fake by renaming a file; a hash is not. To let in a build of VI-DINO of your own (not a published
+release), allow its three files: `set vidino_allowed_files "vidino.asi ViceHook.dll xinput1_4.dll"`, or better their
 hashes. The server asks GitHub once for each release's `SHA256SUMS.txt`; a server without a way out can have
 that file as `client-hashes/<version>.txt` beside server.cfg. Players on the server's own machine are never put
 out (the log says what would have been refused).
@@ -319,9 +319,9 @@ out (the log says what would have been refused).
 The client of 0.3.3 cannot tell its layer's own DLLs (larp and VODKA load the game itself as DLLs from their cache)
 from one loaded from elsewhere, so the server only writes that client's unsigned DLLs to the log (`not judged`)
 instead of putting the player out, as the server of 0.3.3 did. That client only gets in when
-`vimp_min_client_version` was lowered.
+`vidino_min_client_version` was lowered.
 
-Keep `vimp_min_client_version` at its default (`server`): a game older than this check cannot report its files and
+Keep `vidino_min_client_version` at its default (`server`): a game older than this check cannot report its files and
 is let in without it, so a server that lowers the minimum lets players skip the check by joining with an old
 version.
 
@@ -388,15 +388,15 @@ scripts: keep secrets in server scripts, which never leave your machine.
 Most resources are Lua, which needs nothing. A resource can also have JavaScript or C# (see
 [RESOURCES.md](RESOURCES.md#lua-javascript-and-c)); both are off until you turn them on:
 
-1. **Get the runtimes.** Download `VI-MP-runtimes-v<version>-x64.zip` from the same release page as VI:MP and
-   extract it into the server's VI:MP folder, so `node`, `dotnet` and `v8` sit beside `vimp-server`. Updates keep
+1. **Get the runtimes.** Download `VI-DINO-runtimes-v<version>-x64.zip` from the same release page as VI-DINO and
+   extract it into the server's VI-DINO folder, so `node`, `dotnet` and `v8` sit beside `vidino-server`. Updates keep
    them; take the zip again only when a release's notes say the runtimes changed. (Or install Node.js 18+ or the
-   .NET 10 runtime yourself and point `vimp_js_node` / `vimp_dotnet` at them.)
-2. **Turn them on** in `server.cfg`, before the `ensure` lines: `set vimp_js 1` for server JavaScript,
-   `set vimp_csharp 1` for server C#. The console then says `[js] Node.js ... runs the resources' server JavaScript`
+   .NET 10 runtime yourself and point `vidino_js_node` / `vidino_dotnet` at them.)
+2. **Turn them on** in `server.cfg`, before the `ensure` lines: `set vidino_js 1` for server JavaScript,
+   `set vidino_csharp 1` for server C#. The console then says `[js] Node.js ... runs the resources' server JavaScript`
    (or `[cs] .NET ...`). Without them, a resource's JS or C# is skipped and its Lua still runs.
 3. **Tell your players** if your resources have client JavaScript or C#: each player needs the runtimes zip too, and
-   `js=1` in `vimp.ini`; client C# also needs your server's address in their `cs=`. A player without them still
+   `js=1` in `vidino.ini`; client C# also needs your server's address in their `cs=`. A player without them still
    joins, and gets only the Lua part.
 
 Server JavaScript and C# run with the server's rights on your machine (files, network), as a Lua resource with
@@ -405,17 +405,17 @@ each player has to name your server before it runs there.
 
 ## 7. Versions and updates
 
-**Release channels.** VI:MP has two: **Stable** (normal releases, `v0.2.9`) and **Beta** (pre-releases,
-`v0.3.0-beta.2`). A server and its players should be on the same channel. Run the stable `vimp-server` for a public
+**Release channels.** VI-DINO has two: **Stable** (normal releases, `v0.2.9`) and **Beta** (pre-releases,
+`v0.3.0-beta.2`). A server and its players should be on the same channel. Run the stable `vidino-server` for a public
 server; run a beta one only if your players use the Beta channel (Settings > Updates > Channel). See
 [UPDATES.md](UPDATES.md).
 
-**Updating the server.** The launcher updates itself (and the `vimp-server.exe` beside it) but never replaces your
+**Updating the server.** The launcher updates itself (and the `vidino-server.exe` beside it) but never replaces your
 `server.cfg`, resources or anything else in the `server` folder. A dedicated server you run from a terminal: stop
 it, put the new release's files in place, start it (with [the server alone](#the-server-alone-windows-and-linux): unpack
 the new one, copy your `server` folder into it, start the new one). Under Pterodactyl the egg updates by itself.
 
-**Oldest game version let in.** `vimp_min_client_version` decides which players' games may join:
+**Oldest game version let in.** `vidino_min_client_version` decides which players' games may join:
 
 | Value | Who can join |
 |---|---|
@@ -423,13 +423,13 @@ the new one, copy your `server` folder into it, start the new one). Under Pterod
 | `off` | Any version |
 | a version, such as `0.2.9` | That version or newer |
 
-The server gives this version in `/info.json` (`minClient`, left out with `off`), so `vimp play` tells the player
+The server gives this version in `/info.json` (`minClient`, left out with `off`), so `vidino play` tells the player
 before it opens the game. A player with an older game is refused with a message to update. The launcher's "Play vX.Y.Z" in a server's
 details lets them switch to the server's version.
 
 ## Pterodactyl and Linux
 
-[examples/pterodactyl/](../examples/pterodactyl/) has an egg that builds `vimp-server` from source on the node and
+[examples/pterodactyl/](../examples/pterodactyl/) has an egg that builds `vidino-server` from source on the node and
 follows a branch, the stable releases or the betas, plus a node updater that restarts servers (warning the players
 first) when there is something new. One allocation is enough: the game uses its UDP port and the TCP port of the
 same number. Give it 1 GB of RAM and 2 GB of disk for the build.
@@ -438,10 +438,10 @@ The simplest way on Linux is [the server alone](#the-server-alone-windows-and-li
 by hand instead: install Rust and `g++`, then
 
 ```
-git clone --recurse-submodules https://github.com/VI-MP/VI-MP.git
-cd VI-MP
-cargo build --release --locked -p vimp-server
-./target/release/vimp-server --cfg /path/to/server.cfg --bind 0.0.0.0:7788
+git clone --recurse-submodules https://github.com/VI-MP/VI-MP.git VI-DINO
+cd VI-DINO
+cargo build --release --locked -p vidino-server
+./target/release/vidino-server --cfg /path/to/server.cfg --bind 0.0.0.0:7788
 ```
 
 Check out a release tag (`git checkout v0.2.9`) for the version your players have.
@@ -458,7 +458,7 @@ Everything that matters is beside `server.cfg`:
 | `bans.json` | Bans |
 | `server-keys.txt` | Licenses linked to players' per-server keys ([SERVER-KEYS.md](SERVER-KEYS.md)) |
 | `player-ids.txt` | The number each player keeps on this server (`uid:<n>`) |
-| `vimp.db` | What resources saved (KVP, database) |
+| `vidino.db` | What resources saved (KVP, database) |
 
 ## When something goes wrong
 
@@ -467,8 +467,8 @@ Everything that matters is beside `server.cfg`:
 | Friends cannot connect | The server listens on `0.0.0.0` (not "This PC"), the firewall rule, the router forward for **UDP**, and the address they type |
 | "Downloading resources" is skipped and joining is slow | **TCP** 7788 is closed |
 | Not in the Public tab | `sv_master 1`, and the `masterlist:` line in the console: "not verified" means TCP is closed from the internet |
-| "Update" message when joining | The player's game is older than `vimp_min_client_version`: they update, or switch to the server's version |
+| "Update" message when joining | The player's game is older than `vidino_min_client_version`: they update, or switch to the server's version |
 | Everyone downloads all resources again | `resources.key` changed or was lost |
-| A resource misbehaves | The console; `set vimp_server_log on` keeps it in files. `set vimp_client_logs on` keeps the players' game logs (they are told) |
+| A resource misbehaves | The console; `set vidino_server_log on` keeps it in files. `set vidino_client_logs on` keeps the players' game logs (they are told) |
 
 Help: the [Discord](https://discord.gg/PAAVfqVw6M).

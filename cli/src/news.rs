@@ -1,9 +1,9 @@
-//! VI:MP's news in the launcher (its News tab): a short list the team publishes at https://vimp.app/news.json
+//! VI-DINO's news in the launcher (its News tab): a short list the team publishes at https://vimp.app/news.json
 //! (public/news.json in VI-MP/web, which deploys on merge). The format is in docs/NEWS.md.
 //!
 //! The window only shows text: no HTML, no pictures, nothing that runs. Each item has a title and a text in one or
 //! more languages, a date, a kind (info, release, event, maintenance) and, at most, one link, which opens only if
-//! it is HTTPS on vimp.app (or a subdomain), the VI-MP organization on GitHub, or Discord or Fluxer invites
+//! it is HTTPS on vimp.app (or a subdomain), the VI-DINO organization on GitHub, or Discord or Fluxer invites
 //! (`safe_link`). The page never gives an address to open: it names an item, and the link is the one read here.
 //!
 //! `news = off` in config.ini (Settings > Updates) turns it off: nothing is asked. `news_url` points it elsewhere,
@@ -94,8 +94,12 @@ fn texts(e: &Json, key: &str, max: usize, lines: bool) -> Vec<(String, String)> 
     out
 }
 
-/// The link of an item, if the window may open it: HTTPS on vimp.app or a subdomain of it, the VI-MP organization
-/// on GitHub, or an invite on discord.gg or fluxer.gg. Nothing that could be read another way by ShellExecute.
+/// The organization's pages on github.com.
+const GITHUB: &str = "/VI-MP/";
+
+/// The link of an item, if the window may open it: HTTPS on vimp.app or a subdomain of it, the project's organization
+/// on GitHub (github.com/VI-MP), or an invite on discord.gg or fluxer.gg. Nothing that could be read another way by
+/// ShellExecute.
 pub fn safe_link(url: &str) -> Option<String> {
     let url = url.trim();
     if url.len() > 300 || url.chars().any(|c| c.is_control() || c.is_whitespace() || matches!(c, '"' | '\'' | '\\' | '<' | '>' | '`' | '^' | '|' | '@')) {
@@ -110,7 +114,7 @@ pub fn safe_link(url: &str) -> Option<String> {
     let ok = match host.as_str() {
         "vimp.app" => true,
         h if h.ends_with(".vimp.app") => h.split('.').all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')),
-        "github.com" => path.len() > 7 && path[..7].eq_ignore_ascii_case("/VI-MP/"),
+        "github.com" => path.get(..GITHUB.len()).is_some_and(|p| p.eq_ignore_ascii_case(GITHUB)) && path.len() > GITHUB.len(),
         "discord.gg" | "fluxer.gg" => path.len() > 1,
         _ => false,
     };
@@ -165,7 +169,7 @@ pub fn fetch(url: &str) -> Result<Vec<Item>, String> {
     }
     let out = update::tool("curl")
         .args(["-fsSL", "--proto", proto, "--proto-redir", proto, "--max-time", "10", "--max-filesize", "262144", "-A"])
-        .arg(format!("VI-MP-launcher/{}", update::current()))
+        .arg(format!("VI-DINO-launcher/{}", update::current()))
         .arg(url)
         .output()
         .map_err(|e| format!("cannot run curl.exe ({e})"))?;
@@ -271,7 +275,7 @@ mod tests {
             "https://evilvimp.app/",
             "https://vimp.app@evil.example/",
             "https://vimp.app:8443/",
-            "https://github.com/someone/VI-MP",
+            "https://github.com/someone/VI-DINO",
             "https://github.com/VI-MP",
             "https://discord.gg/",
             "https://discord.com/invite/x",
@@ -294,7 +298,7 @@ mod tests {
     }
 
     #[test]
-    fn the_feed_is_vimp_app_unless_a_test_says_otherwise() {
+    fn the_feed_is_the_sites_unless_a_test_says_otherwise() {
         assert_eq!(url(None), URL);
         assert_eq!(url(Some("  ".into())), URL);
         assert_eq!(url(Some("http://127.0.0.1:8788/news.json".into())), "http://127.0.0.1:8788/news.json");

@@ -10,7 +10,7 @@
 // (a teleport) is drawn straight (`hermiteOk`).
 //
 // No code taken from another project: the Hermite basis is the textbook one. (elaaabozak's VI-MP, plugin/vimp_sync.cpp,
-// `Sample`, draws the same kind of buffer on a straight line, as VI:MP did before 0.2.7.)
+// `Sample`, draws the same kind of buffer on a straight line, as VI-DINO did before 0.2.7.)
 #pragma once
 #include <cmath>
 #include <cstdint>
@@ -133,7 +133,7 @@ inline float runOn(float heading, float rate, float dtS) {
     return heading + std::remainder(rate * dtS, kTwoPi);
 }
 
-// ---- a car past its newest pose (drawn in the present: vimp.cpp carTime) ----
+// ---- a car past its newest pose (drawn in the present: vidino.cpp carTime) ----
 // A remote car is drawn where its driver is now, not where it was: past its newest pose by up to car_predict_ms (the
 // pose's age), carried on by its velocity. Carried straight, a car in a bend leaves it outward (at 30 m/s and 0.5 rad/s,
 // 0.3 m in 200 ms, 1.1 m in 400): its velocity is turned at its heading rate as it goes (a steady turn, an arc). Past

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Builds the Linux server archive of a release from a built vimp-server:
-#   tools/package-server.sh <version> <arch> <vimp-server> <cs dir> [out]
-#   tools/package-server.sh 0.3.5 x64 target/release/vimp-server build/cs dist
+# Builds the Linux server archive of a release from a built vidino-server:
+#   tools/package-server.sh <version> <arch> <vidino-server> <cs dir> [out]
+#   tools/package-server.sh 0.3.5 x64 target/release/vidino-server build/cs dist
 # <arch> is x64 or arm64; <cs dir> holds the server's C# host (dotnet build dotnet/CitizenFX.Core.Server -o <dir>).
-# Writes <out>/VI-MP-server-v<version>-linux-<arch>/ and its .tar.gz (the folder at its root), with what the Windows
+# Writes <out>/VI-DINO-server-v<version>-linux-<arch>/ and its .tar.gz (the folder at its root), with what the Windows
 # server zip has (tools/package-release.ps1): the server, start.sh, an example server, its resources, the licences.
 # Text files keep LF line endings. The name must not end with -windows-x64.zip: the launcher's updater
 # (cli/src/update.rs) takes the first asset that does.
@@ -18,7 +18,7 @@ case "$arch" in x64 | arm64) ;; *) echo "arch must be x64 or arm64, not $arch" >
 root=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
-name="VI-MP-server-v$version-linux-$arch"
+name="VI-DINO-server-v$version-linux-$arch"
 dir="$out/$name"
 rm -rf "$dir" "$dir.tar.gz"
 mkdir -p "$dir/server/resources" "$dir/licenses" "$dir/cs"
@@ -26,7 +26,7 @@ mkdir -p "$dir/server/resources" "$dir/licenses" "$dir/cs"
 need() { [ -e "$1" ] || { echo "missing: $1" >&2; exit 1; }; }
 
 need "$bin"
-install -m 755 "$bin" "$dir/vimp-server"
+install -m 755 "$bin" "$dir/vidino-server"
 install -m 755 "$root/packaging/start-server.sh" "$dir/start.sh"
 need "$cs/CitizenFX.Core.Server.dll"
 cp "$cs"/CitizenFX.Core.Server.* "$dir/cs/"
@@ -40,7 +40,7 @@ for f in "$root"/third_party/licenses/*; do cp "$f" "$dir/licenses/"; done
 need "$root/server-data/server.cfg"
 sed 's/\r$//' "$root/server-data/server.cfg" | awk '
     /^# Example: / {
-        print "# Started by start.sh: ./vimp-server --cfg server/server.cfg"
+        print "# Started by start.sh: ./vidino-server --cfg server/server.cfg"
         print "# The port players join on, UDP and TCP: open it. Change both lines for another one."
         print "endpoint_add_udp \"0.0.0.0:7788\""
         print "endpoint_add_tcp \"0.0.0.0:7788\""

@@ -16,7 +16,7 @@
 //   IS_CONTROL_PRESSED, groups 0-2, actions 0-511, and the joaat of some of V's control names) goes to the log and the
 //   chat. VI's table has no IS_DISABLED_CONTROL_* natives. If none shows while our ped moved, the log says so.
 // - The log says when our ped starts and stops the phone task, with the game's scripts at that moment.
-// - PressVimpPhoneButton (a script): the same hook answers "down" for UP for kPressMs, so the layer gives the game its
+// - PressVidinoPhoneButton (a script): the same hook answers "down" for UP for kPressMs, so the layer gives the game its
 //   phone button (dpad_up) as if the player pressed the arrow. Scripts cannot do it with SET_CONTROL_VALUE_NEXT_FRAME
 //   and INPUT_PHONE: the game ignored that in the staging test (2026-12-17), while the arrow took the phone out.
 // Every native here is guarded: their arguments come from GTAVI-Native-Database, not from a test.
@@ -39,7 +39,7 @@ uint64_t g_nextLook = 0;
 int g_looks = 0;
 std::atomic<uint64_t> g_escHideUntil{0};
 
-std::atomic<int> g_pressVk{0};          // a key the game sees held until g_pressUntil (PressVimpPhoneButton)
+std::atomic<int> g_pressVk{0};          // a key the game sees held until g_pressUntil (PressVidinoPhoneButton)
 std::atomic<uint64_t> g_pressUntil{0};
 constexpr uint64_t kPressMs = 150;      // several frames, so a layer that reads the key once a frame sees it
 
@@ -81,7 +81,7 @@ int patch(HMODULE m) {
     } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
 }
 
-// vimp.asi is unloaded while the game goes on (`reload` in ViceHook's console): every import pointed at hook goes back to the real
+// vidino.asi is unloaded while the game goes on (`reload` in ViceHook's console): every import pointed at hook goes back to the real
 // one, or the game would call into a module that is gone (or, kept, into the old copy's state).
 void restore() {
     if (!g_real) return;
@@ -130,7 +130,7 @@ void look() {
         if (!n) continue;
         g_entries += n;
         const wchar_t* name = wcsrchr(path, L'\\');
-        logf("keys: the game asks VI:MP first (phone_key, console_key, the mouse's buttons under a page): %d "
+        logf("keys: the game asks VI-DINO first (phone_key, console_key, the mouse's buttons under a page): %d "
              "import(s) of GetAsyncKeyState in %s",
              n,
              kit::narrow(name ? name + 1 : path).c_str());
@@ -359,7 +359,7 @@ void step(Ped me, uint64_t now) {
                 logf("phone: CLEAR_PED_SECONDARY_TASK failed; the phone is no longer put away");
                 g_putBroken = true;
             } else {
-                logf("phone: put away by VI:MP (CLEAR_PED_SECONDARY_TASK, disable_phone=2)");
+                logf("phone: put away by VI-DINO (CLEAR_PED_SECONDARY_TASK, disable_phone=2)");
             }
         }
     }

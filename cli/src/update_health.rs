@@ -96,7 +96,7 @@ mod tests {
     use super::*;
 
     fn directory() -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-check-health-{}-{}", std::process::id(), NEXT_TEMP.fetch_add(1, Ordering::Relaxed)));
+        let d = std::env::temp_dir().join(format!("vidino-check-health-{}-{}", std::process::id(), NEXT_TEMP.fetch_add(1, Ordering::Relaxed)));
         fs::create_dir(&d).unwrap();
         d
     }

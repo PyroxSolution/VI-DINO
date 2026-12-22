@@ -2,11 +2,11 @@
 // phone away: in its sessions the single-player scripts never run at all. GTA VI keeps its threads in a list we can
 // walk with natives, so we can see which are running and end the ones a multiplayer world does not want.
 //
-// Included inside vimp.cpp's namespace, after population.h.
+// Included inside vidino.cpp's namespace, after population.h.
 // - Once the world is up, then every 60 s: walk the threads and write each script we have not seen yet in the log,
 //   "game scripts: thread <id> <hash> [<name>]". The hash is the game's (joaat of the script's name); names are only
 //   ours, guessed (GTA V's names: VI's may differ).
-// - kill_scripts=<hash>,<hash>,... in vimp.ini (or VIMP_KILL_SCRIPTS): every 2 s each thread running one of those
+// - kill_scripts=<hash>,<hash>,... in vidino.ini (or VIDINO_KILL_SCRIPTS): every 2 s each thread running one of those
 //   scripts is ended (TERMINATE_THREAD); "game scripts: ended thread <id> <hash>" the first times. Default: none.
 // - "scripts" in the chat: the list now, in the chat and the log. "scripts kill <hash>": end that script now and
 //   for the rest of the session (only in this game).
@@ -180,7 +180,7 @@ void step(Ped me, uint64_t now) {
     if (!g.started) {
         g.started = true;
         addKills(iniString("kill_scripts", ""));
-        if (const char* e = std::getenv("VIMP_KILL_SCRIPTS")) addKills(e);
+        if (const char* e = std::getenv("VIDINO_KILL_SCRIPTS")) addKills(e);
         g.self = thisThread();
         logf("game scripts: our thread %d; ending %zu script(s) when they run", g.self, g.kill.size());
     }

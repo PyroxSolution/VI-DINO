@@ -1,6 +1,6 @@
-// wire_test: the client's C++ protocol (wire.h) against a real vimp-server, with no game.
+// wire_test: the client's C++ protocol (wire.h) against a real vidino-server, with no game.
 //
-//   vimp-server --bind 127.0.0.1:7799        (and, optionally, vimp-bot --server 127.0.0.1:7799 ...)
+//   vidino-server --bind 127.0.0.1:7799        (and, optionally, vidino-bot --server 127.0.0.1:7799 ...)
 //   wire_test [127.0.0.1:7799] [loss 0.3]
 //
 // Two clients, A and B, in this process, each on its own socket, and datagrams dropped at random
@@ -284,7 +284,7 @@ struct Client {
             case SNAPSHOT: {
                 r.get<uint32_t>();
                 uint8_t count = r.get<uint8_t>();
-                // Entries, then the spin tail (as vimp.cpp reads it).
+                // Entries, then the spin tail (as vidino.cpp reads it).
                 std::vector<std::pair<uint16_t, std::pair<uint32_t, Pose>>> got;
                 for (int i = 0; i < count && r.ok; ++i) {
                     uint16_t net = r.get<uint16_t>();
@@ -380,9 +380,9 @@ struct Client {
             w.put<uint8_t>(0);  // install key (empty)
             w.put<uint8_t>(0);  // password (empty)
             w.put<uint64_t>(session);
-            // Our version, as vimp.asi sends it: a server with vimp_min_client_version (its own version by
+            // Our version, as vidino.asi sends it: a server with vidino_min_client_version (its own version by
             // default) turns one that says none or an older one away.
-            const char* ver = VIMP_VERSION_STR;
+            const char* ver = VIDINO_VERSION_STR;
             w.put<uint8_t>(static_cast<uint8_t>(std::strlen(ver)));
             for (const char* p = ver; *p; ++p) w.put<uint8_t>(static_cast<uint8_t>(*p));
             send(w);

@@ -1,7 +1,7 @@
 //! The network between the server and each client: one link each way per client, with delay, jitter (datagrams
 //! overtake each other), loss with bursts, duplicates and a bandwidth cap with a queue. Seeded, so a run repeats.
 
-use vimp_proto::sim::Rng;
+use vidino_proto::sim::Rng;
 
 /// IP and UDP headers: what a datagram costs on the line besides its bytes.
 pub const OVERHEAD: usize = 28;

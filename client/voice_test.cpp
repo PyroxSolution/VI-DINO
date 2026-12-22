@@ -1,6 +1,6 @@
-// voice_test: the voice chat (voice.cpp) through a real vimp-server, with no game and no devices.
+// voice_test: the voice chat (voice.cpp) through a real vidino-server, with no game and no devices.
 //
-//   vimp-server --bind 127.0.0.1:7799
+//   vidino-server --bind 127.0.0.1:7799
 //   voice_test [127.0.0.1:7799]
 //   voice_test --talk 127.0.0.1:7799 [seconds 60] [x,y,z]   a player that talks a tone to everyone,
 //                                    and says how much of the others' voice it heard; standing at x,y,z
@@ -74,12 +74,12 @@ struct Client {
         Writer w(HELLO);
         w.put<uint16_t>(kVersion);
         w.str(std::string("voice") + label);
-        // As vimp.asi sends it: an empty install key, an empty password, a session number, then our version.
-        // A server with vimp_min_client_version (its own version by default) turns a HELLO without one away.
+        // As vidino.asi sends it: an empty install key, an empty password, a session number, then our version.
+        // A server with vidino_min_client_version (its own version by default) turns a HELLO without one away.
         w.put<uint8_t>(0);
         w.put<uint8_t>(0);
         w.put<uint64_t>(static_cast<uint64_t>(label[0]));
-        const char* ver = VIMP_VERSION_STR;
+        const char* ver = VIDINO_VERSION_STR;
         w.put<uint8_t>(static_cast<uint8_t>(std::strlen(ver)));
         for (const char* p = ver; *p; ++p) w.put<uint8_t>(static_cast<uint8_t>(*p));
         send(w.b);

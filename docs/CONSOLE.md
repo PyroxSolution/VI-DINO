@@ -1,6 +1,6 @@
 # The F8 console
 
-VI:MP has a console in the game, like FiveM's. Press **F8** to open it and F8 or Esc to close it. While it is open,
+VI-DINO has a console in the game, like FiveM's. Press **F8** to open it and F8 or Esc to close it. While it is open,
 the game gets no keys. `console_key` (the launcher's Settings, Keys, or F2) picks another key; `console=0` turns it off.
 
 F8 is also VODKA's vehicle camera under larp. The console hides its key from the game layer, so F8 only opens the
@@ -8,12 +8,12 @@ console.
 
 ## What it shows
 
-Every line of vimp.log as it is written: errors in red, warnings in amber. The lines you type are in aqua, and the
+Every line of vidino.log as it is written: errors in red, warnings in amber. The lines you type are in aqua, and the
 console's answers in white. PgUp and PgDn scroll, Ctrl+L empties it. The one exception is a script error that a
-resource hid with `CancelEvent()` ([CLIENT-API.md](CLIENT-API.md#script-errors)): it is only in vimp.log.
+resource hid with `CancelEvent()` ([CLIENT-API.md](CLIENT-API.md#script-errors)): it is only in vidino.log.
 
 Each line has its time. A long line goes on over several rows, and an error shows its whole stack. A line can have up
-to 16,384 characters here, and vimp.log keeps the first 4,096.
+to 16,384 characters here, and vidino.log keeps the first 4,096.
 
 What a resource prints (`[resource] ...`) takes its colour from how it starts: `error` is red and `warning` amber, so a
 line that only talks about an error stays plain. `^1` makes it red and `^3` amber; the console does not show the
@@ -59,7 +59,7 @@ typed.
 | `filter [errors \| warnings] [text]` | only the lines with these words; alone, every line (see above) |
 | `resmon [0 \| 1]` | shows or hides what each resource takes (see below) |
 | `profiler record <frames>` | records what each resource's scripts run, frame by frame; `profiler view` opens it (see below) |
-| `nui_devtools` | opens WebView2 DevTools for active resource pages (NUI). On a server with `setr vimp_nui_devtools off`, only for a player its access lists allow `vimp.nui_devtools` |
+| `nui_devtools` | opens WebView2 DevTools for active resource pages (NUI). On a server with `setr vidino_nui_devtools off`, only for a player its access lists allow `vidino.nui_devtools` |
 | `settings` | the settings you can change here, with their values |
 | `cmdlist` | every command: the console's, the chat's, the client resources' and the server's |
 | `say <text>` | a chat line; `say /kick 3` is a server command |
@@ -67,7 +67,7 @@ typed.
 
 **Settings.** `debug`, `prompt_debug`, `fps`, `tag_range`, `ui_scale`. The name
 alone says the value, and turns an on/off one over (`debug` turns debug mode on or off). With a value it sets it:
-`tag_range 80`. A change lasts until the game closes; vimp.ini keeps the value for the next time.
+`tag_range 80`. A change lasts until the game closes; vidino.ini keeps the value for the next time.
 
 **Test commands.** `ents`, `mark <text>`, `clearworld [peds | cars]`, `tasks`, `scripts [kill <name>]`, `controls`.
 They need debug on (`debug 1`). Until 0.3.0-beta.5 they were chat commands with `/`; the chat now says where they
@@ -106,7 +106,7 @@ FiveM's commands, in the game (F8) and in the server's own console, where a fram
 | `profiler view [name]` | shows the recording, or a saved one, as a page: in the game it opens in your browser, the server writes the file and says where |
 | `profiler save <name>` (or `saveJSON`) | keeps it as `<name>.json` |
 
-Files go to `%LOCALAPPDATA%\ViMP\profiles` in the game and to `profiles` beside `server.cfg` on the server. The page
+Files go to `%LOCALAPPDATA%\VI-DINO\profiles` in the game and to `profiles` beside `server.cfg` on the server. The page
 works without a network: the script time of each frame, the calls of the frame you pick, and the resources, threads
 and handlers that took the most. The `.json` is Chrome's trace format, which <https://ui.perfetto.dev> and
 `chrome://tracing` open too.
@@ -157,7 +157,7 @@ identifiers, names, resource names, addresses, config, trace contents or files. 
 Do not port-forward or publish the health listener via a reverse proxy; any process with access to that
 loopback network can read the aggregate snapshot.
 
-Before rollout, run `vimp-server check --json --health-port 17990` with the same `--bind` and `--cfg` options
+Before rollout, run `vidino-server check --json --health-port 17990` with the same `--bind` and `--cfg` options
 as startup. The `health` bind status, present only with that flag, reports loopback port conflicts (including
 the public TCP listener) and contributes to the exit status. The check does not start a health server.
 

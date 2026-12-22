@@ -8,7 +8,7 @@
 // (https://github.com/Geckomacabre/vimp, commit c4a47fe), crates/vimp-asi/src/game.rs, GPL-3.0-or-later.
 // Changed: written in C++ as a state machine fed with what the game says; no stand-in pistol for a weapon this game
 // does not define (it is logged and left alone); the drawn weapon is read back once and drawn again at most twice.
-// The second way of giving (`backupDue`, `backupGiven`; weaponsync.h's giveInternal) is VI:MP's.
+// The second way of giving (`backupDue`, `backupGiven`; weaponsync.h's giveInternal) is VI-DINO's.
 #pragma once
 #include <cstdint>
 

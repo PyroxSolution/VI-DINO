@@ -127,7 +127,7 @@ impl WorldObjects {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use vimp_proto::blob::{OBJ_BROKEN, OBJ_LOOTED};
+    use vidino_proto::blob::{OBJ_BROKEN, OBJ_LOOTED};
 
     #[test]
     fn dedup_reach_and_merge() {

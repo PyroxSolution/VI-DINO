@@ -9,7 +9,7 @@ accident.
 In `server.cfg`:
 
 ```
-sv_hostname "My VI:MP server"
+sv_hostname "My VI-DINO server"
 sv_maxclients 32
 endpoint_add_udp "0.0.0.0:30120"
 
@@ -34,7 +34,7 @@ A `POST` with a JSON body, every 60 seconds (sooner if the masterlist's `ttl` is
 right after the server starts:
 
 ```json
-{"name":"My VI:MP server","port":30120,"players":3,"max_players":32,"version":"0.2.5-beta.4","locked":false}
+{"name":"My VI-DINO server","port":30120,"players":3,"max_players":32,"version":"0.2.5-beta.4","locked":false}
 ```
 
 - `name` comes from `sv_hostname` (or `--name`), without FiveM colour codes (`^0`..`^9`) or control

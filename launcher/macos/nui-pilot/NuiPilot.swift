@@ -19,7 +19,7 @@ enum NuiPilot {
             return val.isRegularFile == true && val.isSymbolicLink != true
         }
         let mods = session.appendingPathComponent("mods", isDirectory: true)
-        guard [c.script,c.dispatcher,c.host,mods.appendingPathComponent("vimp.exe")].allSatisfy(regular),
+        guard [c.script,c.dispatcher,c.host,mods.appendingPathComponent("vidino.exe")].allSatisfy(regular),
               fm.isExecutableFile(atPath: c.python.path), fm.isExecutableFile(atPath: c.host.path),
               p.environment?["LARP_MODS_DIR"] == mods.path else {return false}
         let args = p.arguments ?? []

@@ -3,10 +3,10 @@
 //! Linking, once per PC (Settings > Discord account): the launcher listens on a port of 127.0.0.1 and opens
 //! `<hub>/auth/game?port=&state=` in the browser. The player signs in with Discord there and presses Link; the hub
 //! sends the browser back to `http://127.0.0.1:<port>/vimp-link?token=&state=&name=`, and the token is kept in
-//! `%LOCALAPPDATA%\VIMP\discord-link.txt` (with the Discord name, to show).
+//! `%LOCALAPPDATA%\VI-DINO\discord-link.txt` (with the Discord name, to show).
 //!
 //! Joining: before the game starts, `pass_for` trades the token for a pass made for that server's address only, and
-//! the game says it at the end of HELLO (VIMP_DISCORD_PASS). The server asks the hub whose it is. A pass only works
+//! the game says it at the end of HELLO (VIDINO_DISCORD_PASS). The server asks the hub whose it is. A pass only works
 //! from the address it was made for, so a server that got one cannot use it anywhere else.
 //!
 //! Std only: Windows' own curl.exe talks to the hub, as for updates.
@@ -22,7 +22,7 @@ use crate::update::{self, Json};
 const LINK_WAIT: Duration = Duration::from_secs(300);
 
 fn file() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("VIMP").join("discord-link.txt"))
+    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("VIDINO").join("discord-link.txt"))
 }
 
 fn hex64(s: &str) -> bool {
@@ -96,8 +96,8 @@ fn unescape(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-const DONE_PAGE: &str = "<!doctype html><meta charset=utf-8><title>VI:MP</title><body style=\"font-family:system-ui;background:#0f0f14;\
-color:#eee;display:grid;place-items:center;height:100vh;margin:0\"><div><h1>VI:MP is linked to Discord</h1><p>You can close this tab \
+const DONE_PAGE: &str = "<!doctype html><meta charset=utf-8><title>VI-DINO</title><body style=\"font-family:system-ui;background:#0f0f14;\
+color:#eee;display:grid;place-items:center;height:100vh;margin:0\"><div><h1>VI-DINO is linked to Discord</h1><p>You can close this tab \
 and go back to the launcher.</p></div>";
 
 /// Links this PC: opens the browser and waits (LINK_WAIT at most) for it to come back. The Discord name.
@@ -151,7 +151,7 @@ fn post(hub: &str, path: &str, body: &str) -> Option<(u16, String)> {
     let proto = if local { "=http,https" } else { "=https" };
     let out = update::tool("curl")
         .args(["-sS", "-4", "--max-time", "6", "--proto", proto, "-X", "POST", "-H", "Content-Type: application/json", "-A"])
-        .arg(format!("VI-MP-launcher/{}", update::current()))
+        .arg(format!("VI-DINO-launcher/{}", update::current()))
         .args(["--data-binary", "@-", "-w", "\n%{http_code}", "--url"])
         .arg(format!("{hub}{path}"))
         .stdin(std::process::Stdio::piped())
@@ -170,7 +170,7 @@ fn post(hub: &str, path: &str, body: &str) -> Option<(u16, String)> {
     Some((code.trim().parse().ok()?, body.to_string()))
 }
 
-/// VIMP_DISCORD_PASS for the game ("<server>|<pass>"), when this PC is linked and the hub made one for `server`.
+/// VIDINO_DISCORD_PASS for the game ("<server>|<pass>"), when this PC is linked and the hub made one for `server`.
 pub fn pass_for(hub: &str, server: &str) -> Option<String> {
     let (token, name) = linked()?;
     let esc = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");

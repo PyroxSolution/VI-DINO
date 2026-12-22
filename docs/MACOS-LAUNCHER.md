@@ -19,7 +19,7 @@ list from the real masterlist and marks the advertised counts separately from a 
 
 The Mac launcher shares the server browser and artwork with Windows. The optional Play
 button starts a separately installed macOS VODKA checkout through its normal `macos/run.sh`
-entry point. The Windows VI:MP plugin runs under Wine; there is no native Mac game binary in the launcher.
+entry point. The Windows VI-DINO plugin runs under Wine; there is no native Mac game binary in the launcher.
 Intel gets the server browser only. Resource pages (NUI) are drawn by the helpers in
 `launcher/macos/nui`: a native page window over the game and a small Win64 program that the
 plugin starts in place of its own page process. See that folder's README.
@@ -34,15 +34,15 @@ freeroam to start at the intended location.
 
 For an offline beta.8 compatibility package, supply the official beta.8 Windows ZIP:
 
-    VIMP_MACOS_PLAY_BETA8_ZIP=/path/VI-MP-v0.3.5-beta.8-windows-x64.zip \
+    VIDINO_MACOS_PLAY_BETA8_ZIP=/path/VI-DINO-v0.3.5-beta.8-windows-x64.zip \
       bash tools/package-macos-launcher.sh dist
 
 That legacy input still checks the exact beta.8 archive hash. To bundle the official beta.9
 Windows client from existing local files, explicitly provide all three inputs:
 
-    VIMP_MACOS_PLAY_ZIP=/path/VI-MP-v0.3.5-beta.9-windows-x64.zip \
-      VIMP_MACOS_PLAY_VERSION=0.3.5-beta.9 \
-      VIMP_MACOS_PLAY_SHA256SUMS=/path/SHA256SUMS.txt \
+    VIDINO_MACOS_PLAY_ZIP=/path/VI-DINO-v0.3.5-beta.9-windows-x64.zip \
+      VIDINO_MACOS_PLAY_VERSION=0.3.5-beta.9 \
+      VIDINO_MACOS_PLAY_SHA256SUMS=/path/SHA256SUMS.txt \
       bash tools/package-macos-launcher.sh dist
 
 The versioned path accepts only pinned releases. It checks the ZIP name, its exact pinned
@@ -61,13 +61,13 @@ With `x86_64-w64-mingw32-gcc` already installed, the package builds the helpers 
 `launcher/macos/nui` and can start the game. Nothing is downloaded. Without that compiler the
 package is the server browser only. A helper set built elsewhere can be supplied instead:
 
-    VIMP_MACOS_WITH_NUI=1 VIMP_MACOS_NUI_DIRECTORY=/path/to/compatible-helpers \
+    VIDINO_MACOS_WITH_NUI=1 VIDINO_MACOS_NUI_DIRECTORY=/path/to/compatible-helpers \
       bash tools/package-macos-launcher.sh dist
 
-It must contain `vimp-nui-host` (native arm64), `vimp-nui-mac.exe` (Win64) and `page.js`.
+It must contain `vidino-nui-host` (native arm64), `vidino-nui-mac.exe` (Win64) and `page.js`.
 Only supply binaries from a provider you trust. The build rejects a missing, incomplete or
 wrong-architecture set before producing a preview. The launcher does not bundle the game or VODKA.
-On a Play-enabled Apple silicon build, an official compatible VI:MP client can be downloaded from
+On a Play-enabled Apple silicon build, an official compatible VI-DINO client can be downloaded from
 Settings after confirming the offered version and size, unless a local client was already bundled.
 
 The script runs its offline Swift tests, builds both launcher slices, signs the app ad hoc,
@@ -78,15 +78,15 @@ by the script. The default ZIP is a **development preview**, not notarized.
 
 | Build input | Behavior |
 | --- | --- |
-| `VIMP_MACOS_NUI_DIRECTORY` | Use manually supplied, compatible helper files from this local folder; never fetched automatically. |
-| `VIMP_MACOS_WITH_NUI=1` / `0` | Require the supplied helpers or explicitly build the browser without them. `auto` (default) bundles them when the folder is supplied or when they can be built here. |
-| `VIMP_MACOS_DMG=1` | Also stage a read-only DMG and verify its container checksum. The DMG is not notarized. |
+| `VIDINO_MACOS_NUI_DIRECTORY` | Use manually supplied, compatible helper files from this local folder; never fetched automatically. |
+| `VIDINO_MACOS_WITH_NUI=1` / `0` | Require the supplied helpers or explicitly build the browser without them. `auto` (default) bundles them when the folder is supplied or when they can be built here. |
+| `VIDINO_MACOS_DMG=1` | Also stage a read-only DMG and verify its container checksum. The DMG is not notarized. |
 | `SOURCE_DATE_EPOCH` | Fix ZIP member timestamps. Defaults to the commit time. |
-| `VIMP_MACOS_PLAY_BETA8_ZIP` | Bundle a local, pinned Windows client; do not fetch it. |
-| `VIMP_MACOS_PLAY_ZIP`, `VIMP_MACOS_PLAY_VERSION`, `VIMP_MACOS_PLAY_SHA256SUMS` | Explicitly bundle a verified, local Windows client from a pinned release. |
+| `VIDINO_MACOS_PLAY_BETA8_ZIP` | Bundle a local, pinned Windows client; do not fetch it. |
+| `VIDINO_MACOS_PLAY_ZIP`, `VIDINO_MACOS_PLAY_VERSION`, `VIDINO_MACOS_PLAY_SHA256SUMS` | Explicitly bundle a verified, local Windows client from a pinned release. |
 
 The NUI helpers, when bundled, live in `Contents/Resources/nui`: a signed Apple silicon
-`vimp-nui-host`, a Win64 `vimp-nui-mac.exe`, and `page.js`. The optional bundled Windows
+`vidino-nui-host`, a Win64 `vidino-nui-mac.exe`, and `page.js`. The optional bundled Windows
 client's exact version is recorded in the bundle metadata; the artifact filename uses the launcher
 version, which can differ from the bundled client's. The launcher binary itself is universal.
 An absent helper means this package does not exercise the native NUI path.
@@ -115,13 +115,13 @@ does not replace running the GUI on an Intel Mac.
 
 The separate preview workflow does not publish or notarize builds. The release workflow can publish the
 clearly labelled, ad-hoc-signed universal launcher ZIP on exact `-beta.N` versions; Stable
-and other prereleases are unchanged. It includes VI:MP's source-built native NUI helpers, but no Windows
+and other prereleases are unchanged. It includes VI-DINO's source-built native NUI helpers, but no Windows
 client, VODKA, game or save. Experimental Play on Apple silicon requires a compatible external VODKA
 installation and the official Windows client downloaded separately; Intel is browse-only.
 The Mac ZIP gets a separate row in the release's existing SHA256SUMS.txt and a build provenance attestation.
 This is an experimental, non-notarized Mac distribution, not certification of in-game compatibility. For a signed production
 package, a release maintainer can explicitly provide a Developer ID Application identity
-and a local notarytool profile through `VIMP_MACOS_SIGN_IDENTITY` and `VIMP_MACOS_NOTARY_PROFILE`
+and a local notarytool profile through `VIDINO_MACOS_SIGN_IDENTITY` and `VIDINO_MACOS_NOTARY_PROFILE`
 to invoke the existing signed/notarized ZIP path. Neither is used by the preview checks, and the
 script never publishes a release. The optional development DMG is not a public distribution format.
 
@@ -136,7 +136,7 @@ with MetalSharp Wine, client 0.3.5-beta.9 against a loopback server:
 
 - Resource pages are drawn over the game and take the mouse and the keyboard (the Derby HUD and a
   test page with a text box).
-- VI:MP's own chat and status bar are not drawn: under Wine the plugin logs
+- VI-DINO's own chat and status bar are not drawn: under Wine the plugin logs
   `overlay: no Direct2D DC target`. That needs a change in ViceHook, not in the launcher.
 - Two faults were in VODKA, not here, and need changes there. Its own tags set as private data on
   D3D12 resources end the game about one launch in four (`signal 11` in a thread Wine did not

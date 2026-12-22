@@ -10,14 +10,14 @@ struct FixtureAssets: URLSchemeHandler {
     let assets: [String:Data]
     func reply(for request: URLRequest) -> AsyncThrowingStream<URLSchemeTaskResult, any Error> {
         AsyncThrowingStream { result in
-            guard let url=request.url, url.scheme=="vimppack", url.host==origin, url.port==nil,
+            guard let url=request.url, url.scheme=="vidinopack", url.host==origin, url.port==nil,
                   url.user==nil, url.password==nil, url.query==nil, url.fragment==nil,
                   request.httpMethod=="GET", let bytes=assets[url.path] else {
                 result.finish(throwing:URLError(.resourceUnavailable));return
             }
             let mime=["html":"text/html","css":"text/css","js":"text/javascript","ttf":"font/ttf"][url.pathExtension] ?? "application/octet-stream"
             let csp="""
-            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src vimppack: 'unsafe-inline'; style-src vimppack: 'unsafe-inline'; img-src vimppack: data:; font-src vimppack:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src vidinopack: 'unsafe-inline'; style-src vidinopack: 'unsafe-inline'; img-src vidinopack: data:; font-src vidinopack:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
             """
             let packaged=mime=="text/html" ? Data(csp.utf8)+bytes : bytes
             result.yield(.response(URLResponse(url:url,mimeType:mime,expectedContentLength:packaged.count,textEncodingName:nil)))
@@ -44,10 +44,10 @@ struct LocalNavigation:WebPage.NavigationDeciding {
     private(set) var calls:[(String,String)]=[]
     init(resource:String,assets:[String:Data],shim:String) {
         self.resource=resource
-        url=URL(string:"vimppack://"+resource+"/html/index.html")!
+        url=URL(string:"vidinopack://"+resource+"/html/index.html")!
         var config=WebPage.Configuration()
         config.websiteDataStore = .nonPersistent()
-        config.urlSchemeHandlers[URLScheme("vimppack")!]=FixtureAssets(origin:resource,assets:assets)
+        config.urlSchemeHandlers[URLScheme("vidinopack")!]=FixtureAssets(origin:resource,assets:assets)
         config.userContentController.addUserScript(WKUserScript(source:shim,injectionTime:.atDocumentStart,forMainFrameOnly:true))
         let controller=config.userContentController
         page=WebPage(configuration:config,navigationDecider:LocalNavigation(expected:url))
@@ -70,7 +70,7 @@ struct LocalNavigation:WebPage.NavigationDeciding {
               let name=item["name"],["ready","trainerProbe","garageClose","garagePreview"].contains(name),
               let body=item["body"],body.utf8.count<=65536 else{return}
         calls.append((name,body))
-        Task { _=try? await eval("window.__vimpreply(i,t)",arguments:["i":id,"t":"{\"ok\":true}"]) }
+        Task { _=try? await eval("window.__vidinoreply(i,t)",arguments:["i":id,"t":"{\"ok\":true}"]) }
     }
     func wait(_ name:String) async throws -> String {
         for _ in 0..<80 {
@@ -118,7 +118,7 @@ func require(_ condition:Bool,_ label:String) throws { if !condition{throw Probe
             try require(retained as? String==trainer.url.absoluteString,"navigation escaped Trainer")
             let trainerAck=try await trainer.eval("""
             const wrong = await fetch('https://vimp-derby/trainerProbe',{method:'POST'}).then(()=>false,()=>true);
-            const cross = !(await fetch('vimppack://vimp-derby/html/index.html').then(()=>true,()=>false));
+            const cross = !(await fetch('vidinopack://vimp-derby/html/index.html').then(()=>true,()=>false));
             const reply=await fetch('https://vimp-trainer/trainerProbe',{method:'POST',body:'{}'}).then(r=>r.json());
             return wrong && cross && reply.ok && GetParentResourceName()==='vimp-trainer';
             """)

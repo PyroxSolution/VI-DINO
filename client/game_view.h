@@ -24,7 +24,7 @@ inline std::atomic<bool> active{false};
 
 inline bool open(DWORD pid) {
     if (!pid || active.load()) return false;
-    const auto name = L"Local\\vimp-game-view-" + std::to_wstring(pid);
+    const auto name = L"Local\\vidino-game-view-" + std::to_wstring(pid);
     HANDLE h = OpenFileMappingW(FILE_MAP_WRITE, FALSE, name.c_str());
     if (!h) return false;
     auto* p = static_cast<Slot*>(MapViewOfFile(h, FILE_MAP_WRITE, 0, 0, kBytes));

@@ -8,7 +8,7 @@
 //! Who is who: a player is `player.<id>` and `identifier.<each identifier>`; the server's console
 //! is `system.console`, allowed every `command`; a resource is `resource.<name>`.
 //!
-//! `identifier.vimp:<name>` is the name a player picks and `identifier.ip:<address>` is shared by everyone behind
+//! `identifier.vidino:<name>` is the name a player picks and `identifier.ip:<address>` is shared by everyone behind
 //! one router: giving either a right gives it to whoever takes that name or address, so the console says so.
 
 use std::collections::BTreeSet;
@@ -19,7 +19,7 @@ pub const CONSOLE: &str = "system.console";
 /// What the console says when a right is given to a principal anyone can take (see the top of this file).
 fn weak_principal(principal: &str) -> Option<String> {
     let p = principal.to_ascii_lowercase();
-    let kind = if p.starts_with("identifier.vimp:") {
+    let kind = if p.starts_with("identifier.vidino:") {
         "a name, which any player can type"
     } else if p.starts_with("identifier.ip:") {
         "an address, which everyone on that network shares"
@@ -178,7 +178,7 @@ mod tests {
     #[test]
     fn rights_by_name_or_address_are_warned_about() {
         let mut a = Acl::default();
-        let w = cmd(&mut a, "add_principal identifier.vimp:Ana group.admin");
+        let w = cmd(&mut a, "add_principal identifier.vidino:Ana group.admin");
         assert!(w.len() == 1 && w[0].contains("any player can type"), "{w:?}");
         assert!(cmd(&mut a, "add_ace identifier.ip:1.2.3.4 command.kick allow")[0].contains("network shares"));
         assert!(cmd(&mut a, "add_ace identifier.ip:1.2.3.4 command.kick deny").is_empty(), "a deny takes nothing away from anyone");
@@ -193,13 +193,13 @@ mod tests {
         cmd(&mut a, "add_ace group.admin command allow");
         cmd(&mut a, "add_ace group.admin command.quit deny");
         cmd(&mut a, "add_principal group.owner group.admin");
-        cmd(&mut a, "add_principal identifier.vimp:ana group.owner");
+        cmd(&mut a, "add_principal identifier.vidino:ana group.owner");
         // An entry on a parent object covers its children; inheritance goes through two levels.
-        assert!(a.check("identifier.vimp:ana", "command.kick"));
-        assert!(a.check("identifier.vimp:ana", "command"));
+        assert!(a.check("identifier.vidino:ana", "command.kick"));
+        assert!(a.check("identifier.vidino:ana", "command"));
         // A deny beats the allow on the parent.
-        assert!(!a.check("identifier.vimp:ana", "command.quit"));
-        assert!(!a.check("identifier.vimp:eva", "command.kick"));
+        assert!(!a.check("identifier.vidino:ana", "command.quit"));
+        assert!(!a.check("identifier.vidino:eva", "command.kick"));
         // Not the other way: `command.kick` does not give `command`.
         cmd(&mut a, "add_ace group.mod command.kick allow");
         assert!(a.check("group.mod", "command.kick"));
@@ -212,8 +212,8 @@ mod tests {
         cmd(&mut a, "add_ace builtin.everyone vip deny");
         cmd(&mut a, "add_ace group.admin vip allow");
         assert!(!a.check("group.admin", "vip"));
-        assert!(a.check_any(&["player.3", "identifier.vimp:ana"], "command.kick"));
-        assert!(!a.check_any(&["player.3", "identifier.vimp:eva"], "command.kick"));
+        assert!(a.check_any(&["player.3", "identifier.vidino:ana"], "command.kick"));
+        assert!(!a.check_any(&["player.3", "identifier.vidino:eva"], "command.kick"));
     }
 
     #[test]
@@ -253,12 +253,12 @@ mod tests {
     fn commands_list_and_remove() {
         let mut a = Acl::default();
         cmd(&mut a, "add_ace group.admin command allow");
-        cmd(&mut a, "add_principal identifier.vimp:ana group.admin");
-        assert_eq!(cmd(&mut a, "test_ace identifier.vimp:ana command.x"), vec!["identifier.vimp:ana -> command.x = true"]);
+        cmd(&mut a, "add_principal identifier.vidino:ana group.admin");
+        assert_eq!(cmd(&mut a, "test_ace identifier.vidino:ana command.x"), vec!["identifier.vidino:ana -> command.x = true"]);
         assert!(cmd(&mut a, "list_aces").contains(&"group.admin -> command = ALLOW".to_string()));
-        assert_eq!(cmd(&mut a, "list_principals"), vec!["identifier.vimp:ana <- group.admin"]);
-        cmd(&mut a, "remove_principal identifier.vimp:ana group.admin");
-        assert!(!a.check("identifier.vimp:ana", "command.x"));
+        assert_eq!(cmd(&mut a, "list_principals"), vec!["identifier.vidino:ana <- group.admin"]);
+        cmd(&mut a, "remove_principal identifier.vidino:ana group.admin");
+        assert!(!a.check("identifier.vidino:ana", "command.x"));
         cmd(&mut a, "remove_ace group.admin command allow");
         assert!(!a.check("group.admin", "command.x"));
         assert!(a.command(&["add_ace".into(), "x".into()]).is_err());

@@ -3,7 +3,7 @@
 
 use super::{combat::Bucket, Core, Entity, Player, OWNER_REACH};
 use std::collections::{BTreeMap, BTreeSet};
-use vimp_proto::{blob, read_appearance, ENTITY_VEHICLE, NODE_APPEARANCE};
+use vidino_proto::{blob, read_appearance, ENTITY_VEHICLE, NODE_APPEARANCE};
 
 const RATE: f64 = 8.0;
 const BURST: f64 = 16.0;
@@ -99,7 +99,7 @@ impl Core {
 mod tests {
     use super::*;
     use crate::Config;
-    use vimp_proto::{appearance, Item, Msg, Pose, VERSION};
+    use vidino_proto::{appearance, Item, Msg, Pose, VERSION};
 
     fn input(kind: u8, data: Vec<u8>) -> Item {
         Item::Blob { kind, more: false, data }

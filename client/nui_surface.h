@@ -1,12 +1,12 @@
 // nui_surface.h: in-game resource pages (always on), the parts with no window or thread in them.
 //
-// In the window mode (the default) `vimp nui` shows the pages in a window of its own over the game, which must
+// In the window mode (the default) `vidino nui` shows the pages in a window of its own over the game, which must
 // take the foreground for a page to get the keyboard: the game leaves the foreground on every open and close
 // (a hitch), and the game's keys reach the page only through that switch. In-game mode keeps the game in front:
 //
-// - `vimp nui --surface` (cli/src/nui_surface.rs) keeps its WebView2 window off every monitor, captures its
+// - `vidino nui --surface` (cli/src/nui_surface.rs) keeps its WebView2 window off every monitor, captures its
 //   picture (Windows.Graphics.Capture) into a shared section of three slots and announces it with FROM_SURFACE.
-//   vimp.asi draws the newest slot INTO the game's own frame (nui_frame.h / nui_frame.cpp: a Present hook on the
+//   vidino.asi draws the newest slot INTO the game's own frame (nui_frame.h / nui_frame.cpp: a Present hook on the
 //   game's Direct3D 12 swap chain, uploading only the rectangle that changed), so exclusive fullscreen and Game
 //   Capture see it. If that cannot work (any failure), nui_surface.cpp shows the slot
 //   in a layered, never-activated, click-through window placed on the game's client area instead, as before.
@@ -324,7 +324,7 @@ struct PageCursor {
 
 // The game window's own pixels and real pixels can differ: a game that is not per-monitor DPI aware on a monitor
 // scaled 125/150/200% in Windows gets its mouse messages and its client area in logical pixels (the real ones over
-// the scale), while the page (vimp.exe) and the picture are sized in real pixels. A point from one is carried to the
+// the scale), while the page (vidino.exe) and the picture are sized in real pixels. A point from one is carried to the
 // other by the two sizes of the client area. Either size unknown (0) or equal: the point as it is.
 inline POINT scalePoint(POINT p, int fromW, int fromH, int toW, int toH) {
     if (fromW <= 0 || fromH <= 0 || toW <= 0 || toH <= 0 || (fromW == toW && fromH == toH)) return p;
@@ -388,12 +388,12 @@ void setShown(bool any);
 bool cursorPos(int& x, int& y);
 // SetCursorLocation: 0..1 of the client area.
 bool placeCursor(float fx, float fy);
-// Lines for vimp.log from the thread (handed out on the script thread by nui::poll).
+// Lines for vidino.log from the thread (handed out on the script thread by nui::poll).
 void takeLog(void (*log)(const char*));
 // Something the in-game mode needs failed (a section, the window, the bitmaps, the hook, the thread): the thread
 // has ended (hook removed, windows gone) and `why` says what. nui.cpp then goes back to the window mode.
 bool failed(std::string& why);
-// vimp.asi is being unloaded (DllMain): the hook goes and the thread ends. No lock, no allocation.
+// vidino.asi is being unloaded (DllMain): the hook goes and the thread ends. No lock, no allocation.
 void stop();
 
 // ---- for nui_frame.cpp (the game's render thread) ------------------------------------------------------------
@@ -411,7 +411,7 @@ void frameView(FrameView& v);
 // The triple buffer's reader slot (take()) now held for picture generation `gen`, so the overlay can carry on
 // from it if the frame drawing gives up.
 void noteFront(uint32_t gen, uint32_t front);
-// A line for vimp.log (any thread).
+// A line for vidino.log (any thread).
 void note(const std::string& line);
 
 }  // namespace nuisurf

@@ -106,7 +106,7 @@ impl Links {
         let mut rows: Vec<(&String, &Link)> = self.by_key.iter().collect();
         rows.sort_by_key(|(k, l)| (l.since, k.as_str()));
         let mut text = String::from(
-            "# VI:MP per-server keys (docs/SERVER-KEYS.md): <server key license> <license> <unix seconds>.\n\
+            "# VI-DINO per-server keys (docs/SERVER-KEYS.md): <server key license> <license> <unix seconds>.\n\
              # A license here comes in only with its server key. Change it with license_link and license_unlink.\n",
         );
         for (k, l) in rows {
@@ -238,7 +238,7 @@ mod tests {
 
     #[test]
     fn links_are_kept_in_the_file() {
-        let dir = std::env::temp_dir().join(format!("vimp-keys-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-keys-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join(FILE);

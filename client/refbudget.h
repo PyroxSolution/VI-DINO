@@ -1,4 +1,4 @@
-// How many script references VI:MP may still make for the game's own entities (clearworld.h guardedMakeRef).
+// How many script references VI-DINO may still make for the game's own entities (clearworld.h guardedMakeRef).
 //
 // Natives take a reference, not an entity pointer, and the game keeps references in a table of fixed size. An entity
 // keeps its place until it is deleted, and with no place left the game stops itself (int3 at game+0xD3BBEF), on

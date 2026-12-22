@@ -1,4 +1,4 @@
-// VI:MP voice chat (see voice.h and docs/VOICE.md).
+// VI-DINO voice chat (see voice.h and docs/VOICE.md).
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN

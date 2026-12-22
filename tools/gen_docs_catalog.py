@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Generates VI:MP's native & scripting reference catalogs from the real source files.
+"""Generates VI-DINO's native & scripting reference catalogs from the real source files.
 
 Sources (no binary RVAs or game code are ever emitted):
   - ViceHook's data/natives-<build>.json (ScriptHook VI NativeDB, CC BY 4.0)
-  - tools/natives_vimp_names.json (names discovered or corrected by VI:MP, applied by tools/natives_vimp.py)
-  - client/natives_fivem.inc (cross-check against what vimp.asi actually exposes)
-  - tools/vimp_api_docs.json (curated CFX / VI:MP server+client+shared API, events & key native notes)
+  - tools/natives_vidino_names.json (names discovered or corrected by VI-DINO, applied by tools/natives_vidino.py)
+  - client/natives_fivem.inc (cross-check against what vidino.asi actually exposes)
+  - tools/vidino_api_docs.json (curated CFX / VI-DINO server+client+shared API, events & key native notes)
   - server/src/prelude.lua & prelude_compat.lua (completeness check against all Lua globals)
 
 Outputs:
-  - docs/natives-named.json     CFX/VI:MP API + built-in events + all named GTA VI natives
+  - docs/natives-named.json     CFX/VI-DINO API + built-in events + all named GTA VI natives
   - docs/natives-unnamed.json   All unnamed N_0x<hash> GTA VI natives (lazy-loaded by vimp.app/natives)
   - docs/NATIVES.md             Markdown guide & namespace breakdown
   - (optional) --web <dir>      Copies JSON catalogs into <dir>/public/data/
@@ -25,12 +25,12 @@ import pathlib
 import re
 import sys
 
-import natives_vimp
+import natives_vidino
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 CONF_TIER = {
-    "vimp": "vimp",
+    "vidino": "vidino",
     "community": "community",
     "verified-high": "verified",
     "verified-medium": "verified",
@@ -64,7 +64,7 @@ def load_prelude_globals() -> dict[str, set[str]]:
                 side = "client" if side == "server" else "server"
             elif line.startswith("end"):
                 side = "shared"
-            if s.startswith(("local ", "--", "function __vimp", "__vimp")):
+            if s.startswith(("local ", "--", "function __vidino", "__vidino")):
                 continue
             m = re.match(r"^\s*function\s+([\w.]+)\(", line)
             if m:
@@ -105,9 +105,9 @@ def build_catalogs(vh_dir: pathlib.Path) -> tuple[dict, list, str]:
     build_info = raw_db.get("build", {})
     db_natives = dict(raw_db["natives"])
 
-    natives_vimp.apply(db_natives, src_path.name)
+    natives_vidino.apply(db_natives, src_path.name)
 
-    api_docs = json.loads((ROOT / "tools" / "vimp_api_docs.json").read_text(encoding="utf-8"))
+    api_docs = json.loads((ROOT / "tools" / "vidino_api_docs.json").read_text(encoding="utf-8"))
     prelude_globals = load_prelude_globals()
     missing_cfx = check_cfx_coverage(api_docs, prelude_globals)
     if missing_cfx:
@@ -116,7 +116,7 @@ def build_catalogs(vh_dir: pathlib.Path) -> tuple[dict, list, str]:
     client_wrappers = {
         item["name"]
         for item in api_docs["cfx"]
-        if item["side"] in ("client", "shared") and item["origin"] in ("wrapper", "vimp", "fivem")
+        if item["side"] in ("client", "shared") and item["origin"] in ("wrapper", "vidino", "fivem")
     }
     for item in api_docs["cfx"]:
         if item["side"] in ("client", "shared"):
@@ -131,7 +131,7 @@ def build_catalogs(vh_dir: pathlib.Path) -> tuple[dict, list, str]:
 
     named_entries = []
     unnamed_entries = []
-    ns_stats = collections.defaultdict(lambda: {"named": 0, "confirmed": 0, "guide": 0, "vimp": 0, "community": 0, "unnamed": 0})
+    ns_stats = collections.defaultdict(lambda: {"named": 0, "confirmed": 0, "guide": 0, "vidino": 0, "community": 0, "unnamed": 0})
     counts = collections.Counter()
 
     for raw_name, v in db_natives.items():
@@ -155,9 +155,9 @@ def build_catalogs(vh_dir: pathlib.Path) -> tuple[dict, list, str]:
             lua_name = pascal(raw_name)
             is_guide = raw_name.startswith("_")
             ns_stats[ns]["named"] += 1
-            if conf == "vimp":
-                ns_stats[ns]["vimp"] += 1
-                counts["vimp"] += 1
+            if conf == "vidino":
+                ns_stats[ns]["vidino"] += 1
+                counts["vidino"] += 1
                 counts["confirmed"] += 1
             elif conf == "community":
                 ns_stats[ns]["community"] += 1
@@ -227,20 +227,20 @@ def build_catalogs(vh_dir: pathlib.Path) -> tuple[dict, list, str]:
             "named": counts["named"],
             "confirmed": counts["confirmed"],
             "guide": counts["guide"],
-            "vimp": counts["vimp"],
+            "vidino": counts["vidino"],
             "community": counts["community"],
             "unnamed": counts["unnamed"],
             "total_game": counts["named"] + counts["unnamed"],
             "namespaces": len(namespaces_list),
         },
-        "attribution": "GTA VI NativeDB from ScriptHook VI (https://github.com/modpapi/scripthook-vi), CC BY 4.0, via ViceHook. VI:MP scripting layer and docs are GPL-3.0-or-later.",
+        "attribution": "GTA VI NativeDB from ScriptHook VI (https://github.com/modpapi/scripthook-vi), CC BY 4.0, via ViceHook. VI-DINO scripting layer and docs are GPL-3.0-or-later.",
         "contributors": [
             {"name": name, "url": c["url"], "what": c["what"], "count": counts_by.get(name, 0)}
-            for name, c in natives_vimp.load().get("contributors", {}).items()
+            for name, c in natives_vidino.load().get("contributors", {}).items()
         ],
         "sources": [
             {"key": key, "name": s["name"], "url": s["url"], "licence": s["licence"], "what": s["what"], "count": counts_src.get(key, 0), "via": key in via_keys}
-            for key, s in natives_vimp.load().get("sources", {}).items()
+            for key, s in natives_vidino.load().get("sources", {}).items()
         ],
     }
 
@@ -261,28 +261,28 @@ def render_markdown(meta: dict, namespaces: list[dict], api_docs: dict) -> str:
     lines = [
         "# GTA VI Natives & Scripting Reference",
         "",
-        "Generated by `tools/gen_docs_catalog.py`. Do not edit by hand: re-run the generator after updating ViceHook's NativeDB, `tools/natives_vimp_names.json`, or `tools/vimp_api_docs.json`.",
+        "Generated by `tools/gen_docs_catalog.py`. Do not edit by hand: re-run the generator after updating ViceHook's NativeDB, `tools/natives_vidino_names.json`, or `tools/vidino_api_docs.json`.",
         "",
         "Browse and search every function interactively at **[vimp.app/natives](https://vimp.app/natives)**.",
         "For server-side and client-side APIs, events, commands, and configuration, see [SERVER-API.md](SERVER-API.md) and [CLIENT-API.md](CLIENT-API.md).",
         "",
         "## Overview",
         "",
-        f"VI:MP exposes **{c['total_game']:,}** GTA VI game natives (build `{meta['game_build']}`) to client Lua scripts, plus **{c['cfx']}** FiveM-compatible & VI:MP scripting API functions and **{c['events']}** built-in events:",
+        f"VI-DINO exposes **{c['total_game']:,}** GTA VI game natives (build `{meta['game_build']}`) to client Lua scripts, plus **{c['cfx']}** FiveM-compatible & VI-DINO scripting API functions and **{c['events']}** built-in events:",
         "",
         "| Category | Count | Notes |",
         "|---|---:|---|",
-        f"| CFX / VI:MP scripting API | {c['cfx']} | Server, client, and shared framework functions (`prelude.lua` / `prelude_compat.lua`) |",
+        f"| CFX / VI-DINO scripting API | {c['cfx']} | Server, client, and shared framework functions (`prelude.lua` / `prelude_compat.lua`) |",
         f"| Built-in events | {c['events']} | Server & client lifecycle, player, combat, entity, and NUI events |",
-        f"| Confirmed GTA VI natives | {c['confirmed']:,} | Reviewed names exposed in FiveM PascalCase (`GET_ENTITY_COORDS` -> `GetEntityCoords`), including {c['vimp']} named by VI:MP |",
+        f"| Confirmed GTA VI natives | {c['confirmed']:,} | Reviewed names exposed in FiveM PascalCase (`GET_ENTITY_COORDS` -> `GetEntityCoords`), including {c['vidino']} named by VI-DINO |",
         f"| Community-named GTA VI natives | {c['community']:,} | Names from community databases, brought by contributors (both credited below); not tested in game. Also callable as `N_0x<hash>` |",
         f"| Guide-named GTA VI natives | {c['guide']:,} | Unreviewed community guide names (`_...` in NativeDB), also callable in PascalCase |",
         f"| Unnamed GTA VI natives | {c['unnamed']:,} | Callable as `N_0x<16-hex-id>(...)` or via `Citizen.InvokeNative(0x..., ...)` |",
         "",
-        "## How GTA VI natives work in VI:MP",
+        "## How GTA VI natives work in VI-DINO",
         "",
         "1. **Direct PascalCase globals:** Every game native in `client/natives_fivem.inc` is lazily resolved through `_G`'s metatable on first call (`GetEntityCoords(ped, true, false)`). GTA VI names and argument lists are exposed as-is — no GTA V aliases are faked.",
-        "2. **128-bit entity handles -> integers:** GTA VI uses 128-bit entity GUIDs internally. `vimp.asi` translates them transparently to small integer handles (`1, 2, ...`, `0` = invalid) just like FiveM.",
+        "2. **128-bit entity handles -> integers:** GTA VI uses 128-bit entity GUIDs internally. `vidino.asi` translates them transparently to small integer handles (`1, 2, ...`, `0` = invalid) just like FiveM.",
         "3. **Vectors:** CfxLua native `vector3(x, y, z)` is supported everywhere. Where a native expects a `vector3`, you may pass either a `vector3`, a `{x, y, z}` table, or three separate floats (`x, y, z`).",
         "4. **64-bit model & weapon keys:** Unlike GTA V's 32-bit hashes, GTA VI model keys are 64 bits wide. Pass them as `'0x'` + 16 hex digits (e.g. `'0x32EDCFD0174003E8'`) or as a 64-bit Lua integer. For 32-bit JOAAT hashes, pass a string (auto-hashed), `GetHashKey('...')`, or a backtick literal `` `INPUT_ENTER` ``.",
         "5. **Pointers & `Citizen.InvokeNative`:** `Citizen.InvokeNative(hash, ...)` only accepts known IDs from `client/natives_fivem.inc` (unknown IDs raise an error). Use `Citizen.PointerValueInt()`, `PointerValueIntInitialized(v)`, `PointerValueFloat()`, `PointerValueFloatInitialized(v)`, `PointerValueVector()`, or `PointerValueEntity()` (an entity written through a pointer, given back as a handle) for output pointer parameters (returned as extra Lua values), and `Citizen.ResultAsString()` for untyped string returns.",
@@ -300,19 +300,19 @@ def render_markdown(meta: dict, namespaces: list[dict], api_docs: dict) -> str:
         "| `bool` | `boolean` | `true` / `false` |",
         "| `any` | `number` / `string` / `PointerValue*` | Sandboxed untyped VM cell |",
         "",
-        "## VI:MP wrappers & extensions over raw GTA VI natives",
+        "## VI-DINO wrappers & extensions over raw GTA VI natives",
         "",
-        "Where GTA VI differs from GTA V (async spawning, 64-bit model keys, inventory weapons, MetaPed outfits, or prompt group registration), `vimp.asi` provides clean Lua APIs:",
+        "Where GTA VI differs from GTA V (async spawning, 64-bit model keys, inventory weapons, MetaPed outfits, or prompt group registration), `vidino.asi` provides clean Lua APIs:",
         "",
-        "| Function | Why VI:MP wraps/extends it |",
+        "| Function | Why VI-DINO wraps/extends it |",
         "|---|---|",
     ]
     for item in api_docs["cfx"]:
-        if item["origin"] in ("wrapper", "vimp") and item["side"] in ("client", "shared"):
+        if item["origin"] in ("wrapper", "vidino") and item["side"] in ("client", "shared"):
             lines.append(f"| `{item['name']}` | {item['summary']} |")
 
     lines += [
-        "| `UiPromptSetText` | Named by VI:MP (`0x62CFE87AB90C8339`). Accepts either a game label hash **or** a plain Lua string (`UiPromptSetText(p, 'Open shop')`). `vimp.asi` also registers script prompts into its frame-drawn group automatically. |",
+        "| `UiPromptSetText` | Named by VI-DINO (`0x62CFE87AB90C8339`). Accepts either a game label hash **or** a plain Lua string (`UiPromptSetText(p, 'Open shop')`). `vidino.asi` also registers script prompts into its frame-drawn group automatically. |",
         "",
         "## GTA VI namespaces",
         "",
@@ -322,7 +322,7 @@ def render_markdown(meta: dict, namespaces: list[dict], api_docs: dict) -> str:
     for ns in namespaces:
         tot = ns["named"] + ns["unnamed"]
         lines.append(
-            f"| `{ns['name']}` | {ns['named']} | {ns['confirmed'] + ns['vimp']} | {ns['guide']} | {ns['unnamed']} | {tot} |"
+            f"| `{ns['name']}` | {ns['named']} | {ns['confirmed'] + ns['vidino']} | {ns['guide']} | {ns['unnamed']} | {tot} |"
         )
 
     lines += [
@@ -331,11 +331,11 @@ def render_markdown(meta: dict, namespaces: list[dict], api_docs: dict) -> str:
         "",
         "Every game native in `docs/natives-named.json` and [vimp.app/natives](https://vimp.app/natives) carries a confidence badge from the NativeDB:",
         "",
-        "- **VI:MP (`vimp`):** Verified and named directly by VI:MP (`tools/natives_vimp_names.json`).",
+        "- **VI-DINO (`vidino`):** Verified and named directly by VI-DINO (`tools/natives_vidino_names.json`).",
         "- **Verified (`verified`):** Behavior verified by hand in game.",
         "- **Corroborated (`corroborated`):** Guide name corroborated by layout/sort order.",
         "- **Inferred (`inferred`):** Name inferred from layout bracket and signature.",
-        "- **Community (`community`):** A name from a community database outside VI:MP, brought by a contributor; not tested in game, so check it before you rely on it. Its page credits both and gives the database's own confidence. Also callable as `N_0x<hash>`.",
+        "- **Community (`community`):** A name from a community database outside VI-DINO, brought by a contributor; not tested in game, so check it before you rely on it. Its page credits both and gives the database's own confidence. Also callable as `N_0x<hash>`.",
         "- **Guide (`guide`):** Community guide name (`_...`) without binary verification yet.",
         "- **Conflict (`conflict`):** Guide name that conflicts with layout order — test carefully.",
         "- **Unnamed (`unnamed`):** Known hash and cell signature only (`N_0x<hash>`).",
@@ -378,7 +378,7 @@ def main():
     print(
         f"Generated docs/NATIVES.md, docs/natives-named.json ({len(named_json)//1024} KB), "
         f"docs/natives-unnamed.json ({len(unnamed_json)//1024} KB): "
-        f"{c['cfx']} CFX/VI:MP, {c['events']} events, {c['named']} named + {c['unnamed']} unnamed game natives"
+        f"{c['cfx']} CFX/VI-DINO, {c['events']} events, {c['named']} named + {c['unnamed']} unnamed game natives"
     )
 
     if args.web:

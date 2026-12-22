@@ -1,25 +1,25 @@
-// lobby.h: VI:MP in a game that was not started on a server: offline, and the server list in the game.
+// lobby.h: VI-DINO in a game that was not started on a server: offline, and the server list in the game.
 //
-// `vimp install` and `vimp play` leave the client in the layer's mods (cli/src/main.rs, stays_installed), so a game
-// opened from the layer's own launcher (VODKA's, AmericasLauncher, larp.exe) loads VI:MP too. Such a game has no
-// VIMP_SERVER (only `vimp play` sets it), and then the client is offline ("lobby"): it opens no socket and touches
+// `vidino install` and `vidino play` leave the client in the layer's mods (cli/src/main.rs, stays_installed), so a game
+// opened from the layer's own launcher (VODKA's, AmericasLauncher, larp.exe) loads VI-DINO too. Such a game has no
+// VIDINO_SERVER (only `vidino play` sets it), and then the client is offline ("lobby"): it opens no socket and touches
 // nothing of the world (no story scripts ended, no streets emptied, no time or weather), so the story plays as
 // without the mod. All it draws is the badge, bottom left ("Offline · F2 servers"), and the F2 menu, which opens by
 // itself on its Servers page once the world is up.
 //
-// The list comes from vimp.exe (`vimp servers --public --tsv`; serverlist.h reads it), found where `vimp install`
-// and `vimp play` wrote it: nui_host in vimp.ini (VIMP_NUI_HOST wins, as for resource pages). Picking a server (Enter
-// twice) has that vimp.exe check it can (`--dry-run`), then start the game again on it (`vimp play <server> --larp
-// <this layer> --after-pid <us>`), and this game closes: the new one starts as Connect in the launcher starts one (freeroam in VI:MP's own data folder,
+// The list comes from vidino.exe (`vidino servers --public --tsv`; serverlist.h reads it), found where `vidino install`
+// and `vidino play` wrote it: nui_host in vidino.ini (VIDINO_NUI_HOST wins, as for resource pages). Picking a server (Enter
+// twice) has that vidino.exe check it can (`--dry-run`), then start the game again on it (`vidino play <server> --larp
+// <this layer> --after-pid <us>`), and this game closes: the new one starts as Connect in the launcher starts one (freeroam in VI-DINO's own data folder,
 // the server's streamed files in place), so the player's story save is never played on by a server. The same works
 // while connected: another server is a restart away. Joining without a restart is a later step.
 //
-// Included by vimp.cpp inside its anonymous namespace, after ui.h (it uses logf, iniString, ui::, kit::).
+// Included by vidino.cpp inside its anonymous namespace, after ui.h (it uses logf, iniString, ui::, kit::).
 #pragma once
 
 namespace lobby {
 
-// Offline: the game was opened without a server (no VIMP_SERVER). Set once in scriptMain.
+// Offline: the game was opened without a server (no VIDINO_SERVER). Set once in scriptMain.
 bool g_on = false;
 
 std::mutex g_mu;
@@ -32,7 +32,7 @@ bool g_wantMenu = false;  // the menu opens on Servers at the next frame (settin
 bool g_autoOpened = false;
 std::atomic<uint64_t> g_quitAt{0};  // keep this game if the launcher has already exited
 std::atomic<HANDLE> g_switchProcess{nullptr};  // worker transfers this handle to the game thread
-std::atomic<bool> g_starting{false};  // vimp.exe is checking that it can start the game on the server picked
+std::atomic<bool> g_starting{false};  // vidino.exe is checking that it can start the game on the server picked
 std::mutex g_failMu;
 std::string g_fail;  // why it could not (shown as a notice at the next frame)
 
@@ -48,7 +48,7 @@ std::wstring widen(const std::string& s) {
     return w;
 }
 
-// The vimp.exe to ask: nui_host in vimp.ini (or VIMP_NUI_HOST), when that file is there.
+// The vidino.exe to ask: nui_host in vidino.ini (or VIDINO_NUI_HOST), when that file is there.
 std::wstring hostExe() {
     std::string h = iniString("nui_host", "");
     if (h.empty() || GetFileAttributesA(h.c_str()) == INVALID_FILE_ATTRIBUTES) return std::wstring();
@@ -59,7 +59,7 @@ std::wstring hostExe() {
     return w;
 }
 
-// The layer's program this game runs in (larp.exe, vodka.exe...): `vimp play --larp` starts the same one.
+// The layer's program this game runs in (larp.exe, vodka.exe...): `vidino play --larp` starts the same one.
 std::wstring layerExe() {
     wchar_t path[MAX_PATH] = {};
     DWORD n = GetModuleFileNameW(nullptr, path, MAX_PATH);
@@ -125,9 +125,9 @@ void refresh() {
         std::string out, error;
         std::vector<serverlist::Server> list;
         if (host.empty())
-            error = "vimp.exe was not found: open VI:MP once (Connect or `vimp install`)";
+            error = "vidino.exe was not found: open VI-DINO once (Connect or `vidino install`)";
         else if (!capture(serverlist::listCommand(host), out))
-            error = "vimp.exe did not start";
+            error = "vidino.exe did not start";
         else {
             list = serverlist::parse(out);
             serverlist::order(list);
@@ -142,8 +142,8 @@ void refresh() {
     }).detach();
 }
 
-// Starts a process that outlives this game (vimp play), with no window. What it prints goes to `logPath`
-// (vimp-switch.log beside vimp.asi): once this game has closed, nobody else sees why a start failed.
+// Starts a process that outlives this game (vidino play), with no window. What it prints goes to `logPath`
+// (vidino-switch.log beside vidino.asi): once this game has closed, nobody else sees why a start failed.
 HANDLE startDetached(const std::wstring& cmd, const std::string& logPath, DWORD& error) {
     SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
     HANDLE log = CreateFileA(logPath.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, CREATE_ALWAYS,
@@ -197,7 +197,7 @@ std::string status(uint64_t now) {
     return g_error;
 }
 
-// Enter on a server row: once arms it, twice (within 5 s) starts the game on it (vimp.exe checks first).
+// Enter on a server row: once arms it, twice (within 5 s) starts the game on it (vidino.exe checks first).
 void press(const serverlist::Server& s, uint64_t now) {
     const std::string name = serverlist::title(s);
     if (!lobby::g_on && s.addr == g_cfg.server) {
@@ -206,7 +206,7 @@ void press(const serverlist::Server& s, uint64_t now) {
         return;
     }
     if (s.locked) {
-        ui::notice("Servers", name + " has a password: join it from the VI:MP window", kit::kWarn);
+        ui::notice("Servers", name + " has a password: join it from the VI-DINO window", kit::kWarn);
         return;
     }
     if (g_armed != name || now - g_armedAt >= 5000) {
@@ -218,10 +218,10 @@ void press(const serverlist::Server& s, uint64_t now) {
     if (g_starting || g_quitAt) return;
     std::wstring host = hostExe();
     if (host.empty()) {
-        ui::notice("Servers", "vimp.exe was not found", kit::kDanger);
+        ui::notice("Servers", "vidino.exe was not found", kit::kDanger);
         return;
     }
-    // This game closes only once vimp.exe says it can start the next one (`--dry-run`: the layer and the game are
+    // This game closes only once vidino.exe says it can start the next one (`--dry-run`: the layer and the game are
     // found, the server's address is good); else the player stays here and reads why.
     g_starting = true;
     std::wstring cmd = serverlist::playCommand(host, widen(s.addr), layerExe(), GetCurrentProcessId());
@@ -232,18 +232,18 @@ void press(const serverlist::Server& s, uint64_t now) {
         DWORD error = ERROR_SUCCESS;
         HANDLE process = nullptr;
         if (!capture(cmd + L" --dry-run", out, &code))
-            why = "vimp.exe did not start";
+            why = "vidino.exe did not start";
         else if (code != 0) {
-            // Its last line that says what is wrong ("vimp: ...").
+            // Its last line that says what is wrong ("vidino: ...").
             for (const std::string& l : serverlist::split(out, '\n'))
-                if (l.rfind("vimp: ", 0) == 0) why = l.substr(6);
+                if (l.rfind("vidino: ", 0) == 0) why = l.substr(8);
             if (!why.empty() && why.back() == '\r') why.pop_back();
-            if (why.empty()) why = "vimp.exe cannot start the game (code " + std::to_string(code) + ")";
-        } else if (!(process = startDetached(cmd, g_dir + "vimp-switch.log", error))) {
-            why = "Could not start vimp.exe (Windows error " + std::to_string(error) + ")";
+            if (why.empty()) why = "vidino.exe cannot start the game (code " + std::to_string(code) + ")";
+        } else if (!(process = startDetached(cmd, g_dir + "vidino-switch.log", error))) {
+            why = "Could not start vidino.exe (Windows error " + std::to_string(error) + ")";
         }
         if (process) {
-            logf("lobby: %s picked: launcher started; check vimp-switch.log for its next steps", addr.c_str());
+            logf("lobby: %s picked: launcher started; check vidino-switch.log for its next steps", addr.c_str());
             g_switchProcess.store(process);
             g_quitAt = GetTickCount64() + 1500;
         } else {
@@ -275,17 +275,17 @@ void step(bool worldUp, uint64_t now) {
             markServerSwitchIntent();
             if (!TerminateProcess(GetCurrentProcess(), 0)) {
                 const DWORD error = GetLastError();
-                logf("lobby: server-switch close failed (Windows error %lu); see vimp-switch.log", error);
-                ui::notice("Servers", "Could not close this game. See vimp-switch.log.", kit::kDanger);
+                logf("lobby: server-switch close failed (Windows error %lu); see vidino-switch.log", error);
+                ui::notice("Servers", "Could not close this game. See vidino-switch.log.", kit::kDanger);
             }
         } else {
             DWORD code = 0;
             if (state == WAIT_OBJECT_0 && GetExitCodeProcess(process, &code))
-                logf("lobby: launcher exited before the switch (code %lu); see vimp-switch.log", code);
+                logf("lobby: launcher exited before the switch (code %lu); see vidino-switch.log", code);
             else
-                logf("lobby: could not confirm the launcher was still running; see vimp-switch.log");
+                logf("lobby: could not confirm the launcher was still running; see vidino-switch.log");
             if (process) CloseHandle(process);
-            ui::notice("Servers", "The restart did not start. See vimp-switch.log beside vimp.asi.", kit::kDanger);
+            ui::notice("Servers", "The restart did not start. See vidino-switch.log beside vidino.asi.", kit::kDanger);
         }
     }
     if (!g_on) return;
@@ -304,7 +304,7 @@ void draw(bool paused) {
     kit::BadgeView v;
     v.link = 5;
     v.name = g_cfg.name;
-    v.ver = std::string("v") + VIMP_VERSION_STR;
+    v.ver = std::string("v") + VIDINO_VERSION_STR;
     v.reason = iniString("menu_key", "F2");  // the key that opens the list
     kit::badge(v);
 }

@@ -2,7 +2,7 @@
 // else's (or the server's) and that no one drives. Its copy is drawn where its owner's game has it, so it does not
 // give way. We ask the server for it (blob KIND_PUSH, only to a server whose HELLO_VEHICLES answer has VEHICLES_PUSH):
 // once it is ours, our game moves it, and the others see it pushed. The decisions that need no game are here;
-// vimp.cpp reads the game. pushask_test.exe checks them.
+// vidino.cpp reads the game. pushask_test.exe checks them.
 //
 // X2, a crash into a parked car: asked for at the touch, the car is ours only after the crash, which was against a copy
 // that does not give way. So when the car we drive is about to hit it, we ask `ramLeadS` before the touch (only a server

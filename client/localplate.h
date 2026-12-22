@@ -1,4 +1,4 @@
-// Read or change one vehicle's plate on the script thread. Included by vimp.cpp after vehsync.h.
+// Read or change one vehicle's plate on the script thread. Included by vidino.cpp after vehsync.h.
 // The plate layout and engine calls come from letilav0's VISE research (MIT), vehicle cosmetics
 // for 1.0.2.1, section 3.2. See docs/ENGINE-ADDRESSES.md for the source and build checks.
 #pragma once

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate editor-only LuaLS declarations from VI:MP's scripting metadata."""
+"""Generate editor-only LuaLS declarations from VI-DINO's scripting metadata."""
 import argparse
 import json
 import pathlib
@@ -17,10 +17,10 @@ KEYWORDS = set("and break do else elseif end false for function goto if in local
 IDENT = re.compile(r"[A-Za-z_][A-Za-z_0-9]*\Z")
 NATIVE = re.compile(r'^\{"([^"]+)",\s*0x([A-Fa-f\d]+)ull,\s*\'(.)\',\s*"([a-z]*)"\},', re.M)
 TYPE = {
-    "any": "any", "boolean": "boolean", "bool": "boolean", "entity": "VimpEntityHandle",
+    "any": "any", "boolean": "boolean", "bool": "boolean", "entity": "VidinoEntityHandle",
     "float": "number", "function": "function", "integer": "integer", "lightuserdata": "lightuserdata",
-    "nil": "nil", "number": "number", "promise": "VimpPromise", "string": "string", "table": "table",
-    "userdata": "userdata", "vector3": "VimpVector3",
+    "nil": "nil", "number": "number", "promise": "VidinoPromise", "string": "string", "table": "table",
+    "userdata": "userdata", "vector3": "VidinoVector3",
 }
 # This small seed is checked against both published confidence and the client's actual Lua ABI.
 # Slot args without an annotation in first-party metadata get neutral names, never guessed meanings.
@@ -28,39 +28,39 @@ NATIVE_SEED = (
     "DoesEntityExist", "GetClockHours", "GetEntityCoords", "GetEntityHeading", "GetEntitySpeed",
     "HasModelLoaded", "IsModelValid", "PlayerPedId", "RequestModel", "SetEntityHeading", "SetModelAsNoLongerNeeded",
 )
-NATIVE_SLOT = {"b": "boolean", "e": "VimpEntityHandle", "f": "number", "h": "VimpModelKey|string", "i": "integer", "v": "VimpVector3"}
+NATIVE_SLOT = {"b": "boolean", "e": "VidinoEntityHandle", "f": "number", "h": "VidinoModelKey|string", "i": "integer", "v": "VidinoVector3"}
 AUDIO_AND_CODEC_ALIASES = {"CreateAudioSubmix", "FormatStackTrace", "json.encode", "msgpack.pack", "vector3"}
 
 COMMON = """
 --- Full-width GTA VI model key; Lua integers preserve all 64 bits as a signed bit pattern.
 --- Model names/32-bit JOAAT hashes are not model keys.
----@alias VimpModelKey integer
+---@alias VidinoModelKey integer
 
 --- Integer resource handle, not an engine pointer.
----@alias VimpEntityHandle integer
+---@alias VidinoEntityHandle integer
 
----@class VimpVector3
+---@class VidinoVector3
 ---@field x number
 ---@field y number
 ---@field z number
----@operator add(VimpVector3): VimpVector3
----@operator sub(VimpVector3): VimpVector3
+---@operator add(VidinoVector3): VidinoVector3
+---@operator sub(VidinoVector3): VidinoVector3
 ---@operator len: number
 
----@class VimpPromise
----@field resolve fun(self: VimpPromise, value?: any)
----@field reject fun(self: VimpPromise, reason?: any)
----@field next fun(self: VimpPromise, callback: function)
+---@class VidinoPromise
+---@field resolve fun(self: VidinoPromise, value?: any)
+---@field reject fun(self: VidinoPromise, reason?: any)
+---@field next fun(self: VidinoPromise, callback: function)
 
----@class VimpStateBag
+---@class VidinoStateBag
 ---@field [string] any
----@field set fun(self: VimpStateBag, key: string, value: any, replicate: boolean)
+---@field set fun(self: VidinoStateBag, key: string, value: any, replicate: boolean)
 
----@class VimpStateOwner
----@field state VimpStateBag
+---@class VidinoStateOwner
+---@field state VidinoStateBag
 
 --- Defines exports by calling the table and calls other resources' exports by key.
----@class VimpExports
+---@class VidinoExports
 ---@overload fun(name: string, fn: function)
 ---@field [string] table<string, function>
 """.strip()
@@ -89,7 +89,7 @@ def annotation(entry: dict) -> str:
     atoms = entry["type"].split("|")
     typ = [TYPE[a] for a in atoms]  # a new metadata type must be reviewed, not guessed
     if entry.get("units") == "64-bit model key":
-        typ = ["VimpModelKey" if t == "integer" else t for t in typ]
+        typ = ["VidinoModelKey" if t == "integer" else t for t in typ]
     return "|".join(typ)
 
 
@@ -106,9 +106,9 @@ def declared_function(name: str, item: dict) -> list[str]:
     if name == "CreateVehicle":
         # A vector shifts the plate into the Z slot. FiveM scripts can still pass networking flags instead.
         lines.extend([
-            "---@overload fun(model: VimpModelKey|string, pos: VimpVector3, heading?: number, plate?: string): integer",
-            "---@overload fun(model: VimpModelKey|string, pos: VimpVector3, heading: number, isNetwork: boolean, netMissionEntity?: boolean): integer",
-            "---@overload fun(model: VimpModelKey|string, x: number, y: number, z: number, heading: number, isNetwork: boolean, netMissionEntity?: boolean): integer",
+            "---@overload fun(model: VidinoModelKey|string, pos: VidinoVector3, heading?: number, plate?: string): integer",
+            "---@overload fun(model: VidinoModelKey|string, pos: VidinoVector3, heading: number, isNetwork: boolean, netMissionEntity?: boolean): integer",
+            "---@overload fun(model: VidinoModelKey|string, x: number, y: number, z: number, heading: number, isNetwork: boolean, netMissionEntity?: boolean): integer",
         ])
     for p in item["params"]:
         n = p["name"]
@@ -120,7 +120,7 @@ def declared_function(name: str, item: dict) -> list[str]:
         opt = "?" if p.get("optional") and n != "..." else ""
         lines.append(f"---@param {n}{opt} {annotation(p)} #{clean(p.get('desc', ''))}".rstrip("#"))
     for r in item["returns"]:
-        typ = "VimpStateOwner" if name in ("Entity", "Player") else annotation(r)
+        typ = "VidinoStateOwner" if name in ("Entity", "Player") else annotation(r)
         lines.append(f"---@return {typ} #{clean(r.get('desc', ''))}".rstrip("#"))
     return lines + [f"function {name}({', '.join(names)}) end", ""]
 
@@ -142,7 +142,7 @@ def render_natives(claimed: set[str]) -> list[str]:
     for name in NATIVE_SEED:
         rec = db[name]
         nid, result, slots = exposed[name]
-        if nid != int(rec["id"], 16) or rec["c"] not in ("verified", "corroborated", "vimp"):
+        if nid != int(rec["id"], 16) or rec["c"] not in ("verified", "corroborated", "vidino"):
             raise ValueError(f"{name}: client/native metadata disagree or confidence changed")
         if name in claimed:
             continue  # documented scripting wrappers take priority over a runtime native
@@ -170,7 +170,7 @@ def render_natives(claimed: set[str]) -> list[str]:
 def generate(api: dict) -> dict[str, str]:
     aliases = exact_aliases()
     declare: dict[str, dict[str, list[str]]] = {side: {} for side in SIDE}
-    special = {"GlobalState": "VimpStateBag", "LocalPlayer": "VimpStateOwner", "exports": "VimpExports"}
+    special = {"GlobalState": "VidinoStateBag", "LocalPlayer": "VidinoStateOwner", "exports": "VidinoExports"}
     for item in api["cfx"]:
         side = item["side"]
         name = item["name"]
@@ -215,7 +215,7 @@ def generate(api: dict) -> dict[str, str]:
         if side == "client":
             lines.extend(["--- Client runtime catalogue seed. Game-native names: ScriptHook VI NativeDB",
                           "--- (CC BY 4.0, https://github.com/modpapi/scripthook-vi), via ViceHook.",
-                          "--- Adapted here to VI:MP Lua ABI and editor annotations.", ""])
+                          "--- Adapted here to VI-DINO Lua ABI and editor annotations.", ""])
             lines.extend(render_natives(set(declare[side]) | set(declare["shared"])))
         output[side] = "\n".join(lines).rstrip() + "\n"
     return output
@@ -233,13 +233,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="fail on stale generated files or new undocumented globals")
     args = parser.parse_args()
-    api = read_json("tools/vimp_api_docs.json")
+    api = read_json("tools/vidino_api_docs.json")
     missing = undocumented(api)
     if missing:
-        parser.exit(1, f"Document new prelude globals in tools/vimp_api_docs.json: {', '.join(missing)}\n")
+        parser.exit(1, f"Document new prelude globals in tools/vidino_api_docs.json: {', '.join(missing)}\n")
     stale = []
     for side, content in generate(api).items():
-        path = OUTPUT / side / "vimp.lua"
+        path = OUTPUT / side / "vidino.lua"
         data = content.encode("utf-8")
         if args.check:
             if not path.is_file() or path.read_text(encoding="utf-8") != content:

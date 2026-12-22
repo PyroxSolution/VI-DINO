@@ -1,46 +1,46 @@
-# vimp.asi: build against a built ViceHook (larp-support branch of ACDevkit/vicehook).
+# vidino.asi: build against a built ViceHook (larp-support branch of ACDevkit/vicehook).
 #   cmake -S client -B build/client -A x64 -DVICEHOOK_DIR=C:/vicehook
 #   cmake --build build/client --config Release
 cmake_minimum_required(VERSION 3.21)
-project(vimp C CXX RC)
+project(vidino C CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
 add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
-# The commit this vimp.asi comes from, for its log's first lines (taken when cmake configures).
+# The commit this vidino.asi comes from, for its log's first lines (taken when cmake configures).
 execute_process(COMMAND git rev-parse --short HEAD WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-                OUTPUT_VARIABLE VIMP_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+                OUTPUT_VARIABLE VIDINO_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
 execute_process(COMMAND git status --porcelain --untracked-files=no WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
-                OUTPUT_VARIABLE VIMP_DIRTY OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
-if(NOT VIMP_COMMIT)
-  set(VIMP_COMMIT "unknown")
+                OUTPUT_VARIABLE VIDINO_DIRTY OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT VIDINO_COMMIT)
+  set(VIDINO_COMMIT "unknown")
 endif()
-if(VIMP_DIRTY)
-  set(VIMP_COMMIT "${VIMP_COMMIT}+changes")
+if(VIDINO_DIRTY)
+  set(VIDINO_COMMIT "${VIDINO_COMMIT}+changes")
 endif()
-add_compile_definitions(VIMP_COMMIT="${VIMP_COMMIT}")
+add_compile_definitions(VIDINO_COMMIT="${VIDINO_COMMIT}")
 
-# Optional: dev=1 and observe=1 ini defaults (mirror still off). Official builds leave OFF; sync testing: -DVIMP_TEST_BUILD=ON
-option(VIMP_TEST_BUILD "When ON, dev and observe default to 1 in vimp.ini if unset" OFF)
-if(VIMP_TEST_BUILD)
-  add_compile_definitions(VIMP_TEST_BUILD=1)
+# Optional: dev=1 and observe=1 ini defaults (mirror still off). Official builds leave OFF; sync testing: -DVIDINO_TEST_BUILD=ON
+option(VIDINO_TEST_BUILD "When ON, dev and observe default to 1 in vidino.ini if unset" OFF)
+if(VIDINO_TEST_BUILD)
+  add_compile_definitions(VIDINO_TEST_BUILD=1)
 endif()
 
 # Isolated two-client QA only. Not set in release.yml; does not change protocol support.
-option(VIMP_EXPERIMENTAL_HANDHELD_PHONE "Test remote handheld phone rendering on the supported game build" OFF)
+option(VIDINO_EXPERIMENTAL_HANDHELD_PHONE "Test remote handheld phone rendering on the supported game build" OFF)
 
-# vimp.asi's version resource (version.rc.in), from cli/Cargo.toml's version: the one the release is tagged with.
-file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../cli/Cargo.toml" VIMP_VERSION_LINE REGEX "^version *= *\"[^\"]+\"" LIMIT_COUNT 1)
-string(REGEX REPLACE "^version *= *\"([^\"]+)\".*" "\\1" VIMP_VERSION "${VIMP_VERSION_LINE}")
-if(NOT VIMP_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
+# vidino.asi's version resource (version.rc.in), from cli/Cargo.toml's version: the one the release is tagged with.
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../cli/Cargo.toml" VIDINO_VERSION_LINE REGEX "^version *= *\"[^\"]+\"" LIMIT_COUNT 1)
+string(REGEX REPLACE "^version *= *\"([^\"]+)\".*" "\\1" VIDINO_VERSION "${VIDINO_VERSION_LINE}")
+if(NOT VIDINO_VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)")
   message(FATAL_ERROR "no version in cli/Cargo.toml")
 endif()
-set(VIMP_VERSION_COMMA "${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3},0")
-if(VIMP_VERSION MATCHES "-")
-  set(VIMP_VERSION_FLAGS "0x2L")  # VS_FF_PRERELEASE
+set(VIDINO_VERSION_COMMA "${CMAKE_MATCH_1},${CMAKE_MATCH_2},${CMAKE_MATCH_3},0")
+if(VIDINO_VERSION MATCHES "-")
+  set(VIDINO_VERSION_FLAGS "0x2L")  # VS_FF_PRERELEASE
 else()
-  set(VIMP_VERSION_FLAGS "0x0L")
+  set(VIDINO_VERSION_FLAGS "0x0L")
 endif()
 configure_file(version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/gen/version.rc" @ONLY)
 
@@ -77,7 +77,7 @@ static const char ${VAR}[] =
   set(POS 0)
   while(POS LESS LEN)
     string(SUBSTRING "${TEXT}" ${POS} 8000 PIECE)
-    string(APPEND OUT "R\"VIMPLUA(${PIECE})VIMPLUA\"
+    string(APPEND OUT "R\"VIDINOLUA(${PIECE})VIDINOLUA\"
 ")
     math(EXPR POS "${POS} + 8000")
   endwhile()
@@ -94,9 +94,9 @@ embed_text("${CMAKE_CURRENT_SOURCE_DIR}/../server/src/profiler.html" profiler_ht
 embed_text("${CMAKE_CURRENT_SOURCE_DIR}/../server/src/js_api.js" js_api_js kJsApi)
 embed_text("${CMAKE_CURRENT_SOURCE_DIR}/js_client.js" js_client_js kJsClient)
 
-option(VIMP_JS "Build vimp.asi with JavaScript for client scripts (V8)" OFF)
+option(VIDINO_JS "Build vidino.asi with JavaScript for client scripts (V8)" OFF)
 set(V8_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party/v8" CACHE PATH "V8 13.0 folder (tools/fetch-v8.ps1)")
-if(VIMP_JS)
+if(VIDINO_JS)
   if(NOT EXISTS "${V8_DIR}/include/v8.h")
     message(FATAL_ERROR "V8 not found in ${V8_DIR}: run tools/fetch-v8.ps1 (or set -DV8_DIR)")
   endif()
@@ -104,14 +104,14 @@ if(VIMP_JS)
     COMPILE_DEFINITIONS "V8_COMPRESS_POINTERS;V8_31BIT_SMIS_ON_64BIT_ARCH;V8_ENABLE_SANDBOX")
   file(GLOB V8_FILES "${V8_DIR}/bin/*")
 endif()
-option(VIMP_CSHARP "Build vimp.asi with C# for client scripts (.NET)" OFF)
+option(VIDINO_CSHARP "Build vidino.asi with C# for client scripts (.NET)" OFF)
 find_program(DOTNET_EXE dotnet)
-function(vimp_use_cs TARGET)
-  if(NOT VIMP_CSHARP)
+function(vidino_use_cs TARGET)
+  if(NOT VIDINO_CSHARP)
     return()
   endif()
   target_sources(${TARGET} PRIVATE cs.cpp)
-  target_compile_definitions(${TARGET} PRIVATE VIMP_CSHARP)
+  target_compile_definitions(${TARGET} PRIVATE VIDINO_CSHARP)
   set_source_files_properties(cs.cpp PROPERTIES COMPILE_OPTIONS "/std:c++20")
   if(DOTNET_EXE)
     add_custom_command(TARGET ${TARGET} POST_BUILD
@@ -119,16 +119,16 @@ function(vimp_use_cs TARGET)
               -o "$<TARGET_FILE_DIR:${TARGET}>/cs"
       VERBATIM)
   else()
-    message(WARNING "VIMP_CSHARP: dotnet not found; build dotnet/CitizenFX.Core.Client into a cs folder beside vimp.asi")
+    message(WARNING "VIDINO_CSHARP: dotnet not found; build dotnet/CitizenFX.Core.Client into a cs folder beside vidino.asi")
   endif()
 endfunction()
 
-function(vimp_use_js TARGET)
-  if(NOT VIMP_JS)
+function(vidino_use_js TARGET)
+  if(NOT VIDINO_JS)
     return()
   endif()
   target_sources(${TARGET} PRIVATE js.cpp)
-  target_compile_definitions(${TARGET} PRIVATE VIMP_JS)
+  target_compile_definitions(${TARGET} PRIVATE VIDINO_JS)
   target_include_directories(${TARGET} SYSTEM PRIVATE "${V8_DIR}/include")
   target_link_libraries(${TARGET} PRIVATE "${V8_DIR}/lib/v8.dll.lib" "${V8_DIR}/lib/v8_libplatform.dll.lib" delayimp)
   target_link_options(${TARGET} PRIVATE /DELAYLOAD:v8.dll /DELAYLOAD:v8_libplatform.dll)
@@ -153,27 +153,27 @@ set(OPUS_STATIC_RUNTIME ON CACHE BOOL "" FORCE)
 add_subdirectory("${OPUS_DIR}" opus EXCLUDE_FROM_ALL)
 
 set(FRAME_CAPTURE_SOURCES frame_capture.cpp shot_jpeg.cpp)
-add_library(vimp SHARED vimp.cpp trace.cpp scripts.cpp script_sandbox.cpp nui.cpp nui_surface.cpp nui_frame.cpp ${FRAME_CAPTURE_SOURCES} mouseblock.cpp syscursor.cpp native_prompts.cpp native_blip_names.cpp voice.cpp ui_fonts.rc
+add_library(vidino SHARED vidino.cpp trace.cpp scripts.cpp script_sandbox.cpp nui.cpp nui_surface.cpp nui_frame.cpp ${FRAME_CAPTURE_SOURCES} mouseblock.cpp syscursor.cpp native_prompts.cpp native_blip_names.cpp voice.cpp ui_fonts.rc
             "${CMAKE_CURRENT_BINARY_DIR}/gen/version.rc")
-target_include_directories(vimp PRIVATE "${VICEHOOK_DIR}/sdk/inc" "${CMAKE_CURRENT_BINARY_DIR}/gen")
+target_include_directories(vidino PRIVATE "${VICEHOOK_DIR}/sdk/inc" "${CMAKE_CURRENT_BINARY_DIR}/gen")
 # Reuse ViceHook's MinHook dependency.
 find_library(POSE_MINHOOK minhook PATHS "${VICEHOOK_DIR}/build/Release" "${VICEHOOK_DIR}/build" NO_DEFAULT_PATH REQUIRED)
-target_include_directories(vimp PRIVATE "${VICEHOOK_DIR}/build/_deps/minhook-src/include")
-target_link_libraries(vimp PRIVATE "${POSE_MINHOOK}")
+target_include_directories(vidino PRIVATE "${VICEHOOK_DIR}/build/_deps/minhook-src/include")
+target_link_libraries(vidino PRIVATE "${POSE_MINHOOK}")
 add_executable(bonepreview_test bonepreview_test.cpp)
-target_link_libraries(vimp PRIVATE "${VICEHOOK_LIB}" ws2_32 lua54 opus winmm shcore windowscodecs ole32)
-target_compile_options(vimp PRIVATE /W4 /EHsc /utf-8)
-target_compile_definitions(vimp PRIVATE VIMP_VERSION_STR="${VIMP_VERSION}")
-if(VIMP_EXPERIMENTAL_HANDHELD_PHONE)
-  target_compile_definitions(vimp PRIVATE VIMP_EXPERIMENTAL_HANDHELD_PHONE=1)
+target_link_libraries(vidino PRIVATE "${VICEHOOK_LIB}" ws2_32 lua54 opus winmm shcore windowscodecs ole32)
+target_compile_options(vidino PRIVATE /W4 /EHsc /utf-8)
+target_compile_definitions(vidino PRIVATE VIDINO_VERSION_STR="${VIDINO_VERSION}")
+if(VIDINO_EXPERIMENTAL_HANDHELD_PHONE)
+  target_compile_definitions(vidino PRIVATE VIDINO_EXPERIMENTAL_HANDHELD_PHONE=1)
 endif()
 
-set_target_properties(vimp PROPERTIES SUFFIX ".asi")
-vimp_use_js(vimp)
-vimp_use_cs(vimp)
+set_target_properties(vidino PROPERTIES SUFFIX ".asi")
+vidino_use_js(vidino)
+vidino_use_cs(vidino)
 
-# vimp_stream.dll: the server's streamed files (stream/ folders of resources), for the game layer's mods folder, which
-# loads it before the game reads its first file (vimp_stream.cpp). VISE's vise-vfs Layer 2, MIT: third_party/vise_vfs.
+# vidino_stream.dll: the server's streamed files (stream/ folders of resources), for the game layer's mods folder, which
+# loads it before the game reads its first file (vidino_stream.cpp). VISE's vise-vfs Layer 2, MIT: third_party/vise_vfs.
 set(VISE_VFS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/third_party/vise_vfs")
 add_library(map_categories STATIC map_categories.cpp map_heap.cpp map_hooks.cpp map_text.cpp map_tooltip.cpp map_tint.cpp
             third_party/vise_map/map_rows.cpp
@@ -181,26 +181,26 @@ add_library(map_categories STATIC map_categories.cpp map_heap.cpp map_hooks.cpp 
 target_include_directories(map_categories PRIVATE "${VISE_VFS_DIR}" "${VISE_VFS_DIR}/include")
 target_compile_features(map_categories PRIVATE cxx_std_20)
 target_compile_options(map_categories PRIVATE /W4 /EHsc /utf-8)
-target_link_libraries(vimp PRIVATE map_categories)
+target_link_libraries(vidino PRIVATE map_categories)
 add_executable(map_catalog_test map_catalog_test.cpp)
 target_compile_features(map_catalog_test PRIVATE cxx_std_20)
 target_compile_options(map_catalog_test PRIVATE /W4 /EHsc /utf-8)
-add_library(vimp_stream SHARED vimp_stream.cpp "${VISE_VFS_DIR}/stream_hook.cpp" "${VISE_VFS_DIR}/hook_memory.cpp"
+add_library(vidino_stream SHARED vidino_stream.cpp "${VISE_VFS_DIR}/stream_hook.cpp" "${VISE_VFS_DIR}/hook_memory.cpp"
             "${VISE_VFS_DIR}/thread_suspend.cpp")
-target_include_directories(vimp_stream PRIVATE "${VISE_VFS_DIR}" "${VISE_VFS_DIR}/include")
-target_compile_definitions(vimp_stream PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
-target_compile_features(vimp_stream PRIVATE cxx_std_20)
-target_compile_options(vimp_stream PRIVATE /W4 /permissive- /EHsc /utf-8)
+target_include_directories(vidino_stream PRIVATE "${VISE_VFS_DIR}" "${VISE_VFS_DIR}/include")
+target_compile_definitions(vidino_stream PRIVATE UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
+target_compile_features(vidino_stream PRIVATE cxx_std_20)
+target_compile_options(vidino_stream PRIVATE /W4 /permissive- /EHsc /utf-8)
 
-# wire_test: the C++ protocol (wire.h) against a real vimp-server, no game (see wire_test.cpp).
+# wire_test: the C++ protocol (wire.h) against a real vidino-server, no game (see wire_test.cpp).
 add_executable(wire_test wire_test.cpp)
 add_executable(deformation_test deformation_test.cpp)
 target_compile_options(deformation_test PRIVATE /W4 /EHsc /utf-8)
 target_link_libraries(wire_test PRIVATE ws2_32)
 target_compile_options(wire_test PRIVATE /W4 /EHsc /utf-8)
-# The tests that join a real server say this version in their HELLO, as vimp.asi does: a server with
-# vimp_min_client_version (its own version by default) turns one that says none or an older one away.
-target_compile_definitions(wire_test PRIVATE VIMP_VERSION_STR="${VIMP_VERSION}")
+# The tests that join a real server say this version in their HELLO, as vidino.asi does: a server with
+# vidino_min_client_version (its own version by default) turns one that says none or an older one away.
+target_compile_definitions(wire_test PRIVATE VIDINO_VERSION_STR="${VIDINO_VERSION}")
 
 # follow_test: replays a recording through follow.h (how a remote ped follows its poses), no game.
 add_executable(follow_test follow_test.cpp)
@@ -334,7 +334,7 @@ target_compile_options(frame_capture_test PRIVATE /W4 /EHsc /utf-8)
 target_link_libraries(frame_capture_test PRIVATE d3d12 dxgi windowscodecs ole32 crypt32)
 target_compile_options(shot_test PRIVATE /W4 /EHsc /utf-8)
 
-# game_view_test: synthetic D3D12 frames through the actual NUI helper. Pass the built vimp.exe as its argument.
+# game_view_test: synthetic D3D12 frames through the actual NUI helper. Pass the built vidino.exe as its argument.
 add_executable(game_view_test EXCLUDE_FROM_ALL game_view_test.cpp nui.cpp nui_surface.cpp nui_frame.cpp ${FRAME_CAPTURE_SOURCES} mouseblock.cpp syscursor.cpp)
 target_compile_options(game_view_test PRIVATE /W4 /EHsc /utf-8)
 target_link_libraries(game_view_test PRIVATE ws2_32 shcore windowscodecs ole32 d3d12 dxgi)
@@ -477,21 +477,21 @@ target_compile_options(chatcmd_test PRIVATE /W4 /EHsc /utf-8)
 # ui_preview: the in-game interface (ui_kit.h) drawn on a picture, no game (see ui_preview.cpp).
 add_executable(ui_preview ui_preview.cpp ui_fonts.rc)
 target_compile_options(ui_preview PRIVATE /W4 /EHsc /utf-8)
-# scripts_test: the client scripts (scripts.cpp) against a real vimp-server, natives stubbed, no game.
+# scripts_test: the client scripts (scripts.cpp) against a real vidino-server, natives stubbed, no game.
 add_executable(scripts_test scripts_test.cpp scripts.cpp script_sandbox.cpp nui.cpp nui_surface.cpp nui_frame.cpp ${FRAME_CAPTURE_SOURCES} mouseblock.cpp syscursor.cpp native_prompts.cpp native_blip_names.cpp voice.cpp)
-target_compile_definitions(scripts_test PRIVATE VICEHOOK_BUILDING VIMP_VERSION_STR="${VIMP_VERSION}")
+target_compile_definitions(scripts_test PRIVATE VICEHOOK_BUILDING VIDINO_VERSION_STR="${VIDINO_VERSION}")
 target_include_directories(scripts_test PRIVATE "${VICEHOOK_DIR}/sdk/inc" "${CMAKE_CURRENT_BINARY_DIR}/gen")
 target_link_libraries(scripts_test PRIVATE ws2_32 lua54 opus winmm shcore windowscodecs ole32)
 target_link_libraries(scripts_test PRIVATE map_categories)
 target_compile_options(scripts_test PRIVATE /W4 /EHsc /utf-8)
-vimp_use_js(scripts_test)
-vimp_use_cs(scripts_test)
+vidino_use_js(scripts_test)
+vidino_use_cs(scripts_test)
 
-# voice_test: the voice chat (voice.cpp) through a real vimp-server, no game, no devices (see voice_test.cpp).
+# voice_test: the voice chat (voice.cpp) through a real vidino-server, no game, no devices (see voice_test.cpp).
 add_executable(voice_test voice_test.cpp voice.cpp)
 target_link_libraries(voice_test PRIVATE ws2_32 opus winmm)
 target_compile_options(voice_test PRIVATE /W4 /EHsc /utf-8)
-target_compile_definitions(voice_test PRIVATE VIMP_VERSION_STR="${VIMP_VERSION}")
+target_compile_definitions(voice_test PRIVATE VIDINO_VERSION_STR="${VIDINO_VERSION}")
 
 # Local privacy and playback controls: real Opus, no game, server or audio devices.
 add_executable(voice_local_test voice_local_test.cpp voice.cpp)
@@ -509,10 +509,10 @@ add_executable(kvp_namespace_test kvp_namespace_test.cpp)
 target_compile_options(kvp_namespace_test PRIVATE /W4 /EHsc /utf-8)
 
 
-# These exercise the actual activity adapter with fake game natives, regardless of the vimp.asi option.
+# These exercise the actual activity adapter with fake game natives, regardless of the vidino.asi option.
 add_executable(handheld_runtime_off_test handheld_runtime_test.cpp)
-target_compile_definitions(handheld_runtime_off_test PRIVATE VIMP_EXPERIMENTAL_HANDHELD_PHONE=0)
+target_compile_definitions(handheld_runtime_off_test PRIVATE VIDINO_EXPERIMENTAL_HANDHELD_PHONE=0)
 target_compile_options(handheld_runtime_off_test PRIVATE /W4 /EHsc /utf-8)
 add_executable(handheld_runtime_on_test handheld_runtime_test.cpp)
-target_compile_definitions(handheld_runtime_on_test PRIVATE VIMP_EXPERIMENTAL_HANDHELD_PHONE=1)
+target_compile_definitions(handheld_runtime_on_test PRIVATE VIDINO_EXPERIMENTAL_HANDHELD_PHONE=1)
 target_compile_options(handheld_runtime_on_test PRIVATE /W4 /EHsc /utf-8)

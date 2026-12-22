@@ -4,7 +4,7 @@
 // recent local resource request is only a fallback for when the active type cannot be read. An unknown type goes
 // as kind 1 with hash 0, which a receiver leaves alone. Theirs: the copy plays it as a stance
 // (animsync.h stanceRemote, stance 5), held while its player stays in it.
-// Included by vimp.cpp inside its anonymous namespace.
+// Included by vidino.cpp inside its anonymous namespace.
 // Log: "activity:" every 60 s with sent/applied/errors counters.
 #pragma once
 
@@ -45,7 +45,7 @@ struct State {
 } g;
 
 // Local test builds can opt in before the two-client lifecycle check.
-#if defined(VIMP_EXPERIMENTAL_HANDHELD_PHONE) && VIMP_EXPERIMENTAL_HANDHELD_PHONE
+#if defined(VIDINO_EXPERIMENTAL_HANDHELD_PHONE) && VIDINO_EXPERIMENTAL_HANDHELD_PHONE
 constexpr bool kHandheldEnabled = true;
 #else
 constexpr bool kHandheldEnabled = false;
@@ -151,7 +151,7 @@ inline bool start(Ped copy, uint32_t hash) {
     return false;
 }
 
-// These signatures exist in the shipped VI:MP native table. Their MOBILE
+// These signatures exist in the shipped VI-DINO native table. Their MOBILE
 // meanings and the free-roam phone model were corroborated in FasterMP on
 // player copies. The only data taken from the network is an allowed pose.
 constexpr uint64_t kReadPhone = 0xA0567FFC02A30D36ull;

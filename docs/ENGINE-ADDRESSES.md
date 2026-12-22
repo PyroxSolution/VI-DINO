@@ -1,15 +1,15 @@
 # Engine addresses
 
-Some things VI:MP wants from the game have no script native. For those we call the game's own functions and read
+Some things VI-DINO wants from the game have no script native. For those we call the game's own functions and read
 its own objects at fixed addresses, the way a native is called by its hash. This file is the list: every address
-VI:MP depends on, what it is, how it is checked, and where it came from. Nothing in `client/` may use an address
+VI-DINO depends on, what it is, how it is checked, and where it came from. Nothing in `client/` may use an address
 that is not listed here. (Still to be moved in: the addresses of `client/native_prompts.cpp`, `client/pending.h`
 and `client/pendingguard.h`, which carry their own notes today.)
 
 - **Build:** Xbox Series `game_scarlett_master.exe` 1.0.2.1. PE timestamp `0x6AF783D4` (1794606036, the number in
   ViceHook's `natives-1794606036.json`), `SizeOfImage` `0x0B06D000`, preferred base `0x140000000`.
 - **RVA:** every address below is relative to the image base of the running game (`GetModuleHandle(nullptr)`).
-- **Status column:** *source* = taken from the project named, not yet run by us; *seen* = VI:MP ran it in the game
+- **Status column:** *source* = taken from the project named, not yet run by us; *seen* = VI-DINO ran it in the game
   (say in which version).
 
 ## Vehicle deformation
@@ -77,7 +77,7 @@ attached, empty or moving. Only read.
 1. **Check before the first call.** A function is used only if the bytes at its RVA equal its signature below, and
    the build's PE timestamp is the one above. A global is used only through an object whose vtable is the one
    listed (where there is one), and every pointer read from it is checked for null first.
-2. **One failed check turns the feature off**, with one line in `vimp.log` naming the address, and the feature's
+2. **One failed check turns the feature off**, with one line in `vidino.log` naming the address, and the feature's
    fallback takes over (for name tags: the overlay tags of `client/ui.h`). No scan for "something similar": most
    signatures hold rip-relative offsets, so they only match this build anyway.
 3. **A new build** means finding each address again and adding a column, not editing the old one.
@@ -89,7 +89,7 @@ attached, empty or moving. Only read.
 Not used by the client any more: the name tags drawn this way (`native_tags`, a test that stayed off) were removed
 with their code (`client/gfx.h`). The addresses stay here for whoever tries it again; git history has the code.
 
-Shows an AS3 SWF/GFX that VI:MP carries as one more movie of the game's interface: the game advances and draws it
+Shows an AS3 SWF/GFX that VI-DINO carries as one more movie of the game's interface: the game advances and draws it
 every frame inside its own picture (so it is in screenshots, recordings and under the game's post effects that
 apply to the HUD). We only call into its ActionScript when something changes.
 
@@ -204,7 +204,7 @@ the text).
 ## Camera: the frame the picture is drawn with
 
 For projecting a world position to the screen from the camera's own axes, with no guess about which angle of
-`GET_FINAL_RENDERED_CAM_ROT` is which (the calibration in `client/vimp.cpp`).
+`GET_FINAL_RENDERED_CAM_ROT` is which (the calibration in `client/vidino.cpp`).
 
 Source: ReVIved-MP, `client/src/game/real.rs` and `docs/findings/a66-player-camera.md`, commit 60ea182 (found
 with memory snapshots on 1.0.2.1 under larp; checked there against a screenshot). Status: *source*.
@@ -222,7 +222,7 @@ of view in degrees (49.55 in gameplay); `+0x74` near, `+0x78` far clip (0.05, 80
 ## Licence note
 
 The addresses, signatures and layouts of the Scaleform and camera sections were found by the VIper and ReVIved-MP
-projects and are taken from their GPL-3.0 sources; VI:MP is GPL-3.0-or-later. Code ported from them is listed in
+projects and are taken from their GPL-3.0 sources; VI-DINO is GPL-3.0-or-later. Code ported from them is listed in
 `THIRD_PARTY.md`, and each file that holds it says so at its top.
 
 ## Screen projection (a native, not an address)
@@ -239,11 +239,11 @@ returns an int: 0 on screen, 1 off screen, and off screen it gives the position 
 
 ## The full map and its fog (`client/mapreveal.h`, #120)
 
-Off by default (`big_map_key=none`, `map_reveal=0` in `vimp.ini`); a server turns them on for everyone with
-`set vimp_big_map_key M` and `set vimp_map_reveal 1` in `server.cfg`. The method was shared in the community
-(2026-12-15); status *source*, not seen in a game by VI:MP yet. `mapreveal::checkBuild` checks the build and the first
+Off by default (`big_map_key=none`, `map_reveal=0` in `vidino.ini`); a server turns them on for everyone with
+`set vidino_big_map_key M` and `set vidino_map_reveal 1` in `server.cfg`. The method was shared in the community
+(2026-12-15); status *source*, not seen in a game by VI-DINO yet. `mapreveal::checkBuild` checks the build and the first
 bytes of each function below before any of them is used; a mismatch keeps both parts off with one `map:` line in
-`vimp.log`. Every call and read is also inside an SEH guard that turns its part off on a fault.
+`vidino.log`. Every call and read is also inside an SEH guard that turns its part off on a fault.
 
 | Name | RVA | Signature and notes | First bytes |
 |---|---|---|---|
@@ -261,7 +261,7 @@ bytes of each function below before any of them is used; a mismatch keeps both p
 In freeroam the story's missions and the side characters' jobs are turned off, and the story's blips hidden.
 
 Source: the blip pool and the blip's layout are VIper's (`viper-layout`, `game.rs`, GPL-3.0-or-later). The table of
-places was found by VI:MP in the running game: the lookup was reached from the natives that read it, and its layout
+places was found by VI-DINO in the running game: the lookup was reached from the natives that read it, and its layout
 confirmed by turning entries off. Status: *seen* (2026-12-18, 1.0.2.1 under VODKA, a 100 % save: 237 entries off,
 the Story list left with "Explora Leónida" only, 12 blips hidden).
 
@@ -277,7 +277,7 @@ the Story list left with "Explora Leónida" only, 12 blips hidden).
 `BD255B9F` holds the story's missions, `86E92294` the side characters' jobs. A blip's `+200` is its entry's hash.
 
 **Check:** the signatures above; a sane size and capacity; reads under `__try`, and the blip storage only as far as
-it is committed. A failed check leaves the missions (or the icons) where they are, with one line in `vimp.log`.
+it is committed. A failed check leaves the missions (or the icons) where they are, with one line in `vidino.log`.
 
 **Not known yet:** whether the game keeps a turned off entry in a save it writes while in freeroam.
 
@@ -350,7 +350,7 @@ created a selectable row but the corresponding map icon was missing. The Persona
 mailbox key `0xA40B0CC4` to this blip's key vector without applying the full mailbox style.
 This keeps the chosen sprite, colour and size. The vector at +0x40 holds capacity, count and
 a pointer to 32-bit keys. Reserve through the game's own allocator. The first key is the
-base style. Preserve pre-existing keys and entries, and only remove the ones added by VI:MP.
+base style. Preserve pre-existing keys and entries, and only remove the ones added by VI-DINO.
 
 The same map lock, lookup and full handle checks as for names apply here. Acquire the map
 lock before the registry lock at +0x10. Validate the registry and list bounds before looking
@@ -544,8 +544,8 @@ them.
 
 Source: [Modmee Character Editor](https://github.com/Modmee/modmee-character-editor) (GPL-3.0-or-later),
 `source/src/plugin.cpp`, commit a6634d8, which runs this on 1.0.2.1 on the story characters and on people of the
-world. The chain to the controls and the setter come from Z-ROX (`bodyshape.rs`): credit **KLVS and Z-ROX**. Status: *checked* against the 1.0.2.1 exe by VI:MP (2026-12-17: the PE timestamp, the three
-functions' first bytes and their call targets, the three globals in `.data`); not seen in a game by VI:MP yet.
+world. The chain to the controls and the setter come from Z-ROX (`bodyshape.rs`): credit **KLVS and Z-ROX**. Status: *checked* against the 1.0.2.1 exe by VI-DINO (2026-12-17: the PE timestamp, the three
+functions' first bytes and their call targets, the three globals in `.data`); not seen in a game by VI-DINO yet.
 
 | Name | RVA | Signature and notes | First bytes |
 |---|---|---|---|
@@ -568,7 +568,7 @@ matrices whenever it moves the ped: `+0x160` and `+0x1E0` of the object at the p
 its `+0x38`.
 
 **Check:** the PE timestamp and the first bytes of the three functions, once; one that fails keeps all of it off
-(`unsupported`) with one `body shape:` line in `vimp.log`, and nothing is read or written. On each ped, every frame:
+(`unsupported`) with one `body shape:` line in `vidino.log`, and nothing is read or written. On each ped, every frame:
 the reference still gives the same object with the same ped id (`id & 0x3E0000 == 0x60000`); part types and the store's
 index below 22 (what fits between those tables and the next field); pointers aligned and in user space; the list at
 most 50 000 long; the entry written still has its id and type; values finite. A matrix is only written where both
@@ -582,11 +582,11 @@ keeps the hips at one height whatever the size).
 ## The move a ped plays in a melee fight (`client/animsync.h`, punches)
 
 There is no native that returns it, only `IS_PED_PERFORMING_MELEE_ACTION(ped, flags, hash)`, which compares it with a
-hash it is given. VI:MP reads it the way that native's handler (`0x04BD1300`) and its worker (`0x04BE73C0`) do, and
+hash it is given. VI-DINO reads it the way that native's handler (`0x04BD1300`) and its worker (`0x04BE73C0`) do, and
 sends it so the copy can be given the same move (`_SET_PED_MELEE_ACTION`). Source: our disassembly of the dump.
-Status: *seen* (2026-12-17, by a test plugin outside VI:MP, on 1.0.2.1: 102 different hashes read during fights, all
+Status: *seen* (2026-12-17, by a test plugin outside VI-DINO, on 1.0.2.1: 102 different hashes read during fights, all
 in the game's table of 4,362 actions, and the native said yes to each one; between moves the task is gone and the
-hash is 0). Not yet run by VI:MP itself.
+hash is 0). Not yet run by VI-DINO itself.
 
 | Name | RVA | Signature and notes | First bytes |
 |---|---|---|---|
@@ -595,19 +595,19 @@ hash is 0). Not yet run by VI:MP itself.
 
 Structures: the task manager is the u64 at the tasks part `+0x650`; the melee action is the u64 at the melee task
 `+0x128`; its hash is the u32 at the action `+0x10`. The game's table of actions, which `_SET_PED_MELEE_ACTION` looks
-a hash up in (not used by VI:MP): `[[0x0ABB6490] + 8]`, entries at `+0xA0`, a u16 count at `+0xA8`, 16 bytes each,
+a hash up in (not used by VI-DINO): `[[0x0ABB6490] + 8]`, entries at `+0xA0`, a u16 count at `+0xA8`, 16 bytes each,
 sorted by hash.
 
 ## The player's Interface settings (`client/gamehud.h`)
 
-Used by the `vimp_game_*` convars (`docs/RESOURCES.md`, "A server with a HUD of its own"). No script native hides
-these displays. The player's own Interface options (Settings > UI) do, so VI:MP sets them while the server asks
+Used by the `vidino_game_*` convars (`docs/RESOURCES.md`, "A server with a HUD of its own"). No script native hides
+these displays. The player's own Interface options (Settings > UI) do, so VI-DINO sets them while the server asks
 and gives the player's own back afterwards. It only changes them in memory, every frame while held, and writes a
 byte only when it differs.
 
 Source: the public decompilation [q8j-dev/gta-6-decompile](https://github.com/q8j-dev/gta-6-decompile) of the
 1.0.2.1 executable, `frontend_140b83ec0.cpp`: the minimap reads its display mode from `+0x330` and is not drawn
-when it is 2. The other offsets were found in the game: VI:MP logged every byte of the settings block that changed
+when it is 2. The other offsets were found in the game: VI-DINO logged every byte of the settings block that changed
 while each Interface option was switched in the game's menu, one at a time, top to bottom. Status: *seen*
 (2026-12-15, in the game on 1.0.2.1: every listed option but `+0x3F1` held Off together read Off in the menu
 and the displays were gone; a written value applies at once).
@@ -619,12 +619,12 @@ and the displays were gone; a written value applies at once).
 
 **Settings:** `gamehud::kSettings` lists each option's offset in the block, its Off value and its pack. The
 toggles are bytes, 1 On and 0 Off. Minimap `+0x330`, compass `+0x334`, GPS directions `+0x340`, in-world markers
-`+0x348` and doors `+0x3F4` are u32 values from 0 to 2, 0 On; VI:MP writes their low byte. `+0x37C` is the master
+`+0x348` and doors `+0x3F4` are u32 values from 0 to 2, 0 On; VI-DINO writes their low byte. `+0x37C` is the master
 switch of the progression notifications: off, the game greys out the options under it.
 
 **Check:** the PE timestamp; the holder and the object not null; slot 9 of the object's vtable equal to
 game+`0x05073A10`; every listed byte at most 3. A failed check or a fault turns the feature off for the session,
-with one `gamehud:` line in `vimp.log`.
+with one `gamehud:` line in `vidino.log`.
 
 **Not known yet:** whether the game writes the held values into the player's saved profile (for example if they
 save their settings while on such a server).
@@ -645,10 +645,10 @@ writes and restores the local values after refresh. No pose buffer pointers are 
 The layout and refresh sequence come from letilav0's [VISE vehicle cosmetics research, section 3.2](https://github.com/letilav0/VISE/blob/1aba18c143e96b9eda6b8170456d1e0fcbd5ec4c/docs/re-deep/vehicle-paints-cosmetics-1.0.2.1.md)
 and [VISE's reference implementation](https://github.com/letilav0/VISE/blob/1aba18c143e96b9eda6b8170456d1e0fcbd5ec4c/plugins/vise-menu/src/scarlett_runtime.cpp#L931-L990)
 ([MIT](../client/third_party/vise_vfs/LICENSE)). The local prototype checked the entry points against build 1.0.2.1.
-Status *seen* on 2026-12-19 in that prototype, based on VI:MP `e729e81` under VODKA. A newly spawned Thrax
+Status *seen* on 2026-12-19 in that prototype, based on VI-DINO `e729e81` under VODKA. A newly spawned Thrax
 changed from `DL4  83R` to `SN2026`. The client read `SN2026` back on the same handle about half a second
 later and the player confirmed the visible text. That run covered one local vehicle on one client.
-On 2026-12-20, two players using the plate changes on VI:MP `74f90cc` also confirmed the rendered
+On 2026-12-20, two players using the plate changes on VI-DINO `74f90cc` also confirmed the rendered
 text over the network, after a vehicle left and re-entered streaming range, and on join.
 
 | RVA | Signature in the client | Use |

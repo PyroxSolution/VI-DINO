@@ -13,7 +13,7 @@
 #include <string>
 #include <thread>
 
-// What crashwatch.h takes from vimp.cpp.
+// What crashwatch.h takes from vidino.cpp.
 FILE* g_log = nullptr;
 const char* g_step = "";
 std::atomic<bool> g_keepAlive{true};
@@ -68,7 +68,7 @@ static int child(const char* path) {
     return 0;
 }
 
-// Two copies of vimp.asi, each keeping the other's filter as the one before it, are a loop: here onCrash is the
+// Two copies of vidino.asi, each keeping the other's filter as the one before it, are a loop: here onCrash is the
 // filter before itself. It must come back, not recurse until the stack runs out.
 static void filterLoop() {
     EXCEPTION_RECORD r = {};

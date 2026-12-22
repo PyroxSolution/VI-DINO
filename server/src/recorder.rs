@@ -1,13 +1,13 @@
 //! `record`: everything one player's game sends (its poses, its vehicles' poses, state nodes, events) into a
-//! `vimp-rec 2` file in `recordings/`, for `vimp-bot --replay` to play back (docs/RECORDING.md).
+//! `vidino-rec 2` file in `recordings/`, for `vidino-bot --replay` to play back (docs/RECORDING.md).
 
 use std::collections::BTreeSet;
 use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 
-use vimp_proto::rec::{self, Line};
-use vimp_proto::Pose;
+use vidino_proto::rec::{self, Line};
+use vidino_proto::Pose;
 
 /// The longest a recording runs before it stops by itself (an hour; about 10 MB of a car at 60 poses a second).
 pub const MAX_MS: u64 = 60 * 60 * 1000;
@@ -121,14 +121,14 @@ mod tests {
 
     #[test]
     fn a_recording_reads_back_with_its_times_from_the_start() {
-        let dir = std::env::temp_dir().join(format!("vimp-rec-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-rec-test-{}", std::process::id()));
         let mut r = Recorder::start(&dir, "t.vrec", 3, "Ana", 10_000).unwrap();
-        r.entity(10_000, 3, vimp_proto::ENTITY_PLAYER, vec![(vimp_proto::NODE_VEHICLE, vimp_proto::vehicle(0, 0))].into_iter());
+        r.entity(10_000, 3, vidino_proto::ENTITY_PLAYER, vec![(vidino_proto::NODE_VEHICLE, vidino_proto::vehicle(0, 0))].into_iter());
         let p = Pose { pos: [1.0, 2.0, 3.0], heading: 0.5, vel: [0.0; 3], flags: 0, rot: [0.0; 2], spin: None };
         r.pose(3, 10_050, p);
         r.pose(3, 9_990, p); // a pose stamped just before the start
-        r.event(3, 10_100, vimp_proto::EVENT_JUMP, vec![]);
-        r.node(10_120, 3, vimp_proto::NODE_WEAPON, vec![1, 2]);
+        r.event(3, 10_100, vidino_proto::EVENT_JUMP, vec![]);
+        r.node(10_120, 3, vidino_proto::NODE_WEAPON, vec![1, 2]);
         let path = r.finish();
         let got = rec::Recording::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
         let _ = std::fs::remove_dir_all(&dir);

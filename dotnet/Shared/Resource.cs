@@ -11,7 +11,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CitizenFX.Core;
 
-namespace Vimp.Runtime
+namespace Vidino.Runtime
 {
     internal static class Boot
     {
@@ -202,7 +202,7 @@ namespace Vimp.Runtime
                 else tcs.TrySetException(new InvalidOperationException(r.Length > 1 ? Convert.ToString(r[1], System.Globalization.CultureInfo.InvariantCulture) : name + " failed"));
                 return null;
             }, once: true).AsDelegate();
-            Call("__vimp_rt_async", BaseScript.With(name, done, args));
+            Call("__vidino_rt_async", BaseScript.With(name, done, args));
             return tcs.Task;
         }
 
@@ -261,7 +261,7 @@ namespace Vimp.Runtime
         private static string Trace(Exception e)
         {
             var keep = e.ToString().Replace("\r\n", "\n").Split('\n').Where(l =>
-                !l.Contains(" Vimp.Runtime.") && !l.Contains(" System.Reflection.") && !l.Contains(" InvokeStub_") &&
+                !l.Contains(" Vidino.Runtime.") && !l.Contains(" System.Reflection.") && !l.Contains(" InvokeStub_") &&
                 !l.StartsWith("--- End of stack trace", StringComparison.Ordinal));
             return string.Join("\n", keep);
         }

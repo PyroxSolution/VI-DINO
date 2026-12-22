@@ -2,7 +2,7 @@
 // up. A missing answer proves nothing, so a condition that cannot be read blocks too (the order waits one frame).
 // Ported from sixm (https://github.com/traidy2222/sixm), mods/sixm/src/ped_task_gate.rs, GPL-3.0-or-later,
 // Copyright (c) the SixM contributors; changed: written in C++, with a way to let a fall through while a jump plays.
-// No game here (taskgate_test.exe); vimp.cpp reads the game's answers (drive()).
+// No game here (taskgate_test.exe); vidino.cpp reads the game's answers (drive()).
 #pragma once
 
 namespace taskgate {

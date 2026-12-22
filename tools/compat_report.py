@@ -1,9 +1,9 @@
-"""Writes docs/FIVEM-NATIVES.md: which of FiveM's functions VI:MP has today, counted from the sources.
+"""Writes docs/FIVEM-NATIVES.md: which of FiveM's functions VI-DINO has today, counted from the sources.
 
 It reads names and their registration guards from the sources:
   - FiveM's own natives: ext/native-decls/*.md of a citizenfx/fivem checkout (name, side, game).
   - GTA V's natives as FiveM names them: ext/natives/natives_stash/gta_universal.lua.
-  - VI:MP: the Lua preludes, their host tables in script.rs and scripts.cpp, and client/natives_fivem.inc.
+  - VI-DINO: the Lua preludes, their host tables in script.rs and scripts.cpp, and client/natives_fivem.inc.
   - GTA VI's natives: ViceHook's data/natives-*.json.
 
     python tools/compat_report.py [fivem checkout] [ViceHook folder]
@@ -130,7 +130,7 @@ def guard_sides(condition, hosts):
     return sides
 
 
-def vimp_lua():
+def vidino_lua():
     """Collect all sides of each global, including names defined in both preludes."""
     hosts = host_names()
     out = collections.defaultdict(set)
@@ -180,7 +180,7 @@ def vi_natives():
 def main():
     cfx = cfx_natives()
     v5 = gta5_natives()
-    lua = vimp_lua()
+    lua = vidino_lua()
     inc = set(re.findall(r'^\{"(\w+)"', (ROOT / "client" / "natives_fivem.inc").read_text(encoding="utf-8"), re.M))
     vi_plain, vi_guide, vi_total = vi_natives()
 
@@ -200,7 +200,7 @@ def main():
          "A name counts when it is exposed on the required side, even if the function is a stub.",
          "A shared name needs both sides to count. The lists below show where each name is still missing.",
          "",
-         "| Side | Game | In FiveM | In VI:MP | Missing |",
+         "| Side | Game | In FiveM | In VI-DINO | Missing |",
          "|---|---|---|---|---|"]
     groups = collections.defaultdict(list)
     for name, (side, game) in cfx.items():
@@ -251,7 +251,7 @@ def main():
     st = {}
     for n in COMMON:
         if "client" in lua.get(n, ()):
-            st[n] = "provided by VI:MP (Lua)"
+            st[n] = "provided by VI-DINO (Lua)"
         elif n in inc:
             st[n] = "VI native, same name"
         elif n in vi_guide:

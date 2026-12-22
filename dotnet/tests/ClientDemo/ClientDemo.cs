@@ -65,7 +65,7 @@ public class ClientDemo : BaseScript
     [Command("csshot")]
     private void Capture()
     {
-        uint id = TakeVimpScreenshot((data, error) =>
+        uint id = TakeVidinoScreenshot((data, error) =>
         {
             if (data == null && !string.IsNullOrEmpty(error)) Debug.WriteLine($"csshot failed: {error}");
             else if (data != null && data.StartsWith("data:image/jpeg;base64,") && error == null)

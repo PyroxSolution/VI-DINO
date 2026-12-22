@@ -1,16 +1,16 @@
 // syncrates.h: how many times a second each kind of sync data goes out, as the server says.
 //
-// The server decides; its players follow, whatever their vimp.ini says. All are replicated convars (setr in
-// server.cfg; the server replicates them even when written with set). Each has its own convar; vimp_sync_hz sets
+// The server decides; its players follow, whatever their vidino.ini says. All are replicated convars (setr in
+// server.cfg; the server replicates them even when written with set). Each has its own convar; vidino_sync_hz sets
 // every one that has none of its own at once, each within its own range:
 //
-//   setr vimp_sync_hz N        all of the below at once (each kept within its range)
-//   (no convar)                our pose, and the car we drive goes with it      fixed at 30 (since 0.3.3; 20 before)
-//   setr vimp_npc_rate N       each person (NPC) we share                        1..60,  default vimp.ini's npc_rate (10)
-//   setr vimp_traffic_hz N     each moving traffic car we share                  1..60,  default 10 (parked: 1)
-//   setr vimp_aim_hz N         our aim point while aiming                        1..60,  default 10 (5 before #320)
-//   setr vimp_controls_hz N    our car's steering, throttle and brake            1..60,  default 10
-//   setr vimp_motion_hz N      at most this many changes of our motion a second  1..60,  default 10
+//   setr vidino_sync_hz N        all of the below at once (each kept within its range)
+//   (no convar)                  our pose, and the car we drive goes with it        fixed at 30 (since 0.3.3; 20 before)
+//   setr vidino_npc_rate N       each person (NPC) we share                        1..60,  default vidino.ini's npc_rate (10)
+//   setr vidino_traffic_hz N     each moving traffic car we share                  1..60,  default 10 (parked: 1)
+//   setr vidino_aim_hz N         our aim point while aiming                        1..60,  default 10 (5 before #320)
+//   setr vidino_controls_hz N    our car's steering, throttle and brake            1..60,  default 10
+//   setr vidino_motion_hz N      at most this many changes of our motion a second  1..60,  default 10
 //
 // Never more than one a frame: a game at 60 fps sends 60 of each even when the server asks 128. Poses go
 // unreliably (a lost one is not sent again); aim, controls and motion are nodes, sent reliably, so they stop at
@@ -30,13 +30,13 @@ enum Kind { kPose, kNpc, kTraffic, kAim, kControls, kMotion, kKinds };
 
 struct Spec {
     const char* convar;
-    int lo, hi, def;  // def 0: the caller's own default (npc_rate: vimp.ini's)
+    int lo, hi, def;  // def 0: the caller's own default (npc_rate: vidino.ini's)
 };
 
 inline const Spec& spec(int k) {
     static const Spec specs[kKinds] = {
-        {"vimp_pose_hz", 30, 30, 30},    {"vimp_npc_rate", 1, 60, 0},    {"vimp_traffic_hz", 1, 60, 10},
-        {"vimp_aim_hz", 1, 60, 10},       {"vimp_controls_hz", 1, 60, 10}, {"vimp_motion_hz", 1, 60, 10},
+        {"vidino_pose_hz", 30, 30, 30}, {"vidino_npc_rate", 1, 60, 0},     {"vidino_traffic_hz", 1, 60, 10},
+        {"vidino_aim_hz", 1, 60, 10},   {"vidino_controls_hz", 1, 60, 10}, {"vidino_motion_hz", 1, 60, 10},
     };
     return specs[k >= 0 && k < kKinds ? k : 0];
 }
@@ -52,7 +52,7 @@ inline int number(const std::string& v) {
 
 struct Rates {
     int hz[kKinds] = {};       // what each goes at; 0: the caller's own default (spec(k).def is 0)
-    bool server[kKinds] = {};  // set by the server (its own convar or vimp_sync_hz), not the default
+    bool server[kKinds] = {};  // set by the server (its own convar or vidino_sync_hz), not the default
 
     // Milliseconds between two, at least 1; `own` is the caller's default for a kind whose def is 0.
     double everyMs(int k, int own = 10) const {
@@ -72,7 +72,7 @@ inline int clampTo(int v, const Spec& s) { return v < s.lo ? s.lo : v > s.hi ? s
 // The rates from the server's convars (`get` gives a replicated convar's text, empty when the server sets none).
 inline Rates read(const std::function<std::string(const char*)>& get) {
     Rates r;
-    int all = number(get("vimp_sync_hz"));
+    int all = number(get("vidino_sync_hz"));
     for (int k = 0; k < kKinds; ++k) {
         const Spec& s = spec(k);
         if (s.lo == s.hi) {  // fixed (our pose: 30 a second measured best, docs/NETBENCH.md): the server's say is ignored

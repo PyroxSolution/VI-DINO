@@ -1,6 +1,6 @@
 # Offline fixture: a fresh, reused, mismatched and conflicting checkout.
 $ErrorActionPreference = 'Stop'
-$dir = Join-Path ([IO.Path]::GetTempPath()) "vimp-vicehook-fixture-$([Guid]::NewGuid().ToString('N'))"
+$dir = Join-Path ([IO.Path]::GetTempPath()) "vidino-vicehook-fixture-$([Guid]::NewGuid().ToString('N'))"
 $repo = Join-Path $dir 'hook'
 $patches = Join-Path $dir 'patches'
 $patcher = Join-Path $PSScriptRoot 'apply-vicehook-patches.ps1'
@@ -22,7 +22,7 @@ try {
     [IO.File]::WriteAllText($file, $original)
     git -C $repo add -- overlay.cpp
     Check ($LASTEXITCODE -eq 0) 'stage fixture'
-    git -C $repo -c 'user.name=VI-MP test' -c 'user.email=vi-mp-test@users.noreply.github.com' -c 'core.hooksPath=/dev/null' commit -qm fixture
+    git -C $repo -c 'user.name=VI-DINO test' -c 'user.email=vi-dino-test@users.noreply.github.com' -c 'core.hooksPath=/dev/null' commit -qm fixture
     Check ($LASTEXITCODE -eq 0) 'commit fixture'
     $pin = git -C $repo rev-parse HEAD
     Check ($LASTEXITCODE -eq 0) 'read fixture pin'

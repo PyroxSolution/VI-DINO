@@ -1,22 +1,22 @@
-//! The server's loading screen (a resource with FiveM's `loadscreen`): downloaded by `vimp play` before the game
+//! The server's loading screen (a resource with FiveM's `loadscreen`): downloaded by `vidino play` before the game
 //! starts, so the game shows it from the first moment of the join, before the server lets the player in and its
 //! resources start (client/loadscreen.h).
 //!
 //! The server lists it at `/vimp/loadscreen.json` (resource, page, `manual`, what the page is told of the server, and
 //! the files with their SHA-256) and sends each file at `/vimp/loadscreen/<sha256>`, as it is (server/src/http.rs).
-//! The launcher lays them out in `%LOCALAPPDATA%\ViMP\cache\loadscreen\<server key>\`:
+//! The launcher lays them out in `%LOCALAPPDATA%\VI-DINO\cache\loadscreen\<server key>\`:
 //!
 //! - `files\<path>`: the page's files under their own paths;
 //! - `loadscreen.txt`: the resource, the page and `manual` or `auto`, one a line;
 //! - `server.json`: the first message the page gets (`{"type":"vimpServer", hostname, desc, tags, players, max}`);
 //!
-//! and hands the folder to the game (VIMP_LOADSCREEN_DIR). A server without one (or an older server) answers 404:
-//! its folder is removed and the game starts without; VI:MP's own join screen shows the join as before.
+//! and hands the folder to the game (VIDINO_LOADSCREEN_DIR). A server without one (or an older server) answers 404:
+//! its folder is removed and the game starts without; VI-DINO's own join screen shows the join as before.
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
-use vimp_proto::sha256;
+use vidino_proto::sha256;
 
 use crate::rescache;
 use crate::update::Json;
@@ -26,13 +26,13 @@ const MAX_TOTAL: u64 = 32 << 20;
 const MAX_FILES: usize = 256;
 const TRIES: u32 = 3;
 
-/// `%LOCALAPPDATA%\ViMP\cache\loadscreen` (VIMP_LOADSCREEN_CACHE overrides it).
+/// `%LOCALAPPDATA%\VI-DINO\cache\loadscreen` (VIDINO_LOADSCREEN_CACHE overrides it).
 pub fn base() -> PathBuf {
-    if let Some(d) = std::env::var_os("VIMP_LOADSCREEN_CACHE").filter(|d| !d.is_empty()) {
+    if let Some(d) = std::env::var_os("VIDINO_LOADSCREEN_CACHE").filter(|d| !d.is_empty()) {
         return PathBuf::from(d);
     }
     let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    local.join("ViMP").join("cache").join("loadscreen")
+    local.join("VI-DINO").join("cache").join("loadscreen")
 }
 
 /// A server's folder: a short key of its address.
@@ -204,7 +204,7 @@ mod tests {
     use std::net::TcpListener;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-loadscreen-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-loadscreen-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }

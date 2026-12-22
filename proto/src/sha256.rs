@@ -112,7 +112,7 @@ mod tests {
 
     #[test]
     fn hex_both_ways() {
-        let h = sha256(b"vimp");
+        let h = sha256(b"vidino");
         assert_eq!(from_hex(&hex(&h)), Some(h));
         assert_eq!(from_hex(&hex(&h).to_uppercase()), Some(h));
         assert_eq!(from_hex("abc"), None);

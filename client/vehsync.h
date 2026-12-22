@@ -1,15 +1,15 @@
 // A vehicle's look and state the same in every game: its preset (variant, paint and fitted parts), its doors, tyres,
 // windows and health, whether it burns out and its headlights go from whoever drives it to the others in
 // NODE_VEHSTATE (vehstate.h), and their copies apply what differs.
-// vimp.ini: veh_state=0 turns the whole node off; veh_look the preset, veh_parts the doors, tyres, windows and
-// health, veh_burnout the burnout, veh_lights the headlights and high beams. Included by vimp.cpp inside its
+// vidino.ini: veh_state=0 turns the whole node off; veh_look the preset, veh_parts the doors, tyres, windows and
+// health, veh_burnout the burnout, veh_lights the headlights and high beams. Included by vidino.cpp inside its
 // namespace, after pendingguard.h; log lines start "veh state:", "veh look:", "veh paint:" and
 // "veh lights:".
 //
 // Ported from ReVIved-MP (https://github.com/ReVIvedMP/ReVIved-MP, commit 60ea182), client/src/game/dedicated.rs
 // (veh_look_comp, veh_preset, veh_preset_tick, VehNatives and veh_status_tick), GPL-3.0-or-later, Copyright (c) the
 // ReVIvedMP contributors.
-// Changed: written in C++ for VI:MP's client; preset and state go in one state node of the vehicle entity; a car
+// Changed: written in C++ for VI-DINO's client; preset and state go in one state node of the vehicle entity; a car
 // handed over keeps the preset its maker said; a repair is told by a broken part becoming whole (not only by the
 // whole car reading as new); doors are left alone on a copy while someone gets in or out; burnout and lights are
 // added (the lights' reader is not from there: it was read from the game's dump).

@@ -1,4 +1,4 @@
-# Apply the VI:MP overlay patch stack to a pinned ViceHook worktree without resetting local changes.
+# Apply the VI-DINO overlay patch stack to a pinned ViceHook worktree without resetting local changes.
 param(
     [Parameter(Mandatory = $true)][string]$Worktree,
     [Parameter(Mandatory = $true)][ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ExpectedCommit,

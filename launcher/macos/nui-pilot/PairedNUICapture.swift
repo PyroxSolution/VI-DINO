@@ -181,7 +181,7 @@ func png(_ im:CGImage, _ to:URL) throws {
             let a=DispatchTime.now().uptimeNanoseconds
             let base=try await pair.image(false), b=DispatchTime.now().uptimeNanoseconds
             let composite=try await pair.image(true), c=DispatchTime.now().uptimeNanoseconds
-            let dir=FileManager.default.temporaryDirectory.appendingPathComponent("VI-MP-NUIPair-"+UUID().uuidString,isDirectory:true)
+            let dir=FileManager.default.temporaryDirectory.appendingPathComponent("VI-DINO-NUIPair-"+UUID().uuidString,isDirectory:true)
             try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:false,attributes:[.posixPermissions:0o700])
             do {
                 try png(base,dir.appendingPathComponent("game-only.png"))

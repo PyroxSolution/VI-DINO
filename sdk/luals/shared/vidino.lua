@@ -3,33 +3,33 @@
 
 --- Full-width GTA VI model key; Lua integers preserve all 64 bits as a signed bit pattern.
 --- Model names/32-bit JOAAT hashes are not model keys.
----@alias VimpModelKey integer
+---@alias VidinoModelKey integer
 
 --- Integer resource handle, not an engine pointer.
----@alias VimpEntityHandle integer
+---@alias VidinoEntityHandle integer
 
----@class VimpVector3
+---@class VidinoVector3
 ---@field x number
 ---@field y number
 ---@field z number
----@operator add(VimpVector3): VimpVector3
----@operator sub(VimpVector3): VimpVector3
+---@operator add(VidinoVector3): VidinoVector3
+---@operator sub(VidinoVector3): VidinoVector3
 ---@operator len: number
 
----@class VimpPromise
----@field resolve fun(self: VimpPromise, value?: any)
----@field reject fun(self: VimpPromise, reason?: any)
----@field next fun(self: VimpPromise, callback: function)
+---@class VidinoPromise
+---@field resolve fun(self: VidinoPromise, value?: any)
+---@field reject fun(self: VidinoPromise, reason?: any)
+---@field next fun(self: VidinoPromise, callback: function)
 
----@class VimpStateBag
+---@class VidinoStateBag
 ---@field [string] any
----@field set fun(self: VimpStateBag, key: string, value: any, replicate: boolean)
+---@field set fun(self: VidinoStateBag, key: string, value: any, replicate: boolean)
 
----@class VimpStateOwner
----@field state VimpStateBag
+---@class VidinoStateOwner
+---@field state VidinoStateBag
 
 --- Defines exports by calling the table and calls other resources' exports by key.
----@class VimpExports
+---@class VidinoExports
 ---@overload fun(name: string, fn: function)
 ---@field [string] table<string, function>
 
@@ -76,7 +76,7 @@ CanPlayerStartCommerceSession = function(...) end
 
 --- Yields the current thread until a promise resolves or rejects.
 --- Must be called inside a coroutine thread. Raises an error if the promise is rejected.
----@param p VimpPromise #Promise created with promise.new().
+---@param p VidinoPromise #Promise created with promise.new().
 ---@return any #Resolved value passed to p:resolve(value).
 function Citizen.Await(p) end
 
@@ -91,7 +91,7 @@ function Citizen.ClearTimeout(timerId) end
 function Citizen.CreateThread(fn) end
 
 --- Runs a coroutine thread immediately on the current tick.
---- Equivalent to CreateThread in VI:MP.
+--- Equivalent to CreateThread in VI-DINO.
 ---@param fn function #Coroutine body to execute immediately.
 function Citizen.CreateThreadNow(fn) end
 
@@ -103,7 +103,7 @@ function Citizen.CreateThreadNow(fn) end
 function Citizen.SetTimeout(ms, fn) end
 
 --- Writes a line to the resource host output log.
---- On the client, output appears in vimp.log and the F8 console.
+--- On the client, output appears in vidino.log and the F8 console.
 ---@param text string #Message to write to the server console or client log/F8 console.
 function Citizen.Trace(text) end
 
@@ -123,7 +123,7 @@ function ClearTimeout(timerId) end
 function CreateThread(fn) end
 
 --- Runs a coroutine thread immediately on the current tick.
---- Equivalent to CreateThread in VI:MP.
+--- Equivalent to CreateThread in VI-DINO.
 ---@param fn function #Coroutine body to execute immediately.
 function CreateThreadNow(fn) end
 
@@ -155,14 +155,14 @@ DuplicateFunctionReference = function(...) end
 ---@type function
 EnableEnhancedHostSupport = function(...) end
 
---- Compatibility no-op; entity state bags are created lazily in VI:MP.
+--- Compatibility no-op; entity state bags are created lazily in VI-DINO.
 ---@param entity integer #Entity handle.
 function EnsureEntityStateBag(entity) end
 
 --- Returns a state bag wrapper for an entity.
 --- Backed by bag 'entity:<id>'. On the server, writes replicate to clients by default.
 ---@param entityId integer #Entity handle / network ID.
----@return VimpStateOwner #Object exposing .state bag ('entity:<entityId>').
+---@return VidinoStateOwner #Object exposing .state bag ('entity:<entityId>').
 function Entity(entityId) end
 
 --- Executes a command string as the current resource.
@@ -223,7 +223,7 @@ function GetEntityHandleFromStateBagName(bagName) end
 --- Returns the full 64-bit model key of an entity.
 --- The named wrapper and Citizen.InvokeNative both preserve all 64 bits. Ordinary name hashes remain 32-bit.
 ---@param entity integer #Entity handle.
----@return VimpModelKey #Full 64-bit GTA VI model key, or 0 if invalid.
+---@return VidinoModelKey #Full 64-bit GTA VI model key, or 0 if invalid.
 function GetEntityModel(entity) end
 
 --- Resolves the state bag name for a live entity without creating a bag.
@@ -237,7 +237,7 @@ function GetEntityStateBagNameFromHandle(entity) end
 GetGameBuildNumber = function(...) end
 
 --- Returns the game compatibility identifier ('fivem' by default).
---- Use IsVimp() to distinguish VI:MP from FiveM.
+--- Use IsVidino() to distinguish VI-DINO from FiveM.
 ---@return string #Value of convar 'gamename', defaulting to 'fivem'.
 function GetGameName() end
 
@@ -293,7 +293,7 @@ GetPlayerLastMsg = function(...) end
 function GetPlayerName(player) end
 
 --- Returns the ped entity handle for a player.
---- On the client, remote players outside vimp_range (default 300 m) have no local ped and return 0.
+--- On the client, remote players outside vidino_range (default 300 m) have no local ped and return 0.
 ---@param player integer|string #Server: player server ID. Client: local player index (-1, PlayerId(), or GetPlayerFromServerId(id)).
 ---@return integer #Server: entity ID equal to player ID. Client: integer ped handle (0 if out of range / not spawned).
 function GetPlayerPed(player) end
@@ -349,13 +349,13 @@ function GetStateBagValue(bagName, key) end
 ---@return string|nil #Plate text, or nil if the vehicle or its plate is unavailable.
 function GetVehicleNumberPlateText(vehicle) end
 
---- VI:MP extension: returns the shared server clock, the same on the server and on every connected client.
---- Unlike GetGameTimer(), which is each side's own uptime, this is one clock for everyone, the one the network stamps poses with. On the server it is exact. On a client it is an estimate from the pings (one a second; of the last 8 answers the one with the shortest round trip, assuming half of it each way), off by at most half that round trip and usually a few ms. It moves smoothly (at most 5 % faster or slower while it corrects) and only jumps when it was more than 250 ms off. Use it to schedule things at the same moment everywhere: send a server time, then wait until GetVimpServerTime() reaches it. Not defined in older clients and servers.
----@return integer|nil #The server's clock: milliseconds since vimp-server started. nil on a client that has not heard from the server yet.
-function GetVimpServerTime() end
+--- VI-DINO extension: returns the shared server clock, the same on the server and on every connected client.
+--- Unlike GetGameTimer(), which is each side's own uptime, this is one clock for everyone, the one the network stamps poses with. On the server it is exact. On a client it is an estimate from the pings (one a second; of the last 8 answers the one with the shortest round trip, assuming half of it each way), off by at most half that round trip and usually a few ms. It moves smoothly (at most 5 % faster or slower while it corrects) and only jumps when it was more than 250 ms off. Use it to schedule things at the same moment everywhere: send a server time, then wait until GetVidinoServerTime() reaches it. Not defined in older clients and servers.
+---@return integer|nil #The server's clock: milliseconds since vidino-server started. nil on a client that has not heard from the server yet.
+function GetVidinoServerTime() end
 
 --- Global replicated state bag table (bag name 'global').
----@type VimpStateBag
+---@type VidinoStateBag
 GlobalState = {}
 
 --- Detects whether the current script is running on the server or client.
@@ -371,10 +371,10 @@ IsPlayerCommerceInfoLoaded = function(...) end
 ---@type function
 IsPlayerCommerceInfoLoadedExt = function(...) end
 
---- VI:MP extension: reliably detects that a resource is running on VI:MP.
---- GetGameName() returns 'fivem' by default so FiveM resources run unchanged; check `IsVimp and IsVimp()` to enable VI:MP-specific behavior.
----@return boolean #Always true on VI:MP.
-function IsVimp() end
+--- VI-DINO extension: reliably detects that a resource is running on VI-DINO.
+--- GetGameName() returns 'fivem' by default so FiveM resources run unchanged; check `IsVidino and IsVidino()` to enable VI-DINO-specific behavior.
+---@return boolean #Always true on VI-DINO.
+function IsVidino() end
 
 --- Documented with FormatStackTrace; this alias has no separate typed signature.
 ---@type function
@@ -394,7 +394,7 @@ function LoadResourceFile(resourceName, fileName) end
 --- Returns a state bag wrapper for a player.
 --- Use Player(id).state.job = 'police' on the server to replicate to all clients, or Player(id).state:set('key', val, replicated).
 ---@param serverId integer #Player server ID (or -1 on the client for the local player).
----@return VimpStateOwner #Object exposing .state bag ('player:<serverId>').
+---@return VidinoStateOwner #Object exposing .state bag ('player:<serverId>').
 function Player(serverId) end
 
 --- Documented with FormatStackTrace; this alias has no separate typed signature.
@@ -414,7 +414,7 @@ ProfilerIsRecording = function(...) end
 RconLog = function(...) end
 
 --- Writes a line to the resource host output log.
---- On the client, output appears in vimp.log and the F8 console.
+--- On the client, output appears in vidino.log and the F8 console.
 ---@param text string #Message to write to the server console or client log/F8 console.
 function RconPrint(text) end
 
@@ -465,7 +465,7 @@ RequestPlayerCommerceSession = function(...) end
 ScheduleResourceTick = function(...) end
 
 --- Stores a persistent string key-value pair for the current resource.
---- Server: stored immediately in vimp.db (SQLite beside server.cfg). Client: saved in vimp-kvp-<resource>.txt inside the client data folder.
+--- Server: stored immediately in vidino.db (SQLite beside server.cfg). Client: saved in vimp-kvp-<resource>.txt inside the client data folder.
 ---@param key string #Key name (scoped to the calling resource).
 ---@param value string #String value to store.
 function SetResourceKvp(key, value) end
@@ -489,7 +489,7 @@ function SetResourceKvpInt(key, value) end
 SetResourceKvpIntNoSync = function(...) end
 
 --- Stores a persistent string key-value pair for the current resource.
---- Server: stored immediately in vimp.db (SQLite beside server.cfg). Client: saved in vimp-kvp-<resource>.txt inside the client data folder.
+--- Server: stored immediately in vidino.db (SQLite beside server.cfg). Client: saved in vimp-kvp-<resource>.txt inside the client data folder.
 ---@param key string #Key name (scoped to the calling resource).
 ---@param value string #String value to store.
 function SetResourceKvpNoSync(key, value) end
@@ -542,7 +542,7 @@ function TriggerEventInternal(eventName, payload) end
 function Wait(ms) end
 
 --- Declares or invokes cross-resource exported functions (exports('name', fn) and exports.res:name(...)).
----@type VimpExports
+---@type VidinoExports
 exports = {}
 
 --- Computes the 32-bit case-insensitive JOAAT hash of a string.
@@ -581,7 +581,7 @@ msgpack.unpack_args = function(...) end
 
 --- Creates a new pending promise for asynchronous workflows.
 --- Await resolution in a coroutine with Citizen.Await(p), or attach a continuation with p:next(fn).
----@return VimpPromise #Pending promise object with :resolve(val), :reject(err), and :next(fn).
+---@return VidinoPromise #Pending promise object with :resolve(val), :reject(err), and :next(fn).
 function promise.new() end
 
 --- Documented with vector3; this alias has no separate typed signature.
@@ -597,11 +597,11 @@ vec = function(...) end
 vector2 = function(...) end
 
 --- Constructs native CfxLua vector2/vector3/vector4/quat values.
---- VI:MP embeds CfxLua (LuaGLM 5.4), so type(v) == 'vector3', #(a - b) gives distance in meters, and vectors serialize natively across events, state bags, exports, and JSON.
+--- VI-DINO embeds CfxLua (LuaGLM 5.4), so type(v) == 'vector3', #(a - b) gives distance in meters, and vectors serialize natively across events, state bags, exports, and JSON.
 ---@param x number #X component.
 ---@param y number #Y component.
 ---@param z number #Z component.
----@return VimpVector3 #Native CfxLua vector value supporting arithmetic, #v length, swizzling (v.xy), msgpack, and json.
+---@return VidinoVector3 #Native CfxLua vector value supporting arithmetic, #v length, swizzling (v.xy), msgpack, and json.
 function vector3(x, y, z) end
 
 --- Documented with vector3; this alias has no separate typed signature.

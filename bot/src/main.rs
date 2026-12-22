@@ -1,4 +1,4 @@
-//! vimp-bot: fake players for testing VI:MP on one PC.
+//! vidino-bot: fake players for testing VI-DINO on one PC.
 //!
 //! Each bot is a client with its own UDP socket that speaks the real
 //! protocol. By default the bots wait for the first player whose name does
@@ -15,14 +15,14 @@ mod jumptest;
 
 mod ramtest;
 mod scenario;
-use vimp_bot::{synctest, suite::Suite};
+use vidino_bot::{synctest, suite::Suite};
 
-use vimp_proto::blob;
+use vidino_proto::blob;
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
 use std::time::{Duration, Instant};
 
-use vimp_proto::client::Client;
-use vimp_proto::{
+use vidino_proto::client::Client;
+use vidino_proto::{
     appearance, health, rec, replay, weapon, Pose, DEFAULT_PORT, NODE_APPEARANCE, NODE_HEALTH, NODE_IDENTITY,
     NODE_TYPING, NODE_WEAPON,
 };
@@ -49,7 +49,7 @@ struct Cfg {
     delay: f32,
     offset: [f32; 2],
     /// Replay mode: one bot that plays a recording in a loop: the server's `record` (recordings/<file>.vrec, its
-    /// player and the cars it drove) or the client's record=1 CSV (vimp-rec-<name>.csv, on foot). docs/RECORDING.md.
+    /// player and the cars it drove) or the client's record=1 CSV (vidino-rec-<name>.csv, on foot). docs/RECORDING.md.
     replay: Option<String>,
     /// --names Ana,Mateo: the bots' names (the rest get prefix + number).
     names: Vec<String>,
@@ -89,7 +89,7 @@ struct Cfg {
 
 fn usage() -> ! {
     eprintln!(
-        "vimp-bot [--server 127.0.0.1:{DEFAULT_PORT}] [--count 3] [--prefix bot] [--radius 5] [--speed 1.4]\n\
+        "vidino-bot [--server 127.0.0.1:{DEFAULT_PORT}] [--count 3] [--prefix bot] [--radius 5] [--speed 1.4]\n\
          \x20        [--center x,y,z] [--model 0x32EDCFD0174003E8] [--wander] [--seconds N] [--names Ana,Mateo] [--showcase]\n\
          \x20        [--activities [--car-model 0xAB8A9425D879B1C4] [--gun 0x362C337E]]   (walk, jump, sprint, shoot, drive)\n\
          \x20        [--degrees]   (headings in degrees, as before; radians by default, as the game reads them)\n\
@@ -592,7 +592,7 @@ fn main() {
                         let who = jumptest::first_int(&a).and_then(|v| u16::try_from(v).ok());
                         b.jt.tester = who.or(b.jt.tester);
                         // In front of that player as they stand now: where the server says (its poses do not reach us
-                        // beyond vimp_range, as after freeroam moves them to the spawn point), else their last pose here.
+                        // beyond vidino_range, as after freeroam moves them to the spawn point), else their last pose here.
                         let at = b.jt.tester.and_then(|t| b.cl.remotes.get(&t)).and_then(|r| r.timeline.last_t().and_then(|t| r.timeline.at(t)));
                         let nums = jumptest::numbers(&a);
                         b.jt.plan = nums.get(5).map_or(0, |&p| p.max(0.0) as u32);

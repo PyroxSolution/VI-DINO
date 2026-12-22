@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CitizenFX.Core;
-using Vimp.Runtime;
+using Vidino.Runtime;
 
 namespace CitizenFX.Core.Native
 {
@@ -143,11 +143,11 @@ namespace CitizenFX.Core.Native
         public static void RemoveStateBagChangeHandler(int cookie) => Run("RemoveStateBagChangeHandler", cookie);
 
         public static int GetGameTimer() => Get<int>("GetGameTimer");
-        /// <summary>VI:MP extension: the server's clock in ms (since vimp-server started), the one every client
+        /// <summary>VI-DINO extension: the server's clock in ms (since vidino-server started), the one every client
         /// follows. Never null here; the type matches the client's.</summary>
-        public static long? GetVimpServerTime()
+        public static long? GetVidinoServerTime()
         {
-            List<object> r = Resource.Current.Call("GetVimpServerTime");
+            List<object> r = Resource.Current.Call("GetVidinoServerTime");
             return r.Count > 0 && r[0] != null ? Convert.ToInt64(r[0]) : null;
         }
         public static void ProfilerEnterScope(string scopeName) => Run("ProfilerEnterScope", scopeName);

@@ -1,4 +1,4 @@
-// MetaPed inventory dress for remote copies (Kerosene metaped.cpp, MIT, ACDevkit/Kerosene — adapted for VI:MP).
+// MetaPed inventory dress for remote copies (Kerosene metaped.cpp, MIT, ACDevkit/Kerosene — adapted for VI-DINO).
 // Used when outfit_mode=metaped or auto after a partial pool dress. Not a network module.
 #pragma once
 

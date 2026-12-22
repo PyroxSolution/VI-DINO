@@ -30,7 +30,7 @@ inline bool digits(const std::string& s, size_t from, size_t to) {
 
 inline bool ours(const std::string& file) {
     return file.find('/') != std::string::npos && file.find_first_of("<>") == std::string::npos &&
-           file.rfind("vimp/prelude", 0) != 0 && file.rfind("vimp/js_", 0) != 0;
+           file.rfind("vidino/prelude", 0) != 0 && file.rfind("vidino/js_", 0) != 0;
 }
 
 inline std::string resourcePath(std::string file) {

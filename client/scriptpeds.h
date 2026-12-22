@@ -1,5 +1,5 @@
 // The peds resources make with CreatePed: which resource each belongs to, how many there may be, and the parameters
-// of an animation played on one. Plain C++ (scriptpeds_test.cpp runs it without the game); the natives are in vimp.cpp.
+// of an animation played on one. Plain C++ (scriptpeds_test.cpp runs it without the game); the natives are in vidino.cpp.
 //
 // A ped goes with its resource: when that stops, or the player leaves the server, its peds are deleted, and one the
 // game is still making is deleted as soon as it is there.

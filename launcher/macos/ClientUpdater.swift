@@ -41,9 +41,9 @@ actor ClientUpdater {
             switch self {
             case .notConfirmed: return "Client download was not confirmed."
             case .busy: return "Another client change is in progress."
-            case .noRelease: return "This release does not contain an official VI:MP Windows client and checksum file."
+            case .noRelease: return "This release does not contain an official VI-DINO Windows client and checksum file."
             case .badRelease: return "The release metadata or version does not match."
-            case .unsafeURL: return "The release pointed outside VI:MP's official GitHub downloads."
+            case .unsafeURL: return "The release pointed outside VI-DINO's official GitHub downloads."
             case .tooLarge: return "A release file exceeded the download or extraction limit."
             case .http(let status): return "GitHub returned HTTP \(status)."
             case .invalidChecksums: return "The release has no unambiguous SHA-256 checksum for this client."
@@ -56,8 +56,8 @@ actor ClientUpdater {
     }
 
     private static let api = "https://api.github.com/repos/VI-MP/VI-MP/releases"
-    private static let binaryNames = ["ViceHook.dll", "vimp.asi", "vimp.exe"]
-    private static let optionalNames = ["vimp_stream.dll"]
+    private static let binaryNames = ["ViceHook.dll", "vidino.asi", "vidino.exe"]
+    private static let optionalNames = ["vidino_stream.dll"]
     private static let maxZip: Int64 = 512 * 1024 * 1024
     private static let maxSums: Int64 = 16 * 1024 * 1024
     private static let maxAPI: Int64 = 8 * 1024 * 1024
@@ -69,7 +69,7 @@ actor ClientUpdater {
 
     init() {
         root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("VI-MP/ManagedClient", isDirectory: true)
+            .appendingPathComponent("VI-DINO/ManagedClient", isDirectory: true)
         fetch = { try await ReleaseDownload.fetch($0, to: $1, limit: $2) }
     }
 
@@ -140,7 +140,7 @@ actor ClientUpdater {
     }
 
     private static func offer(_ release: Release, version: Version) throws -> Offer {
-        let zip = "VI-MP-v\(version.text)-windows-x64.zip"
+        let zip = "VI-DINO-v\(version.text)-windows-x64.zip"
         func only(_ name: String, limit: Int64) throws -> Asset {
             let matching = release.assets.filter { $0.name == name }
             guard !matching.isEmpty else { throw Failure.noRelease }
@@ -336,7 +336,7 @@ private struct Version: Comparable {
 
 private enum Scratch {
     static func make(in root: URL) throws -> URL {
-        let dir = root.appendingPathComponent(".vimp-update-" + UUID().uuidString, isDirectory: true)
+        let dir = root.appendingPathComponent(".vidino-update-" + UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         return dir
     }
@@ -635,7 +635,7 @@ private final class ReleaseDownload: NSObject, URLSessionDownloadDelegate, @unch
         config.urlCache = nil
         config.timeoutIntervalForRequest = 30
         config.timeoutIntervalForResource = 900
-        config.httpAdditionalHeaders = ["User-Agent": "VI-MP macOS Launcher"]
+        config.httpAdditionalHeaders = ["User-Agent": "VI-DINO macOS Launcher"]
         let session = URLSession(configuration: config, delegate: self, delegateQueue: nil)
         var request = URLRequest(url: original, cachePolicy: .reloadIgnoringLocalCacheData)
         if original.host == "api.github.com" { request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept") }

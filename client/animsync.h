@@ -1,7 +1,7 @@
 // Animation sync in the game: the ped guard, getting in and out of vehicles with the animation, the jump, the
 // stances (down, ducking, climbing), punches, a remote car's steering and pedals, and the jack guard.
-// The decisions that need no game are in anim.h (anim_test.exe checks them). Included by vimp.cpp inside its
-// namespace, after the remotes and before drive(); every new thing can be turned off in vimp.ini.
+// The decisions that need no game are in anim.h (anim_test.exe checks them). Included by vidino.cpp inside its
+// namespace, after the remotes and before drive(); every new thing can be turned off in vidino.ini.
 #pragma once
 
 // ---- game functions checked by their first bytes ------------------------------------------------
@@ -513,7 +513,7 @@ uint8_t ourMotion(Ped me, uint8_t flags, float vz, uint64_t now, bool& jumped) {
     // Its moment on the shared clock: this pose's (it goes out in the same frame), so a receiver plays it there.
     m.t = sharedNow(now);
     m.hasT = true;
-    // At most 10 changes a second, or the server's vimp_motion_hz.
+    // At most 10 changes a second, or the server's vidino_motion_hz.
     if (g_myId >= 0 && (!g_motionSentOnce || m != g_motionSent) &&
         static_cast<double>(now - g_motionSentAt) >= g_rates.everyMs(syncrates::kMotion) - 0.5) {
         if ((m.bits & anim::MB_ENTERING) != (g_motionSent.bits & anim::MB_ENTERING) || m.enterNet != g_motionSent.enterNet)
@@ -1188,7 +1188,7 @@ struct OurMelee {
 // The move a ped is playing in a melee fight: the game's melee action hash, as IS_PED_PERFORMING_MELEE_ACTION
 // compares it. Read the way that native's handler does (0x4BD1300 -> 0x4BE73C0): the ped's id (+0x9C), its tasks
 // part (kPedParts[0]), the task of type 0x8B in it (a jump stub to the task finder), the action at the task's +0x128
-// and its hash, a u32 at the action's +0x10. Checked in the game on 17-12 (a test plugin, not VI:MP): 102 different
+// and its hash, a u32 at the action's +0x10. Checked in the game on 17-12 (a test plugin, not VI-DINO): 102 different
 // hashes read during fights, all of them in the game's table of 4,362 actions, and the native said yes to each one.
 // 0 between moves. Off for the session (no move is sent) if a function does not match the dump or a read fails.
 const GameFn kMeleeTaskFn = {
@@ -1423,7 +1423,7 @@ void meleeEvent(uint16_t id, Remote& rm, const std::vector<uint8_t>& d, uint64_t
     }
 }
 
-// melee_guarded (off by default; a server turns it on with vimp_melee_guarded on): a copy fighting us gets the game's
+// melee_guarded (off by default; a server turns it on with vidino_melee_guarded on): a copy fighting us gets the game's
 // fighting AI, as melee_at_us=1, so we see its blows, with two guards for what went wrong on 12-12 (a copy's AI grabbed
 // a player and killed him for real):
 // - while one fights us, our ped cannot be damaged by the civilians' group (SET_ENTITY_CAN_BE_DAMAGED_BY_RELATIONSHIP_
@@ -1705,7 +1705,7 @@ void carControlsOurs(Ped me, uint64_t now) {
         if (carFnsReady()) logf("car controls: on (sending ours, writing the others' into their copies)");
     }
     static double next = 0;
-    // 10 a second, or the server's vimp_controls_hz.
+    // 10 a second, or the server's vidino_controls_hz.
     if (!g_cfg.carControlsSend || g_myId < 0 || !syncrates::due(next, now, g_rates.everyMs(syncrates::kControls))) return;
     if (!PED::IS_PED_IN_ANY_VEHICLE(me, FALSE, FALSE, FALSE)) return;
     Vehicle v = vh::invoke<Entity>(0xE5D157829F6B52FEull, me, FALSE);  // GET_VEHICLE_PED_IS_USING

@@ -1,4 +1,4 @@
-// Per-server keys (server_keys in vimp.ini, on by default; docs/SERVER-KEYS.md). The install's key (license.key) has been said in
+// Per-server keys (server_keys in vidino.ini, on by default; docs/SERVER-KEYS.md). The install's key (license.key) has been said in
 // HELLO to every server, so any server could keep it and be this player on another. With server_keys on, each server
 // gets a key of its own instead: HMAC-SHA256 of the server's address under a secret that never leaves this PC
 // (server-keys.key beside license.key), cut to 40 hex digits. A server can do nothing with it anywhere else, and
@@ -9,7 +9,7 @@
 // links the two once (server/src/keys.rs), and the player keeps their license. A server new to this PC is never
 // told the install's key: it gets only the server key, in the install key's place and at the end, so an older
 // server knows the player by it too. "Played on before": the launcher's history from before per-server keys
-// (VIMP_KNOWN_SERVER), or license-servers.txt, every server this game has said the install's key to.
+// (VIDINO_KNOWN_SERVER), or license-servers.txt, every server this game has said the install's key to.
 //
 // Std only (no game), so serverkeys_test.cpp runs anywhere.
 #pragma once

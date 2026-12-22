@@ -72,8 +72,8 @@ class Session:
         self.listener.settimeout(30)
 
     def environment(self, geometry=False):
-        return {**({"VIMP_NUI_MAC_GEOMETRY_V1": "1"} if geometry else {}), "VIMP_NUI_MAC_BROKER_PORT": str(self.listener.getsockname()[1]),
-                "VIMP_NUI_MAC_BROKER_TOKEN": self.token}
+        return {**({"VIDINO_NUI_MAC_GEOMETRY_V1": "1"} if geometry else {}), "VIDINO_NUI_MAC_BROKER_PORT": str(self.listener.getsockname()[1]),
+                "VIDINO_NUI_MAC_BROKER_TOKEN": self.token}
 
     def serve(self, directory, host_argv, bounds=(), *, on_geometry=None, host_selection=None, deferred_window=None):
         # The caller owns a fresh mkdtemp/0700 directory. Neither path is supplied by the shim.
@@ -95,7 +95,7 @@ class Session:
         native_env = {k: v for k, v in os.environ.items() if k in {"HOME", "USER", "LANG", "LC_ALL", "TMPDIR", "PATH"}}
         # Accept only enumerated developer choices from this local broker environment.
         # No values from the game or the resource protocol reach the child environment.
-        for key, value in (("VIMP_NUI_RENDERER", "swiftui-webpage"), ("VIMP_NUI_TRACE_VIEWPORT", "1")):
+        for key, value in (("VIDINO_NUI_RENDERER", "swiftui-webpage"), ("VIDINO_NUI_TRACE_VIEWPORT", "1")):
             if os.environ.get(key) == value:
                 native_env[key] = value
         # Let the game's listener become connected immediately after PSK authentication;

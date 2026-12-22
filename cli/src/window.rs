@@ -1,7 +1,7 @@
-//! The VI:MP window: `launcher/` in a frameless WebView2 (wry + tao). It lists the saved servers, the ones
-//! running on this PC and on the local network, and starts the game on one through `vimp play`.
-//! The page talks to us with `window.ipc.postMessage(json)`; we answer with `window.vimp.state(...)`,
-//! `window.vimp.notice(...)` (docs/IDENTITY.md).
+//! The VI-DINO window: `launcher/` in a frameless WebView2 (wry + tao). It lists the saved servers, the ones
+//! running on this PC and on the local network, and starts the game on one through `vidino play`.
+//! The page talks to us with `window.ipc.postMessage(json)`; we answer with `window.vidino.state(...)`,
+//! `window.vidino.notice(...)` (docs/IDENTITY.md).
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -32,7 +32,7 @@ use crate::news;
 use crate::rescache;
 use crate::update::{self, Release};
 use crate::{config_path, exe_dir, game_exe, host_cfg_path, jstr, now_ms, personal_dir, resolve, Ctx};
-use vimp_proto::{
+use vidino_proto::{
     info_request, ServerInfo, DEFAULT_PORT, DEFAULT_RANGE, DEFAULT_TICK_HZ, MAX_RANGE, MAX_TICK_HZ, MIN_RANGE, MIN_TICK_HZ, VERSION,
 };
 
@@ -53,7 +53,7 @@ fn link_url(name: &str) -> Option<&'static str> {
 /// Ports we look at on this PC: the default one and the ones around it, and the test range.
 const LOCAL_PORTS: [std::ops::RangeInclusive<u16>; 2] = [7700..=7999, 17900..=17999];
 
-// ---- the page's files, inside vimp.exe ---------------------------------------------------------
+// ---- the page's files, inside vidino.exe ---------------------------------------------------------
 
 macro_rules! files {
     ($($path:literal),* $(,)?) => { &[$(($path, include_bytes!(concat!("../../", $path)) as &[u8])),*] };
@@ -63,7 +63,7 @@ static FILES: &[(&str, &[u8])] = files!(
     "launcher/index.html",
     "launcher/launcher.css",
     "launcher/app.js",
-    "design/vimp.css",
+    "design/vidino.css",
     "assets/fonts/Barlow-Regular.ttf",
     "assets/fonts/Barlow-Medium.ttf",
     "assets/fonts/Barlow-SemiBold.ttf",
@@ -92,13 +92,13 @@ fn mime(path: &str) -> &'static str {
     }
 }
 
-/// A file of the page. VIMP_UI_DIR (the repo's root) serves them from disk instead, to work on the design.
+/// A file of the page. VIDINO_UI_DIR (the repo's root) serves them from disk instead, to work on the design.
 fn page_file(path: &str) -> Option<Cow<'static, [u8]>> {
     let path = path.trim_start_matches('/');
     if path.contains("..") {
         return None;
     }
-    if let Some(dir) = std::env::var_os("VIMP_UI_DIR") {
+    if let Some(dir) = std::env::var_os("VIDINO_UI_DIR") {
         return std::fs::read(PathBuf::from(dir).join(path)).ok().map(Cow::Owned);
     }
     FILES.iter().chain(crate::locales::FILES).find(|(p, _)| *p == path).map(|(_, b)| Cow::Borrowed(*b))
@@ -117,7 +117,7 @@ fn serve(req: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
         .unwrap();
     }
     match page_file(&path) {
-        // no-store: a newer vimp.exe must not get the page files an older one left in WebView2's cache.
+        // no-store: a newer vidino.exe must not get the page files an older one left in WebView2's cache.
         Some(body) => Response::builder().header(CONTENT_TYPE, mime(&path)).header("Cache-Control", "no-store").body(body),
         None => Response::builder().status(404).body(Cow::Borrowed(&b"not found"[..])),
     }
@@ -190,7 +190,7 @@ fn http_get_bytes(a: &SocketAddr, path: &str, max: usize) -> Option<Vec<u8>> {
     let mut s = std::net::TcpStream::connect_timeout(a, Duration::from_millis(400)).ok()?;
     s.set_read_timeout(Some(Duration::from_millis(400))).ok()?;
     s.set_write_timeout(Some(Duration::from_millis(400))).ok()?;
-    s.write_all(format!("GET {path} HTTP/1.0\r\nHost: vimp\r\nConnection: close\r\n\r\n").as_bytes()).ok()?;
+    s.write_all(format!("GET {path} HTTP/1.0\r\nHost: vidino\r\nConnection: close\r\n\r\n").as_bytes()).ok()?;
     let mut buf = Vec::new();
     let _ = s.take(max as u64).read_to_end(&mut buf);
     http_body(&buf)
@@ -278,7 +278,7 @@ impl Pic {
     }
 }
 
-/// A version as a server may say it: 1 to 32 letters and digits (VI:MP's are 12 hex digits), else "".
+/// A version as a server may say it: 1 to 32 letters and digits (VI-DINO's are 12 hex digits), else "".
 fn picture_version(said: &str) -> String {
     if (1..=32).contains(&said.len()) && said.bytes().all(|c| c.is_ascii_alphanumeric()) {
         said.to_string()
@@ -355,7 +355,7 @@ fn clean(s: &str, max: usize) -> String {
 /// What a server says of itself in its info.json, beyond its UDP answer.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct HttpInfo {
-    /// Its VI:MP version (`"server":"VI:MP 0.2.7"`), "" when it did not say.
+    /// Its VI-DINO version (`"server":"VI-DINO 0.2.7"`), "" when it did not say.
     version: String,
     /// The resources it runs.
     resources: Vec<String>,
@@ -407,7 +407,7 @@ fn mode_of(gametype: &str, tags: &str) -> String {
 
 fn parse_info(body: &str) -> HttpInfo {
     let Some(j) = update::Json::parse(body.trim()) else { return HttpInfo::default() };
-    let version = j.str("server").and_then(|s| s.strip_prefix("VI:MP ")).map(|v| clean(v, 24)).unwrap_or_default();
+    let version = j.str("server").and_then(|s| s.strip_prefix("VI-DINO ")).map(|v| clean(v, 24)).unwrap_or_default();
     let resources = match j.get("resources") {
         Some(update::Json::Arr(a)) => a
             .iter()
@@ -470,7 +470,7 @@ fn server_infos(addrs: &[SocketAddr], force: bool) -> BTreeMap<SocketAddr, HttpI
     addrs.iter().filter_map(|a| c.get(a).map(|(_, i)| (*a, i.clone()))).collect()
 }
 
-/// Who is playing, for the page: the name, and the ping when the server gives one (VI:MP's says 0: none).
+/// Who is playing, for the page: the name, and the ping when the server gives one (VI-DINO's says 0: none).
 type Who = Vec<(String, Option<u32>)>;
 
 /// players.json into who is playing (None: not a list).
@@ -522,7 +522,7 @@ const MANUAL: &str = "manual";
 const RECENT: &str = "recent";
 /// config.ini's section of the servers played on before per-server keys (docs/SERVER-KEYS.md): `recent` as it was
 /// the first time this launcher started a game, never changed after. Those servers already have the install's key,
-/// so a game with server_keys=1 may say it there once more, to keep its license (`vimp play --known-server`).
+/// so a game with server_keys=1 may say it there once more, to keep its license (`vidino play --known-server`).
 const PLAYED_BEFORE: &str = "played_before";
 /// The key that says PLAYED_BEFORE was made (it may hold no server).
 const PLAYED_BEFORE_MADE: &str = "_made";
@@ -592,9 +592,9 @@ fn manual_addr(host: &str, port: &str) -> Result<String, String> {
 ///
 /// The masterlist's servers are only listed (and asked) while the Public tab is open (`public_open`); else
 /// only how many there were last time is sent, for the tab.
-/// One of the client's files (vimp.asi, ViceHook, its loader) in a word, as client_state says it: ready, missing
+/// One of the client's files (vidino.asi, ViceHook, its loader) in a word, as client_state says it: ready, missing
 /// (Connect installs it), other (Connect updates it), changed (not from this release) or absent (not beside
-/// vimp.exe either, so Connect cannot install it).
+/// vidino.exe either, so Connect cannot install it).
 fn client_part(word: &str, fixable: bool) -> &'static str {
     match (word, fixable) {
         ("ready" | "installed", _) => "ready",
@@ -848,7 +848,7 @@ fn state_json(ctx: &Ctx, hosting: &str, public: &masterlist::Public, public_open
     let (client, vicehook) = match &rt {
         Ok(rt) => {
             let st = crate::client_state(ctx, rt);
-            for (i, label) in ["ViceHook", "vimp.asi", "loader"].iter().enumerate().take(st.len()) {
+            for (i, label) in ["ViceHook", "vidino.asi", "loader"].iter().enumerate().take(st.len()) {
                 let (_, w, fixable) = st[i];
                 parts.push(format!("{{\"name\":{},\"state\":{}}}", jstr(label), jstr(client_part(w, fixable))));
             }
@@ -858,13 +858,13 @@ fn state_json(ctx: &Ctx, hosting: &str, public: &masterlist::Public, public_open
                     ("other version", _) => "other version, updates on Connect".into(),
                     ("not from this release", _) => "changed, not from this release (Update or restore the zip)".into(),
                     ("missing", true) => "missing, installs on Connect".into(),
-                    ("missing", false) => "missing: not beside vimp.exe".into(),
+                    ("missing", false) => "missing: not beside vidino.exe".into(),
                     (w, _) => w.into(),
                 }
             };
             // ViceHook's loader, when the layer needs one, is part of ViceHook's line.
             let vh = if st.len() > 2 { format!("{} · loader {}", word(0), word(2)) } else { word(0) };
-            (Some(format!("vimp.asi {}", word(1))), Some(vh))
+            (Some(format!("vidino.asi {}", word(1))), Some(vh))
         }
         Err(_) => (None, None),
     };
@@ -1006,11 +1006,11 @@ const OLD_SETTINGS: [&str; 6] = ["resolution", "upscaler", "quality", "fg", "con
 
 fn settings_json(ctx: &Ctx) -> String {
     let mut fields: Vec<String> = SETTINGS.iter().map(|k| format!("{}:{}", jstr(k), jstr(&ctx.get(k).unwrap_or_default()))).collect();
-    // The in-game ones, from the client's vimp.ini; null when there is no larp folder yet.
+    // The in-game ones, from the client's vidino.ini; null when there is no larp folder yet.
     match game_ini(ctx) {
         Some(path) => {
             let ini = Ini::load(&path);
-            let g: Vec<String> = GAME_SETTINGS.iter().map(|(k, d)| format!("{}:{}", jstr(k), jstr(&ini.get("vimp", k).unwrap_or_else(|| d.to_string())))).collect();
+            let g: Vec<String> = GAME_SETTINGS.iter().map(|(k, d)| format!("{}:{}", jstr(k), jstr(&ini.get("vidino", k).unwrap_or_else(|| d.to_string())))).collect();
             fields.push(format!("\"ingame\":{{{}}}", g.join(",")));
         }
         None => fields.push("\"ingame\":null".into()),
@@ -1022,7 +1022,7 @@ fn settings_json(ctx: &Ctx) -> String {
 
 /// The client's settings the in-game menu (F2) has too, with the client's defaults (chat, the player list, name
 /// tags and blips are not here: the server's resources decide them). The launcher writes them
-/// to larp\mods\vimp.ini, and a running game picks the change up within a second.
+/// to larp\mods\vidino.ini, and a running game picks the change up within a second.
 const GAME_SETTINGS: [(&str, &str); 35] = [
     ("debug", "0"),
     ("tag_range", "150"),
@@ -1033,7 +1033,7 @@ const GAME_SETTINGS: [(&str, &str); 35] = [
     ("mic_gain", "1"),
     ("chat_lines", "7"),
     ("chat_lines_typing", "12"),
-    // The game's keys (client/vimp.cpp keyByName reads them; the F2 menu has the same rows).
+    // The game's keys (client/vidino.cpp keyByName reads them; the F2 menu has the same rows).
     ("chat_key", "Enter"),
     ("players_key", "F3"),
     ("voice_key", "N"),
@@ -1055,9 +1055,9 @@ const GAME_SETTINGS: [(&str, &str); 35] = [
     ("trace_snapshot_hz", ""),
     ("trace_legacy_log", "1"),
     ("trace_csv", ""),
-    // Advanced: the most car copies of other players made at once (client/vimp.cpp).
+    // Advanced: the most car copies of other players made at once (client/vidino.cpp).
     ("car_copies_max", "96"),
-    // Advanced: tuning of how the copies of other players are ordered and told apart (client/vimp.cpp).
+    // Advanced: tuning of how the copies of other players are ordered and told apart (client/vidino.cpp).
     ("stand_heading_deg", "6"),
     ("jump_turn_pause_ms", "300"),
     ("order_budget", "16"),
@@ -1066,12 +1066,12 @@ const GAME_SETTINGS: [(&str, &str); 35] = [
     ("duck_drop_m", "0.28"),
 ];
 
-/// The client's vimp.ini: in the mods folder of the game layer the launcher plays with.
+/// The client's vidino.ini: in the mods folder of the game layer the launcher plays with.
 fn game_ini(ctx: &Ctx) -> Option<std::path::PathBuf> {
-    ctx.runtime(None, None).ok().map(|rt| rt.mods.join("vimp.ini"))
+    ctx.runtime(None, None).ok().map(|rt| rt.mods.join("vidino.ini"))
 }
 
-/// Checks one in-game setting; the value as it goes in vimp.ini.
+/// Checks one in-game setting; the value as it goes in vidino.ini.
 fn check_game_setting(key: &str, value: &str) -> Result<String, String> {
     let v = value.trim();
     let range = |lo: f32, hi: f32| match v.parse::<f32>() {
@@ -1103,7 +1103,7 @@ fn check_game_setting(key: &str, value: &str) -> Result<String, String> {
         "jump_turn_pause_ms" => range(0.0, 2000.0),
         "order_budget" => range(0.0, 256.0),
         "jump_vz_air" => range(0.5, 10.0),
-        // client/vimp.cpp clamps it to 0.10-0.80.
+        // client/vidino.cpp clamps it to 0.10-0.80.
         "duck_drop_m" => range(0.1, 0.8),
         "chat_lines" if matches!(v.parse::<u32>(), Ok(1..=30)) => Ok(v.to_string()),
         "chat_lines" => Err(format!("chat_lines: {v} is not a number from 1 to 30")),
@@ -1118,7 +1118,7 @@ fn check_game_setting(key: &str, value: &str) -> Result<String, String> {
     }
 }
 
-/// A key as the client's keyByName reads it (client/vimp.cpp), written the way it is shown: "Enter", "none", "F3",
+/// A key as the client's keyByName reads it (client/vidino.cpp), written the way it is shown: "Enter", "none", "F3",
 /// "T", "DOWN", "CAPSLOCK", "LALT". None if it is not one of the game's settings keys.
 fn key_name(v: &str, none_ok: bool) -> Option<String> {
     let k = v.trim().to_ascii_uppercase();
@@ -1159,7 +1159,7 @@ fn check_setting(key: &str, value: &str) -> Result<Option<String>, String> {
         "language" => crate::locales::check(v).map(Some),
         "name" => Ok(Some(clean_name(v)).filter(|n| !n.is_empty())),
         "larp" if crate::is_layer(std::path::Path::new(v)) => Ok(Some(v.to_string())),
-        "larp" => Err(format!("{v} is not a game folder VI:MP knows: no larp (or a fork of it), VIctory, VIctory Bogdy or Darner in it")),
+        "larp" => Err(format!("{v} is not a game folder VI-DINO knows: no larp (or a fork of it), VIctory, VIctory Bogdy or Darner in it")),
         "runtime" => crate::Family::parse(v).map(|f| f.map(|f| f.word().to_string())),
         "console" if v.eq_ignore_ascii_case("auto") => Ok(None),
         "console" => match v.to_ascii_lowercase().as_str() {
@@ -1169,7 +1169,7 @@ fn check_setting(key: &str, value: &str) -> Result<Option<String>, String> {
         },
         "game" if std::path::Path::new(v).is_file() => Ok(Some(v.to_string())),
         "game" => Err(format!("{v} is not a file")),
-        // Freeroam from VI:MP's base save instead of a new game (main.rs play): off is the default: no key.
+        // Freeroam from VI-DINO's base save instead of a new game (main.rs play): off is the default: no key.
         "base_save" if v == "off" => Ok(None),
         "base_save" => one_of(&["on"]),
         // auto is the default: no key.
@@ -1178,7 +1178,7 @@ fn check_setting(key: &str, value: &str) -> Result<Option<String>, String> {
         // stable is the default: no key.
         "update_channel" if v == "stable" => Ok(None),
         "update_channel" => one_of(&["beta"]),
-        // VI:MP's news (the News tab, news.rs): on is the default: no key.
+        // VI-DINO's news (the News tab, news.rs): on is the default: no key.
         "news" if v == "on" => Ok(None),
         "news" => one_of(&["off"]),
         // Discord's presence (discord.rs): on is the default: no key; private hides the server.
@@ -1198,7 +1198,7 @@ fn profile_name(ctx: &Ctx) -> String {
 // with, its folder, the game and their name. Each step is checked here while they go (`setup_check`, nothing is
 // saved), and saved at the end with the Settings screen's own `settings` message plus `setup: done`.
 
-/// Whether the window opens the quick setup by itself: it was never finished or skipped, and VI:MP has no game
+/// Whether the window opens the quick setup by itself: it was never finished or skipped, and VI-DINO has no game
 /// layer to play with yet (a player who set the folder before this screen existed never sees it).
 fn needs_setup(ctx: &Ctx, have_layer: bool) -> bool {
     ctx.get("setup").is_none() && !have_layer
@@ -1262,11 +1262,11 @@ fn setup_check_json(ctx: &Ctx, msg: &str) -> String {
             let text = if named {
                 "game_scarlett_master.exe picked."
             } else {
-                "Picked, but it is not game_scarlett_master.exe: VI:MP is made for that one (1.0.2.1)."
+                "Picked, but it is not game_scarlett_master.exe: VI-DINO is made for that one (1.0.2.1)."
             };
             check_json(true, text, &[("path", jstr(&game)), ("auto", "false".into()), ("warn", (!named).to_string())])
         }
-        Ok(rt) => match rt.known_game().or_else(|| std::env::var_os("VIMP_GAME").map(PathBuf::from).filter(|p| p.is_file())) {
+        Ok(rt) => match rt.known_game().or_else(|| std::env::var_os("VIDINO_GAME").map(PathBuf::from).filter(|p| p.is_file())) {
             Some(p) => check_json(
                 true,
                 &format!("Found by itself: {}", p.display()),
@@ -1283,11 +1283,11 @@ fn setup_check_json(ctx: &Ctx, msg: &str) -> String {
             let names = st.iter().map(|(n, _, _)| *n).collect::<Vec<_>>().join(", ");
             let broken: Vec<String> = st.iter().filter(|(_, _, fix)| !fix).map(|(n, w, _)| format!("{n}: {w}")).collect();
             if !broken.is_empty() {
-                check_json(false, &format!("{}. Unzip VI:MP again and keep its files together.", broken.join("; ")), &[])
+                check_json(false, &format!("{}. Unzip VI-DINO again and keep its files together.", broken.join("; ")), &[])
             } else if st.iter().all(|(_, w, _)| *w == "ready") {
                 check_json(true, &format!("{names}: already in {}.", rt.mods.display()), &[])
             } else {
-                check_json(true, &format!("{names}: VI:MP puts them in {} when you connect.", rt.mods.display()), &[])
+                check_json(true, &format!("{names}: VI-DINO puts them in {} when you connect.", rt.mods.display()), &[])
             }
         }
     };
@@ -1340,7 +1340,7 @@ fn find_layers() -> Vec<crate::runtime::Runtime> {
     }
     // LarpCity / CNF builds that AmericasLauncher installed under %LOCALAPPDATA%.
     known.extend(crate::runtime::americas_launcher_layers());
-    let first = std::env::var_os("VIMP_LARP").map(PathBuf::from);
+    let first = std::env::var_os("VIDINO_LARP").map(PathBuf::from);
     crate::runtime::scan(first.as_deref(), &known, &dirs)
 }
 
@@ -1380,7 +1380,7 @@ enum UserEvent {
     Win(String),
 }
 
-/// The vimp-server this window started.
+/// The vidino-server this window started.
 struct Hosted {
     child: Child,
     name: String,
@@ -1411,15 +1411,15 @@ struct Host {
     public_open: AtomicBool,
     /// Refresh was pressed: the next round asks every server's info.json again (region, icon, banner).
     refresh_forced: AtomicBool,
-    /// Read handles on client files beside vimp.exe (see client_digest::hold_client_files).
+    /// Read handles on client files beside vidino.exe (see client_digest::hold_client_files).
     client_hold: Mutex<Option<crate::client_digest::ClientHold>>,
     /// resources.vimp.app's catalog, as last fetched (the Resources tab).
     hub: Mutex<HubCatalog>,
     /// A resource is being installed or taken away: one at a time.
     hub_busy: AtomicBool,
-    /// VI:MP's news (the News tab).
+    /// VI-DINO's news (the News tab).
     news: Mutex<NewsFeed>,
-    /// A server from a vimp:// link, until the page says it has it (`link_seen`).
+    /// A server from a vidino:// link, until the page says it has it (`link_seen`).
     link: Mutex<Option<String>>,
     /// The game this window started, while it runs (Discord's presence, discord.rs).
     playing: Mutex<Option<Playing>>,
@@ -1427,24 +1427,24 @@ struct Host {
     stage: AtomicU8,
     /// Counts the games started: a newer one takes the page's session line from the watch of an older one.
     session_gen: AtomicU64,
-    /// The page's session as last sent (`window.vimp.session`), again when the page loads anew.
+    /// The page's session as last sent (`window.vidino.session`), again when the page loads anew.
     session: Mutex<String>,
 }
 
 /// No game of ours, or one we stopped following.
-/// What `vimp play` left: whether it ended well, and what it said on stderr (or why it was stopped).
+/// What `vidino play` left: whether it ended well, and what it said on stderr (or why it was stopped).
 struct PlayOut {
     success: bool,
     stderr: String,
 }
 
-/// How long `vimp play` may say nothing before the launcher stops it (its data copy says something every 2 s).
+/// How long `vidino play` may say nothing before the launcher stops it (its data copy says something every 2 s).
 const PLAY_STALL: Duration = Duration::from_secs(240);
 
 const STAGE_NONE: u8 = 0;
-/// Connect was pressed: resources, the client, `vimp play`.
+/// Connect was pressed: resources, the client, `vidino play`.
 const STAGE_LAUNCHING: u8 = 1;
-/// `vimp play` returned and the game's process is not seen yet.
+/// `vidino play` returned and the game's process is not seen yet.
 const STAGE_STARTING: u8 = 2;
 /// The game's process runs (the guard holds the client for it): the page says "in game".
 const STAGE_INGAME: u8 = 3;
@@ -1486,7 +1486,7 @@ struct Playing {
     started: Instant,
 }
 
-/// What the window knows of VI:MP's news (news.rs): the last list it got, and how the last try went.
+/// What the window knows of VI-DINO's news (news.rs): the last list it got, and how the last try went.
 #[derive(Default)]
 struct NewsFeed {
     list: Vec<news::Item>,
@@ -1524,7 +1524,7 @@ impl Host {
 
     fn notice(&self, kind: &str, text: &str) {
         diag::log(&format!("notice ({kind}): {text}"));
-        self.eval(format!("window.vimp.notice&&window.vimp.notice({{kind:{},text:{}}})", jstr(kind), jstr(text)));
+        self.eval(format!("window.vidino.notice&&window.vidino.notice({{kind:{},text:{}}})", jstr(kind), jstr(text)));
     }
 
     /// A notice the page words itself: `key` in launcher/locales with `vars` filled in, `text` (English) when the
@@ -1533,7 +1533,7 @@ impl Host {
         diag::log(&format!("notice ({kind}, {key}): {text}"));
         let vars = vars.iter().map(|(k, v)| format!("{}:{}", jstr(k), jstr(v))).collect::<Vec<_>>().join(",");
         self.eval(format!(
-            "window.vimp.notice&&window.vimp.notice({{kind:{},key:{},vars:{{{vars}}},text:{}}})",
+            "window.vidino.notice&&window.vidino.notice({{kind:{},key:{},vars:{{{vars}}},text:{}}})",
             jstr(kind),
             jstr(key),
             jstr(text)
@@ -1603,7 +1603,7 @@ impl Host {
         let lines: String = log.iter().map(|l| jstr(l).to_string()).collect::<Vec<_>>().join(",");
         let log_js = if lines.is_empty() { "[]".into() } else { format!("[{lines}]") };
         self.eval(format!(
-            "window.vimp.join&&window.vimp.join({{active:true,step:{},sub:{},progress:{progress:.3},log:{log_js}}})",
+            "window.vidino.join&&window.vidino.join({{active:true,step:{},sub:{},progress:{progress:.3},log:{log_js}}})",
             jstr(step),
             jstr(sub),
         ));
@@ -1616,11 +1616,11 @@ impl Host {
                 let _ = self.refresh.send(());
                 let s = self.session.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 if !s.is_empty() {
-                    self.eval(format!("window.vimp.session&&window.vimp.session({s})"));
+                    self.eval(format!("window.vidino.session&&window.vidino.session({s})"));
                 }
                 let u = self.update.lock().unwrap().clone();
                 if !u.is_empty() {
-                    self.eval(format!("window.vimp.update&&window.vimp.update({u})"));
+                    self.eval(format!("window.vidino.update&&window.vidino.update({u})"));
                 }
             }
             "update_check" => {
@@ -1786,7 +1786,7 @@ impl Host {
                             .collect::<Vec<_>>()
                             .join(",")
                     };
-                    me.eval(format!("window.vimp.audio&&window.vimp.audio({{inputs:[{}],outputs:[{}]}})", list(true), list(false)));
+                    me.eval(format!("window.vidino.audio&&window.vidino.audio({{inputs:[{}],outputs:[{}]}})", list(true), list(false)));
                 });
             }
             "mic_test" => {
@@ -1797,8 +1797,8 @@ impl Host {
                     return;
                 }
                 let me = self.clone();
-                if game_ini(&Ctx::load()).and_then(|p| Ini::load(&p).get("vimp", "voice_mode")).as_deref() == Some("listen") {
-                    me.eval("window.vimp.level&&window.vimp.level(-1)".to_string());
+                if game_ini(&Ctx::load()).and_then(|p| Ini::load(&p).get("vidino", "voice_mode")).as_deref() == Some("listen") {
+                    me.eval("window.vidino.level&&window.vidino.level(-1)".to_string());
                     return;
                 }
                 let last = Mutex::new((Instant::now(), 0f32));
@@ -1807,7 +1807,7 @@ impl Host {
                     let mut l = last.lock().unwrap();
                     l.1 = l.1.max(rms);
                     if l.0.elapsed() >= Duration::from_millis(40) || rms == 0.0 {
-                        me.eval(format!("window.vimp.level&&window.vimp.level({:.3})", crate::audio::meter(l.1)));
+                        me.eval(format!("window.vidino.level&&window.vidino.level({:.3})", crate::audio::meter(l.1)));
                         *l = (Instant::now(), 0.0);
                     }
                 });
@@ -1823,7 +1823,7 @@ impl Host {
                     Err(e) => {
                         drop(mic);
                         self.notice("bad", &e);
-                        self.eval("window.vimp.level&&window.vimp.level(-1)".into());
+                        self.eval("window.vidino.level&&window.vidino.level(-1)".into());
                     }
                 }
             }
@@ -1849,20 +1849,20 @@ impl Host {
                 for k in SETTINGS {
                     let Some(v) = field(msg, k) else { continue };
                     match check_setting(k, &v) {
-                        Ok(Some(v)) => ctx.cfg.set("vimp", k, &v),
+                        Ok(Some(v)) => ctx.cfg.set("vidino", k, &v),
                         Ok(None) => {
-                            ctx.cfg.remove("vimp", k);
+                            ctx.cfg.remove("vidino", k);
                         }
                         Err(e) => bad.push(e),
                     }
                 }
                 for k in OLD_SETTINGS {
-                    ctx.cfg.remove("vimp", k);
+                    ctx.cfg.remove("vidino", k);
                 }
                 if let Some(n) = ctx.get("name") {
                     ctx.cfg.set("profiles", &n, "");
                 }
-                // The in-game settings go to the client's vimp.ini, where a running game reads them.
+                // The in-game settings go to the client's vidino.ini, where a running game reads them.
                 let mut game_saved = Ok(());
                 if let Some(path) = game_ini(&ctx) {
                     let mut ini = Ini::load(&path);
@@ -1871,9 +1871,9 @@ impl Host {
                         let Some(v) = field(msg, k) else { continue };
                         match check_game_setting(k, &v) {
                             // "": the client's own default, so the key goes.
-                            Ok(v) if v.is_empty() => changed |= ini.remove("vimp", k),
-                            Ok(v) if ini.get("vimp", k).unwrap_or_default() != v => {
-                                ini.set("vimp", k, &v);
+                            Ok(v) if v.is_empty() => changed |= ini.remove("vidino", k),
+                            Ok(v) if ini.get("vidino", k).unwrap_or_default() != v => {
+                                ini.set("vidino", k, &v);
                                 changed = true;
                             }
                             Ok(_) => {}
@@ -1890,7 +1890,7 @@ impl Host {
                 // The quick setup's Save: done, unless something in it did not pass.
                 let setup = field(msg, "setup").as_deref() == Some("done");
                 if setup && bad.is_empty() {
-                    ctx.cfg.set("vimp", "setup", "done");
+                    ctx.cfg.set("vidino", "setup", "done");
                 }
                 match ctx.save() {
                     Err(e) => self.notice("bad", &e),
@@ -1912,7 +1912,7 @@ impl Host {
                     ctx.cfg.remove("profiles", &name);
                 } else {
                     ctx.cfg.set("profiles", &name, "");
-                    ctx.cfg.set("vimp", "name", &name);
+                    ctx.cfg.set("vidino", "name", &name);
                 }
                 if let Err(e) = ctx.save() {
                     self.notice("bad", &e);
@@ -1925,7 +1925,7 @@ impl Host {
                 let (me, msg) = (self.clone(), msg.to_string());
                 std::thread::spawn(move || {
                     let json = setup_check_json(&Ctx::load(), &msg);
-                    me.eval(format!("window.vimp.setupCheck&&window.vimp.setupCheck({json})"));
+                    me.eval(format!("window.vidino.setupCheck&&window.vidino.setupCheck({json})"));
                 });
             }
             "setup_scan" => {
@@ -1944,12 +1944,12 @@ impl Host {
                             )
                         })
                         .collect();
-                    me.eval(format!("window.vimp.setupFound&&window.vimp.setupFound([{}])", list.join(",")));
+                    me.eval(format!("window.vidino.setupFound&&window.vidino.setupFound([{}])", list.join(",")));
                 });
             }
             "setup_done" => {
                 let mut ctx = Ctx::load();
-                ctx.cfg.set("vimp", "setup", "done");
+                ctx.cfg.set("vidino", "setup", "done");
                 if let Err(e) = ctx.save() {
                     self.notice("bad", &e);
                 }
@@ -1979,7 +1979,7 @@ impl Host {
                     _ => None,
                 };
                 if let Some(p) = picked {
-                    self.eval(format!("window.vimp.picked&&window.vimp.picked({{what:{},path:{}}})", jstr(&what), jstr(&p.display().to_string())));
+                    self.eval(format!("window.vidino.picked&&window.vidino.picked({{what:{},path:{}}})", jstr(&what), jstr(&p.display().to_string())));
                 }
             }
             // { on }: the page opened (or left) Servers > Public.
@@ -2127,14 +2127,14 @@ impl Host {
         }
     }
 
-    // ---- VI:MP's news (the News tab) ----
+    // ---- VI-DINO's news (the News tab) ----
 
     /// Fetches the news when `force` or when the last list is 15 minutes old, then sends the page what it shows.
     /// `news = off` in config.ini: nothing is asked, and the page hides the tab.
     fn news_list(&self, force: bool) {
         let ctx = Ctx::load();
         if ctx.get("news").as_deref() == Some("off") {
-            self.eval("window.vimp.news&&window.vimp.news({\"off\":true,\"tried\":false,\"error\":null,\"items\":[]})".into());
+            self.eval("window.vidino.news&&window.vidino.news({\"off\":true,\"tried\":false,\"error\":null,\"items\":[]})".into());
             return;
         }
         let due = match self.news.lock().unwrap().at {
@@ -2161,7 +2161,7 @@ impl Host {
             news::json(&c.list, jstr),
         );
         drop(c);
-        self.eval(format!("window.vimp.news&&window.vimp.news({json})"));
+        self.eval(format!("window.vidino.news&&window.vidino.news({json})"));
     }
 
     // ---- resources.vimp.app (the Resources tab) ----
@@ -2188,7 +2188,7 @@ impl Host {
         self.send_hub();
     }
 
-    /// window.vimp.hubInfo({ name, error, readme, cover, screenshots, homepage }): one resource's page on the hub.
+    /// window.vidino.hubInfo({ name, error, readme, cover, screenshots, homepage }): one resource's page on the hub.
     /// Pictures are paths on the hub (hub::picture_path), shown from `base`.
     fn hub_info(&self, name: &str) {
         let json = match hub::fetch_info(&hub_base(), name) {
@@ -2202,14 +2202,14 @@ impl Host {
             ),
             Err(e) => format!("{{\"name\":{},\"error\":{}}}", jstr(name), jstr(&e)),
         };
-        self.eval(format!("window.vimp.hubInfo&&window.vimp.hubInfo({json})"));
+        self.eval(format!("window.vidino.hubInfo&&window.vidino.hubInfo({json})"));
     }
 
     fn hub_job(&self, name: &str, text: &str, busy: bool) {
-        self.eval(format!("window.vimp.hubJob&&window.vimp.hubJob({{name:{},text:{},busy:{busy}}})", jstr(name), jstr(text)));
+        self.eval(format!("window.vidino.hubJob&&window.vidino.hubJob({{name:{},text:{},busy:{busy}}})", jstr(name), jstr(text)));
     }
 
-    /// window.vimp.hub({ base, tried, error, busy, current, resdir, personal, resources: [{ name, title, kind,
+    /// window.vidino.hub({ base, tried, error, busy, current, resdir, personal, resources: [{ name, title, kind,
     /// personal, summary, official, downloads, tags, version, size, minVimp, dependencies, installed, own, ensured, cover }] })
     /// cover: the resource's main picture, a path on the hub (hub::picture_path), or "".
     /// installed: the version the hub put here (or null); own: a folder of that name that the hub did not put there.
@@ -2240,7 +2240,7 @@ impl Host {
                     list(&e.tags),
                     jstr(&e.version),
                     e.size,
-                    jstr(&e.min_vimp),
+                    jstr(&e.min_vidino),
                     list(&e.dependencies),
                     mine.map(|m| jstr(&m.version)).unwrap_or_else(|| "null".into()),
                     mine.is_none() && here,
@@ -2261,7 +2261,7 @@ impl Host {
             rows.join(","),
         );
         drop(c);
-        self.eval(format!("window.vimp.hub&&window.vimp.hub({json})"));
+        self.eval(format!("window.vidino.hub&&window.vidino.hub({json})"));
     }
 
     /// Installs (or updates) `name` and what it needs, then `ensure`s the server ones in server.cfg, what it
@@ -2377,7 +2377,7 @@ impl Host {
         f.extend(extra.iter().map(|(k, v)| format!("{}:{v}", jstr(k))));
         let json = format!("{{{}}}", f.join(","));
         *self.update.lock().unwrap() = json.clone();
-        self.eval(format!("window.vimp.update&&window.vimp.update({json})"));
+        self.eval(format!("window.vidino.update&&window.vidino.update({json})"));
     }
 
     /// Asks GitHub for the latest release. On opening (`manual` false) only when auto_update is not off, and
@@ -2389,7 +2389,7 @@ impl Host {
         if update::dev_build(&exe_dir()) {
             self.set_update("dev", &[]);
             if manual {
-                self.notice("info", "This vimp.exe was built from the repo, so it does not update itself. Releases do.");
+                self.notice("info", "This vidino.exe was built from the repo, so it does not update itself. Releases do.");
             }
             return;
         }
@@ -2420,7 +2420,7 @@ impl Host {
                 if manual {
                     self.notice(
                         "info",
-                        &format!("VI:MP {tag} is out. You stay on {cur}, the version you picked: Settings > Updates > Version to play moves on."),
+                        &format!("VI-DINO {tag} is out. You stay on {cur}, the version you picked: Settings > Updates > Version to play moves on."),
                     );
                 }
             }
@@ -2429,7 +2429,7 @@ impl Host {
                 *self.release.lock().unwrap() = Some(rel);
                 self.set_update("available", &[]);
                 if !manual && mode == "auto" {
-                    self.notice("info", &format!("VI:MP {tag} is out: updating..."));
+                    self.notice("info", &format!("VI-DINO {tag} is out: updating..."));
                     self.install_update();
                 }
             }
@@ -2437,19 +2437,19 @@ impl Host {
                 *self.release.lock().unwrap() = None;
                 self.set_update("current", &[]);
                 if manual {
-                    self.notice("ok", &format!("VI:MP {cur} is the latest ({} on GitHub).", rel.tag));
+                    self.notice("ok", &format!("VI-DINO {cur} is the latest ({} on GitHub).", rel.tag));
                 }
             }
         }
     }
 
-    /// Downloads and installs the release the check found, then opens the new vimp.exe and closes this one.
-    /// After an update: opens the new vimp.exe, which waits for this one to be gone (VIMP_WAIT_PID), and
+    /// Downloads and installs the release the check found, then opens the new vidino.exe and closes this one.
+    /// After an update: opens the new vidino.exe, which waits for this one to be gone (VIDINO_WAIT_PID), and
     /// closes this window. When Windows will not start it, the page shows "updated" with a Restart now
     /// button (`update_restart`) instead.
     fn restart(self: &Arc<Self>) {
         self.set_update("restarting", &[]);
-        match relaunch(&exe_dir().join("vimp.exe")) {
+        match relaunch(&exe_dir().join("vidino.exe")) {
             Ok(()) => {
                 let _ = self.proxy.send_event(UserEvent::Win("close".into()));
             }
@@ -2483,7 +2483,7 @@ impl Host {
                 return self.notice("bad", &e);
             }
         }
-        self.notice("ok", &format!("VI:MP {} is no longer pinned: updates are back on.", update::current()));
+        self.notice("ok", &format!("VI-DINO {} is no longer pinned: updates are back on.", update::current()));
         self.send_versions(false);
         let _ = self.refresh.send(());
         self.check_update(false);
@@ -2532,7 +2532,7 @@ impl Host {
                 )
             }
         };
-        self.eval(format!("window.vimp.versions&&window.vimp.versions({json})"));
+        self.eval(format!("window.vidino.versions&&window.vidino.versions({json})"));
     }
 
     /// Settings > Updates > Version to play, and a server's "Play its version": installs the release `to`
@@ -2543,7 +2543,7 @@ impl Host {
             return;
         }
         if update::dev_build(&exe_dir()) {
-            return self.notice("info", "This vimp.exe was built from the repo, so it does not switch versions. Releases do.");
+            return self.notice("info", "This vidino.exe was built from the repo, so it does not switch versions. Releases do.");
         }
         let want = match update::want(to) {
             Ok(w) => w,
@@ -2567,19 +2567,19 @@ impl Host {
         };
         if update::compare(&rel.tag, &update::current()) == std::cmp::Ordering::Equal {
             save();
-            self.notice("ok", &format!("You have VI:MP {} already.", update::current()));
+            self.notice("ok", &format!("You have VI-DINO {} already.", update::current()));
             *self.release.lock().unwrap() = None;
             self.send_versions(false);
             let _ = self.refresh.send(());
             // The footer and Settings follow the new channel or pin.
             return self.check_update(false);
         }
-        self.notice("info", &format!("Switching to VI:MP {}...", rel.tag.trim_start_matches('v')));
+        self.notice("info", &format!("Switching to VI-DINO {}...", rel.tag.trim_start_matches('v')));
         *self.release.lock().unwrap() = Some(rel.clone());
         self.install(rel, save);
     }
 
-    /// Downloads and installs `rel` over these files; `done` runs once they are in place, then VI:MP restarts.
+    /// Downloads and installs `rel` over these files; `done` runs once they are in place, then VI-DINO restarts.
     fn install(self: &Arc<Self>, rel: Release, after: impl FnOnce()) {
         if self.updating.swap(true, Ordering::SeqCst) {
             return;
@@ -2658,9 +2658,9 @@ impl Host {
         });
     }
 
-    /// On opening: the client is only in the layer's mods while a game VI:MP started runs (`vimp play` puts it
-    /// in and its guard takes it out), so nothing is copied here. What a game that is gone left in (vimp.exe
-    /// closed early, a crash, a restart) comes out, so a game opened without VI:MP runs without it.
+    /// On opening: the client is only in the layer's mods while a game VI-DINO started runs (`vidino play` puts it
+    /// in and its guard takes it out), so nothing is copied here. What a game that is gone left in (vidino.exe
+    /// closed early, a crash, a restart) comes out, so a game opened without VI-DINO runs without it.
     fn check_client(&self) {
         let lines = crate::mods_cleanup();
         if !lines.is_empty() {
@@ -2668,7 +2668,7 @@ impl Host {
         }
     }
 
-    /// `vimp play <addr> --name <profile>`: our own CLI, so the window and the command line start the game
+    /// `vidino play <addr> --name <profile>`: our own CLI, so the window and the command line start the game
     /// the same way. It returns once the game is on its way.
     fn play(self: &Arc<Self>, addr: String, password: Option<String>, server_label: Option<String>, language: Option<String>) {
         let me = self.clone();
@@ -2683,14 +2683,14 @@ impl Host {
             let my_gen = me.session_gen.fetch_add(1, Ordering::SeqCst) + 1;
             let mut log = vec![format!("Connecting to {addr}"), format!("Profile: {name}")];
             diag::log(&format!("Connect: {label} ({addr}) as {name}"));
-            me.join_progress("Preparing client", "Checking client files beside vimp.exe…", 0.06, &log);
+            me.join_progress("Preparing client", "Checking client files beside vidino.exe…", 0.06, &log);
             me.prefetch(&addr, password.as_deref(), &mut log);
             me.notice("info", &format!("Starting the game on {addr} as {name}..."));
-            log.push("Starting vimp play…".into());
+            log.push("Starting vidino play…".into());
             me.join_progress("Installing mods", &format!("Joining {label}"), 0.86, &log);
-            let child = Command::new(std::env::current_exe().unwrap_or_else(|_| exe_dir().join("vimp.exe")))
+            let child = Command::new(std::env::current_exe().unwrap_or_else(|_| exe_dir().join("vidino.exe")))
                 .args(["play", &addr, "--name", &name])
-                .env("VIMP_WINDOW_LANGUAGE", language.unwrap_or_default())
+                .env("VIDINO_WINDOW_LANGUAGE", language.unwrap_or_default())
                 .args(password.iter().flat_map(|p| ["--password".to_string(), p.clone()]))
                 .args(known.then_some("--known-server"))
                 .stdin(Stdio::null())
@@ -2701,7 +2701,7 @@ impl Host {
             let out = child.map_err(|e| e.to_string()).and_then(|c| me.follow_play(c, label, &mut log));
             match out {
                 Ok(o) if o.success => {
-                    diag::log("vimp play ended well: waiting for the game's process");
+                    diag::log("vidino play ended well: waiting for the game's process");
                     log.push("Game process started".into());
                     *me.playing.lock().unwrap_or_else(|e| e.into_inner()) =
                         Some(Playing { addr: addr.clone(), name: server_label.clone(), since: now_ms() / 1000, started: Instant::now() });
@@ -2709,21 +2709,21 @@ impl Host {
                     me.stage.store(STAGE_STARTING, Ordering::SeqCst);
                     me.set_session(STAGE_STARTING, &addr, label);
                     me.notice("ok", "The game is starting: it takes a minute or two to reach the street.");
-                    me.eval("window.vimp.join&&window.vimp.join({active:false})".into());
+                    me.eval("window.vidino.join&&window.vidino.join({active:false})".into());
                     let _ = me.refresh.send(());
                     me.watch_game(my_gen, &addr, label);
                     return;
                 }
                 Ok(o) => {
-                    diag::log(&format!("vimp play failed: {}", o.stderr.trim()));
-                    let err = o.stderr.trim().trim_start_matches("vimp: ");
+                    diag::log(&format!("vidino play failed: {}", o.stderr.trim()));
+                    let err = o.stderr.trim().trim_start_matches("vidino: ");
                     match err.split_once(crate::NO_GAME_DATA) {
                         // The game was never opened with this build: what to do, in the player's language.
                         Some((build, _)) => me.notice_key("bad", "join.err.nodata", &[("build", build)], err),
-                        None => me.notice("bad", if err.is_empty() { "vimp play failed" } else { err }),
+                        None => me.notice("bad", if err.is_empty() { "vidino play failed" } else { err }),
                     }
                 }
-                Err(e) => me.notice("bad", &format!("cannot run vimp play: {e}")),
+                Err(e) => me.notice("bad", &format!("cannot run vidino play: {e}")),
             }
             me.stage.store(STAGE_NONE, Ordering::SeqCst);
             me.set_session(STAGE_NONE, "", "");
@@ -2731,7 +2731,7 @@ impl Host {
         });
     }
 
-    /// Waits for `vimp play` (the child) to end, showing each line it says in the join panel as it says it: the
+    /// Waits for `vidino play` (the child) to end, showing each line it says in the join panel as it says it: the
     /// first start with a player name copies the game's data folder, which can take minutes, and the panel stood
     /// at 86 % with nothing to say meanwhile. A child that says nothing for `PLAY_STALL` is stopped and the panel
     /// says what it did last. Not to the end of its output: a process it started that kept the pipe would hold it.
@@ -2767,7 +2767,7 @@ impl Host {
             match child.try_wait() {
                 Ok(Some(st)) => break st,
                 Ok(None) => {}
-                Err(e) => return Err(format!("cannot watch vimp play: {e}")),
+                Err(e) => return Err(format!("cannot watch vidino play: {e}")),
             }
             if last.elapsed() >= PLAY_STALL {
                 let _ = child.kill();
@@ -2775,7 +2775,7 @@ impl Host {
                 return Ok(PlayOut {
                     success: false,
                     stderr: format!(
-                        "vimp play said nothing for {} s and was stopped. Last: {}. Try again; if it stops at the same place, \
+                        "vidino play said nothing for {} s and was stopped. Last: {}. Try again; if it stops at the same place, \
                          send the file that Settings > Save diagnostics makes.",
                         PLAY_STALL.as_secs(),
                         if said.is_empty() { "nothing yet" } else { said.as_str() }
@@ -2791,14 +2791,14 @@ impl Host {
         Ok(PlayOut { success: status.success(), stderr })
     }
 
-    /// One line `vimp play` said: in the join panel's log, and as what it is doing now.
+    /// One line `vidino play` said: in the join panel's log, and as what it is doing now.
     fn play_line(&self, line: String, label: &str, said: &mut String, log: &mut Vec<String>) {
         let line = line.trim();
         if line.is_empty() {
             return;
         }
         *said = line.to_string();
-        diag::log(&format!("vimp play: {line}"));
+        diag::log(&format!("vidino play: {line}"));
         log.push(line.to_string());
         if log.len() > 40 {
             log.drain(..log.len() - 40);
@@ -2815,10 +2815,10 @@ impl Host {
         };
         let js = if word.is_empty() { "null".to_string() } else { format!("{{stage:{},addr:{},name:{}}}", jstr(word), jstr(addr), jstr(name)) };
         *self.session.lock().unwrap_or_else(|e| e.into_inner()) = js.clone();
-        self.eval(format!("window.vimp.session&&window.vimp.session({js})"));
+        self.eval(format!("window.vidino.session&&window.vidino.session({js})"));
     }
 
-    /// Follows the game `vimp play` just started until it closes, and tells the page how far it is: starting,
+    /// Follows the game `vidino play` just started until it closes, and tells the page how far it is: starting,
     /// then in game as soon as the game's process runs, and nothing again when the game is gone. Ends early
     /// when a newer game takes over (`session_gen`).
     fn watch_game(&self, my_gen: u64, addr: &str, label: &str) {
@@ -2834,7 +2834,7 @@ impl Host {
             match watch_step(stage, started.elapsed(), running, held) {
                 Watch::Stay => continue,
                 Watch::To(next) => {
-                    diag::log(&format!("the game's process is running ({} s after vimp play)", started.elapsed().as_secs()));
+                    diag::log(&format!("the game's process is running ({} s after vidino play)", started.elapsed().as_secs()));
                     stage = next;
                     // Not over a newer Connect that is on its way (it waits for nothing of ours).
                     if self.stage.compare_exchange(STAGE_STARTING, next, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
@@ -2846,7 +2846,7 @@ impl Host {
                         return;
                     }
                     if held {
-                        diag::log(&format!("the game closed ({} s after vimp play)", started.elapsed().as_secs()));
+                        diag::log(&format!("the game closed ({} s after vidino play)", started.elapsed().as_secs()));
                     } else {
                         // Connect comes back with nothing said: say why, and where to look.
                         self.notice(
@@ -2866,21 +2866,21 @@ impl Host {
         }
     }
 
-    /// Settings > Save diagnostics: VI:MP's logs and a summary of this setup in one .zip beside config.ini
+    /// Settings > Save diagnostics: VI-DINO's logs and a summary of this setup in one .zip beside config.ini
     /// (diag.rs), shown in Explorer, to send to whoever helps.
     fn save_diagnostics(&self) {
         self.notice("info", "Saving diagnostics...");
         let ctx = Ctx::load();
         let dir = diag::dir();
         let mut parts = vec![
-            diag::Part::new("vimp-launcher.log", diag::launcher_log()),
-            diag::Part::new("vimp-launcher.old.log", dir.join("vimp-launcher.old.log")),
+            diag::Part::new("vidino-launcher.log", diag::launcher_log()),
+            diag::Part::new("vidino-launcher.old.log", dir.join("vidino-launcher.old.log")),
             diag::Part::new("mods-guard.log", dir.join("mods-guard.log")),
             diag::Part::new("mods-installed.txt", dir.join("mods-installed.txt")),
             diag::Part { name: "config.ini".into(), path: ctx.cfg_path.clone(), redact: true },
         ];
         let mut summary = format!(
-            "VI:MP diagnostics, {} UTC\nVI:MP {} ({})\nWindows: {}\nconfig.ini: {}\n",
+            "VI-DINO diagnostics, {} UTC\nVI-DINO {} ({})\nWindows: {}\nconfig.ini: {}\n",
             diag::stamp(now_ms()),
             update::current(),
             std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default(),
@@ -2888,12 +2888,12 @@ impl Host {
             ctx.cfg_path.display()
         );
         let stage = match self.stage.load(Ordering::SeqCst) {
-            STAGE_STARTING => "starting (vimp play is done, the game's process was not seen yet)",
+            STAGE_STARTING => "starting (vidino play is done, the game's process was not seen yet)",
             STAGE_INGAME => "in game (the game's process runs)",
-            STAGE_LAUNCHING => "launching (vimp play runs)",
+            STAGE_LAUNCHING => "launching (vidino play runs)",
             _ => "none",
         };
-        summary.push_str(&format!("Launcher's game: {stage}; a VI:MP game runs: {}\n", crate::game_running()));
+        summary.push_str(&format!("Launcher's game: {stage}; a VI-DINO game runs: {}\n", crate::game_running()));
         let mut names = vec!["game_scarlett_master.exe".to_string()];
         match ctx.runtime(None, None) {
             Ok(rt) => {
@@ -2908,7 +2908,7 @@ impl Host {
                 if let Some(n) = rt.exe.file_name() {
                     names.push(n.to_string_lossy().to_string());
                 }
-                for p in diag::newest(&rt.root, "vimp-play-", ".log", 3) {
+                for p in diag::newest(&rt.root, "vidino-play-", ".log", 3) {
                     let n = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                     parts.push(diag::Part::new(n, p));
                 }
@@ -2916,13 +2916,13 @@ impl Host {
                     let n = p.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
                     parts.push(diag::Part::new(format!("mods-{n}"), p));
                 }
-                parts.push(diag::Part::new("mods-vimp.ini", rt.mods.join("vimp.ini")));
-                // The client's log of the last start (vimp.log, or vimp-<name>.log), for why a player saw the prologue.
-                let client = diag::newest(&rt.mods, "vimp", ".log", 8)
+                parts.push(diag::Part::new("mods-vidino.ini", rt.mods.join("vidino.ini")));
+                // The client's log of the last start (vidino.log, or vidino-<name>.log), for why a player saw the prologue.
+                let client = diag::newest(&rt.mods, "vidino", ".log", 8)
                     .into_iter()
                     .find(|p| {
                         let n = p.file_name().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-                        n == "vimp.log" || (n.starts_with("vimp-") && n != "vimp-switch.log")
+                        n == "vidino.log" || (n.starts_with("vidino-") && n != "vidino-switch.log")
                     })
                     .and_then(|p| std::fs::read(p).ok())
                     .map(|b| String::from_utf8_lossy(&b).into_owned());
@@ -2931,9 +2931,9 @@ impl Host {
             }
             Err(e) => summary.push_str(&format!("Build: none ({e})\n")),
         }
-        summary.push_str(&format!("\nvimp status\n{}\n", own_output(&["status"])));
+        summary.push_str(&format!("\nvidino status\n{}\n", own_output(&["status"])));
         summary.push_str(&format!("Running now\n{}\n", running_programs(&names)));
-        let out = dir.join("diagnostics").join(format!("vimp-diagnostics-{}", diag::stamp(now_ms()).replace([' ', ':'], "-")));
+        let out = dir.join("diagnostics").join(format!("vidino-diagnostics-{}", diag::stamp(now_ms()).replace([' ', ':'], "-")));
         if let Err(e) = diag::gather(&out, &summary, &parts) {
             self.notice("bad", &format!("Could not save diagnostics: {e}"));
             return;
@@ -2950,10 +2950,10 @@ impl Host {
         }
     }
 
-    /// Starts vimp-server with the Host server screen's server.cfg (stopping the one we started before).
+    /// Starts vidino-server with the Host server screen's server.cfg (stopping the one we started before).
     /// The server stops when the window closes.
     fn host_start(&self, cfg: &HostCfg, path: &std::path::Path) -> Result<String, String> {
-        let server = exe_dir().join("vimp-server.exe");
+        let server = exe_dir().join("vidino-server.exe");
         if !server.is_file() {
             return Err(format!("{} not found", server.display()));
         }
@@ -2973,17 +2973,17 @@ impl Host {
         if let Ok(o2) = out.try_clone() {
             c.stdout(out).stderr(o2);
         }
-        let mut child = c.spawn().map_err(|e| format!("cannot start vimp-server: {e}"))?;
+        let mut child = c.spawn().map_err(|e| format!("cannot start vidino-server: {e}"))?;
         // A server that cannot start says so at once.
         std::thread::sleep(Duration::from_millis(400));
         if let Ok(Some(st)) = child.try_wait() {
             let last = log_tail(&log, 1).pop().unwrap_or_default();
-            return Err(format!("vimp-server stopped at once ({st}). {last}"));
+            return Err(format!("vidino-server stopped at once ({st}). {last}"));
         }
         let addr = format!("{}:{}", if cfg.lan { "0.0.0.0" } else { "127.0.0.1" }, cfg.port);
         *self.hosted.lock().unwrap() =
             Some(Hosted { child, name: cfg.name.clone(), addr: addr.clone(), log, started: Instant::now(), exit: None });
-        Ok(format!("{} is running on {addr}. It stops when you close VI:MP.", cfg.name))
+        Ok(format!("{} is running on {addr}. It stops when you close VI-DINO.", cfg.name))
     }
 
     /// The page's `hosting`: whether our server runs, where, since when, and the end of its log.
@@ -3038,7 +3038,7 @@ impl Host {
     fn presence(&self, opened: u64, private: bool, asked: &mut Option<Asked>) -> discord::Presence {
         let playing = {
             let mut g = self.playing.lock().unwrap_or_else(|e| e.into_inner());
-            // `vimp play` hands the game to its guard before it returns, so a game that runs holds the client;
+            // `vidino play` hands the game to its guard before it returns, so a game that runs holds the client;
             // the first two minutes count as playing whatever the guard says.
             if g.as_ref().is_some_and(|p| p.started.elapsed() > Duration::from_secs(120) && !crate::game_running()) {
                 *g = None;
@@ -3130,16 +3130,16 @@ extern "system" {
     fn CloseHandle(h: *mut core::ffi::c_void) -> i32;
 }
 
-/// After an update, the old vimp.exe closes as the new one opens: wait (5 s at most) until it is gone, so
+/// After an update, the old vidino.exe closes as the new one opens: wait (5 s at most) until it is gone, so
 /// the two never share the window's WebView2 folder.
-/// Starts the vimp.exe an update put in place, detached from this one. Nothing is inherited: a window
+/// Starts the vidino.exe an update put in place, detached from this one. Nothing is inherited: a window
 /// opened from Explorer has no console to hand on (see drop_own_console). If Windows refuses that, Explorer
-/// opens it instead (without VIMP_WAIT_PID: the new one then finds this one still closing, which is fine).
+/// opens it instead (without VIDINO_WAIT_PID: the new one then finds this one still closing, which is fine).
 fn relaunch(exe: &Path) -> Result<(), String> {
     let direct = Command::new(exe)
-        .env("VIMP_UPDATED_FROM", update::current())
-        .env("VIMP_WAIT_PID", std::process::id().to_string())
-        .env_remove("VIMP_FAKE_VERSION")
+        .env("VIDINO_UPDATED_FROM", update::current())
+        .env("VIDINO_WAIT_PID", std::process::id().to_string())
+        .env_remove("VIDINO_FAKE_VERSION")
         .current_dir(exe.parent().unwrap_or(Path::new(".")))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -3175,22 +3175,22 @@ fn show_in_explorer(path: &Path, select: bool) -> bool {
     c.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().is_ok()
 }
 
-/// What this vimp.exe says for `args` (vimp status), for the diagnostics.
+/// What this vidino.exe says for `args` (vidino status), for the diagnostics.
 fn own_output(args: &[&str]) -> String {
-    let exe = std::env::current_exe().unwrap_or_else(|_| exe_dir().join("vimp.exe"));
+    let exe = std::env::current_exe().unwrap_or_else(|_| exe_dir().join("vidino.exe"));
     match Command::new(exe).args(args).stdin(Stdio::null()).creation_flags(CREATE_NO_WINDOW).output() {
         Ok(o) => format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr)).trim_end().to_string(),
         Err(e) => format!("(cannot run: {e})"),
     }
 }
 
-/// The lines of `tasklist` for these programs (the game, the build's program, vimp): which of them run now.
+/// The lines of `tasklist` for these programs (the game, the build's program, vidino): which of them run now.
 fn running_programs(names: &[String]) -> String {
     let mut c = Command::new("tasklist");
     c.args(["/FO", "CSV", "/NH"]).stdin(Stdio::null()).creation_flags(CREATE_NO_WINDOW);
     let Ok(o) = c.output() else { return "(tasklist did not run)".into() };
     let mut want: Vec<String> = names.iter().map(|n| n.to_ascii_lowercase()).collect();
-    want.extend(["vimp.exe".into(), "vimp-server.exe".into()]);
+    want.extend(["vidino.exe".into(), "vidino-server.exe".into()]);
     let lines: Vec<String> = String::from_utf8_lossy(&o.stdout)
         .lines()
         .filter(|l| {
@@ -3341,7 +3341,7 @@ extern "system" {
     ) -> *mut core::ffi::c_void;
 }
 
-/// Opens a web address in the default browser (or the app that owns its scheme). Also used by `vimp nui`.
+/// Opens a web address in the default browser (or the app that owns its scheme). Also used by `vidino nui`.
 pub(crate) fn open_url(url: &str) -> bool {
     let wide = |s: &str| s.encode_utf16().chain(std::iter::once(0)).collect::<Vec<u16>>();
     let (op, file) = (wide("open"), wide(url));
@@ -3403,28 +3403,28 @@ fn clipboard(text: &str) -> bool {
 
 // ---- the window ---------------------------------------------------------------------------------
 
-/// `link`: a server a vimp:// link named (link.rs), shown to the player once the page is up.
+/// `link`: a server a vidino:// link named (link.rs), shown to the player once the page is up.
 pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
     if from_explorer {
         drop_own_console();
     }
-    if let Some(pid) = std::env::var("VIMP_WAIT_PID").ok().and_then(|p| p.parse().ok()) {
+    if let Some(pid) = std::env::var("VIDINO_WAIT_PID").ok().and_then(|p| p.parse().ok()) {
         wait_for_old(pid);
     }
-    // Set by the vimp.exe that installed this one; not for the programs we start.
-    let updated_from = std::env::var("VIMP_UPDATED_FROM").ok();
-    std::env::remove_var("VIMP_UPDATED_FROM");
-    std::env::remove_var("VIMP_WAIT_PID");
+    // Set by the vidino.exe that installed this one; not for the programs we start.
+    let updated_from = std::env::var("VIDINO_UPDATED_FROM").ok();
+    std::env::remove_var("VIDINO_UPDATED_FROM");
+    std::env::remove_var("VIDINO_WAIT_PID");
     diag::rotate(&diag::launcher_log());
     diag::log(&format!(
-        "VI:MP {} opened: {}",
+        "VI-DINO {} opened: {}",
         update::current(),
         std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default()
     ));
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let window = WindowBuilder::new()
-        .with_title("VI:MP")
+        .with_title("VI-DINO")
         .with_decorations(false)
         .with_inner_size(LogicalSize::new(1440.0, 860.0))
         .with_min_inner_size(LogicalSize::new(1100.0, 640.0))
@@ -3458,7 +3458,7 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
         session: Mutex::new(String::new()),
     });
 
-    // vimp:// opens this copy (link.rs); Settings > Apps shows the version an update put in.
+    // vidino:// opens this copy (link.rs); Settings > Apps shows the version an update put in.
     if !update::dev_build(&exe_dir()) {
         std::thread::spawn(|| {
             if let Ok(exe) = std::env::current_exe() {
@@ -3467,7 +3467,7 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
             crate::link::note_version(&exe_dir(), &update::current());
         });
     }
-    // Links opened while this window is up: another vimp.exe leaves the server here (link::hand_over).
+    // Links opened while this window is up: another vidino.exe leaves the server here (link::hand_over).
     {
         let host = host.clone();
         std::thread::spawn(move || loop {
@@ -3482,7 +3482,7 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
         });
     }
 
-    // Discord: VI:MP and the server being played on, on the player's profile (discord.rs).
+    // Discord: VI-DINO and the server being played on, on the player's profile (discord.rs).
     {
         let host = host.clone();
         std::thread::spawn(move || host.discord_loop());
@@ -3491,8 +3491,8 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
     // The server list, every few seconds or when something changed.
     {
         let host = host.clone();
-        // VIMP_UI_EVAL: a script run once after the first list, to drive the page in tests.
-        let mut test = std::env::var("VIMP_UI_EVAL").ok();
+        // VIDINO_UI_EVAL: a script run once after the first list, to drive the page in tests.
+        let mut test = std::env::var("VIDINO_UI_EVAL").ok();
         let mut checked = false;
         let mut updated_from = updated_from;
         let mut last = Measured::default();
@@ -3506,7 +3506,7 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
                 checked = true;
                 host.check_client();
                 if let Some(from) = updated_from.take() {
-                    host.notice("ok", &format!("Updated: VI:MP {from} to {}.", update::current()));
+                    host.notice("ok", &format!("Updated: VI-DINO {from} to {}.", update::current()));
                 }
                 let h = host.clone();
                 std::thread::spawn(move || h.check_update(false));
@@ -3520,14 +3520,14 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
             // at once, with what is known of them; their ping and the rest a moment later.
             if known.iter().any(|a| !last.asked.contains(a)) {
                 let state = state_json(&ctx, &host.hosting_json(), &public, public_open, &last);
-                host.eval(format!("window.vimp&&window.vimp.state({state})"));
+                host.eval(format!("window.vidino&&window.vidino.state({state})"));
             }
             last = measure(&known, host.refresh_forced.swap(false, Ordering::SeqCst));
             let state = state_json(&ctx, &host.hosting_json(), &public, public_open, &last);
-            host.eval(format!("window.vimp&&window.vimp.state({state})"));
+            host.eval(format!("window.vidino&&window.vidino.state({state})"));
             // Again with every state until the page has it: the first ones can come before the page is up.
             if let Some(server) = host.link.lock().unwrap_or_else(|e| e.into_inner()).clone() {
-                host.eval(format!("window.vimp&&window.vimp.link&&window.vimp.link({{addr:{}}})", jstr(&server)));
+                host.eval(format!("window.vidino&&window.vidino.link&&window.vidino.link({{addr:{}}})", jstr(&server)));
             }
             if let Some(js) = test.take() {
                 host.eval(js);
@@ -3535,15 +3535,15 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
         });
     }
 
-    let data = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("ViMP").join("webview"));
+    let data = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("VI-DINO").join("webview"));
     let mut web = WebContext::new(data);
     let ipc_host = host.clone();
     let webview = WebViewBuilder::new_with_web_context(&mut web)
         .with_background_color((11, 9, 20, 255))
-        .with_custom_protocol("vimp".into(), |_id, req| serve(req))
+        .with_custom_protocol("vidino".into(), |_id, req| serve(req))
         .with_ipc_handler(move |req: Request<String>| ipc_host.on_message(req.body()))
-        .with_devtools(std::env::var_os("VIMP_UI_DEVTOOLS").is_some())
-        .with_url("http://vimp.localhost/launcher/index.html")
+        .with_devtools(std::env::var_os("VIDINO_UI_DEVTOOLS").is_some())
+        .with_url("http://vidino.localhost/launcher/index.html")
         .build(&window)
         .map_err(|e| format!("cannot start WebView2 (is the WebView2 runtime installed?): {e}"))?;
 
@@ -3673,23 +3673,23 @@ mod tests {
 
     #[test]
     fn server_http_documents() {
-        let i = parse_info(r#"{"enhancedHostSupport":false,"resources":["vimp-trainer","",7,"he\u0001llo"],"server":"VI:MP 0.2.8-beta.6","vars":{"sv_maxClients":"32"},"version":0}"#);
+        let i = parse_info(r#"{"enhancedHostSupport":false,"resources":["vimp-trainer","",7,"he\u0001llo"],"server":"VI-DINO 0.2.8-beta.6","vars":{"sv_maxClients":"32"},"version":0}"#);
         assert_eq!(i, HttpInfo { version: "0.2.8-beta.6".into(), resources: vec!["vimp-trainer".into(), "hello".into()], region: String::new(), mode: String::new(), icon_version: String::new(), banner_version: String::new(), description: String::new() });
         // The icon: which one it is, when it says so in a word that can go in an address.
         let icon = |doc: &str| parse_info(doc).icon_version;
-        assert_eq!(icon(r#"{"server":"VI:MP 0.3.1","iconVersion":"ab12cd34ef56"}"#), "ab12cd34ef56");
-        assert_eq!(icon(r#"{"server":"VI:MP 0.3.1","iconVersion":"a&b=c"}"#), "");
-        assert_eq!(icon(r#"{"server":"VI:MP 0.3.1","iconVersion":""}"#), "");
-        assert_eq!(icon(&format!(r#"{{"server":"VI:MP 0.3.1","iconVersion":"{}"}}"#, "a".repeat(33))), "");
+        assert_eq!(icon(r#"{"server":"VI-DINO 0.3.1","iconVersion":"ab12cd34ef56"}"#), "ab12cd34ef56");
+        assert_eq!(icon(r#"{"server":"VI-DINO 0.3.1","iconVersion":"a&b=c"}"#), "");
+        assert_eq!(icon(r#"{"server":"VI-DINO 0.3.1","iconVersion":""}"#), "");
+        assert_eq!(icon(&format!(r#"{{"server":"VI-DINO 0.3.1","iconVersion":"{}"}}"#, "a".repeat(33))), "");
         // FXServer's is a number, and its picture is not at /icon.png: none.
         assert_eq!(icon(r#"{"server":"FXServer-master","iconVersion":-1183294841,"icon":"iVBORw0KGgo="}"#), "");
         // The banner's version, and the server's own description (sets sv_projectDesc), cleaned and cut.
-        let i = parse_info(r#"{"server":"VI:MP 0.3.1","bannerVersion":"00ff00ff00ff","vars":{"sv_projectDesc":" Serious\u0001 roleplay. "}}"#);
+        let i = parse_info(r#"{"server":"VI-DINO 0.3.1","bannerVersion":"00ff00ff00ff","vars":{"sv_projectDesc":" Serious\u0001 roleplay. "}}"#);
         assert_eq!((i.banner_version.as_str(), i.description.as_str()), ("00ff00ff00ff", "Serious roleplay."));
-        assert_eq!(parse_info(r#"{"server":"VI:MP 0.3.1","bannerVersion":"../x"}"#).banner_version, "");
-        assert_eq!(parse_info(&format!(r#"{{"server":"VI:MP 0.3.1","vars":{{"sv_projectDesc":"{}"}}}}"#, "d".repeat(900))).description.len(), 400);
+        assert_eq!(parse_info(r#"{"server":"VI-DINO 0.3.1","bannerVersion":"../x"}"#).banner_version, "");
+        assert_eq!(parse_info(&format!(r#"{{"server":"VI-DINO 0.3.1","vars":{{"sv_projectDesc":"{}"}}}}"#, "d".repeat(900))).description.len(), 400);
         // The region: a two-letter code, UK for GB, or a locale's country.
-        let region = |vars: &str| parse_info(&format!(r#"{{"server":"VI:MP 0.3.0","vars":{{{vars}}}}}"#)).region;
+        let region = |vars: &str| parse_info(&format!(r#"{{"server":"VI-DINO 0.3.0","vars":{{{vars}}}}}"#)).region;
         assert_eq!(region(r#""region":"UK""#), "GB");
         assert_eq!(region(r#""region":" de ""#), "DE");
         assert_eq!(region(r#""locale":"en-GB""#), "GB");
@@ -3700,7 +3700,7 @@ mod tests {
         assert_eq!(region(r#""region":"<b""#), "");
         assert_eq!(region(r#""tags":"rp""#), "");
         // The mode: a known word in gametype, else in tags; another gametype as it comes.
-        let mode = |vars: &str| parse_info(&format!(r#"{{"server":"VI:MP 0.3.0","vars":{{{vars}}}}}"#)).mode;
+        let mode = |vars: &str| parse_info(&format!(r#"{{"server":"VI-DINO 0.3.0","vars":{{{vars}}}}}"#)).mode;
         assert_eq!(mode(r#""tags":"roleplay, english""#), "rp");
         assert_eq!(mode(r#""tags":"RP,en""#), "rp");
         assert_eq!(mode(r#""tags":"english, drift""#), "");
@@ -3709,12 +3709,12 @@ mod tests {
         assert_eq!(mode(r#""gametype":"Survival","tags":"roleplay""#), "Survival");
         assert_eq!(mode(r#""gametype":"Serious Roleplay""#), "rp");
         assert_eq!(mode(r#""sv_maxClients":"32""#), "");
-        // FXServer: its resources, no VI:MP version.
+        // FXServer: its resources, no VI-DINO version.
         assert_eq!(parse_info(r#"{"resources":["chat"],"server":"FXServer-master"}"#).version, "");
         assert_eq!(parse_info("not json"), HttpInfo::default());
 
         let w = parse_players(
-            r#"[{"endpoint":"127.0.0.1","id":834,"identifiers":["vimp:ItsLenny"],"name":"ItsLenny","ping":0},
+            r#"[{"endpoint":"127.0.0.1","id":834,"identifiers":["vidino:ItsLenny"],"name":"ItsLenny","ping":0},
                {"id":2,"name":"  Eva \"the boss\"  ","ping":48},{"id":3,"name":""},{"id":4}]"#,
         );
         assert_eq!(w, Some(vec![("ItsLenny".into(), None), ("Eva \"the boss\"".into(), Some(48))]));
@@ -3886,9 +3886,9 @@ mod tests {
         let ctx = Ctx { cfg: Ini::parse(""), cfg_path: PathBuf::new() };
         assert!(needs_setup(&ctx, false));
         assert!(!needs_setup(&ctx, true), "a folder set before the quick setup existed");
-        assert!(!needs_setup(&Ctx { cfg: Ini::parse("[vimp]\nsetup=done\n"), cfg_path: PathBuf::new() }, false));
+        assert!(!needs_setup(&Ctx { cfg: Ini::parse("[vidino]\nsetup=done\n"), cfg_path: PathBuf::new() }, false));
 
-        let dir = std::env::temp_dir().join(format!("vimp-setup-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-setup-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("bin")).unwrap();
         std::fs::write(dir.join("bin").join("larp.exe"), b"..LARP_NO_MODS..").unwrap();

@@ -1,15 +1,15 @@
 [package]
-name = "vimp-netbench"
+name = "vidino-netbench"
 # Not shipped: a measuring tool, outside the release's version bump.
 version = "0.0.0"
 edition = "2021"
 publish = false
 
 [[bin]]
-name = "vimp-netbench"
+name = "vidino-netbench"
 path = "src/main.rs"
 
 [dependencies]
-vimp-bot = { path = "../../bot" }
-vimp-proto = { path = "../../proto" }
-vimp-server = { path = "../../server" }
+vidino-bot = { path = "../../bot" }
+vidino-proto = { path = "../../proto" }
+vidino-server = { path = "../../server" }

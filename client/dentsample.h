@@ -1,5 +1,5 @@
 // Read the geometry subset of a captured condition record. No pointers or record IDs leave the game.
-// Included by vimp.cpp after pendingguard.h. See docs/ENGINE-ADDRESSES.md.
+// Included by vidino.cpp after pendingguard.h. See docs/ENGINE-ADDRESSES.md.
 #pragma once
 #include "dentpacket.h"
 

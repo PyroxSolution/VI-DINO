@@ -11,7 +11,7 @@ Those marked `gta5` depend on GTA V things (timecycles, handling, doors...).
 A name counts when it is exposed on the required side, even if the function is a stub.
 A shared name needs both sides to count. The lists below show where each name is still missing.
 
-| Side | Game | In FiveM | In VI:MP | Missing |
+| Side | Game | In FiveM | In VI-DINO | Missing |
 |---|---|---|---|---|
 | client | any | 142 | 61 | 81 |
 | client | gta5 | 388 | 3 | 385 |
@@ -93,7 +93,7 @@ Client-side availability of 273 natives picked by hand from ESX, QBCore, ox and 
 |---|---|
 | VI native, same name | 155 |
 | not exposed on the client under that name | 86 |
-| provided by VI:MP (Lua) | 32 |
+| provided by VI-DINO (Lua) | 32 |
 
 ### Not exposed on the client under that name
 

@@ -78,8 +78,8 @@ private func zipFixture(_ entries: [ZipMember]) -> Data {
 private func parts(_ prefix: String = "", byte: UInt8 = 0) -> [ZipMember] {
     [
         ZipMember(name: prefix + "ViceHook.dll", data: samplePE(byte), deflate: true, descriptor: true),
-        ZipMember(name: prefix + "vimp.asi", data: samplePE(byte)),
-        ZipMember(name: prefix + "vimp.exe", data: samplePE(byte), deflate: true),
+        ZipMember(name: prefix + "vidino.asi", data: samplePE(byte)),
+        ZipMember(name: prefix + "vidino.exe", data: samplePE(byte), deflate: true),
     ]
 }
 
@@ -102,7 +102,7 @@ private actor FetchFixture {
                  listed: String? = nil, apiDigest: String? = nil, duplicate: Bool = false,
                  address: String? = nil, signedParts: [String: String] = [:]) throws -> Data {
         let tag = "v" + version
-        let name = "VI-MP-\(tag)-windows-x64.zip"
+        let name = "VI-DINO-\(tag)-windows-x64.zip"
         let base = "https://github.com/VI-MP/VI-MP/releases/download/\(tag)/"
         let zipURL = address ?? base + name, sumsURL = base + "SHA256SUMS.txt"
         var sums = "\u{feff}\(listed ?? sha(zip))  \(name)\r\n\r\nFiles in the zip:\r\n"
@@ -130,14 +130,14 @@ private actor FetchFixture {
 @main private enum ClientUpdaterTests {
     static func main() async throws {
         let fm = FileManager.default
-        let tmp = fm.temporaryDirectory.appendingPathComponent("vimp-updater-tests-" + UUID().uuidString)
+        let tmp = fm.temporaryDirectory.appendingPathComponent("vidino-updater-tests-" + UUID().uuidString)
         try fm.createDirectory(at: tmp, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: tmp) }
-        let root = tmp.appendingPathComponent("VI-MP/Client")
+        let root = tmp.appendingPathComponent("VI-DINO/Client")
         let files = FetchFixture()
         let updater = ClientUpdater(root: root, fetch: { try await files.fetch($0, $1, $2) })
-        let firstZip = zipFixture(parts("VI-MP-v1.2.3-windows-x64/", byte: 1))
-        let secondZip = zipFixture(parts(byte: 2) + [ZipMember(name: "vimp_stream.dll", data: samplePE(2))])
+        let firstZip = zipFixture(parts("VI-DINO-v1.2.3-windows-x64/", byte: 1))
+        let secondZip = zipFixture(parts(byte: 2) + [ZipMember(name: "vidino_stream.dll", data: samplePE(2))])
         let stable = try await files.release("1.2.3", firstZip, apiDigest: sha(firstZip))
         await files.set(api + "/latest", stable)
         let beta9 = try await files.release("1.2.4-beta.9", zipFixture(parts()), prerelease: true)
@@ -162,13 +162,13 @@ private actor FetchFixture {
         check(try Data(contentsOf: first.directory.appendingPathComponent("ViceHook.dll")) == samplePE(1), "verified deflate + data descriptor")
         let sessionOne = tmp.appendingPathComponent("session-one")
         try fm.createDirectory(at: sessionOne, withIntermediateDirectories: false)
-        try samplePE(99).write(to: first.directory.appendingPathComponent("vimp_stream.dll"))
+        try samplePE(99).write(to: first.directory.appendingPathComponent("vidino_stream.dll"))
         try first.copyVerifiedParts(to: sessionOne)
-        check(!fm.fileExists(atPath: sessionOne.appendingPathComponent("vimp_stream.dll").path),
+        check(!fm.fileExists(atPath: sessionOne.appendingPathComponent("vidino_stream.dll").path),
               "an optional file added after verification cannot reach the next session")
-        check(try Data(contentsOf: sessionOne.appendingPathComponent("vimp.asi")) == samplePE(1), "verified bytes staged")
+        check(try Data(contentsOf: sessionOne.appendingPathComponent("vidino.asi")) == samplePE(1), "verified bytes staged")
         let second = try await updater.install(newestBeta, confirmed: true)
-        check(try Data(contentsOf: second.directory.appendingPathComponent("vimp_stream.dll")) == samplePE(2), "optional verified module retained")
+        check(try Data(contentsOf: second.directory.appendingPathComponent("vidino_stream.dll")) == samplePE(2), "optional verified module retained")
         check(try await updater.current()?.version == second.version, "new pointer published")
         let reopened = ClientUpdater(root: root, fetch: { try await files.fetch($0, $1, $2) })
         check(await reopened.canRollback(), "rollback survives app relaunch")
@@ -176,11 +176,11 @@ private actor FetchFixture {
         check(try await reopened.rollback()?.directory == first.directory, "rollback returns old verified binaries")
         check(try await reopened.rollback()?.directory == second.directory, "rollback retained the alternate, too")
         check(fm.fileExists(atPath: first.directory.path) && fm.fileExists(atPath: second.directory.path), "no usable install was discarded")
-        try Data("wrong locally edited file".utf8).write(to: second.directory.appendingPathComponent("vimp.asi"), options: .atomic)
+        try Data("wrong locally edited file".utf8).write(to: second.directory.appendingPathComponent("vidino.asi"), options: .atomic)
         let sessionTwo = tmp.appendingPathComponent("session-two")
         try fm.createDirectory(at: sessionTwo, withIntermediateDirectories: false)
         try await rejects(.invalidClient) { try second.copyVerifiedParts(to: sessionTwo) }
-        check(!fm.fileExists(atPath: sessionTwo.appendingPathComponent("vimp.asi").path), "a modified binary is never copied")
+        check(!fm.fileExists(atPath: sessionTwo.appendingPathComponent("vidino.asi").path), "a modified binary is never copied")
         check(try await reopened.current()?.directory == first.directory, "corrupt active install falls back rather than starting it")
 
         let good = zipFixture(parts())
@@ -196,18 +196,18 @@ private actor FetchFixture {
         try await rejects(.invalidChecksums) { _ = try await updater.install(duplicate, confirmed: true) }
         _ = try await files.release("1.3.3", good, address: "https://github.com/someone/other/releases/download/v1.3.3/client.zip")
         try await rejects(.unsafeURL) { _ = try await updater.find(version: "1.3.3") }
-        _ = try await files.release("1.3.4", good, signedParts: ["vimp.asi": String(repeating: "0", count: 64)])
+        _ = try await files.release("1.3.4", good, signedParts: ["vidino.asi": String(repeating: "0", count: 64)])
         let badPart = try await updater.find(version: "1.3.4")!
         try await rejects(.hashMismatch) { _ = try await updater.install(badPart, confirmed: true) }
 
         let cases: [([ZipMember], ClientUpdater.Failure)] = [
             (parts() + [ZipMember(name: "../outside")], .unsafeArchive),
             (parts() + [ZipMember(name: "sidecar", mode: 0xa1ff)], .unsafeArchive),
-            (parts() + [ZipMember(name: "VIMP.EXE")], .unsafeArchive),
+            (parts() + [ZipMember(name: "VIDINO.EXE")], .unsafeArchive),
             (parts() + [ZipMember(name: "/absolute")], .unsafeArchive),
             (parts() + [ZipMember(name: #"drive\backslash"#)], .unsafeArchive),
             (parts() + [ZipMember(name: "big", fakeSize: 512 * 1024 * 1024)], .tooLarge),
-            (parts("VI-MP-v0.9.0-windows-x64/"), .invalidClient),
+            (parts("VI-DINO-v0.9.0-windows-x64/"), .invalidClient),
             (Array(parts().dropLast()), .invalidClient),
             ([ZipMember(name: "ViceHook.dll", corruptCRC: true)] + Array(parts().dropFirst()), .unsafeArchive),
             ([ZipMember(name: "ViceHook.dll", data: Data("not a PE file".utf8))] + Array(parts().dropFirst()), .invalidClient),
@@ -220,7 +220,7 @@ private actor FetchFixture {
             check(try await updater.current()?.directory == first.directory, "bad update never replaced the previously usable payload")
         }
         check(!fm.fileExists(atPath: tmp.appendingPathComponent("outside").path), "archive paths never escape")
-        let shipped = URL(string: "https://github.com/VI-MP/VI-MP/releases/download/v1.2.3/VI-MP-v1.2.3-windows-x64.zip")!
+        let shipped = URL(string: "https://github.com/VI-MP/VI-MP/releases/download/v1.2.3/VI-DINO-v1.2.3-windows-x64.zip")!
         check(ClientReleaseURL.allowed(URL(string: "https://release-assets.githubusercontent.com/a?temporary=token")!, from: shipped), "official CDN redirect")
         check(!ClientReleaseURL.allowed(URL(string: "https://release-assets.githubusercontent.com.evil.invalid/a")!, from: shipped), "host suffix does not grant trust")
         check(!ClientReleaseURL.allowed(URL(string: "http://release-assets.githubusercontent.com/a")!, from: shipped), "HTTP redirect blocked")

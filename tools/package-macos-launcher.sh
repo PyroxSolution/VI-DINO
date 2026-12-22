@@ -12,30 +12,30 @@ if [[ ! "$version" =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
   exit 1
 fi
 short=${BASH_REMATCH[1]}
-build_number=${VIMP_MACOS_BUILD_NUMBER:-1}
-nui_mode=${VIMP_MACOS_WITH_NUI:-auto}
-make_dmg=${VIMP_MACOS_DMG:-0}
+build_number=${VIDINO_MACOS_BUILD_NUMBER:-1}
+nui_mode=${VIDINO_MACOS_WITH_NUI:-auto}
+make_dmg=${VIDINO_MACOS_DMG:-0}
 if [[ ! "$build_number" =~ ^[0-9]+(\.[0-9]+){0,2}$ ]]; then
-  echo "VIMP_MACOS_BUILD_NUMBER must contain one to three numeric components." >&2
+  echo "VIDINO_MACOS_BUILD_NUMBER must contain one to three numeric components." >&2
   exit 1
 fi
-case "$nui_mode" in 0|1|auto) ;; *) echo "VIMP_MACOS_WITH_NUI must be 0, 1 or auto." >&2; exit 1 ;; esac
-case "$make_dmg" in 0|1) ;; *) echo "VIMP_MACOS_DMG must be 0 or 1." >&2; exit 1 ;; esac
+case "$nui_mode" in 0|1|auto) ;; *) echo "VIDINO_MACOS_WITH_NUI must be 0, 1 or auto." >&2; exit 1 ;; esac
+case "$make_dmg" in 0|1) ;; *) echo "VIDINO_MACOS_DMG must be 0 or 1." >&2; exit 1 ;; esac
 src="$root/launcher/macos"
-external_nui=${VIMP_MACOS_NUI_DIRECTORY:-}
+external_nui=${VIDINO_MACOS_NUI_DIRECTORY:-}
 build_nui=0
 if [[ "$nui_mode" != 0 && -n "$external_nui" ]]; then
   if [[ ! -d "$external_nui" || -L "$external_nui" ]]; then
     echo "The supplied native NUI directory must exist and cannot be a symlink." >&2
     exit 1
   fi
-  for part in vimp-nui-host vimp-nui-mac.exe page.js; do
+  for part in vidino-nui-host vidino-nui-mac.exe page.js; do
     if [[ ! -s "$external_nui/$part" || ! -f "$external_nui/$part" || -L "$external_nui/$part" ]]; then
       echo "The supplied native NUI directory lacks a regular, nonempty $part file." >&2
       exit 1
     fi
   done
-  if [[ ! -x "$external_nui/vimp-nui-host" ]]; then
+  if [[ ! -x "$external_nui/vidino-nui-host" ]]; then
     echo "The supplied native NUI host is not executable." >&2
     exit 1
   fi
@@ -44,7 +44,7 @@ elif [[ "$nui_mode" != 0 && -f "$src/nui/build.sh" ]] && command -v x86_64-w64-m
   # No folder supplied: build the helpers of launcher/macos/nui with tools that are already here.
   build_nui=1
 elif [[ "$nui_mode" == 1 ]]; then
-  echo "A Play-enabled preview requires x86_64-w64-mingw32-gcc for launcher/macos/nui, or compatible helpers in VIMP_MACOS_NUI_DIRECTORY." >&2
+  echo "A Play-enabled preview requires x86_64-w64-mingw32-gcc for launcher/macos/nui, or compatible helpers in VIDINO_MACOS_NUI_DIRECTORY." >&2
   exit 1
 fi
 file_sha256() {
@@ -67,18 +67,18 @@ manifest_sha256() {
 play_client_version=""
 client=""
 sums=""
-if [[ -n ${VIMP_MACOS_PLAY_ZIP:-} || -n ${VIMP_MACOS_PLAY_VERSION:-} || -n ${VIMP_MACOS_PLAY_SHA256SUMS:-} ]]; then
-  if [[ -n ${VIMP_MACOS_PLAY_BETA8_ZIP:-} || -z ${VIMP_MACOS_PLAY_ZIP:-} ||
-        -z ${VIMP_MACOS_PLAY_VERSION:-} || -z ${VIMP_MACOS_PLAY_SHA256SUMS:-} ]]; then
+if [[ -n ${VIDINO_MACOS_PLAY_ZIP:-} || -n ${VIDINO_MACOS_PLAY_VERSION:-} || -n ${VIDINO_MACOS_PLAY_SHA256SUMS:-} ]]; then
+  if [[ -n ${VIDINO_MACOS_PLAY_BETA8_ZIP:-} || -z ${VIDINO_MACOS_PLAY_ZIP:-} ||
+        -z ${VIDINO_MACOS_PLAY_VERSION:-} || -z ${VIDINO_MACOS_PLAY_SHA256SUMS:-} ]]; then
     echo "Provide the version, ZIP and SHA256SUMS together, without the legacy beta.8 variable." >&2
     exit 1
   fi
-  play_client_version=$VIMP_MACOS_PLAY_VERSION
-  client=$VIMP_MACOS_PLAY_ZIP
-  sums=$VIMP_MACOS_PLAY_SHA256SUMS
-elif [[ -n ${VIMP_MACOS_PLAY_BETA8_ZIP:-} ]]; then
+  play_client_version=$VIDINO_MACOS_PLAY_VERSION
+  client=$VIDINO_MACOS_PLAY_ZIP
+  sums=$VIDINO_MACOS_PLAY_SHA256SUMS
+elif [[ -n ${VIDINO_MACOS_PLAY_BETA8_ZIP:-} ]]; then
   play_client_version=0.3.5-beta.8
-  client=$VIMP_MACOS_PLAY_BETA8_ZIP
+  client=$VIDINO_MACOS_PLAY_BETA8_ZIP
 fi
 if [[ -n "$client" ]]; then
   case "$play_client_version" in
@@ -86,7 +86,7 @@ if [[ -n "$client" ]]; then
     0.3.5-beta.9) pinned=d16b62248034bacc8cfc2278e72369c234c722252563fc93dc2aca3224baf316 ;;
     *) echo "No official Windows ZIP hash is pinned for $play_client_version." >&2; exit 1 ;;
   esac
-  prefix="VI-MP-v$play_client_version-windows-x64"
+  prefix="VI-DINO-v$play_client_version-windows-x64"
   if [[ ! -f "$client" || $(file_sha256 "$client") != "$pinned" ]]; then
     echo "The local Windows ZIP does not match the pinned hash for $play_client_version." >&2
     exit 1
@@ -109,8 +109,8 @@ fi
 umask 022
 tmp=$(mktemp -d "$out/.macos-package.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
-app="$tmp/VI-MP.app"
-bin="$app/Contents/MacOS/VI-MP"
+app="$tmp/VI-DINO.app"
+bin="$app/Contents/MacOS/VI-DINO"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 sdk=$(xcrun --sdk macosx --show-sdk-path)
 
@@ -137,9 +137,9 @@ if [[ "$nui_mode" != 0 && -f "$src/nui/test.sh" ]]; then
 fi
 for arch in arm64 x86_64; do
   xcrun swiftc "${launcher_flags[@]}" -target "$arch-apple-macos13.0" \
-    "${launcher_sources[@]}" -o "$tmp/VI-MP-$arch"
+    "${launcher_sources[@]}" -o "$tmp/VI-DINO-$arch"
 done
-xcrun lipo -create "$tmp/VI-MP-arm64" "$tmp/VI-MP-x86_64" -output "$bin"
+xcrun lipo -create "$tmp/VI-DINO-arm64" "$tmp/VI-DINO-x86_64" -output "$bin"
 verify_archs() {
   local archs
   archs=$(xcrun lipo -archs "$1")
@@ -158,7 +158,7 @@ if [[ "$build_nui" == 1 ]]; then
     external_nui="$tmp/nui"
   fi
   mkdir -p "$nui"
-  for name in vimp-nui-host vimp-nui-mac.exe page.js; do
+  for name in vidino-nui-host vidino-nui-mac.exe page.js; do
     [[ -s "$external_nui/$name" ]] || { echo "The native NUI helpers lack $name." >&2; exit 1; }
     cp "$external_nui/$name" "$nui/$name"
   done
@@ -173,8 +173,8 @@ verify_nui() {
     return
   fi
   [[ -d "$path" ]] || { echo "Expected native NUI files inside the app." >&2; return 1; }
-  [[ $(xcrun lipo -archs "$path/vimp-nui-host") == arm64 ]] || { echo "Native NUI host is not arm64." >&2; return 1; }
-  file -b "$path/vimp-nui-mac.exe" | grep -Eq '^PE32\+.*(x86-64|x86_64)' || {
+  [[ $(xcrun lipo -archs "$path/vidino-nui-host") == arm64 ]] || { echo "Native NUI host is not arm64." >&2; return 1; }
+  file -b "$path/vidino-nui-mac.exe" | grep -Eq '^PE32\+.*(x86-64|x86_64)' || {
     echo "Native NUI bridge is not Win64 x86-64." >&2; return 1;
   }
   [[ -s "$path/page.js" ]]
@@ -185,15 +185,15 @@ ui="$app/Contents/Resources/UI"
 mkdir -p "$ui/launcher" "$ui/design" "$ui/assets"
 cp "$root/launcher/"{index.html,app.js,launcher.css} "$ui/launcher/"
 ditto "$root/launcher/locales" "$ui/launcher/locales"
-cp "$root/design/vimp.css" "$ui/design/"
+cp "$root/design/vidino.css" "$ui/design/"
 ditto "$root/assets/fonts" "$ui/assets/fonts"
 
 # VODKA loads this verified, opt-in Windows client inside Wine, not as native macOS code.
 if [[ -n "$client" ]]; then
   play="$app/Contents/Resources/PlayClient"
   mkdir -p "$play"
-  parts=(ViceHook.dll vimp.asi vimp.exe)
-  if [[ "$play_client_version" == 0.3.5-beta.9 ]]; then parts+=(vimp_stream.dll); fi
+  parts=(ViceHook.dll vidino.asi vidino.exe)
+  if [[ "$play_client_version" == 0.3.5-beta.9 ]]; then parts+=(vidino_stream.dll); fi
   for part in "${parts[@]}"; do
     unzip -j -q "$client" "$prefix/$part" -d "$play"
     if [[ -n "$sums" ]]; then
@@ -215,20 +215,20 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleDisplayName</key><string>VI:MP</string>
-<key>CFBundleName</key><string>VI-MP</string>
-<key>CFBundleExecutable</key><string>VI-MP</string>
+<key>CFBundleDisplayName</key><string>VI-DINO</string>
+<key>CFBundleName</key><string>VI-DINO</string>
+<key>CFBundleExecutable</key><string>VI-DINO</string>
 <key>CFBundleIdentifier</key><string>app.vimp.launcher</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$short</string>
-<key>VIMPReleaseVersion</key><string>$version</string>
+<key>VIDINOReleaseVersion</key><string>$version</string>
 <key>CFBundleVersion</key><string>$build_number</string>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
 if [[ -n "$play_client_version" ]]; then
-  plutil -insert VIMPPlayClientVersion -string "$play_client_version" "$app/Contents/Info.plist"
+  plutil -insert VIDINOPlayClientVersion -string "$play_client_version" "$app/Contents/Info.plist"
 fi
 plutil -lint "$app/Contents/Info.plist"
 verify_nui "$app"
@@ -237,7 +237,7 @@ zip_archive() {
   (
     cd "$tmp"
     # Stable member order and no ZIP extra timestamps/UIDs. Preserve executable modes and symlinks.
-    find VI-MP.app -print | LC_ALL=C sort | TZ=UTC ZIPOPT= zip -X -q -y -9 "$path" -@
+    find VI-DINO.app -print | LC_ALL=C sort | TZ=UTC ZIPOPT= zip -X -q -y -9 "$path" -@
   )
 }
 normalize_preview_times() {
@@ -250,36 +250,36 @@ normalize_preview_times() {
   stamp=$(date -u -r "$epoch" +%Y%m%d%H%M.%S)
   TZ=UTC find "$app" -exec touch -h -t "$stamp" {} +
 }
-name="VI-MP-Launcher-v$version-macos-universal"
+name="VI-DINO-Launcher-v$version-macos-universal"
 if [[ "$build_nui" == 0 ]]; then name="$name-browse-only"; fi
-if [[ -n ${VIMP_MACOS_SIGN_IDENTITY:-} && -n ${VIMP_MACOS_NOTARY_PROFILE:-} ]]; then
+if [[ -n ${VIDINO_MACOS_SIGN_IDENTITY:-} && -n ${VIDINO_MACOS_NOTARY_PROFILE:-} ]]; then
   if [[ "$nui_mode" != 0 && "$build_nui" == 0 ]]; then
-    echo "A signed build must include native NUI, or specify VIMP_MACOS_WITH_NUI=0 for browse-only." >&2
+    echo "A signed build must include native NUI, or specify VIDINO_MACOS_WITH_NUI=0 for browse-only." >&2
     exit 1
   fi
-  if [[ "$VIMP_MACOS_SIGN_IDENTITY" != "Developer ID Application:"* ]]; then
+  if [[ "$VIDINO_MACOS_SIGN_IDENTITY" != "Developer ID Application:"* ]]; then
     echo "A Developer ID Application signing identity is required." >&2
     exit 1
   fi
   if [[ -d "$nui" ]]; then
-    codesign --force --options runtime --timestamp --sign "$VIMP_MACOS_SIGN_IDENTITY" "$nui/vimp-nui-host"
+    codesign --force --options runtime --timestamp --sign "$VIDINO_MACOS_SIGN_IDENTITY" "$nui/vidino-nui-host"
   fi
-  codesign --force --options runtime --timestamp --sign "$VIMP_MACOS_SIGN_IDENTITY" "$app"
+  codesign --force --options runtime --timestamp --sign "$VIDINO_MACOS_SIGN_IDENTITY" "$app"
   ditto -c -k --sequesterRsrc --keepParent "$app" "$tmp/notarize.zip"
-  notary_args=(--keychain-profile "$VIMP_MACOS_NOTARY_PROFILE")
-  if [[ -n ${VIMP_MACOS_NOTARY_KEYCHAIN:-} ]]; then
-    notary_args+=(--keychain "$VIMP_MACOS_NOTARY_KEYCHAIN")
+  notary_args=(--keychain-profile "$VIDINO_MACOS_NOTARY_PROFILE")
+  if [[ -n ${VIDINO_MACOS_NOTARY_KEYCHAIN:-} ]]; then
+    notary_args+=(--keychain "$VIDINO_MACOS_NOTARY_KEYCHAIN")
   fi
   xcrun notarytool submit "$tmp/notarize.zip" "${notary_args[@]}" --wait --timeout 15m
   xcrun stapler staple "$app"
   xcrun stapler validate "$app"
   spctl --assess --type execute --verbose "$app"
-elif [[ -n ${VIMP_MACOS_SIGN_IDENTITY:-} || -n ${VIMP_MACOS_NOTARY_PROFILE:-} ]]; then
+elif [[ -n ${VIDINO_MACOS_SIGN_IDENTITY:-} || -n ${VIDINO_MACOS_NOTARY_PROFILE:-} ]]; then
   echo "Provide both signing identity and notary profile, or neither for a development preview." >&2
   exit 1
 else
   if [[ -d "$nui" ]]; then
-    codesign --force --timestamp=none --sign - "$nui/vimp-nui-host"
+    codesign --force --timestamp=none --sign - "$nui/vidino-nui-host"
   fi
   codesign --force --timestamp=none --sign - "$app"
   if [[ -n "$play_client_version" ]]; then
@@ -301,20 +301,20 @@ fi
 # Check the archive a tester receives, not just the original build directory.
 mkdir "$tmp/check"
 ditto -x -k "$tmp/$name.zip" "$tmp/check"
-codesign --verify --deep --strict "$tmp/check/VI-MP.app"
-diff -qr "$ui" "$tmp/check/VI-MP.app/Contents/Resources/UI"
+codesign --verify --deep --strict "$tmp/check/VI-DINO.app"
+diff -qr "$ui" "$tmp/check/VI-DINO.app/Contents/Resources/UI"
 cmp "$root/launcher/app.js" "$ui/launcher/app.js"
-verify_archs "$tmp/check/VI-MP.app/Contents/MacOS/VI-MP"
-verify_nui "$tmp/check/VI-MP.app"
+verify_archs "$tmp/check/VI-DINO.app/Contents/MacOS/VI-DINO"
+verify_nui "$tmp/check/VI-DINO.app"
 if [[ -n "$client" ]]; then
-  [[ $(plutil -extract VIMPPlayClientVersion raw -o - "$tmp/check/VI-MP.app/Contents/Info.plist") == "$play_client_version" ]]
+  [[ $(plutil -extract VIDINOPlayClientVersion raw -o - "$tmp/check/VI-DINO.app/Contents/Info.plist") == "$play_client_version" ]]
   for part in "${parts[@]}"; do
-    cmp "$app/Contents/Resources/PlayClient/$part" "$tmp/check/VI-MP.app/Contents/Resources/PlayClient/$part"
+    cmp "$app/Contents/Resources/PlayClient/$part" "$tmp/check/VI-DINO.app/Contents/Resources/PlayClient/$part"
   done
 fi
 if [[ "$build_nui" == 1 ]]; then
-  codesign --verify --strict "$tmp/check/VI-MP.app/Contents/Resources/nui/vimp-nui-host"
-  diff -qr "$nui" "$tmp/check/VI-MP.app/Contents/Resources/nui"
+  codesign --verify --strict "$tmp/check/VI-DINO.app/Contents/Resources/nui/vidino-nui-host"
+  diff -qr "$nui" "$tmp/check/VI-DINO.app/Contents/Resources/nui"
 fi
 
 artifacts=("$name.zip")
@@ -324,8 +324,8 @@ if [[ "$make_dmg" == 1 ]]; then
     exit 1
   fi
   mkdir "$tmp/image"
-  ditto "$tmp/check/VI-MP.app" "$tmp/image/VI-MP.app"
-  hdiutil create -fs HFS+ -format UDZO -volname VI-MP -srcfolder "$tmp/image" "$tmp/$name.dmg"
+  ditto "$tmp/check/VI-DINO.app" "$tmp/image/VI-DINO.app"
+  hdiutil create -fs HFS+ -format UDZO -volname VI-DINO -srcfolder "$tmp/image" "$tmp/$name.dmg"
   hdiutil verify "$tmp/$name.dmg"
   artifacts+=("$name.dmg")
 fi

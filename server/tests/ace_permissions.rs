@@ -1,17 +1,17 @@
 use std::collections::HashMap;
-use vimp_server::script::{Out, Runtime};
+use vidino_server::script::{Out, Runtime};
 
 #[test]
 fn nui_devtools_is_for_the_players_the_access_lists_allow() {
     let mut rt = Runtime::new(HashMap::new());
     rt.player_joined(7, "dev", "127.0.0.1:1", Some("0123456789abcdef"));
     rt.player_joined(8, "player", "127.0.0.1:2", Some("fedcba9876543210"));
-    assert!(!rt.player_may(7, "vimp.nui_devtools"));
-    assert!(rt.command("add_ace group.dev vimp.nui_devtools allow", 0));
+    assert!(!rt.player_may(7, "vidino.nui_devtools"));
+    assert!(rt.command("add_ace group.dev vidino.nui_devtools allow", 0));
     assert!(rt.command("add_principal identifier.license:0123456789abcdef group.dev", 0));
     rt.take_out();
-    assert!(rt.player_may(7, "vimp.nui_devtools"));
-    assert!(!rt.player_may(8, "vimp.nui_devtools"));
+    assert!(rt.player_may(7, "vidino.nui_devtools"));
+    assert!(!rt.player_may(8, "vidino.nui_devtools"));
 }
 
 #[test]

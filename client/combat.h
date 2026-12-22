@@ -11,15 +11,15 @@
 // note A79 (https://github.com/ReVIvedMP/ReVIved-MP, commit 60ea182, client/src/game/dedicated.rs), GPL-3.0-or-later,
 // Copyright (c) the ReVIvedMP contributors.
 // Changed: written in C++; only player copies (peds) are tracked, not vehicles or other entities; the game is asked
-// through `CopyView`; the HURT check (`HurtCheck`) is VI:MP's own.
+// through `CopyView`; the HURT check (`HurtCheck`) is VI-DINO's own.
 //
-// The "done by me" filter (`Config::byMe`, `kMinDrop`; vimp.ini damage_by_me) follows the `Fight` function of
+// The "done by me" filter (`Config::byMe`, `kMinDrop`; vidino.ini damage_by_me) follows the `Fight` function of
 // elaaabozak's VI-MP (https://github.com/elaaabozak/VI-MP, commit 6a80b04, plugin/vimp_sync.cpp), GPL-3.0-or-later,
 // Copyright (c) elaaabozak and the VI-MP contributors: a copy's drop counts only when the game's damage record names our
 // ped (HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY) and it is at least 2 (the copy loses a point now and then on its own: falls,
 // being placed; those added up to a kill). Changed: our shot's line still blames a drop in mode 1 (A79: the record
-// misses many shots), the record naming our car counts too, and mode 0 keeps the rule from before. VI:MP's own: in mode
-// 1 a drop on a copy in reach while we fight in melee (`meleeHit`, vimp.ini melee_blame) is ours as well, so punches
+// misses many shots), the record naming our car counts too, and mode 0 keeps the rule from before. VI-DINO's own: in mode
+// 1 a drop on a copy in reach while we fight in melee (`meleeHit`, vidino.ini melee_blame) is ours as well, so punches
 // the record misses still hurt.
 #pragma once
 #include <algorithm>

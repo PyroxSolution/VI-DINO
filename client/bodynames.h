@@ -1,7 +1,7 @@
 // Names for the body controls (SetPedBodyShape(ped, { neck_fat = 0.4 })): a name stands for one control, or for the
 // two controls the game keeps on either side of a ped's own value ("more" and "less").
 //
-// The table comes from T0YY's VI:MP pull request #184 (rebased by BIGxMIGS in #282), a port of Kerosene's Body Shape
+// The table comes from T0YY's VI-DINO pull request #184 (rebased by BIGxMIGS in #282), a port of Kerosene's Body Shape
 // (0.10.0, MIT, ACDevkit/Kerosene, src/bodyshape.cpp), which follows the Modmee Character Editor and the research of
 // KLVS and Z-ROX; the names were worked out by SixNG (holdmysocks, GPL-3.0). See THIRD_PARTY.md.
 #pragma once

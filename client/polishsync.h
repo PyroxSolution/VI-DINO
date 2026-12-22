@@ -1,14 +1,14 @@
 // Phase 5 (S22-S31): Player & vehicle polish — reload, drive-by, bikes/boats/aircraft, vehicle deformation,
 // held props/hair/tattoos, injured walk, thrown projectiles, and parachutes.
-// Every feature is behind its own vimp.ini flag and guarded with SEH. On by default (a server turns each off with its
-// vimp_* convar): reload_sync, driveby_sync, injured_walk_sync, parachute_sync. Off: the vehicle ones, which are
+// Every feature is behind its own vidino.ini flag and guarded with SEH. On by default (a server turns each off with its
+// vidino_* convar): reload_sync, driveby_sync, injured_walk_sync, parachute_sync. Off: the vehicle ones, which are
 // someone else's. Thrown and fired projectiles (C9, C10) are always on: throwsync.h says how.
-// The copy's side of a parachute is a stance (animsync.h stanceRemote); drive-by is played from seatPed (vimp.cpp).
-// Included by vimp.cpp inside its anonymous namespace.
+// The copy's side of a parachute is a stance (animsync.h stanceRemote); drive-by is played from seatPed (vidino.cpp).
+// Included by vidino.cpp inside its anonymous namespace.
 // Log: "polish:" every 60 s with per-feature counters.
 #pragma once
 
-// reloadsync.h is included at file scope by vimp.cpp.
+// reloadsync.h is included at file scope by vidino.cpp.
 
 namespace polishsync {
 

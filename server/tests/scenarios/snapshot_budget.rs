@@ -1,7 +1,7 @@
 //! Measurement fixtures, not a new scheduler. Run directly with --nocapture (docs/NETBENCH.md).
 use super::{addr, at, Conditions, Config, Msg, World};
 use std::collections::BTreeSet;
-use vimp_proto::{blob, tdiff, Item, SNAPSHOT, SNAPSHOT_QUANT};
+use vidino_proto::{blob, tdiff, Item, SNAPSHOT, SNAPSHOT_QUANT};
 
 #[derive(Default, Debug)]
 struct Wire {

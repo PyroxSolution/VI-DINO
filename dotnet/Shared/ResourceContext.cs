@@ -4,7 +4,7 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.Loader;
 
-namespace Vimp.Host
+namespace Vidino.Host
 {
     internal sealed class ResourceContext : AssemblyLoadContext
     {
@@ -14,7 +14,7 @@ namespace Vimp.Host
 
         public Assembly Runtime { get; }
 
-        public ResourceContext(string name, string dir, Func<string, byte[]> file = null) : base("vimp:" + name, isCollectible: true)
+        public ResourceContext(string name, string dir, Func<string, byte[]> file = null) : base("vidino:" + name, isCollectible: true)
         {
             this.file = file;
             AddFolder(dir);

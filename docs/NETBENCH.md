@@ -1,19 +1,19 @@
-# vimp-netbench: measuring the network
+# vidino-netbench: measuring the network
 
-`tools/netbench` runs the real server (`vimp_server::Core`, no socket) and N protocol clients
-(`vimp_proto::client::Client`) over a simulated network, and measures what players would see. Every option for the
+`tools/netbench` runs the real server (`vidino_server::Core`, no socket) and N protocol clients
+(`vidino_proto::client::Client`) over a simulated network, and measures what players would see. Every option for the
 network (transport, reliability, pose format, rates, playback) is decided with it: a change goes in behind a flag,
 the bench runs it against today's behaviour on the same seeds, and the numbers decide.
 
 ```text
-cargo run --release -p vimp-netbench -- --profile all --players 16 --secs 60
+cargo run --release -p vidino-netbench -- --profile all --players 16 --secs 60
   --profile lan|good|normal|bad|awful|all   the network (below)
   --players N                               2..250
   --secs S                                  measured seconds (after everyone is in and 5 s to settle)
   --seed K                                  the same seed gives the same run
   --delay adaptive|<ms>                     playback delay: client/jitter.h's adaptive one, or fixed
-  --tick HZ                                 the server's tick (vimp_tick_hz)
-  --pose-hz HZ                              poses a second each client sends (setr vimp_pose_hz, 10..128)
+  --tick HZ                                 the server's tick (vidino_tick_hz)
+  --pose-hz HZ                              poses a second each client sends (setr vidino_pose_hz, 10..128)
   --fps LO-HI                               the games' frame rates (default 45-90)
   --relay instant|tick                      how poses go on: as they come (the server's only way), or the old tick relay
   --csv                                     CSV instead of a Markdown table
@@ -40,10 +40,10 @@ changed, so this comparison does not isolate detector overhead or establish a pe
   quarter a wide one at highway speed (up to ~55 m/s). Each starts at its own point of its path, 5-65 m from the
   others' centre, so some leave and enter each other's 300 m range.
 - **Games.** Each client runs frames at its own 45-90 fps with a little jitter, sends its pose every 50 ms on
-  average (`--pose-hz`), at most one a frame (as `vimp.asi` does), sets its name, look, three 200-byte outfit parts, weapon and health
+  average (`--pose-hz`), at most one a frame (as `vidino.asi` does), sets its name, look, three 200-byte outfit parts, weapon and health
   nodes on joining, changes its weapon now and then, and a quarter of them send an event (a 12-byte JUMP) on 15 % of
   their poses.
-- **Drawing.** Every client draws every remote it knows on each of its frames, through `vimp_proto::Timeline` played
+- **Drawing.** Every client draws every remote it knows on each of its frames, through `vidino_proto::Timeline` played
   behind the shared clock with client/jitter.h's adaptive delay (lateness p90 of the last 60 poses + the sender's
   interval + 10 ms, 120..400 ms, moved at 0.15 ms/ms up and 0.03 down), or a fixed delay. A copy's first 500 ms are
   not measured (it is being made).
@@ -60,7 +60,7 @@ changed, so this comparison does not isolate detector overhead or establish a pe
 Jitter reorders datagrams. Bandwidth counts 28 bytes of IP and UDP headers per datagram.
 
 With `--npcs/--traffic/--parked` the players claim and move them (around the middle, 10-150 m, so they are in range of
-everyone): 24 people at most for each (`vimp_npc_max`). Parked cars are stationary with `NODE_TRAFFIC` kind 2. `--churn`
+everyone): 24 people at most for each (`vidino_npc_max`). Parked cars are stationary with `NODE_TRAFFIC` kind 2. `--churn`
 makes every player and every moving entity change its CONTROLS node at 10 Hz and its MOTION node as they do in play, so
 the reliable lane carries what it does with a world to sync.
 
@@ -71,9 +71,9 @@ Example (32 players, 96 people, 32 cars, 128 parked, `normal`, 20 s, seed 1, 4 c
 | `--phase0` | 556 | 51 | 76.5 |
 | `--phase0 --no-grid` | 556 | 51 | 73.9 |
 
-Delta snapshots were removed (`--pose delta`, `vimp_net_delta`): they saved 10 % of the download (556 -> 502 kbps) for
+Delta snapshots were removed (`--pose delta`, `vidino_net_delta`): they saved 10 % of the download (556 -> 502 kbps) for
 40 % more CPU (73.9 -> 106.9 ms/s) and more upload (51 -> 56 kbps). The 512 kbps budget
-(`vimp_net_budget_kbps`) holds the download at about 550 kbps with headers. The spatial grid does not show at 320
+(`vidino_net_budget_kbps`) holds the download at about 550 kbps with headers. The spatial grid does not show at 320
 entities: the cost is elsewhere (snapshot priority and encoding, the relay), and the grid is for thousands.
 
 ## What it measures
@@ -151,7 +151,7 @@ and protocol clients on a seeded, lossless simulated link, not GTA or a live soc
 
 ```sh
 git submodule update --init
-cargo test --release --locked -p vimp-server --test sim snapshot_budget -- --nocapture --test-threads 1
+cargo test --release --locked -p vidino-server --test sim snapshot_budget -- --nocapture --test-threads 1
 ```
 
 - **Wire matrix:** 32 players, fixed 20 Hz server tick, nearest neighbour 2 m away. Each sender supplies one or four
@@ -181,9 +181,9 @@ Use the same lane state machines in a local server or a seeded network simulatio
 Neither command changes the original `--synctest` lineup or `--lanes` selection.
 
 ```text
-cargo build --release --locked -p vimp-bot -p vimp-netbench
-target/release/vimp-bot --server 127.0.0.1:7788 --synctest --suite mixed --count 64 --seconds 60
-target/release/vimp-netbench --synctest mixed --players 64 --phase0 --pose-hz 20 --profile normal --seed 1 --secs 10 --csv
+cargo build --release --locked -p vidino-bot -p vidino-netbench
+target/release/vidino-bot --server 127.0.0.1:7788 --synctest --suite mixed --count 64 --seconds 60
+target/release/vidino-netbench --synctest mixed --players 64 --phase0 --pose-hz 20 --profile normal --seed 1 --secs 10 --csv
 ```
 
 The first command after the build needs a local server with enough free slots. Use

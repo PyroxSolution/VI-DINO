@@ -1,9 +1,9 @@
 # Vehicles: notes from Kerosene
 
-What matters to VI:MP from
+What matters to VI-DINO from
 [`Kerosene/research/vehicles/NOTES.md`](https://github.com/ACDevkit/Kerosene/blob/main/research/vehicles/NOTES.md).
 
-| Topic | VI:MP | Kerosene |
+| Topic | VI-DINO | Kerosene |
 |-------|-------|----------|
 | Variant / preset | `NODE_VEHSTATE` preset + `_APPLY_VEHICLE_PRESET_BY_HASH` | The same, plus police presets in `vehicles.txt` |
 | RGB paint | Always on: PAINT1/PAINT2 items in the extended VEHSTATE | `vehcustom.cpp`, natives `0x5F92584040AFFA8B` / `0xF8D9720AB9633C40` |

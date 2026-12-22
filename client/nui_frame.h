@@ -13,7 +13,7 @@
 // recordings and OBS's Game Capture see the pages.
 //
 // Every failure (the game is not Direct3D 12, no Present seen, no queue found, a format we do not draw on, the device
-// removed, an exception) turns this off for the session with one line in vimp.log, and nui_surface.cpp shows the
+// removed, an exception) turns this off for the session with one line in vidino.log, and nui_surface.cpp shows the
 // pages in its layered window instead; if that fails too, the window mode (nui.cpp). See Fallback below.
 #pragma once
 #include <algorithm>
@@ -171,7 +171,7 @@ inline const char* foundName(Found f) {
 enum class Draw { Frame, Overlay, Window };
 inline const char* drawName(Draw d) { return d == Draw::Frame ? "frame" : d == Draw::Overlay ? "overlay" : "window"; }
 
-// The mode the pages start in. `wantFrame`: frame (vimp.asi always asks for it). `trialMark`: the file
+// The mode the pages start in. `wantFrame`: frame (vidino.asi always asks for it). `trialMark`: the file
 // left by a session that was trying the frame drawing and never confirmed it (it crashed, froze or was killed while
 // drawing in the game's frame was new): that one stays in the overlay until the file is deleted.
 inline Draw initialMode(bool wantFrame, bool trialMark, std::string& why) {
@@ -240,7 +240,7 @@ std::string gpuDiagnosticCommand(const std::string& action);
 // Stops drawing and puts the vtables back, then hands over the triple buffer's reader slot it held for picture
 // generation `gen` (0: none). On the pages' thread.
 void disable(uint32_t& gen, uint32_t& front);
-// vimp.asi is being unloaded (DllMain): the vtables are put back, nothing is released.
+// vidino.asi is being unloaded (DllMain): the vtables are put back, nothing is released.
 void stop();
 
 }  // namespace nuiframe

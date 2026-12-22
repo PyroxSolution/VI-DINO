@@ -108,7 +108,7 @@ impl Recording {
         let mut out = String::with_capacity(400 + self.slices.len() * 130);
         let _ = write!(
             out,
-            "{{\"displayTimeUnit\":\"ms\",\"otherData\":{{\"app\":\"VI:MP\",\"side\":\"{side}\",\"frames\":{}",
+            "{{\"displayTimeUnit\":\"ms\",\"otherData\":{{\"app\":\"VI-DINO\",\"side\":\"{side}\",\"frames\":{}",
             self.frames
         );
         if self.js_timers_failed {
@@ -127,7 +127,7 @@ impl Recording {
             out.push(']');
         }
         let _ = write!(out, "}},\"traceEvents\":[\
-             {{\"name\":\"process_name\",\"ph\":\"M\",\"pid\":1,\"tid\":1,\"args\":{{\"name\":\"VI:MP {side}\"}}}},\
+             {{\"name\":\"process_name\",\"ph\":\"M\",\"pid\":1,\"tid\":1,\"args\":{{\"name\":\"VI-DINO {side}\"}}}},\
              {{\"name\":\"thread_name\",\"ph\":\"M\",\"pid\":1,\"tid\":1,\"args\":{{\"name\":\"Frames\"}}}},\
              {{\"name\":\"thread_name\",\"ph\":\"M\",\"pid\":1,\"tid\":2,\"args\":{{\"name\":\"Resources\"}}}}"
         );
@@ -482,7 +482,7 @@ mod tests {
     #[test]
     fn records_frames_calls_and_scopes() {
         let p = Profiler::default();
-        let dir = std::env::temp_dir().join(format!("vimp-prof-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-prof-{}", std::process::id()));
         assert_eq!(p.enter("chat", "tick"), OFF, "nothing while it does not record");
         assert_eq!(words(&p, "profiler record 2", &dir), ["Started recording 2 frames"]);
         assert_eq!(words(&p, "profiler record 5", &dir), ["A recording is already taking place"]);

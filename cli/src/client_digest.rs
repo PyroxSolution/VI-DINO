@@ -1,21 +1,21 @@
-//! SHA-256 manifest for the client files beside `vimp.exe` (`client.sha256`).
+//! SHA-256 manifest for the client files beside `vidino.exe` (`client.sha256`).
 //!
 //! Written on every release install (`update::install`) and by `tools/package-release.ps1`.
 //! Before copying into a game layer, `install_parts` checks that each source file still matches,
-//! so a swapped `vimp.asi` while the launcher is open cannot be used on Connect. The window keeps
+//! so a swapped `vidino.asi` while the launcher is open cannot be used on Connect. The window keeps
 //! read handles on those files (no write/delete share) for the same reason, and drops them before
-//! `vimp update` so the files can be renamed.
+//! `vidino update` so the files can be renamed.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::update::{dev_build, sha256_file};
 
-/// Beside `vimp.exe`.
+/// Beside `vidino.exe`.
 pub const MANIFEST: &str = "client.sha256";
 
 /// Relative paths inside the install folder (forward slashes, as in the zip).
-pub const TRACKED: &[&str] = &["vimp.asi", "ViceHook.dll", "loader/xinput1_4.dll", "vimp_stream.dll"];
+pub const TRACKED: &[&str] = &["vidino.asi", "ViceHook.dll", "loader/xinput1_4.dll", "vidino_stream.dll"];
 
 pub fn manifest_path(dir: &Path) -> PathBuf {
     dir.join(MANIFEST)
@@ -29,7 +29,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
     a.as_os_str().to_string_lossy().eq_ignore_ascii_case(&b.as_os_str().to_string_lossy())
 }
 
-/// True when `src` is the tracked file beside `install_dir`, not a `vimp config asi` override elsewhere.
+/// True when `src` is the tracked file beside `install_dir`, not a `vidino config asi` override elsewhere.
 pub fn applies(install_dir: &Path, rel_key: &str, src: &Path) -> bool {
     same_path(&rel_path(install_dir, rel_key), src)
 }
@@ -55,7 +55,7 @@ fn parse(text: &str) -> BTreeMap<String, String> {
 
 fn format_manifest(m: &BTreeMap<String, String>) -> String {
     let mut s =
-        String::from("# VI:MP: SHA-256 of client files beside vimp.exe. Checked before Connect; do not edit.\n");
+        String::from("# VI-DINO: SHA-256 of client files beside vidino.exe. Checked before Connect; do not edit.\n");
     for key in TRACKED {
         if let Some(h) = m.get(*key) {
             s.push_str(h);
@@ -76,10 +76,10 @@ fn load(dir: &Path) -> Result<BTreeMap<String, String>, String> {
 /// Maps a destination file name (in mods or beside the layer) to the manifest key.
 pub fn tracked_key(file_name: &str) -> Option<&'static str> {
     match file_name {
-        "vimp.asi" => Some("vimp.asi"),
+        "vidino.asi" => Some("vidino.asi"),
         "ViceHook.dll" => Some("ViceHook.dll"),
         "xinput1_4.dll" => Some("loader/xinput1_4.dll"),
-        "vimp_stream.dll" => Some("vimp_stream.dll"),
+        "vidino_stream.dll" => Some("vidino_stream.dll"),
         _ => None,
     }
 }
@@ -122,7 +122,7 @@ fn verify_file(install_dir: &Path, rel_key: &str, path: &Path) -> Result<(), Str
             return Ok(());
         }
         return Err(format!(
-            "{} is missing beside {}: run `vimp update` or restore the release files",
+            "{} is missing beside {}: run `vidino update` or restore the release files",
             MANIFEST,
             install_dir.display()
         ));
@@ -137,7 +137,7 @@ fn verify_file(install_dir: &Path, rel_key: &str, path: &Path) -> Result<(), Str
     }
     let base = Path::new(rel_key).file_name().and_then(|n| n.to_str()).unwrap_or(rel_key);
     Err(format!(
-        "{base} does not match this VI:MP install (the file was changed or is not from this release): \
+        "{base} does not match this VI-DINO install (the file was changed or is not from this release): \
          run Update in the window or put back the files from the zip"
     ))
 }
@@ -174,7 +174,7 @@ mod tests {
     use super::*;
 
     fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-digest-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-digest-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("loader")).unwrap();
         d
@@ -183,15 +183,15 @@ mod tests {
     #[test]
     fn manifest_round_trips() {
         let d = tmp("rt");
-        std::fs::write(d.join("vimp.asi"), b"asi").unwrap();
+        std::fs::write(d.join("vidino.asi"), b"asi").unwrap();
         std::fs::write(d.join("ViceHook.dll"), b"vh").unwrap();
         std::fs::write(d.join("loader").join("xinput1_4.dll"), b"ldr").unwrap();
         write_digest(&d).unwrap();
         let m = load(&d).unwrap();
         assert_eq!(m.len(), 3);
-        verify_source(&d, "vimp.asi", &d.join("vimp.asi")).unwrap();
-        std::fs::write(d.join("vimp.asi"), b"tampered").unwrap();
-        assert!(verify_source(&d, "vimp.asi", &d.join("vimp.asi")).unwrap_err().contains("does not match"));
+        verify_source(&d, "vidino.asi", &d.join("vidino.asi")).unwrap();
+        std::fs::write(d.join("vidino.asi"), b"tampered").unwrap();
+        assert!(verify_source(&d, "vidino.asi", &d.join("vidino.asi")).unwrap_err().contains("does not match"));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -201,11 +201,11 @@ mod tests {
         let target = d.join("target").join("release");
         std::fs::create_dir_all(&target).unwrap();
         std::fs::write(d.join("Cargo.toml"), b"[package]\n").unwrap();
-        std::fs::write(target.join("vimp.exe"), b"x").unwrap();
-        let f = target.join("vimp.asi");
+        std::fs::write(target.join("vidino.exe"), b"x").unwrap();
+        let f = target.join("vidino.asi");
         std::fs::write(&f, b"x").unwrap();
         assert!(dev_build(&target));
-        verify_file(&target, "vimp.asi", &f).unwrap();
+        verify_file(&target, "vidino.asi", &f).unwrap();
         let _ = std::fs::remove_dir_all(&d);
     }
 }

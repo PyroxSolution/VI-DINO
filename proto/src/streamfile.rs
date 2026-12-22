@@ -4,7 +4,7 @@
 //! The extensions are GTA VI's own: its executable keeps two tables of them (types 0 to 18 and 64 to 115), and a
 //! streamed file's type is its extension. Taken here: every type the game has a store for (so it can load one),
 //! except its scripts. Left out: `zscript` (compiled game scripts: a server's scripts are its resources, which run
-//! in VI:MP's sandbox, not the game's script machine), the types the game names but has no store for (`zmf`, `zbd`,
+//! in VI-DINO's sandbox, not the game's script machine), the types the game names but has no store for (`zmf`, `zbd`,
 //! `zpd`, `zbs`, `zsd`, `zsc`, `zcs`, `zpl`, `znd`...), and nested archives (`rpf`).
 
 /// Lower case, without the dot.

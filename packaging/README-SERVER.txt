@@ -1,8 +1,8 @@
-VI:MP @VERSION@ - dedicated server (@PLATFORM@)
-================================================
+VI-DINO @VERSION@ - dedicated server (@PLATFORM@)
+=================================================
 
-This archive is only the VI:MP server: no game, no launcher, no client. The server does not need GTA VI,
-so any PC or VPS can host. Players join with the VI:MP launcher of the same release channel (Stable or Beta).
+This archive is only the VI-DINO server: no game, no launcher, no client. The server does not need GTA VI,
+so any PC or VPS can host. Players join with the VI-DINO launcher of the same release channel (Stable or Beta).
 The full guide is https://vimp.app/host (docs/HOSTING.md in the source).
 
 What you need
@@ -14,25 +14,25 @@ What you need
 
 What is in it
 -------------
-  vimp-server         the server (vimp-server.exe on Windows)
+  vidino-server         the server (vidino-server.exe on Windows)
   start.sh, start.bat starts it with server/server.cfg
   server/             server.cfg and the default resources (chat, player list and names, blips, voice, pvp,
                       admin...), plus two optional ones, off in server.cfg (a speedometer, and hello, an example)
   server.cfg.example  every setting with its default, commented
-  cs/                 the C# host, for resources with server C# (vimp_csharp 1, needs the .NET runtime)
+  cs/                 the C# host, for resources with server C# (vidino_csharp 1, needs the .NET runtime)
   licenses/, LICENSE, THIRD_PARTY.md   licences
 
 Start it
 --------
-Windows: unzip the folder anywhere and double-click start.bat. Allow vimp-server on private and public
+Windows: unzip the folder anywhere and double-click start.bat. Allow vidino-server on private and public
 networks when Windows asks.
 
 Linux:
-    tar xzf VI-MP-server-v@VERSION@-linux-*.tar.gz
-    cd VI-MP-server-v@VERSION@-linux-*
+    tar xzf VI-DINO-server-v@VERSION@-linux-*.tar.gz
+    cd VI-DINO-server-v@VERSION@-linux-*
     ./start.sh
 
-The console prints  VI:MP server "<name>" ... on 0.0.0.0:7788  once it runs, and takes commands (say,
+The console prints  VI-DINO server "<name>" ... on 0.0.0.0:7788  once it runs, and takes commands (say,
 kick, ban, unban, start/stop/restart <resource>...). Players type your address (IP:7788) in the launcher's
 Direct connect.
 
@@ -44,36 +44,36 @@ endpoint_add_udp and endpoint_add_tcp, and open that one. Every setting: server.
 
 Keep it running on Linux (systemd)
 ----------------------------------
-Put the folder in /opt/vimp-server, then save this as /etc/systemd/system/vimp-server.service:
+Put the folder in /opt/vidino-server, then save this as /etc/systemd/system/vidino-server.service:
 
     [Unit]
-    Description=VI:MP server
+    Description=VI-DINO server
     After=network-online.target
     Wants=network-online.target
 
     [Service]
-    WorkingDirectory=/opt/vimp-server
-    ExecStart=/opt/vimp-server/start.sh
+    WorkingDirectory=/opt/vidino-server
+    ExecStart=/opt/vidino-server/start.sh
     Restart=on-failure
-    User=vimp
+    User=vidino
 
     [Install]
     WantedBy=multi-user.target
 
-and run: useradd -r -s /usr/sbin/nologin vimp; chown -R vimp /opt/vimp-server;
-systemctl enable --now vimp-server. Its console: journalctl -u vimp-server -f.
+and run: useradd -r -s /usr/sbin/nologin vidino; chown -R vidino /opt/vidino-server;
+systemctl enable --now vidino-server. Its console: journalctl -u vidino-server -f.
 
 Update
 ------
 Stop the server and unpack the new release beside this folder. Copy your server folder (server.cfg,
-resources, vimp.db, bans.json, player-ids.txt...) into the new one, over its example, and start the new one. Updating only
-vimp-server and cs/ in place works too. A server and its players should be on the same version: each
+resources, vidino.db, bans.json, player-ids.txt...) into the new one, over its example, and start the new one. Updating only
+vidino-server and cs/ in place works too. A server and its players should be on the same version: each
 player's launcher updates by itself on its channel.
 
 JavaScript and C# resources
 ---------------------------
-Off by default. vimp_js 1 runs the resources' server JavaScript in Node.js (18 or newer): put it in a
-node folder beside vimp-server (Windows: node\node.exe; Linux: Node.js's own tarball unpacked as node, so
-node/bin/node), or have node on the PATH. vimp_csharp 1 runs server C# in .NET 10: a dotnet folder beside
-vimp-server (dotnet\dotnet.exe, or dotnet/dotnet on Linux), or dotnet on the PATH. On Windows the release's
-VI-MP-runtimes zip has both: unpack it into this folder.
+Off by default. vidino_js 1 runs the resources' server JavaScript in Node.js (18 or newer): put it in a
+node folder beside vidino-server (Windows: node\node.exe; Linux: Node.js's own tarball unpacked as node, so
+node/bin/node), or have node on the PATH. vidino_csharp 1 runs server C# in .NET 10: a dotnet folder beside
+vidino-server (dotnet\dotnet.exe, or dotnet/dotnet on Linux), or dotnet on the PATH. On Windows the release's
+VI-DINO-runtimes zip has both: unpack it into this folder.

@@ -1,4 +1,4 @@
-"""Run with absolute paths to vimp-server and vimp-bot. No native GUI or rendering check."""
+"""Run with absolute paths to vidino-server and vidino-bot. No native GUI or rendering check."""
 from contextlib import ExitStack
 from pathlib import Path
 import importlib.util
@@ -18,14 +18,14 @@ spec.loader.exec_module(util)
 def main(server, bot):
     server, bot = (str(Path(path).resolve(strict=True)) for path in (server, bot))
     with ExitStack() as stack:
-        cwd = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='vimp-w9-')))
+        cwd = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='vidino-w9-')))
         res = cwd / 'resources' / 'synctest'
         shutil.copytree(util.RESOURCE, res)
         cfg = res / 'config.lua'
         cfg.write_text(cfg.read_text().replace(
             'suiteWorld = nil', "suiteWorld = { time = '12:34', scale = 2000, weather = 'am_sunny', blend = 30 }"))
         settings = util.RESOURCE.parents[1] / 'server.cfg'
-        (cwd / 'server.cfg').write_text(settings.read_text() + 'set vimp_world on\n')
+        (cwd / 'server.cfg').write_text(settings.read_text() + 'set vidino_world on\n')
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.bind(('127.0.0.1', 0))
             addr = f'127.0.0.1:{sock.getsockname()[1]}'
@@ -45,9 +45,9 @@ def main(server, bot):
         util.until(sv, util.stage('world_restore'))
         finish = util.until(sv, util.stage('end'))
         assert finish['reason'] == 'duration_elapsed' and finish['samples'] >= 12
-        util.until(sv, lambda line: 'world: vimp_weather am_sunny:' in line, seconds=3)
-        for label in ('world: vimp_time 10:12:', 'world: vimp_weather am_sunny:', 'world: vimp_time 21:47:',
-                      'world: vimp_weather am_rain:', 'world: vimp_time 12:34:', 'world: vimp_weather_blend 30:'):
+        util.until(sv, lambda line: 'world: vidino_weather am_sunny:' in line, seconds=3)
+        for label in ('world: vidino_time 10:12:', 'world: vidino_weather am_sunny:', 'world: vidino_time 21:47:',
+                      'world: vidino_weather am_rain:', 'world: vidino_time 12:34:', 'world: vidino_weather_blend 30:'):
             assert any(label in x for x in sv[2]), label
         assert not any('error:' in x for x in sv[2]), sv[2]
         print('W9 real loopback server: both time/weather convar transitions applied and explicit baseline restored.')

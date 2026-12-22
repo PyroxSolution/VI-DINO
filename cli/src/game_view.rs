@@ -61,7 +61,7 @@ impl Views {
             return Err("Game view requires in-frame NUI rendering");
         }
         if self.slot.is_none() {
-            let name = format!("Local\\vimp-game-view-{}", std::process::id());
+            let name = format!("Local\\vidino-game-view-{}", std::process::id());
             let slot =
                 Shm::create_new(&name, BYTES).map_err(|_| "Cannot create game view memory")?;
             slot.u32_at(0).store(MAGIC, Release);
@@ -73,7 +73,7 @@ impl Views {
 }
 
 fn request(s: &str) -> Option<(&str, u32)> {
-    let (id, rate) = s.strip_prefix("vimp:view:")?.split_once(':')?;
+    let (id, rate) = s.strip_prefix("vidino:view:")?.split_once(':')?;
     let fps = rate.parse::<u32>().ok()?;
     (id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit()) && (1..=30).contains(&fps))
         .then_some((id, fps))
@@ -113,7 +113,7 @@ fn latest<T>(
     });
     if cursor.accepts(slot.u32_at(ERROR).swap(0, Acquire)) {
         return Err(
-            "Game capture failed. Check the display format (HDR10 is unsupported) and vimp.log",
+            "Game capture failed. Check the display format (HDR10 is unsupported) and vidino.log",
         );
     }
     slot.u32_at(DEMAND).fetch_max(fps + 1, Release);
@@ -220,7 +220,7 @@ pub(super) fn install(
                             })
                         };
                         let frame = sender.cast::<ICoreWebView2Frame4>()?;
-                        let prefix = format!(r#"{{"vimpView":"{id}""#);
+                        let prefix = format!(r#"{{"vidinoView":"{id}""#);
                         match result {
                             Ok(Some((buffer, w, h))) => frame.PostSharedBufferToScript(
                                 &buffer,
@@ -242,7 +242,7 @@ pub(super) fn install(
         )
     })();
     if let Err(e) = result {
-        eprintln!("vimp nui: game view unavailable: {e}");
+        eprintln!("vidino nui: game view unavailable: {e}");
     }
     views
 }
@@ -269,11 +269,11 @@ mod tests {
         }
         views.drop_page("MyPhone");
         assert!(!views.allows(url));
-        assert!(request("vimp:view:0123456789abcdef0123456789abcdef:30").is_some());
-        assert!(request("vimp:view:0123456789abcdef0123456789abcde\":30").is_none());
+        assert!(request("vidino:view:0123456789abcdef0123456789abcdef:30").is_some());
+        assert!(request("vidino:view:0123456789abcdef0123456789abcde\":30").is_none());
         for rate in ["", "0", "31", "1:30", "-1"] {
             assert!(request(&format!(
-                "vimp:view:0123456789abcdef0123456789abcdef:{rate}"
+                "vidino:view:0123456789abcdef0123456789abcdef:{rate}"
             ))
             .is_none());
         }
@@ -281,7 +281,7 @@ mod tests {
 
     #[test]
     fn pull_skips_stale_and_busy_frames_and_releases_after_failure() {
-        let name = format!("Local\\vimp-test-view-{}", std::process::id());
+        let name = format!("Local\\vidino-test-view-{}", std::process::id());
         let mut slot = Shm::create_new(&name, BYTES).unwrap();
         assert!(Shm::create_new(&name, BYTES).is_err());
         slot.bytes_mut()[HEADER..HEADER + 4].copy_from_slice(&[42, 0, 0, 255]);
@@ -314,7 +314,7 @@ mod tests {
 
     #[test]
     fn reopened_view_skips_old_gpu_jobs_while_other_views_keep_receiving() {
-        let name = format!("Local\\vimp-test-restart-{}", std::process::id());
+        let name = format!("Local\\vidino-test-restart-{}", std::process::id());
         let slot = Shm::create_new(&name, BYTES).unwrap();
         slot.u32_at(WIDTH).store(1, Relaxed);
         slot.u32_at(HEIGHT).store(1, Relaxed);

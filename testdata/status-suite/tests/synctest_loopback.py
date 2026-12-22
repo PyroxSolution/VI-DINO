@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Smoke-test the resource in a real VI:MP server on localhost with two bots.
+"""Smoke-test the resource in a real VI-DINO server on localhost with two bots.
 
-Usage: python3 tests/synctest_loopback.py /path/to/vimp-server /path/to/vimp-bot
+Usage: python3 tests/synctest_loopback.py /path/to/vidino-server /path/to/vidino-bot
 No game, rendering, remote server, or Windows access involved. Observer Lua is unit-tested separately.
 """
 from contextlib import ExitStack
@@ -37,9 +37,9 @@ def stop(proc):
 
 def process(stack, cwd, argv, *, action_trace=None):
     env = os.environ.copy()
-    env.pop("VIMP_SYNCTEST_ACTION_RUN", None)
+    env.pop("VIDINO_SYNCTEST_ACTION_RUN", None)
     if action_trace:
-        env["VIMP_SYNCTEST_ACTION_RUN"] = action_trace
+        env["VIDINO_SYNCTEST_ACTION_RUN"] = action_trace
     proc = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                             stderr=subprocess.STDOUT, text=True, env=env)
     stack.callback(stop, proc)
@@ -81,7 +81,7 @@ def stage(name):
 def main(argv):
     server, bot = (str(Path(x).resolve(strict=True)) for x in argv)
     with ExitStack() as stack:
-        cwd = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="vimp-synctest-")))
+        cwd = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="vidino-synctest-")))
         res = cwd / "resources" / "synctest"
         shutil.copytree(RESOURCE, res)
         shutil.copyfile(RESOURCE.parents[1] / "server.cfg", cwd / "server.cfg")

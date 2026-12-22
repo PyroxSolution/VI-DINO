@@ -8,7 +8,7 @@ using System.Reflection;
 using System.Text;
 using CitizenFX.Core;
 
-namespace Vimp.Runtime
+namespace Vidino.Runtime
 {
     internal static class Conv
     {

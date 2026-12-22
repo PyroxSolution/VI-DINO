@@ -90,10 +90,10 @@ end
 
 local function setWorld(time, scale, weather, blend)
     -- These existing core convars are the documented server replication path, not new settings.
-    SetConvar('vimp_time_scale', scale)
-    SetConvar('vimp_time', time)
-    SetConvar('vimp_weather_blend', blend)
-    SetConvar('vimp_weather', weather)
+    SetConvar('vidino_time_scale', scale)
+    SetConvar('vidino_time', time)
+    SetConvar('vidino_weather_blend', blend)
+    SetConvar('vidino_weather', weather)
 end
 
 local function localObserverOnly(observer)
@@ -121,9 +121,9 @@ local function beginWorld(args)
     end
     local restore = worldSetup()
     if not restore then return out('world case disabled: configure the private fixture restore values in Config.suiteWorld') end
-    local enabled = GetConvar('vimp_world', 'on'):lower():match('^%s*(.-)%s*$')
+    local enabled = GetConvar('vidino_world', 'on'):lower():match('^%s*(.-)%s*$')
     if enabled ~= 'on' and enabled ~= '1' and enabled ~= 'true' and enabled ~= 'yes' then
-        return out('world case requires vimp_world on')
+        return out('world case requires vidino_world on')
     end
     if not localObserverOnly(observer) then return out('world case requires only the requested observer connected') end
     local run = { id = id, observer = observer, actors = {}, worldRestore = restore, worldPhase = 0,

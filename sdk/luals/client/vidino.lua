@@ -60,18 +60,18 @@ Citizen.ResultAsVector = function(...) end
 Citizen.ReturnResultAnyway = function(...) end
 
 --- Allocates an audio submix handle for compatibility with FiveM voice resources (pma-voice).
---- Parameter-tuning submix calls are no-ops; assigning any submix via MumbleSetSubmixForServerId activates VI:MP's radio filter.
+--- Parameter-tuning submix calls are no-ops; assigning any submix via MumbleSetSubmixForServerId activates VI-DINO's radio filter.
 ---@param name? string #Submix name.
 ---@return integer #Unique incrementing submix handle usable with MumbleSetSubmixForServerId().
 function CreateAudioSubmix(name) end
 
 --- Spawns a GTA VI vehicle asynchronously and yields the script thread until ready.
 --- Call from a thread that can yield. Both (model, x, y, z, heading, plate) and (model, vector3, heading, plate) accept an optional plate. FiveM's networking booleans after heading are ignored. A vehicle without plate support still spawns. Check the result with GetVehicleNumberPlateText.
----@overload fun(model: VimpModelKey|string, pos: VimpVector3, heading?: number, plate?: string): integer
----@overload fun(model: VimpModelKey|string, pos: VimpVector3, heading: number, isNetwork: boolean, netMissionEntity?: boolean): integer
----@overload fun(model: VimpModelKey|string, x: number, y: number, z: number, heading: number, isNetwork: boolean, netMissionEntity?: boolean): integer
----@param model VimpModelKey|string #GTA VI 64-bit model key (from GetEntityModel or '0x...' hex key), not a GTA V model name hash.
----@param x number|VimpVector3 #World X coordinate or a vector3 position.
+---@overload fun(model: VidinoModelKey|string, pos: VidinoVector3, heading?: number, plate?: string): integer
+---@overload fun(model: VidinoModelKey|string, pos: VidinoVector3, heading: number, isNetwork: boolean, netMissionEntity?: boolean): integer
+---@overload fun(model: VidinoModelKey|string, x: number, y: number, z: number, heading: number, isNetwork: boolean, netMissionEntity?: boolean): integer
+---@param model VidinoModelKey|string #GTA VI 64-bit model key (from GetEntityModel or '0x...' hex key), not a GTA V model name hash.
+---@param x number|VidinoVector3 #World X coordinate or a vector3 position.
 ---@param y? number #World Y coordinate (or heading when arg 2 is a vector3).
 ---@param z? number #World Z coordinate.
 ---@param heading? number #Spawn heading in degrees (default 0.0).
@@ -107,7 +107,7 @@ function DeleteVehicle(entity) end
 function DisableControlAction(padIndex, control, disable) end
 
 --- Returns all active player indices known to the client.
---- Only includes remote players currently in scope (within vimp_range, default 300 m).
+--- Only includes remote players currently in scope (within vidino_range, default 300 m).
 ---@return table #Array of client player indices including the local player.
 function GetActivePlayers() end
 
@@ -121,7 +121,7 @@ function GetCurrentPedWeapon(ped, p1) end
 
 --- Finds the ground Z elevation beneath a 3D world position.
 --- Wraps GTA VI's GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD to return (found, z) like FiveM.
----@param x number|VimpVector3 #X coordinate (or a vector3).
+---@param x number|VidinoVector3 #X coordinate (or a vector3).
 ---@param y? number #Y coordinate.
 ---@param z? number #Starting height to probe downward from (default 1000.0).
 ---@return boolean #True if ground collision was loaded and found.
@@ -130,7 +130,7 @@ function GetGroundZFor3dCoord(x, y, z) end
 
 --- Finds the ground Z elevation beneath a 3D world position.
 --- Wraps GTA VI's GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD to return (found, z) like FiveM.
----@param x number|VimpVector3 #X coordinate (or a vector3).
+---@param x number|VidinoVector3 #X coordinate (or a vector3).
 ---@param y? number #Y coordinate.
 ---@param z? number #Starting height to probe downward from (default 1000.0).
 ---@return boolean #True if ground collision was loaded and found.
@@ -142,14 +142,14 @@ function GetGroundZFor_3dCoord(x, y, z) end
 ---@return integer #Cursor Y coordinate inside the game client area.
 function GetNuiCursorPosition() end
 
---- VI:MP extension: the body controls a ped has, with its own values.
+--- VI-DINO extension: the body controls a ped has, with its own values.
 --- Which controls exist depends on the model.
 ---@param ped integer #Any ped on this client: the player's own or another player's copy.
 ---@return table|nil #Array of { id = string, value = number, name = string|nil, less = boolean|nil }: the controls of this ped with its own values; name and less for a control that has a name.
 ---@return string|nil #Why not, when nil: 'no ped', 'not ready' or 'unsupported'.
 function GetPedBodyControls(ped) end
 
---- VI:MP extension: the body offsets held on a ped.
+--- VI-DINO extension: the body offsets held on a ped.
 --- Without controls the ped lacks and those left to the game's animation.
 ---@param ped integer #Any ped on this client: the player's own or another player's copy.
 ---@return table|nil #{ [id] = offset } on the ped now, or nil when nothing is held.
@@ -160,18 +160,18 @@ function GetPedBodyShape(ped) end
 ---@return integer #Client player index, or -1 if that player is not known on the client.
 function GetPlayerFromServerId(serverId) end
 
---- VI:MP extension: returns the status of the latest SetPlayerModel() request.
---- If -1 is returned, check vimp.log for the failure reason.
+--- VI-DINO extension: returns the status of the latest SetPlayerModel() request.
+--- If -1 is returned, check vidino.log for the failure reason.
 ---@return integer #0 = idle/none requested, 1 = in progress, 2 = completed, -1 = last request failed.
 function GetPlayerModelChangeState() end
 
---- VI:MP extension: returns the MetaPed outfit items currently worn by the local player.
+--- VI-DINO extension: returns the MetaPed outfit items currently worn by the local player.
 --- Updated once per second; returns an empty table before the first read.
 ---@return table #Array of { hash = integer, variant = integer, category = integer } last read from the local ped.
 function GetPlayerOutfit() end
 
---- VI:MP extension: returns the status of the latest SetPlayerOutfitRefs() request.
---- If -1 is returned, check vimp.log for the failure reason.
+--- VI-DINO extension: returns the status of the latest SetPlayerOutfitRefs() request.
+--- If -1 is returned, check vidino.log for the failure reason.
 ---@return integer #0 = none requested, 1 = loading, 2 = completed, -1 = last request failed.
 function GetPlayerOutfitRefsState() end
 
@@ -226,7 +226,7 @@ function IsNuiFocusKeepingInput() end
 function IsNuiFocused() end
 
 --- Returns whether the GTA VI pause menu is currently open.
---- GTA VI has no IS_PAUSE_MENU_ACTIVE native; VI:MP detects it from the game's pause state.
+--- GTA VI has no IS_PAUSE_MENU_ACTIVE native; VI-DINO detects it from the game's pause state.
 ---@return boolean #True while the game's pause/Escape menu is open.
 function IsPauseMenuActive() end
 
@@ -237,7 +237,7 @@ function IsPauseMenuActive() end
 function IsPlayerDead(playerIndex) end
 
 --- Shorthand for Player(-1) on the client, exposing LocalPlayer.state.
----@type VimpStateOwner
+---@type VidinoStateOwner
 LocalPlayer = {}
 
 --- Subscribes the local player to hear audio sent to a voice channel.
@@ -284,7 +284,7 @@ function MumbleGetVoiceChannelFromServerId(serverId) end
 
 --- Returns whether the voice transport is connected.
 --- Each client resource also receives a local 'mumbleConnected' event 500 ms after start.
----@return boolean #Always true (VI:MP voice runs over the server's UDP socket).
+---@return boolean #Always true (VI-DINO voice runs over the server's UDP socket).
 function MumbleIsConnected() end
 
 --- Checks whether a player is currently speaking.
@@ -329,7 +329,7 @@ MumbleSetAudioOutputDistance = function(...) end
 MumbleSetServerAddress = function(...) end
 
 --- Applies a band-limited radio voice effect to a specific speaker.
---- Any non-negative submix ID plays that speaker with VI:MP's built-in radio filter.
+--- Any non-negative submix ID plays that speaker with VI-DINO's built-in radio filter.
 ---@param serverId integer #Speaker server ID.
 ---@param submixId integer #Submix ID from CreateAudioSubmix(), or -1 to clear.
 function MumbleSetSubmixForServerId(serverId, submixId) end
@@ -340,12 +340,12 @@ function MumbleSetSubmixForServerId(serverId, submixId) end
 function MumbleSetTalkerProximity(distance) end
 
 --- Places the local player into a voice channel.
---- Handed to vimp.asi's Opus voice engine once per frame when changed.
+--- Handed to vidino.asi's Opus voice engine once per frame when changed.
 ---@param channel integer #Voice channel ID (0 = default/none).
 function MumbleSetVoiceChannel(channel) end
 
 --- Selects the active voice target slot for outgoing voice frames.
---- Once a script sets a voice target, it replaces VI:MP's default plain proximity routing.
+--- Once a script sets a voice target, it replaces VI-DINO's default plain proximity routing.
 ---@param targetId integer #Active target slot ID (0 = plain proximity).
 function MumbleSetVoiceTarget(targetId) end
 
@@ -445,7 +445,7 @@ function RegisterRawKeymap(name, onDown, onUp, vkCode) end
 ---@param blip integer|userdata #Blip handle, or Citizen.PointerValueIntInitialized(blip).
 function RemoveBlip(blip) end
 
---- VI:MP extension: gives a ped its own body shape and size back.
+--- VI-DINO extension: gives a ped its own body shape and size back.
 --- Whichever resource set them.
 ---@param ped integer #Any ped on this client: the player's own or another player's copy.
 ---@return boolean #True once the shape and the size are back.
@@ -507,7 +507,7 @@ function SetNuiFocus(hasFocus, hasCursor) end
 ---@param keepInput boolean #True to keep game/keymap input flowing while NUI has focus.
 function SetNuiFocusKeepInput(keepInput) end
 
---- VI:MP extension: holds a ped's size on this client.
+--- VI-DINO extension: holds a ped's size on this client.
 --- The result stays between 0.942 and 1.15 of a full-sized body. Held until the ped is gone or the resource stops. Not defined in older clients.
 ---@param ped integer #Any ped on this client: the player's own or another player's copy.
 ---@param scale number #Times the ped's own size; 1.0 = its own.
@@ -515,7 +515,7 @@ function SetNuiFocusKeepInput(keepInput) end
 ---@return string|nil #Why not, when ok is false: 'no ped', 'not ready' (try again), 'bad value', 'too many peds' or 'unsupported' (an unknown game build).
 function SetPedBodyScale(ped, scale) end
 
---- VI:MP extension: holds a ped's body shape on this client, as offsets on its own values.
+--- VI-DINO extension: holds a ped's body shape on this client, as offsets on its own values.
 --- Replaces the whole set held on the ped; {} gives its own body back. Results stay within -0.5 and 1.5. A control the ped lacks is skipped. Held until the ped is gone or the resource stops; a new ped needs it again. Not defined in older clients.
 ---@param ped integer #Any ped on this client: the player's own or another player's copy.
 ---@param controls table #Offsets on the ped's own values, by control id or name: { ['334633c1'] = 0.4 } or { neck_fat = 0.4, biceps = -0.2 }. Ids are 1 to 8 hex digits or numbers; names are listed in docs/CLIENT-API.md; at most 256 controls.
@@ -524,20 +524,20 @@ function SetPedBodyScale(ped, scale) end
 function SetPedBodyShape(ped, controls) end
 
 --- Changes the local player's ped model in freeroam.
---- GTA VI's own SET_PLAYER_MODEL does nothing in freeroam. VI:MP creates a ped of the target model on foot and transfers player control over several frames. Poll completion with GetPlayerModelChangeState().
+--- GTA VI's own SET_PLAYER_MODEL does nothing in freeroam. VI-DINO creates a ped of the target model on foot and transfers player control over several frames. Poll completion with GetPlayerModelChangeState().
 ---@param player integer #Local player index (always applies to the local player).
----@param model string|VimpModelKey #64-bit ped model key as '0x' + 16 hex digits or 64-bit integer.
+---@param model string|VidinoModelKey #64-bit ped model key as '0x' + 16 hex digits or 64-bit integer.
 ---@return boolean #True if the model change request was queued; false if one is already in progress.
 function SetPlayerModel(player, model) end
 
---- VI:MP extension: dresses the local player using GTA VI MetaPed item database hashes.
+--- VI-DINO extension: dresses the local player using GTA VI MetaPed item database hashes.
 --- Replaces the player's current outfit with the given list (unlisted items come off) and syncs to other players within 1-2 seconds.
 ---@param items table #Array of up to 64 GTA VI item database hashes (integers or '0x...' strings) for clothes, hair, beards, etc.
 ---@return boolean #True if applied.
 ---@return string|nil #'refused' or 'not available' when ok is false.
 function SetPlayerOutfit(items) end
 
---- VI:MP extension: dresses the local player in the model's look a snapshot was taken in.
+--- VI-DINO extension: dresses the local player in the model's look a snapshot was taken in.
 --- SetPlayerModel() gives a random look of the model (face, skin and base clothes); this gives a chosen one back. It replaces what the player wears: call it once GetPlayerModelChangeState() is 2, and SetPlayerOutfit() after it for other clothes. Poll completion with GetPlayerOutfitRefsState(). Not defined in older clients.
 ---@param snapshot string #A string GetPlayerOutfitRefs() returned, unchanged, for the same game build and player model.
 ---@return boolean #True once the outfit is loading.
@@ -566,7 +566,7 @@ function SetVehicleFuelLevel(vehicle, litres) end
 function SetVehicleSignText(vehicle, text) end
 
 --- Closes the server's loading screen page.
---- With `loadscreen_manual_shutdown 'yes'` only this closes it (or VI:MP, three minutes after the player is in). ShutdownLoadingScreen() is the game's own native and does not touch the page.
+--- With `loadscreen_manual_shutdown 'yes'` only this closes it (or VI-DINO, three minutes after the player is in). ShutdownLoadingScreen() is the game's own native and does not touch the page.
 function ShutdownLoadingScreenNui() end
 
 --- Streams a large client-to-server event in rate-limited chunks.
@@ -598,16 +598,16 @@ function TriggerServerEvent(eventName, ...) end
 function TriggerServerEventInternal(eventName, payload, len) end
 
 --- Whether the server's loading screen page still covers the game.
---- VI:MP's own. FiveM's GetIsLoadingScreenActive() is the game's native.
+--- VI-DINO's own. FiveM's GetIsLoadingScreenActive() is the game's native.
 ---@return boolean #Whether the server's loading screen still shows.
-function VimpIsLoadingScreenShown() end
+function VidinoIsLoadingScreenShown() end
 
 --- Client runtime catalogue seed. Game-native names: ScriptHook VI NativeDB
 --- (CC BY 4.0, https://github.com/modpapi/scripthook-vi), via ViceHook.
---- Adapted here to VI:MP Lua ABI and editor annotations.
+--- Adapted here to VI-DINO Lua ABI and editor annotations.
 
 --- Client native from the runtime catalogue (corroborated).
----@param arg1 VimpEntityHandle
+---@param arg1 VidinoEntityHandle
 ---@return boolean
 function DoesEntityExist(arg1) end
 
@@ -616,45 +616,45 @@ function DoesEntityExist(arg1) end
 function GetClockHours() end
 
 --- Gets the current world coordinates of an entity.
----@param entity VimpEntityHandle
+---@param entity VidinoEntityHandle
 ---@param alive? boolean
----@return VimpVector3
+---@return VidinoVector3
 function GetEntityCoords(entity, alive) end
 
 --- Returns the heading angle of an entity in degrees.
----@param entity VimpEntityHandle
+---@param entity VidinoEntityHandle
 ---@return number
 function GetEntityHeading(entity) end
 
 --- Client native from the runtime catalogue (corroborated).
----@param arg1 VimpEntityHandle
+---@param arg1 VidinoEntityHandle
 ---@return number
 function GetEntitySpeed(arg1) end
 
 --- Client native from the runtime catalogue (corroborated).
----@param model VimpModelKey|string
+---@param model VidinoModelKey|string
 ---@return boolean
 function HasModelLoaded(model) end
 
 --- Client native from the runtime catalogue (corroborated).
----@param model VimpModelKey|string
+---@param model VidinoModelKey|string
 ---@return boolean
 function IsModelValid(model) end
 
 --- Returns the ped entity handle for the local player.
----@return VimpEntityHandle
+---@return VidinoEntityHandle
 function PlayerPedId() end
 
 --- Client native from the runtime catalogue (corroborated).
----@param model VimpModelKey|string
+---@param model VidinoModelKey|string
 ---@param arg2? boolean
 function RequestModel(model, arg2) end
 
 --- Sets the heading angle of an entity in degrees.
----@param entity VimpEntityHandle
+---@param entity VidinoEntityHandle
 ---@param heading number
 function SetEntityHeading(entity, heading) end
 
 --- Client native from the runtime catalogue (corroborated).
----@param model VimpModelKey|string
+---@param model VidinoModelKey|string
 function SetModelAsNoLongerNeeded(model) end

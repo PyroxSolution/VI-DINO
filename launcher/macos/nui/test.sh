@@ -8,13 +8,13 @@ if [ "$#" -gt 1 ]; then
 fi
 scratch=${1:-"${TMPDIR:-/tmp}"}
 mkdir -p "$scratch"
-work=$(mktemp -d "$scratch/vimp-nui-check.XXXXXX")
+work=$(mktemp -d "$scratch/vidino-nui-check.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/nui" "$work/probe"
-swiftc -O -swift-version 5 -framework AppKit -framework WebKit "$here/host/Host.swift" -o "$work/nui/vimp-nui-host"
+swiftc -O -swift-version 5 -framework AppKit -framework WebKit "$here/host/Host.swift" -o "$work/nui/vidino-nui-host"
 cp "$here/host/page.js" "$work/nui/page.js"
 # The launch configuration test validates the shim path but never starts the Windows executable.
-: > "$work/nui/vimp-nui-mac.exe"
+: > "$work/nui/vidino-nui-mac.exe"
 swiftc -O -swift-version 5 "$here/../NUIConfig.swift" "$here/tests/LauncherHostTests.swift" -o "$work/launcher-host-tests"
 "$work/launcher-host-tests" "$work"
 if ! python3 "$here/tests/host_protocol.py" "$work/nui" "$work/probe"; then

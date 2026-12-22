@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export status metadata from a pinned VI-MP repository checkout (stdlib only)."""
+"""Export status metadata from a pinned VI-DINO repository checkout (stdlib only)."""
 import argparse
 from collections import Counter
 import json

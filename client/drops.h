@@ -1,9 +1,9 @@
-// Weapons dropped and picked up between players (always on with a server that has vimp_weapon_drops on, the default;
+// Weapons dropped and picked up between players (always on with a server that has vidino_weapon_drops on, the default;
 // docs/PROTOCOL.md, "Weapons on the ground"). The server holds the list and decides who gets a weapon (server/src/drops.rs); this side says what we
 // drop, shows what lies on the ground, asks for one, and gives it to our ped when the server says it is ours.
 //
 // - After WELCOME we send blob HELLO_DROPS; a server that takes part answers the same and sends what lies on the
-//   ground. Until then (an older server, or vimp_weapon_drops off) nothing here runs.
+//   ground. Until then (an older server, or vidino_weapon_drops off) nothing here runs.
 // - Dropping. When our ped dies, the weapon it last held (not fists or a melee weapon) is
 //   dropped where it fell. weapon_drop_key (none by default): the weapon in hand is let go with the game's
 //   MAKE_PED_DROP_WEAPON; only when the game really took it out of our inventory (HAS_PED_GOT_WEAPON says no) is the
@@ -20,7 +20,7 @@
 // taken back when it respawns. MAKE_PED_DROP_WEAPON is RDR2's signature, called under a guard: if it faults or the
 // weapon stays, weapon_drop_key does nothing and says so.
 //
-// Included by vimp.cpp inside its namespace, after ui.h. Log lines start "drops:". VI:MP's own.
+// Included by vidino.cpp inside its namespace, after ui.h. Log lines start "drops:". VI-DINO's own.
 #pragma once
 
 namespace drops {
@@ -254,7 +254,7 @@ void step(Ped me, uint64_t now) {
 void draw(Vector3 mePos, const ui::Cam& cam, uint64_t now) {
     (void)now;
     if (!g_srv || g_ground.empty()) return;
-    if (g_srvUi.part[serverui::kDrops]) return;  // the server draws its own (setr vimp_ui_drops off)
+    if (g_srvUi.part[serverui::kDrops]) return;  // the server draws its own (setr vidino_ui_drops off)
     for (auto& [id, g] : g_ground) {
         float dx = g.pos[0] - mePos.x, dy = g.pos[1] - mePos.y, dz = g.pos[2] - mePos.z;
         float dist = std::sqrt(dx * dx + dy * dy + dz * dz);

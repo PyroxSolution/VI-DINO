@@ -1,8 +1,8 @@
 //! Run the bot's real lane state machines through the ordinary simulated links.
 //! Unlike recording replay, there is no time-indexed ground truth here.
 use super::{pct, Lane, Opts, Run, Stats, Suite};
-use vimp_bot::synctest::{Field, Kind};
-use vimp_proto::blob;
+use vidino_bot::synctest::{Field, Kind};
+use vidino_proto::blob;
 
 impl Run {
     pub(super) fn lane_frame(&mut self, i: usize, id: u16, local: u64, suite: Suite) {
@@ -23,7 +23,7 @@ impl Run {
             }
         }
         if self.now as f64 >= p.next_pose {
-            let period = 1000.0 / self.opts.pose_hz.clamp(10, vimp_proto::MAX_POSE_HZ) as f64;
+            let period = 1000.0 / self.opts.pose_hz.clamp(10, vidino_proto::MAX_POSE_HZ) as f64;
             p.next_pose = (p.next_pose + period).max(self.now as f64 + period / 2.0);
             lane.step(&mut p.cl, id, local);
         }

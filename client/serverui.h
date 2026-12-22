@@ -1,28 +1,28 @@
-// serverui.h: the parts of VI:MP's own interface a server turns on and off for its players (the server decides).
+// serverui.h: the parts of VI-DINO's own interface a server turns on and off for its players (the server decides).
 //
 // 1. Resources. Chat, the player list, name tags and player blips are on only while the server runs a resource
 //    of that name (or one that says `provide '<name>'`): chat, playerlist, playernames, playerblips. The server
-//    says which in the replicated convar vimp_features ("chat,playerblips", or "none"); a player has no switch
-//    of their own for them. A server that sends no vimp_features is older than this (or runs no resources at
+//    says which in the replicated convar vidino_features ("chat,playerblips", or "none"); a player has no switch
+//    of their own for them. A server that sends no vidino_features is older than this (or runs no resources at
 //    all): everything is on there, as it was.
 //
 // 2. Convars, for a part the server wants hidden while its resource runs:
 //
-// A server with an interface of its own (a chat page, its own name tags, a HUD) does not want VI:MP's drawn
+// A server with an interface of its own (a chat page, its own name tags, a HUD) does not want VI-DINO's drawn
 // beside it. Replicated convars in its server.cfg say which parts go, for every player while connected,
-// whatever their vimp.ini says (a player can still turn off more, never bring one back):
+// whatever their vidino.ini says (a player can still turn off more, never bring one back):
 //
-//   setr vimp_builtin_ui off     all of the parts below
-//   setr vimp_ui_tags off        name tags over the other players
-//   setr vimp_ui_players off     the player list (F3)
-//   setr vimp_ui_notices off     notices, top left
-//   setr vimp_ui_chat off        the text chat: no lines, its key does nothing, no client commands
-//   setr vimp_ui_badge off       the connection badge, bottom left
-//   setr vimp_ui_drops off       the tag over a weapon on the ground (picking it up stays; a resource can draw
-//                                its own from the server's weaponDropped / weaponPickedUp / weaponDropGone)
-//   setr vimp_ui_blips off       the blips on the other players
+//   setr vidino_builtin_ui off     all of the parts below
+//   setr vidino_ui_tags off        name tags over the other players
+//   setr vidino_ui_players off     the player list (F3)
+//   setr vidino_ui_notices off     notices, top left
+//   setr vidino_ui_chat off        the text chat: no lines, its key does nothing, no client commands
+//   setr vidino_ui_badge off       the connection badge, bottom left
+//   setr vidino_ui_drops off       the tag over a weapon on the ground (picking it up stays; a resource can draw
+//                                  its own from the server's weaponDropped / weaponPickedUp / weaponDropGone)
+//   setr vidino_ui_blips off       the blips on the other players
 //
-// A part's own convar wins over vimp_builtin_ui: `setr vimp_builtin_ui off` with `setr vimp_ui_badge on`
+// A part's own convar wins over vidino_builtin_ui: `setr vidino_builtin_ui off` with `setr vidino_ui_badge on`
 // keeps only the badge (never a part whose resource does not run). The join screen, the connection-lost box and the settings menu are never turned off:
 // a player has to see that the game is loading, that the link dropped, and reach their settings.
 //
@@ -38,8 +38,8 @@ namespace serverui {
 enum Part { kTags, kPlayers, kNotices, kChat, kBadge, kDrops, kBlips, kParts };
 
 inline const char* convarOf(int part) {
-    static const char* const names[kParts] = {"vimp_ui_tags",  "vimp_ui_players", "vimp_ui_notices", "vimp_ui_chat",
-                                              "vimp_ui_badge", "vimp_ui_drops",   "vimp_ui_blips"};
+    static const char* const names[kParts] = {"vidino_ui_tags",  "vidino_ui_players", "vidino_ui_notices", "vidino_ui_chat",
+                                              "vidino_ui_badge", "vidino_ui_drops",   "vidino_ui_blips"};
     return part >= 0 && part < kParts ? names[part] : "";
 }
 inline const char* labelOf(int part) {
@@ -47,8 +47,8 @@ inline const char* labelOf(int part) {
                                               "player blips"};
     return part >= 0 && part < kParts ? names[part] : "";
 }
-constexpr const char* kAllConvar = "vimp_builtin_ui";
-constexpr const char* kFeaturesConvar = "vimp_features";
+constexpr const char* kAllConvar = "vidino_builtin_ui";
+constexpr const char* kFeaturesConvar = "vidino_features";
 
 // The resource a part needs on the server, or nullptr: always there unless a convar hides it.
 inline const char* featureOf(int part) {
@@ -61,7 +61,7 @@ inline const char* featureOf(int part) {
     }
 }
 
-// Whether vimp_features ("chat, playerblips", "none") names `feature`. Empty text: a server that does not say
+// Whether vidino_features ("chat, playerblips", "none") names `feature`. Empty text: a server that does not say
 // (older, or without resources), where every feature is on.
 inline bool hasFeature(const std::string& text, const char* feature) {
     bool any = false;

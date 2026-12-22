@@ -77,9 +77,9 @@ function openPreview({ type: role, id, peer, turn }) {
             });
         }
         if (role === 'watch') return; // A viewer never captures their own game.
-        if (!window.Vimp?.createGameView) throw new Error('Use a VI:MP client and launcher with game view support.');
+        if (!window.Vidino?.createGameView) throw new Error('Use a VI-DINO client and launcher with game view support.');
         let started = false;
-        view = window.Vimp.createGameView(canvas, {
+        view = window.Vidino.createGameView(canvas, {
             onError: showError,
             onFrame({ width, height }) {
                 if (!receiving) frame(width, height);

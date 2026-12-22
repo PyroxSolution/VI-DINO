@@ -1,4 +1,4 @@
-// Explosions between games (explosion_sync=1; docs/PROTOCOL.md, EVENT_EXPLOSION). Included by vimp.cpp, inside its
+// Explosions between games (explosion_sync=1; docs/PROTOCOL.md, EVENT_EXPLOSION). Included by vidino.cpp, inside its
 // anonymous namespace, after pushEvent's declaration.
 //
 // Ours: each frame the game is asked whether an explosion is within kScanM of us (IS_EXPLOSION_IN_SPHERE, any type);

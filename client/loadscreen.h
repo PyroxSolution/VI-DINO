@@ -1,15 +1,15 @@
 // The server's loading screen: a resource with FiveM's `loadscreen` (server/src/manager.rs, LOADSCREEN_FILE). Its page
 // covers the game from the first moment of the join, before the server lets the player in and its resources start:
 // the launcher downloads it with the other files (cli/src/loadscreen.rs) and hands the folder over as
-// VIMP_LOADSCREEN_DIR. A player who comes without it (an older launcher, a server picked in the game) gets the page
+// VIDINO_LOADSCREEN_DIR. A player who comes without it (an older launcher, a server picked in the game) gets the page
 // when the resource starts, as a ui_page.
 //
-// While it shows, VI:MP's own interface (the join screen, the player list, the chat, the badge, what resources draw)
-// is not drawn over it and the game gets no keys (vimp.cpp). It closes:
-// - once the player is in (VI:MP's join screen would close: every resource started, the world faded in), unless the
+// While it shows, VI-DINO's own interface (the join screen, the player list, the chat, the badge, what resources draw)
+// is not drawn over it and the game gets no keys (vidino.cpp). It closes:
+// - once the player is in (VI-DINO's join screen would close: every resource started, the world faded in), unless the
 //   resource says `loadscreen_manual_shutdown 'yes'`; then its script closes it (ShutdownLoadingScreenNui), or it
 //   closes kManualMaxMs after the player is in;
-// - at once when the server refuses the player or the connection drops: VI:MP's join screen says why.
+// - at once when the server refuses the player or the connection drops: VI-DINO's join screen says why.
 // This file is what needs no game: reading the folder and the marker, and when to close (loadscreen_test.cpp).
 #pragma once
 #include <cstdint>
@@ -144,7 +144,7 @@ inline const char* closeWhy(Close c) {
     }
 }
 
-// `inAt`: when VI:MP's join screen closed (every resource started and the world faded in), 0 until then.
+// `inAt`: when VI-DINO's join screen closed (every resource started and the world faded in), 0 until then.
 inline Close decide(bool manual, bool refusedOrDropped, uint64_t inAt, uint64_t now) {
     if (refusedOrDropped) return Close::Refused;
     if (!inAt) return Close::No;

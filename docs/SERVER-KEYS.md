@@ -1,11 +1,11 @@
 # Per-server keys: protecting players' licenses
 
-This is for **server owners**. It explains what changes in how VI:MP identifies players, what an updated server does,
-what an older server does, and what you have to do. Short version: **update `vimp-server`, back up one more file,
+This is for **server owners**. It explains what changes in how VI-DINO identifies players, what an updated server does,
+what an older server does, and what you have to do. Short version: **update `vidino-server`, back up one more file,
 and learn three console commands.** There is nothing to configure.
 
 It is on by default in the game from 0.3.1-beta.5. Players do nothing; one who needs to can turn it off with
-`server_keys=0` in `vimp.ini`. See [For players](#for-players).
+`server_keys=0` in `vidino.ini`. See [For players](#for-players).
 
 - [Why this exists](#why-this-exists)
 - [What you have to do](#what-you-have-to-do)
@@ -26,8 +26,8 @@ A player's `license:` identifier is what resources save money, inventories, rank
 
 Until now it worked like this:
 
-1. The first time VI:MP runs, the game (`vimp.asi`) makes a random **install key** and keeps it in
-   `%LOCALAPPDATA%\VIMP\license.key`.
+1. The first time VI-DINO runs, the game (`vidino.asi`) makes a random **install key** and keeps it in
+   `%LOCALAPPDATA%\VI-DINO\license.key`.
 2. On every join it sends that key, as it is, in its first message (HELLO) to the server.
 3. The server turns it into the player's license: the first 40 hex digits of `SHA-256("vimp-license:" + key)`.
 
@@ -39,12 +39,12 @@ Per-server keys close that hole without anyone losing their license.
 
 ## What you have to do
 
-1. **Update `vimp-server`** to 0.3.1-beta.5 or newer:
-   - **From the launcher:** the launcher updates itself and the `vimp-server.exe` beside it. Restart your server.
+1. **Update `vidino-server`** to 0.3.1-beta.5 or newer:
+   - **From the launcher:** the launcher updates itself and the `vidino-server.exe` beside it. Restart your server.
    - **From a terminal:** stop the server, put the new release's files in place, start it again. Your `server.cfg`,
-     resources, `bans.json` and `vimp.db` stay as they are.
+     resources, `bans.json` and `vidino.db` stay as they are.
    - **Pterodactyl:** the egg updates on its own (see [HOSTING.md](HOSTING.md#pterodactyl-and-linux)).
-2. **Back up `server-keys.txt`**, beside `server.cfg`, with `bans.json` and `vimp.db`. It is created the first time
+2. **Back up `server-keys.txt`**, beside `server.cfg`, with `bans.json` and `vidino.db`. It is created the first time
    a player links their license. If it is lost, the protected players are unprotected again (they are not locked
    out).
 3. **Keep one address for your server.** A player's server key is made from the address they type or click. Tell
@@ -53,13 +53,13 @@ Per-server keys close that hole without anyone losing their license.
 4. **Learn `license_links`, `license_link` and `license_unlink`** ([Console commands](#console-commands)) for the
    rare player who changes PC.
 
-Nothing changes in `server.cfg`. `vimp_server_keys` is on by default, and you should leave it on.
+Nothing changes in `server.cfg`. `vidino_server_keys` is on by default, and you should leave it on.
 
 ## How it works
 
 ### On the player's PC
 
-With `server_keys` on (the default), the game keeps a second secret, `%LOCALAPPDATA%\VIMP\server-keys.key` (32 random bytes),
+With `server_keys` on (the default), the game keeps a second secret, `%LOCALAPPDATA%\VI-DINO\server-keys.key` (32 random bytes),
 **which is never sent anywhere**. For each server it makes a **server key**:
 
 ```
@@ -80,8 +80,8 @@ What the game sends depends on whether this PC played on that server **before** 
 "Played on before" means either:
 
 - **In the launcher's history** from before the first game it started with this version. The launcher freezes that
-  list once, in the `[played_before]` section of its `config.ini`, and passes `--known-server` to `vimp play`.
-- **Listed in `%LOCALAPPDATA%\VIMP\license-servers.txt`**: every server this game has sent the install key to, kept
+  list once, in the `[played_before]` section of its `config.ini`, and passes `--known-server` to `vidino play`.
+- **Listed in `%LOCALAPPDATA%\VI-DINO\license-servers.txt`**: every server this game has sent the install key to, kept
   from this version on.
 
 A server new to this PC is **never** sent the install key. This holds even if it is an older server that does not know
@@ -110,8 +110,8 @@ After the welcome, the server tells the game which case it was (`HELLO_KEYS`). T
 
 | | Player with a game before 0.3.1-beta.5, or `server_keys=0` | Updated player, played here before | Updated player, new here |
 |---|---|---|---|
-| **Updated server** (`vimp_server_keys` 1, default) | Joins with their license as before. If that license is linked, they are refused (step 3). | Keeps their license; it gets linked on this first join and is protected from then on. | Gets a license of their own for this server. |
-| **Updated server, `vimp_server_keys 0`** | As before. | Keeps their license (the install key is read as before); nothing is linked or refused. | Gets a license made from the server key. |
+| **Updated server** (`vidino_server_keys` 1, default) | Joins with their license as before. If that license is linked, they are refused (step 3). | Keeps their license; it gets linked on this first join and is protected from then on. | Gets a license of their own for this server. |
+| **Updated server, `vidino_server_keys 0`** | As before. | Keeps their license (the install key is read as before); nothing is linked or refused. | Gets a license made from the server key. |
 | **Older server** (not updated) | As before. | Keeps their license (it reads the install key as always); **not protected**. | Gets a license made from the server key; never sees the install key. |
 
 So an older server keeps working for everyone. **Updating is what protects your players on your server.** Until you
@@ -139,7 +139,7 @@ server key. The usual causes:
 
 - They turned `server_keys` off (`server_keys=0`), or play with a game older than 0.3.1-beta.5. Turning it back
   on (remove the line or set `server_keys=1`) or updating fixes it.
-- They moved to another PC, reinstalled Windows or deleted `%LOCALAPPDATA%\VIMP`, so `server-keys.key` is new. If
+- They moved to another PC, reinstalled Windows or deleted `%LOCALAPPDATA%\VI-DINO`, so `server-keys.key` is new. If
   they kept `license.key`, run `license_unlink <their license>`. Their next join links the new key.
 - Someone else is using the player's install key. That is the protection working. Keep the link.
 
@@ -166,9 +166,9 @@ player, then run `license_unlink <license>`. The real player's next join links a
 | Where | File | What | Secret? |
 |---|---|---|---|
 | Server, beside `server.cfg` | `server-keys.txt` | One link per line: `<server key license> <license> <unix seconds>`. Written again whole after every change. A file that cannot be read stops the server, as `bans.json` does. | No keys in it, only licenses. Back it up. |
-| Player, `%LOCALAPPDATA%\VIMP\` | `license.key` | The install key (as before) | Yes |
-| Player, `%LOCALAPPDATA%\VIMP\` | `server-keys.key` | The secret server keys are made from; never sent | Yes |
-| Player, `%LOCALAPPDATA%\VIMP\` | `license-servers.txt` | Servers the install key was sent to | No |
+| Player, `%LOCALAPPDATA%\VI-DINO\` | `license.key` | The install key (as before) | Yes |
+| Player, `%LOCALAPPDATA%\VI-DINO\` | `server-keys.key` | The secret server keys are made from; never sent | Yes |
+| Player, `%LOCALAPPDATA%\VI-DINO\` | `license-servers.txt` | Servers the install key was sent to | No |
 | Player, launcher `config.ini` | `[played_before]` | The launcher's history frozen on the first game started with per-server keys | No |
 
 A player who moves to a new PC and wants to keep everything copies `license.key` **and** `server-keys.key`.
@@ -195,8 +195,8 @@ A player who moves to a new PC and wants to keep everything copies `license.key`
 It is on by default from 0.3.1-beta.5: update and join as usual. Your license stays the same on servers you played
 on before, and servers you have never played on never see your install key.
 
-To turn it off (only if a server owner asks you to), add this to `vimp.ini` beside `vimp.asi`, under `[vimp]`, or set
-the environment variable `VIMP_SERVER_KEYS=0`:
+To turn it off (only if a server owner asks you to), add this to `vidino.ini` beside `vidino.asi`, under `[vidino]`, or set
+the environment variable `VIDINO_SERVER_KEYS=0`:
 
 ```
 server_keys=0
@@ -205,7 +205,7 @@ server_keys=0
 If a server refuses you with "Server key needed", make sure the setting is not off, or ask the owner to run
 `license_unlink` (see above) if you changed PC.
 
-Keep `%LOCALAPPDATA%\VIMP\license.key` and `server-keys.key` private, and copy both when you move to another PC.
+Keep `%LOCALAPPDATA%\VI-DINO\license.key` and `server-keys.key` private, and copy both when you move to another PC.
 
 ## For developers: the wire
 
@@ -220,7 +220,7 @@ The full details are in [PROTOCOL.md](PROTOCOL.md). In short:
 - Server: `server/src/keys.rs` (the links and the decision), `Core::license_of` in `server/src/lib.rs`, the console
   commands in `server/src/admin.rs`.
 - Game: `client/serverkeys.h` (HMAC-SHA256, the key, the choice; tested by `serverkeys_test.cpp` with RFC 4231's
-  vectors), `helloKeys()` in `client/vimp.cpp`.
+  vectors), `helloKeys()` in `client/vidino.cpp`.
 - Launcher: `played_before()` in `cli/src/window.rs`, `--known-server` in `cli/src/main.rs`.
 
 ## Questions
@@ -228,9 +228,9 @@ The full details are in [PROTOCOL.md](PROTOCOL.md). In short:
 **Do my players lose their money or admin rights?** No. A player who played on your server before keeps the same
 license; it only gets linked.
 
-**Do I have to do anything in `server.cfg`?** No. `vimp_server_keys` is on by default.
+**Do I have to do anything in `server.cfg`?** No. `vidino_server_keys` is on by default.
 
-**Can I turn it off?** `set vimp_server_keys 0`. The server then ignores server keys, as an older server does. Links
+**Can I turn it off?** `set vidino_server_keys 0`. The server then ignores server keys, as an older server does. Links
 are kept in `server-keys.txt` but not enforced until you turn it back on.
 
 **Does it cost anything?** One SHA-256 per join, and a small text file.

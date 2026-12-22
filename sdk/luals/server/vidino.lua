@@ -26,7 +26,7 @@ function DropPlayer(playerId, reason) end
 ---@param handle integer #Handle returned by StartFindKvp().
 function EndFindKvp(handle) end
 
---- VI:MP extension: runs a command on behalf of a player using that player's ACE permissions.
+--- VI-DINO extension: runs a command on behalf of a player using that player's ACE permissions.
 --- Built for custom chat resources that cancel chatMessage and dispatch commands themselves.
 ---@param playerId integer #Player server ID on whose behalf the command runs.
 ---@param commandString string #Command line (leading '/' optional), e.g. '/car sedan'.
@@ -55,7 +55,7 @@ function GetAllVehicles() end
 --- Returns the last known world coordinates of a player or synced entity on the server.
 --- On the client, GetEntityCoords resolves directly to GTA VI's GET_ENTITY_COORDS game native.
 ---@param entity integer #Server entity network ID or player ID.
----@return VimpVector3 #World coordinates (x, y, z) in meters, or vector3(0, 0, 0) if unknown.
+---@return VidinoVector3 #World coordinates (x, y, z) in meters, or vector3(0, 0, 0) if unknown.
 function GetEntityCoords(entity) end
 
 --- Returns the routing bucket of a tracked entity.
@@ -104,14 +104,14 @@ function GetPlayerIdentifier(playerId, index) end
 --- Finds a player identifier by prefix type.
 --- Recommended way to read a player's persistent license key.
 ---@param playerId integer|string #Player server ID.
----@param kind string #Prefix without colon: 'license', 'license2', 'vimp', or 'ip'.
+---@param kind string #Prefix without colon: 'license', 'license2', 'vidino', or 'ip'.
 ---@return string|nil #Matching identifier string (including '<kind>:') or nil.
 function GetPlayerIdentifierByType(playerId, kind) end
 
 --- Returns all identifiers associated with a player.
---- VI:MP generates a stable cryptographic install key for license: / license2: (signed during handshake). There are no Steam/Discord/Cfx.re hardware tokens.
+--- VI-DINO generates a stable cryptographic install key for license: / license2: (signed during handshake). There are no Steam/Discord/Cfx.re hardware tokens.
 ---@param playerId integer|string #Player server ID (also works during playerConnecting with the temporary source ID).
----@return table #Array of identifier strings: license:<key>, license2:<key>, vimp:<name>, ip:<addr>.
+---@return table #Array of identifier strings: license:<key>, license2:<key>, vidino:<name>, ip:<addr>.
 function GetPlayerIdentifiers(playerId) end
 
 --- Returns a player's ping in milliseconds (stub returning 0).
@@ -180,7 +180,7 @@ function IsPrincipalAceAllowed(principal, object) end
 ---@return boolean #True if server-muted.
 function MumbleIsPlayerMuted(playerId) end
 
---- Server-side mutes or unmutes a player in VI:MP's built-in Opus voice chat.
+--- Server-side mutes or unmutes a player in VI-DINO's built-in Opus voice chat.
 --- The muted player sees 'THE SERVER MUTED YOU' on their voice HUD indicator.
 ---@param playerId integer #Player server ID.
 ---@param muted boolean #True to prevent the player's voice frames from being routed to anyone.
@@ -205,7 +205,7 @@ function NetworkGetEntityFromNetworkId(netId) end
 function NetworkGetNetworkIdFromEntity(entity) end
 
 --- Writes a file inside a started server resource directory.
---- Server-only. Creates parent subdirectories automatically. With vimp_autoreload 1, writing inside a resource's own folder triggers a hot restart — use KVP/SQLite or a separate data resource instead.
+--- Server-only. Creates parent subdirectories automatically. With vidino_autoreload 1, writing inside a resource's own folder triggers a hot restart — use KVP/SQLite or a separate data resource instead.
 ---@param resourceName string #Name of a started resource.
 ---@param fileName string #Relative path inside that resource (no '..' or absolute paths).
 ---@param data string #Bytes/text to write.
@@ -214,7 +214,7 @@ function NetworkGetNetworkIdFromEntity(entity) end
 function SaveResourceFile(resourceName, fileName, data, dataLength) end
 
 --- Sets a server-only convar at runtime.
---- Updating live convars such as vimp_autoreload, vimp_time, vimp_weather, vimp_time_scale, or rateLimiter_* takes effect immediately.
+--- Updating live convars such as vidino_autoreload, vidino_time, vidino_weather, vidino_time_scale, or rateLimiter_* takes effect immediately.
 ---@param name string #Convar name.
 ---@param value string #New value (converted with tostring).
 function SetConvar(name, value) end
@@ -255,7 +255,7 @@ function StartFindKvp(prefix) end
 function TempBanPlayer(playerId, reason) end
 
 --- Sends a reliable network event from the server to one client or all clients (-1).
---- TriggerClientEvent('chat:addMessage', target, msg) also prints directly into VI:MP's built-in chat (string or table with args, truncated at 150 chars).
+--- TriggerClientEvent('chat:addMessage', target, msg) also prints directly into VI-DINO's built-in chat (string or table with args, truncated at 150 chars).
 ---@param eventName string #Client network event name (must be registered with RegisterNetEvent on the client).
 ---@param target integer|string #Target player server ID, or -1 to broadcast to all connected players.
 ---@param ... any #Arguments serialized via msgpack.
@@ -286,21 +286,21 @@ function TriggerLatentClientEvent(eventName, target, bps, ...) end
 ---@param bps integer #Maximum transfer rate in bytes per second (0 defaults to 25000).
 function TriggerLatentClientEventInternal(eventName, target, payload, len, bps) end
 
---- VI:MP extension: executes a synchronous SQL query against the server's built-in SQLite database (vimp.db).
---- Raises a Lua error on SQL failure. The bundled oxmysql resource builds FiveM's MySQL.* API on top of this function. Controlled by `set vimp_db` (default vimp.db, or 'off' for in-memory).
+--- VI-DINO extension: executes a synchronous SQL query against the server's built-in SQLite database (vidino.db).
+--- Raises a Lua error on SQL failure. The bundled oxmysql resource builds FiveM's MySQL.* API on top of this function. Controlled by `set vidino_db` (default vidino.db, or 'off' for in-memory).
 ---@param sql string #SQL query (SQLite syntax; common MySQL DDL/DML forms are translated automatically).
 ---@param params? table #Positional array for '?' or keyed table for '@name' / ':name' placeholders.
 ---@return table #For SELECT: array of row tables keyed by column name. For INSERT/UPDATE/DELETE: { affectedRows, insertId, changedRows }.
 ---@return table|nil #For SELECT: ordered array of column names.
-function VimpDbQuery(sql, params) end
+function VidinoDbQuery(sql, params) end
 
---- VI:MP extension: runs multiple SQL statements inside a single atomic SQLite transaction.
+--- VI-DINO extension: runs multiple SQL statements inside a single atomic SQLite transaction.
 --- All statements succeed together or roll back cleanly.
 ---@param queries table #List of { sql, params } or { query = sql, values = params } or plain SQL strings.
 ---@param sharedParams? table #Fallback parameters applied to queries without their own params.
 ---@return boolean #True if all statements committed atomically, false if rolled back.
 ---@return string|nil #Error message when ok is false.
-function VimpDbTransaction(queries, sharedParams) end
+function VidinoDbTransaction(queries, sharedParams) end
 
 --- Checks whether the most recent local server event was canceled.
 --- Server-only. Call immediately after TriggerEvent().

@@ -9,9 +9,9 @@ fi
 out=${1:-"$here/build"}
 PATH="/opt/homebrew/bin:$PATH"
 mkdir -p "$out"
-x86_64-w64-mingw32-gcc -municode -O2 -Wall -Wextra -Werror -Wl,--no-insert-timestamp "$here/win/vimp-nui-mac.c" -lws2_32 \
-    -o "$out/vimp-nui-mac.exe"
+x86_64-w64-mingw32-gcc -municode -O2 -Wall -Wextra -Werror -Wl,--no-insert-timestamp "$here/win/vidino-nui-mac.c" -lws2_32 \
+    -o "$out/vidino-nui-mac.exe"
 swiftc -target arm64-apple-macos13.0 -O -swift-version 5 -framework AppKit -framework WebKit "$here/host/Host.swift" \
-    -o "$out/vimp-nui-host"
+    -o "$out/vidino-nui-host"
 cp "$here/host/page.js" "$out/page.js"
 printf 'Built %s\n' "$out"

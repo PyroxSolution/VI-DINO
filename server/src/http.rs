@@ -2,7 +2,7 @@
 //! `/players.json` and `/dynamic.json`, on the TCP port of the same number as the game's UDP port.
 //! Server lists, launchers and bots written for FiveM read these.
 //!
-//! VI:MP's own: `/vimp/files.json`, every client file of the started resources by its SHA-256, and
+//! VI-DINO's own: `/vimp/files.json`, every client file of the started resources by its SHA-256, and
 //! `/vimp/file/<sha256>`, one of them: the launcher downloads them into its cache before the game starts. On a
 //! server with a password (sv_password) both need it, in an `X-VIMP-Password` header: 401 without it. A request for
 //! `/vimp/file/` that asks for it (HTTP/1.1 and `Connection: keep-alive`) keeps its connection: the launcher sends
@@ -28,13 +28,13 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use crate::FileIndex;
-use vimp_proto::sha256;
+use vidino_proto::sha256;
 
 /// What the answers are made of, taken from the server when a request comes.
 #[derive(Debug, Default, Clone)]
 pub struct Info {
     pub version: String,
-    /// vimp_min_client_version: the oldest game let in ("minClient"), None when any is. `vimp play` reads it to
+    /// vidino_min_client_version: the oldest game let in ("minClient"), None when any is. `vidino play` reads it to
     /// say so before it opens the game.
     pub min_client: Option<String>,
     pub max: usize,
@@ -184,16 +184,16 @@ impl Info {
                 }
                 let cmds: Vec<String> = self.chat_commands.iter().map(|c| esc(c)).collect();
                 // Which picture /icon.png is, not the picture: info.json is asked often and stays small. (FXServer
-                // also puts the picture here, in base64; nothing of VI:MP's reads it, so it is left out.)
+                // also puts the picture here, in base64; nothing of VI-DINO's reads it, so it is left out.)
                 let icon = self.banner.as_ref().map(|i| format!("\"bannerVersion\":\"{}\",", i.version)).unwrap_or_default()
                     + &self.icon.as_ref().map(|i| format!("\"iconVersion\":\"{}\",", i.version)).unwrap_or_default();
                 let min = self.min_client.as_ref().map(|v| format!("\"minClient\":{},", esc(v))).unwrap_or_default();
                 let fallback = if self.chat_fallback { "\"commandFallback\":true," } else { "" };
-                // FXServer's fields, then VI:MP's chat: the clients' /help lists these commands and sends them here.
+                // FXServer's fields, then VI-DINO's chat: the clients' /help lists these commands and sends them here.
                 Some(format!(
                     "{{\"enhancedHostSupport\":false,{icon}{min}\"resources\":[{}],\"server\":{},\"vars\":{{{}}},\"version\":0,\"vimpChat\":{{{fallback}\"commands\":[{}]}}}}",
                     res.join(","),
-                    esc(&format!("VI:MP {}", self.version)),
+                    esc(&format!("VI-DINO {}", self.version)),
                     vars.join(","),
                     cmds.join(",")
                 ))
@@ -206,7 +206,7 @@ impl Info {
                     .map(|(id, name, ping)| {
                         format!(
                             "{{\"endpoint\":\"127.0.0.1\",\"id\":{id},\"identifiers\":[{}],\"name\":{},\"ping\":{ping}}}",
-                            esc(&format!("vimp:{name}")),
+                            esc(&format!("vidino:{name}")),
                             esc(name)
                         )
                     })
@@ -220,7 +220,7 @@ impl Info {
                     esc(&ls.resource),
                     esc(&ls.page),
                     ls.manual,
-                    esc(self.var("sv_hostname").or(Some(self.hostname.as_str()).filter(|h| !h.is_empty())).unwrap_or("VI:MP")),
+                    esc(self.var("sv_hostname").or(Some(self.hostname.as_str()).filter(|h| !h.is_empty())).unwrap_or("VI-DINO")),
                     esc(self.var("sv_projectDesc").unwrap_or("")),
                     esc(self.var("tags").unwrap_or("")),
                     self.players.len(),
@@ -234,7 +234,7 @@ impl Info {
                 "{{\"clients\":{},\"gametype\":{},\"hostname\":{},\"iv\":\"0\",\"mapname\":{},\"sv_maxclients\":{}}}",
                 self.players.len(),
                 esc(self.var("gametype").unwrap_or("")),
-                esc(self.var("sv_hostname").unwrap_or("VI:MP")),
+                esc(self.var("sv_hostname").unwrap_or("VI-DINO")),
                 esc(self.var("mapname").unwrap_or("")),
                 esc(&self.max.to_string())
             )),
@@ -672,7 +672,7 @@ mod tests {
         };
         assert_eq!(
             i.respond("/info.json").unwrap(),
-            r#"{"enhancedHostSupport":false,"resources":["pma-voice","hello"],"server":"VI:MP 0.1.0","vars":{"sv_hostname":"My server","tags":"rp, en","sv_maxClients":"32"},"version":0,"vimpChat":{"commands":["passive","kick","car"]}}"#
+            r#"{"enhancedHostSupport":false,"resources":["pma-voice","hello"],"server":"VI-DINO 0.1.0","vars":{"sv_hostname":"My server","tags":"rp, en","sv_maxClients":"32"},"version":0,"vimpChat":{"commands":["passive","kick","car"]}}"#
         );
         let fallback = Info { chat_fallback: true, ..i.clone() };
         assert!(fallback.respond("/info.json").unwrap().contains(r#""vimpChat":{"commandFallback":true,"commands":["passive""#));
@@ -680,7 +680,7 @@ mod tests {
         assert!(min.respond("/info.json").unwrap().contains(r#","minClient":"0.4.0","resources":"#));
         assert_eq!(
             i.respond("/players.json?x=1").unwrap(),
-            r#"[{"endpoint":"127.0.0.1","id":1,"identifiers":["vimp:Ana"],"name":"Ana","ping":42},{"endpoint":"127.0.0.1","id":2,"identifiers":["vimp:Eva \"the boss\""],"name":"Eva \"the boss\"","ping":0}]"#
+            r#"[{"endpoint":"127.0.0.1","id":1,"identifiers":["vidino:Ana"],"name":"Ana","ping":42},{"endpoint":"127.0.0.1","id":2,"identifiers":["vidino:Eva \"the boss\""],"name":"Eva \"the boss\"","ping":0}]"#
         );
         assert_eq!(
             i.respond("/dynamic.json").unwrap(),

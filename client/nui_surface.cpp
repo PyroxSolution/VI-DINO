@@ -459,7 +459,7 @@ void hookGame(HWND game) {
     if (!tid || tid == g_hookThread) return;
     unhook();
     // No module: the thread is this process's and so is the hook procedure. Naming our module would make Windows
-    // hold a reference to it, so when ViceHook reloads its plugins the old vimp.asi never unloads (no
+    // hold a reference to it, so when ViceHook reloads its plugins the old vidino.asi never unloads (no
     // DLL_PROCESS_DETACH): two copies would stay connected to the server and keep taking turns.
     g_hook = SetWindowsHookExW(WH_GETMESSAGE, getMessageHook, nullptr, tid);
     if (g_hook) {
@@ -471,8 +471,8 @@ void hookGame(HWND game) {
 }
 
 // ---- the picture (our thread) -------------------------------------------------------------------------------
-const wchar_t* const kClass = L"VimpNuiSurface";
-const wchar_t* const kCursorClass = L"VimpNuiCursor";
+const wchar_t* const kClass = L"VidinoNuiSurface";
+const wchar_t* const kCursorClass = L"VidinoNuiCursor";
 constexpr int kCursorSize = 32;
 constexpr uint64_t kHandOverMs = 150;
 
@@ -585,11 +585,11 @@ void stack(HWND me, HWND game) {
 }
 
 HWND makeWindow(const wchar_t* cls, HINSTANCE inst) {
-    return CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, cls, L"VI:MP pages",
+    return CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, cls, L"VI-DINO pages",
                            WS_POPUP, 0, 0, 1, 1, nullptr, nullptr, inst, nullptr);
 }
 
-// The file a session leaves beside vimp.asi while drawing in the game's frame is new to this PC: deleted once it is
+// The file a session leaves beside vidino.asi while drawing in the game's frame is new to this PC: deleted once it is
 // confirmed (kConfirmDraws frames) or given up cleanly. Still there at the next start: that session crashed, froze or
 // was killed during the trial, and the pages go to the overlay window until the file is deleted.
 std::wstring trialMark() {
@@ -597,7 +597,7 @@ std::wstring trialMark() {
     const DWORD n = GetModuleFileNameW(selfModule(), path, MAX_PATH);
     std::wstring p(path, n);
     p = p.substr(0, p.find_last_of(L"\\/") + 1);
-    return p + L"vimp-nui-frame-trial.txt";
+    return p + L"vidino-nui-frame-trial.txt";
 }
 std::string narrow(const std::wstring& w) {
     std::string s;
@@ -607,7 +607,7 @@ std::string narrow(const std::wstring& w) {
 void writeMark(const std::wstring& path) {
     HANDLE f = CreateFileW(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (f == INVALID_HANDLE_VALUE) return;
-    const char text[] = "VI:MP was trying to draw resource pages in the game's frame. If this file is still here\r\n"
+    const char text[] = "VI-DINO was trying to draw resource pages in the game's frame. If this file is still here\r\n"
                         "when the game starts, that session ended during the trial, and pages are shown in a window over the game\r\n"
                         "instead. Delete it to try the frame drawing again.\r\n";
     DWORD wrote = 0;

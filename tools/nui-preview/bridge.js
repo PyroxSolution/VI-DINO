@@ -1,8 +1,8 @@
 /* Same-origin static assets use the original fetch; only mock resource callbacks are intercepted. */
 (() => {
   'use strict';
-  const { resource, callbacks } = window.__vimpPreviewConfig;
-  delete window.__vimpPreviewConfig;
+  const { resource, callbacks } = window.__vidinoPreviewConfig;
+  delete window.__vidinoPreviewConfig;
   const originalFetch = window.fetch.bind(window);
   const origin = location.origin;
   window.GetParentResourceName = () => resource;

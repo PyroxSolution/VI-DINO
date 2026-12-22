@@ -197,7 +197,7 @@ void __cdecl hostError(const wchar_t* message) {
 std::string boot(const std::string& dir) {
     std::filesystem::path root;
     const std::filesystem::path fxr = findHostfxr(root);
-    if (fxr.empty()) return ".NET not found: extract the release's VI-MP-runtimes zip into VI:MP's folder (its dotnet folder goes beside vimp.exe), or install the .NET 10 runtime or newer (x64)";
+    if (fxr.empty()) return ".NET not found: extract the release's VI-DINO-runtimes zip into VI-DINO's folder (its dotnet folder goes beside vidino.exe), or install the .NET 10 runtime or newer (x64)";
     HMODULE lib = LoadLibraryExW(fxr.c_str(), nullptr, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
     if (!lib) return "cannot load " + fxr.string();
     auto init = reinterpret_cast<hostfxr_initialize_for_runtime_config_fn>(GetProcAddress(lib, "hostfxr_initialize_for_runtime_config"));
@@ -226,10 +226,10 @@ std::string boot(const std::string& dir) {
     close(ctx);
     if (!load) return "the .NET runtime gave no way to load the API";
     InitFn initFn = nullptr;
-    const wchar_t* type = L"Vimp.Host.Game, CitizenFX.Core.Client";
+    const wchar_t* type = L"Vidino.Host.Game, CitizenFX.Core.Client";
     if (load(assembly.c_str(), type, L"Init", kUnmanagedCallersOnly, nullptr, reinterpret_cast<void**>(&initFn)) != 0 || !initFn ||
         load(assembly.c_str(), type, L"Dispatch", kUnmanagedCallersOnly, nullptr, reinterpret_cast<void**>(&g_dispatch)) != 0 || !g_dispatch)
-        return "the C# API in " + narrow(assembly) + " does not match this vimp.asi" + (g_hostErrors.empty() ? "" : ": " + narrow(g_hostErrors));
+        return "the C# API in " + narrow(assembly) + " does not match this vidino.asi" + (g_hostErrors.empty() ? "" : ": " + narrow(g_hostErrors));
     if (setErrors) setErrors(nullptr);
     if (initFn(reinterpret_cast<void*>(&hostCall), reinterpret_cast<void*>(&put)) != 0) return "the C# API did not start";
     std::string version;

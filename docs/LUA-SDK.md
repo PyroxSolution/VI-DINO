@@ -1,12 +1,12 @@
 # Lua SDK for the editor
 
-VI:MP ships editor metadata for [Lua Language Server (LuaLS)](https://luals.github.io/).
+VI-DINO ships editor metadata for [Lua Language Server (LuaLS)](https://luals.github.io/).
 It adds completion, parameter/return hints, and diagnostics for scripting APIs not available on the
 current side. It does not change the runtime, load resources, or certify a native inside the game.
 
 ## Set up a workspace
 
-Open [VI-MP.code-workspace](../examples/luals-resource/VI-MP.code-workspace) in an editor with LuaLS.
+Open [VI-DINO.code-workspace](../examples/luals-resource/VI-DINO.code-workspace) in an editor with LuaLS.
 The example has separate client, server and shared folders, each with a `.luarc.json`. To set up your
 own resource, copy that layout and point `workspace.library` at your checkout's SDK directories
 (using paths relative to each LuaLS workspace, or absolute paths):
@@ -24,11 +24,11 @@ is only a template; deployment isn't needed for autocomplete or the tests.
 
 ## What is typed
 
-- The public VI:MP/FiveM APIs documented in `tools/vimp_api_docs.json`, plus a small reviewed
+- The public VI-DINO/FiveM APIs documented in `tools/vidino_api_docs.json`, plus a small reviewed
   native seed whose IDs and argument kinds match the client's Lua table. Some grouped aliases
   appear for name completion without a precise signature when the published entry doesn't
   describe them separately. An absent native does not mean it is unavailable at runtime.
-- LuaLS sees model keys as **integers**, not floats. `VimpModelKey` names the 64-bit value:
+- LuaLS sees model keys as **integers**, not floats. `VidinoModelKey` names the 64-bit value:
   keep the signed Lua integer bit pattern (such as `GetEntityModel(ped)`), or use a hexadecimal
   **string** where the function documents that input. A 32-bit JOAAT name hash isn't a model
   key. The alias documents that difference; LuaLS cannot prove two integers have different
@@ -41,7 +41,7 @@ is only a template; deployment isn't needed for autocomplete or the tests.
 
 ## Keep it current
 
-Update VI:MP's source metadata and run:
+Update VI-DINO's source metadata and run:
 
 ```sh
 python3 tools/gen_luals_sdk.py

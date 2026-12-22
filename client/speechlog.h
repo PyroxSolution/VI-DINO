@@ -14,7 +14,7 @@
 //   steps). So it answers the joaat of the context's name, and 0 when the ped says nothing.
 // - IS_AMBIENT_SPEECH_PLAYING (0x66F840526F8D374B) and IS_SCRIPTED_SPEECH_PLAYING (0x338F7B0B33655E72):
 //   corroborated, for the log line only.
-// Included by vimp.cpp inside its namespace; log lines start "speech:".
+// Included by vidino.cpp inside its namespace; log lines start "speech:".
 #pragma once
 
 namespace speechlog {

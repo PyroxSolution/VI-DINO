@@ -1,5 +1,5 @@
 //! Starting, stopping and restarting resources while the server runs: FXServer's console commands
-//! `start`, `stop`, `restart`, `ensure` and `refresh`, and, with `vimp_autoreload 1`, a restart of
+//! `start`, `stop`, `restart`, `ensure` and `refresh`, and, with `vidino_autoreload 1`, a restart of
 //! a started resource when one of its files changes.
 //!
 //! Starting reads the resource's folder and manifest from disk, so a restart picks up every change:
@@ -17,7 +17,7 @@ use crate::script::{LuaPreflight, Runtime, StagedScript};
 use crate::{ClientResource, Core};
 
 /// The convar that turns on restarting resources whose files change ("1", "true", "on" or "yes").
-pub const AUTORELOAD_CONVAR: &str = "vimp_autoreload";
+pub const AUTORELOAD_CONVAR: &str = "vidino_autoreload";
 /// How often the started resources' folders are looked at when autoreload is on.
 const POLL_EVERY: Duration = Duration::from_millis(150);
 /// How long a resource's files must stay unchanged before it restarts (one save often writes
@@ -125,7 +125,7 @@ impl ReloadPlan {
         // Never treat a readable @provider file on the server as proof it was sent to this client.
         // Automatically copying it could publish a server-only file the provider never exposed.
         if let Some(f) = client_scripts.iter().find(|f| f.starts_with('@')) {
-            return Err(format!("{}: {f}: external client scripts are not delivered by VI:MP", r.name));
+            return Err(format!("{}: {f}: external client scripts are not delivered by VI-DINO", r.name));
         }
         let server = r.server_files().iter().map(|f| self.script(&r, f, !f.ends_with(".js") && !is_net_dll(f))).collect::<Result<Vec<_>, _>>()?;
         let mut files = Vec::new();
@@ -518,7 +518,7 @@ impl Manager {
         rt.resource_list_refreshed();
     }
 
-    /// With `vimp_autoreload` on: restarts each started resource whose files changed and then
+    /// With `vidino_autoreload` on: restarts each started resource whose files changed and then
     /// stayed unchanged for `SETTLE`. Call it often (every loop); it looks at the disk at most
     /// every `POLL_EVERY`. The lines for the console.
     pub fn poll(&mut self, rt: &mut Runtime, core: &mut Core, now: Instant) -> Vec<String> {
@@ -572,7 +572,7 @@ mod tests {
     use std::collections::HashMap;
 
     fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-manager-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-manager-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
@@ -875,7 +875,7 @@ local =", "s.lua"),
         prints(&mut rt); // User's fixed edit may have independently restarted it.
         write(&root, "base/c.lua", "-- fixed client");
 
-        // Backtick literals compile using VI:MP's loader. A server-only import still works.
+        // Backtick literals compile using VI-DINO's loader. A server-only import still works.
         write(&root, "base/fxmanifest.lua", &format!("{good}server_script '@provider/lib.lua'\n"));
         write(&root, "base/s.lua", "assert(`weapon_pistol` == GetHashKey('weapon_pistol'))
 print('new base')");

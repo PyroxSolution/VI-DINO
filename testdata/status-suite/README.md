@@ -13,8 +13,8 @@ replace reviewing video and audio. Keep server and observer logs from the same r
 
 From the repository root, use these no-game smoke tests with matching local server and bot builds:
 
-    python3 testdata/status-suite/tests/synctest_loopback.py target/release/vimp-server target/release/vimp-bot
-    python3 testdata/status-suite/tests/synctest_world_loopback.py target/release/vimp-server target/release/vimp-bot
+    python3 testdata/status-suite/tests/synctest_loopback.py target/release/vidino-server target/release/vidino-bot
+    python3 testdata/status-suite/tests/synctest_world_loopback.py target/release/vidino-server target/release/vidino-bot
 
 From this fixture directory you can also run the Lua mocks with lua5.4 or texlua:
 tests/synctest_suite.lua and tests/synctest_vehicle.lua. Initialize the submodule first.

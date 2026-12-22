@@ -3,7 +3,7 @@
 //!
 //! The behaviour (a rate per event, [`DEFAULT_RATE`] when none is given) is that of FiveM's
 //! TriggerLatentClientEvent / TriggerLatentServerEvent (citizen-resources-core,
-//! EventReassemblyComponent.cpp); the code is VI:MP's own, on top of the reliable lane.
+//! EventReassemblyComponent.cpp); the code is VI-DINO's own, on top of the reliable lane.
 //!
 //! A [`blob::KIND_LATENT`] blob is one piece: u32 transfer number, u32 total, u32 offset, bytes.
 //! The bytes of a transfer's pieces together are a [`blob::KIND_EVENT`] body. The reliable lane

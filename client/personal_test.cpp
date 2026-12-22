@@ -74,7 +74,7 @@ int main() {
         std::string j = stateJson(s);
         Json parsed;
         check(parseJson(j, parsed), "the feed is JSON");
-        check(parsed.str("type") == "vimp:state" && parsed.get("kmh")->n == 36 && parsed.get("vehicle")->get("body")->n == 950 &&
+        check(parsed.str("type") == "vidino:state" && parsed.get("kmh")->n == 36 && parsed.get("vehicle")->get("body")->n == 950 &&
                   parsed.str("weather") == "am_sunny" && parsed.get("voice")->str("mode") == "ptt" &&
                   parsed.get("heading")->n == 90 && parsed.get("camHeading")->n == 180.5,
               "the feed's values");
@@ -84,7 +84,7 @@ int main() {
         check(parseJson(stateJson(s), parsed) && parsed.get("vehicle")->type == Json::NUL, "on foot, and a NaN stays JSON");
     }
     {
-        fs::path dir = fs::temp_directory_path() / "vimp-personal-test";
+        fs::path dir = fs::temp_directory_path() / "vidino-personal-test";
         fs::remove_all(dir);
         put(dir / "my-hud" / "vimp-resource.json", "{\"name\":\"my-hud\",\"kind\":\"page\",\"page\":\"html/index.html\",\"version\":\"1.0.0\"}");
         put(dir / "my-hud" / "html" / "index.html", "<html></html>");

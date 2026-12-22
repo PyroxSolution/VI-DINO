@@ -1,4 +1,4 @@
-"""VI:MP's own changes to ViceHook's NativeDB, from tools/natives_vimp_names.json. Shared by
+"""VI-DINO's own changes to ViceHook's NativeDB, from tools/natives_vidino_names.json. Shared by
 tools/gen_fivem_natives.py and tools/gen_docs_catalog.py so both see the same names.
 
 - "corrections": natives the NativeDB names wrongly. Each gets its right name, or goes back to unnamed
@@ -12,7 +12,7 @@ tools/gen_fivem_natives.py and tools/gen_docs_catalog.py so both see the same na
 import json
 import pathlib
 
-NAMES = pathlib.Path(__file__).with_name("natives_vimp_names.json")
+NAMES = pathlib.Path(__file__).with_name("natives_vidino_names.json")
 
 
 def load():
@@ -21,58 +21,58 @@ def load():
 
 def apply(natives, src_name, ours=None):
     """Changes `natives` (name -> entry, as in ViceHook's natives-<build>.json) in place.
-    Entries VI:MP named or corrected are marked confidence "vimp" with their "vimp_how"."""
+    Entries VI-DINO named or corrected are marked confidence "vidino" with their "vidino_how"."""
     ours = ours or load()
     for nid, v in ours.get("corrections", {}).items():
         old = next((k for k, e in natives.items() if int(e["id"], 16) == int(nid, 16)), None)
         if old is None:
-            raise SystemExit(f"natives_vimp_names.json: correction {nid} is not in {src_name}")
+            raise SystemExit(f"natives_vidino_names.json: correction {nid} is not in {src_name}")
         if old != v["was"]:
-            raise SystemExit(f"natives_vimp_names.json: correction {nid} is {old} in {src_name}, not {v['was']}")
+            raise SystemExit(f"natives_vidino_names.json: correction {nid} is {old} in {src_name}, not {v['was']}")
         entry = dict(natives.pop(old))
         name = v["name"] or f"_0x{int(nid, 16):016X}"
         if name in natives:
-            raise SystemExit(f"natives_vimp_names.json: correction {nid}: {name} is already another native")
+            raise SystemExit(f"natives_vidino_names.json: correction {nid}: {name} is already another native")
         for key in ("namespace", "params"):
             if key in v:
                 entry[key] = v[key]
         if v["name"]:
-            entry["confidence"] = "vimp"
-            entry["vimp_how"] = v.get("how", "")
+            entry["confidence"] = "vidino"
+            entry["vidino_how"] = v.get("how", "")
         else:
             entry.pop("confidence", None)
         natives[name] = entry
     for name, override in ours.get("result_types", {}).items():
         entry = natives.get(name)
         if entry is None or int(entry["id"], 16) != int(override["id"], 16):
-            raise SystemExit(f"natives_vimp_names.json: result override for {name} does not match {src_name}")
+            raise SystemExit(f"natives_vidino_names.json: result override for {name} does not match {src_name}")
         natives[name] = dict(entry, ret=override["ret"])
     for nid, v in ours["natives"].items():
         unnamed = f"_0x{int(nid, 16):016X}"
         old = next((k for k in natives if k.upper() == unnamed.upper()), None)
         if old is None:
-            raise SystemExit(f"natives_vimp_names.json: {nid} is not an unnamed native in {src_name}")
+            raise SystemExit(f"natives_vidino_names.json: {nid} is not an unnamed native in {src_name}")
         entry = dict(natives.pop(old))
         entry["params"] = v.get("params", entry.get("params", []))
         if "namespace" in v:
             entry["namespace"] = v["namespace"]
-        entry["confidence"] = "vimp"
-        entry["vimp_how"] = v.get("how", "")
+        entry["confidence"] = "vidino"
+        entry["vidino_how"] = v.get("how", "")
         natives[v["name"]] = entry
     contributors = ours.get("contributors", {})
     sources = ours.get("sources", {})
     for nid, v in ours.get("community", {}).items():
         if v["by"] not in contributors:
-            raise SystemExit(f"natives_vimp_names.json: community {nid}: {v['by']} is not in contributors")
+            raise SystemExit(f"natives_vidino_names.json: community {nid}: {v['by']} is not in contributors")
         for s in v.get("from", []) + ([v["via"]] if v.get("via") else []):
             if s not in sources:
-                raise SystemExit(f"natives_vimp_names.json: community {nid}: {s} is not in sources")
+                raise SystemExit(f"natives_vidino_names.json: community {nid}: {s} is not in sources")
         unnamed = f"_0x{int(nid, 16):016X}"
         old = next((k for k in natives if k.upper() == unnamed.upper()), None)
         if old is None:
-            raise SystemExit(f"natives_vimp_names.json: community {nid} is not an unnamed native in {src_name}")
+            raise SystemExit(f"natives_vidino_names.json: community {nid} is not an unnamed native in {src_name}")
         if v["name"] in natives:
-            raise SystemExit(f"natives_vimp_names.json: community {nid}: {v['name']} is already another native")
+            raise SystemExit(f"natives_vidino_names.json: community {nid}: {v['name']} is already another native")
         entry = dict(natives.pop(old))
         if "namespace" in v:
             entry["namespace"] = v["namespace"]

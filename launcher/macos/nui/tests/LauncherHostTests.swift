@@ -36,17 +36,17 @@ struct LauncherHostTests {
         expect(.missingPackage, "missing packaged helper is reported") {
             try MacNUIHost.start(directory: dir.appendingPathComponent("missing"), modsDirectory: mods, logURL: notes)
         }
-        expect(.missingClient, "missing VI:MP client is reported") {
+        expect(.missingClient, "missing VI-DINO client is reported") {
             try MacNUIHost.start(directory: hostPackage, modsDirectory: mods, logURL: notes)
         }
-        for name in ["vimp.exe", "vimp.asi"] {
+        for name in ["vidino.exe", "vidino.asi"] {
             try Data().write(to: mods.appendingPathComponent(name))
         }
 
         let host = try MacNUIHost.start(directory: hostPackage, modsDirectory: mods, logURL: notes)
         defer { host.stop() }
         check(host.isRunning, "launcher started the actual native host")
-        let marker = mods.appendingPathComponent("vimp-nui-frame-trial.txt")
+        let marker = mods.appendingPathComponent("vidino-nui-frame-trial.txt")
         check(fm.fileExists(atPath: marker.path), "launcher wrote the trial marker in the private session mods")
         check(!fm.fileExists(atPath: hostPackage.appendingPathComponent(marker.lastPathComponent).path),
               "launcher did not put the trial marker in the bundle")
@@ -55,17 +55,17 @@ struct LauncherHostTests {
 
         // No game is started from this fixture.
         let game = Process()
-        game.environment = ["PRESERVED": "existing launcher value", "VIMP_NUI_HOST": "obsolete"]
+        game.environment = ["PRESERVED": "existing launcher value", "VIDINO_NUI_HOST": "obsolete"]
         host.configure(game)
         guard let env = game.environment else { fail("Wine environment") }
         check(env["PRESERVED"] == "existing launcher value", "helper configuration preserves other game environment")
-        check(env["VIMP_NUI_MAC"] == "0", "the VODKA bridge will not start a second host")
-        check(env["VIMP_NUI_HOST"]?.hasPrefix("Z:") == true
-              && env["VIMP_NUI_HOST"]?.hasSuffix("\\nui\\vimp-nui-mac.exe") == true, "Wine points to packaged x64 shim")
-        check(env["VIMP_NUI_MAC_VIMP"]?.hasSuffix("\\test session\\mods\\vimp.exe") == true,
-              "Wine shim forwards other commands to session vimp.exe")
-        check(env["VIMP_NUI_MAC_PORT"].flatMap(UInt16.init).map { $0 > 0 } == true, "valid local port relayed to Wine")
-        let token = env["VIMP_NUI_MAC_TOKEN"] ?? ""
+        check(env["VIDINO_NUI_MAC"] == "0", "the VODKA bridge will not start a second host")
+        check(env["VIDINO_NUI_HOST"]?.hasPrefix("Z:") == true
+              && env["VIDINO_NUI_HOST"]?.hasSuffix("\\nui\\vidino-nui-mac.exe") == true, "Wine points to packaged x64 shim")
+        check(env["VIDINO_NUI_MAC_VIDINO"]?.hasSuffix("\\test session\\mods\\vidino.exe") == true,
+              "Wine shim forwards other commands to session vidino.exe")
+        check(env["VIDINO_NUI_MAC_PORT"].flatMap(UInt16.init).map { $0 > 0 } == true, "valid local port relayed to Wine")
+        let token = env["VIDINO_NUI_MAC_TOKEN"] ?? ""
         check(token.utf8.count == 64 && token.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) },
               "a random token uses the shim's lowercase hex format")
         let original = try Data(contentsOf: notes)
@@ -83,9 +83,9 @@ struct LauncherHostTests {
         // A packaged-but-broken helper is simulated locally; don't leave a hung child behind.
         let invalid = dir.appendingPathComponent("invalid-host", isDirectory: true)
         try fm.createDirectory(at: invalid, withIntermediateDirectories: true)
-        try Data().write(to: invalid.appendingPathComponent("vimp-nui-mac.exe"))
+        try Data().write(to: invalid.appendingPathComponent("vidino-nui-mac.exe"))
         try Data().write(to: invalid.appendingPathComponent("page.js"))
-        let fake = invalid.appendingPathComponent("vimp-nui-host")
+        let fake = invalid.appendingPathComponent("vidino-nui-host")
         func replaceHost(_ body: String) throws {
             try Data(("#!/bin/sh\n" + body + "\n").utf8).write(to: fake)
             try fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: fake.path)

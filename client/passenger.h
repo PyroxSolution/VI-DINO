@@ -5,7 +5,7 @@
 // free passenger seat and gets into the first one (front first), with the game's animation. From then on it is any
 // getting in: seatStep asks the server for that seat, the others see us get in (enter_anim) and sit there (the
 // VEHICLE node carries the seat), and the jack guard stays out of it (the seat is free).
-// Not while typing, in the settings menu, dead or already in a car. vimp.log: "passenger:" lines.
+// Not while typing, in the settings menu, dead or already in a car. vidino.log: "passenger:" lines.
 //
 // From the 12-12 test of 0.2.8-beta.3 (passenger_seats, passenger_stay):
 // - Two players pressed G by a car whose driver's seat was empty in their game (its driver was still getting in

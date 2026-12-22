@@ -17,8 +17,8 @@ This tool reads that log:
       the traced calls, by native: how many distinct calls, from which script threads, a few examples
 
 Names, parameters and confidence come from ViceHook's data/natives-<build>.json (--vicehook, default ../vicehook)
-and the names VI:MP found itself (tools/natives_vimp_names.json). A name found this way goes into
-natives_vimp_names.json with how it was found.
+and the names VI-DINO found itself (tools/natives_vidino_names.json). A name found this way goes into
+natives_vidino_names.json with how it was found.
 """
 import argparse
 import json
@@ -46,11 +46,11 @@ def load_db(vicehook: Path):
     else:
         print(f"note: no data/natives-*.json in {vicehook}: names and confidence are not shown (--vicehook)",
               file=sys.stderr)
-    ours = json.loads((ROOT / "tools" / "natives_vimp_names.json").read_text(encoding="utf-8"))["natives"]
+    ours = json.loads((ROOT / "tools" / "natives_vidino_names.json").read_text(encoding="utf-8"))["natives"]
     for sid, v in ours.items():
         nid = int(sid, 16)
         e = by_id.setdefault(nid, {"params": v.get("params") or [], "ret": None})
-        e.update({"name": v["name"], "confidence": "vimp"})
+        e.update({"name": v["name"], "confidence": "vidino"})
         by_name[v["name"].upper()] = nid
     return by_id, by_name
 

@@ -1,4 +1,4 @@
-//! A player's identifier of FiveM's `license:` kind. vimp.asi makes a key once per install and says
+//! A player's identifier of FiveM's `license:` kind. vidino.asi makes a key once per install and says
 //! it in HELLO; the server never shows the key, only its SHA-256 cut to 40 hex digits (the length of
 //! FiveM's). It tells installs apart, it does not prove who somebody is: nobody vouches for the key.
 

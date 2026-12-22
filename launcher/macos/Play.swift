@@ -1,9 +1,9 @@
 import Foundation
 
 enum MacPlay {
-    static let parts = ["ViceHook.dll", "vimp.asi", "vimp.exe"]
-    static let optionalParts = ["vimp_stream.dll"]
-    static let playerName = "VI-MP Mac"
+    static let parts = ["ViceHook.dll", "vidino.asi", "vidino.exe"]
+    static let optionalParts = ["vidino_stream.dll"]
+    static let playerName = "VI-DINO Mac"
 
     enum Failure: Error { case missingRuntime, missingGame, missingClient, badAddress, unsafeData }
     enum Display: String, CaseIterable, Sendable {
@@ -136,14 +136,14 @@ enum MacPlay {
         // No shell interpolation, no credentials, and no ambient developer overrides.
         let allowed = Set(["HOME", "USER", "LOGNAME", "PATH", "LANG", "LC_ALL", "TMPDIR"])
         var env = ProcessInfo.processInfo.environment.filter { allowed.contains($0.key) }
-        env["VIMP_SERVER"] = address
-        env["VIMP_NAME"] = name
-        env["VIMP_FREEROAM"] = "1"
+        env["VIDINO_SERVER"] = address
+        env["VIDINO_NAME"] = name
+        env["VIDINO_FREEROAM"] = "1"
         env["LARP_MACOS_DATA"] = session.appendingPathComponent("data").path
         env["LARP_MACOS_CACHE"] = session.appendingPathComponent("cache").path
         env["LARP_MODS_DIR"] = session.appendingPathComponent("mods").path
-        let host = session.appendingPathComponent("mods/vimp.exe").resolvingSymlinksInPath().path
-        env["VIMP_NUI_HOST"] = "Z:" + host.replacingOccurrences(of: "/", with: "\\")
+        let host = session.appendingPathComponent("mods/vidino.exe").resolvingSymlinksInPath().path
+        env["VIDINO_NUI_HOST"] = "Z:" + host.replacingOccurrences(of: "/", with: "\\")
         if !options.useMetalFX { env["LARP_UPSCALER"] = "off" }
         env["LARP_FRAME_GENERATION"] = "off"
         env["LARP_FRAME_RATE"] = options.frameRate.rawValue
@@ -169,7 +169,7 @@ enum MacPlay {
     }
 
     private static func requiredRelease(_ reason: String) -> (matches: Bool, version: String?) {
-        for prefix in ["This server runs VI:MP ", "Update VI:MP to "] where reason.hasPrefix(prefix) {
+        for prefix in ["This server runs VI-DINO ", "Update VI-DINO to "] where reason.hasPrefix(prefix) {
             let version = String(reason.dropFirst(prefix.count).prefix { !$0.isWhitespace && $0 != "+" })
             return (true, release(version))
         }
@@ -188,7 +188,7 @@ enum MacPlay {
             guard let hit = linePrefix.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
                   let prefix = Range(hit.range, in: line) else { continue }
             let content = String(line[prefix.upperBound...])
-            if content.hasPrefix("build: vimp.asi ") && state == .noClient { state = .waiting }
+            if content.hasPrefix("build: vidino.asi ") && state == .noClient { state = .waiting }
             if content.hasPrefix("connecting: ") && [.noClient, .waiting, .deferring].contains(state) { state = .deferring }
             if content.hasPrefix("welcome: we are player "),
                let id = UInt16(content.dropFirst("welcome: we are player ".count)), id > 0 { state = .connected }
@@ -237,9 +237,9 @@ enum MacPlay {
         let mods = session.appendingPathComponent("mods", isDirectory: true)
         let ascii = name.utf8.filter { (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95 }
         let name = String(decoding: ascii, as: UTF8.self)
-        let chosen = name.isEmpty ? "vimp.log" : "vimp-" + name + ".log"
+        let chosen = name.isEmpty ? "vidino.log" : "vidino-" + name + ".log"
         let primary = mods.appendingPathComponent(chosen)
-        let client = file(primary) ? primary : mods.appendingPathComponent("vimp.log")
+        let client = file(primary) ? primary : mods.appendingPathComponent("vidino.log")
         return inspect(clientLog: tail(client), runtimeLog: tail(session.appendingPathComponent("vodka.log")))
     }
 }

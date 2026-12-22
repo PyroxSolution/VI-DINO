@@ -4,7 +4,7 @@
 // KIND_HELLO_PLAYERS) at once and at every join and leave; the players in range keep their distance and state, the
 // others are listed as far. An older server never answers: the list has the players in range, as before.
 //
-// No game here (roster_test.exe): ui.h keeps the list and draws it, vimp.cpp sends the hello and hands over the blob.
+// No game here (roster_test.exe): ui.h keeps the list and draws it, vidino.cpp sends the hello and hands over the blob.
 #pragma once
 #include <algorithm>
 #include <cctype>

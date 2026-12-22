@@ -1,7 +1,7 @@
-//! The game layers ("builds") VI:MP can start the game with, and what differs between them.
+//! The game layers ("builds") VI-DINO can start the game with, and what differs between them.
 //!
 //! Every layer here runs the same game (Xbox Series 1.0.2.1, `game_scarlett_master.exe`), and ViceHook finds
-//! it under each one (by its PDB name, or a `<layer>-image-*` module), so vimp.asi is the same everywhere. What
+//! it under each one (by its PDB name, or a `<layer>-image-*` module), so vidino.asi is the same everywhere. What
 //! differs is the program, the prefix of its variables, where it loads mods from and where it keeps its files:
 //!
 //! | family  | program (in the folder)        | variables  | mods                                              |
@@ -24,9 +24,9 @@
 //! and saves/caches under `%LOCALAPPDATA%\VIctoryBogdy\` (`data` and `bogdy-cache`, or `<folder>\data` / `cache`).
 //! Other forks that renamed the program (minixs, ...) are found by what is inside it: a program that reads
 //! `LARP_DATA_DIR` is larp, `DARNER_DATA_DIR` Darner, `BOGDY_DATA_DIR` VIctory Bogdy, `VICTORY_DATA_DIR` VIctory
-//! (`family_by_signature`), so a new fork plays without a VI:MP release; the names above are only the quick way.
+//! (`family_by_signature`), so a new fork plays without a VI-DINO release; the names above are only the quick way.
 //! All programs start the game the same way: `<exe> run <game> --console series-x --execute`.
-//! Their networks only cut the game's own connections; vimp.asi's Winsock is the host's and goes out.
+//! Their networks only cut the game's own connections; vidino.asi's Winsock is the host's and goes out.
 //!
 //! config.ini: `larp` is the layer's folder (the key keeps its old name), `runtime` = auto (default) | larp |
 //! victory | bogdy | darner | custom; for custom, `runtime_command` (`{game}` stands for the game exe) and `runtime_mods`.
@@ -100,10 +100,10 @@ impl Family {
     }
 }
 
-/// A known build ("port"): one row per build in [`BUILDS`]. A new port of a family VI:MP already knows is one row
+/// A known build ("port"): one row per build in [`BUILDS`]. A new port of a family VI-DINO already knows is one row
 /// there and nothing else: the family says how it starts, where its mods and files go and which variables it
 /// reads. A port that is not in the table still plays when its program reads a family's `<PREFIX>DATA_DIR`
-/// ([`family_by_signature`]); the row only gives it its name and lets VI:MP find it by its file name.
+/// ([`family_by_signature`]); the row only gives it its name and lets VI-DINO find it by its file name.
 pub struct Build {
     /// What people call it: "VODKA", "VIctory Raptor"...
     pub name: &'static str,
@@ -116,7 +116,7 @@ pub struct Build {
     pub words: &'static [&'static str],
 }
 
-/// Every build VI:MP knows by name. Ports that kept the program name of their family go before the family's own
+/// Every build VI-DINO knows by name. Ports that kept the program name of their family go before the family's own
 /// row (their folder name is what tells them apart).
 pub const BUILDS: &[Build] = &[
     Build { name: "larp-amd", family: Family::Larp, exes: &[], words: &["larp-amd", "larp_amd"] },
@@ -142,15 +142,15 @@ pub fn build_of(family: Family, exe: &Path, root: &Path) -> Option<&'static Buil
         .or_else(|| mine().find(|b| b.exes.contains(&program.as_str())))
 }
 
-/// The layer VI:MP plays with.
+/// The layer VI-DINO plays with.
 #[derive(Clone, Debug)]
 pub struct Runtime {
     pub family: Family,
-    /// The folder picked in Settings (config `larp`): where logs and VI:MP's own data go.
+    /// The folder picked in Settings (config `larp`): where logs and VI-DINO's own data go.
     pub root: PathBuf,
     /// The program (custom: the first word of the command).
     pub exe: PathBuf,
-    /// Where ViceHook.dll, vimp.asi and vimp.ini go.
+    /// Where ViceHook.dll, vidino.asi and vidino.ini go.
     pub mods: PathBuf,
     /// ViceHook's loader (`xinput1_4.dll`) goes beside the program: the layer has no mods loader of its own.
     pub loader: bool,
@@ -178,13 +178,13 @@ fn find_by_signature(dir: &Path, families: &[Family]) -> Option<(Family, PathBuf
     families.iter().find_map(|w| found.iter().find(|(f, _)| f == w).cloned())
 }
 
-/// Programs that are surely not a game layer: the game, VI:MP itself, installers, runtimes and the launchers that
+/// Programs that are surely not a game layer: the game, VI-DINO itself, installers, runtimes and the launchers that
 /// start a layer. AmericasLauncher holds `LARP_DATA_DIR` too (it starts LarpCity's larp), and players often put it
-/// in the game's folder: taken for the layer, VI:MP started the launcher, which asks for administrator rights, and
+/// in the game's folder: taken for the layer, VI-DINO started the launcher, which asks for administrator rights, and
 /// Windows refused it (os error 740).
 fn not_a_layer(name: &str) -> bool {
     const SKIP: [&str; 7] =
-        ["game_scarlett_master", "vimp", "unins", "vc_redist", "dxsetup", "crashpad", "americaslauncher"];
+        ["game_scarlett_master", "vidino", "unins", "vc_redist", "dxsetup", "crashpad", "americaslauncher"];
     SKIP.iter().any(|s| name.starts_with(s))
 }
 
@@ -239,7 +239,7 @@ pub fn family_by_signature(exe: &Path) -> Option<Family> {
 
 /// A layer built from its source: `dir` or a folder above it is a Rust workspace or a git checkout (larp, VODKA as
 /// AmericasLauncher installs it, `<repo>\target\release\vodka.exe`). Newer larp builds refuse to keep game data
-/// anywhere inside that tree, so VI:MP's own data folder cannot be there.
+/// anywhere inside that tree, so VI-DINO's own data folder cannot be there.
 pub fn in_source_tree(dir: &Path) -> bool {
     dir.ancestors().any(|d| d.join("Cargo.toml").is_file() || d.join(".git").exists())
 }
@@ -277,8 +277,8 @@ pub fn detect(path: &Path, want: Option<Family>) -> Result<(Family, PathBuf, Pat
             ));
         }
         let f = family_of_exe(path).ok_or_else(|| format!(
-                "{} is not a game layer VI:MP knows: not larp (or a fork of it), VIctory, VIctory Bogdy or Darner \
-                 (for another layer, `vimp config runtime custom` with runtime_command and runtime_mods)",
+                "{} is not a game layer VI-DINO knows: not larp (or a fork of it), VIctory, VIctory Bogdy or Darner \
+                 (for another layer, `vidino config runtime custom` with runtime_command and runtime_mods)",
                 path.display()
             ))?;
         if want.is_some_and(|w| w != f && w != Family::Custom) {
@@ -306,9 +306,9 @@ pub fn detect(path: &Path, want: Option<Family>) -> Result<(Family, PathBuf, Pat
             f.word()
         ),
         None => format!(
-            "{} is not a game folder VI:MP knows: no larp (or a fork of it, such as VODKA or minixs), VIctory, \
+            "{} is not a game folder VI-DINO knows: no larp (or a fork of it, such as VODKA or minixs), VIctory, \
              VIctory Bogdy or Darner in it, its bin\\ or target\\release\\ (for another layer, \
-             `vimp config runtime custom` with runtime_command and runtime_mods)",
+             `vidino config runtime custom` with runtime_command and runtime_mods)",
             path.display()
         ),
     })
@@ -390,7 +390,7 @@ impl Runtime {
             // needs ViceHook's loader, which loads the same folder.
             // VODKA loads only the `mods` beside vodka.exe, also where its program is in target\release\ (built
             // from source, as AmericasLauncher's sources\vodka): target\mods was never loaded, so the game played as
-            // without VI:MP, a new game with its prologue.
+            // without VI-DINO, a new game with its prologue.
             Family::Larp => {
                 let vodka = exe.file_stem().is_some_and(|n| n.eq_ignore_ascii_case("vodka"));
                 (if vodka { exe_dir.join("mods") } else { by_exe }, !file_has(&exe, "LARP_NO_MODS"))
@@ -414,7 +414,7 @@ impl Runtime {
     }
 
     /// The build's name for people: a known build's ("VODKA", "VIctory Raptor"), else its program's and family's
-    /// ("newfork (larp)") for a port VI:MP found by its signature.
+    /// ("newfork (larp)") for a port VI-DINO found by its signature.
     pub fn build_name(&self) -> String {
         match self.family {
             Family::Custom => "custom".into(),
@@ -528,8 +528,8 @@ impl Runtime {
     /// launcher-config.json (`launch.resolution`, `launch.console`) and passes them as `LARP_RESOLUTION` and
     /// `--console`; AmericasLauncher keeps LarpCity's console profile in `AmericasLauncher\config.json`
     /// (`OneClickCnfConsole`), and LarpCity's `launch.ps1` reads `<root>\options.ini` (`frame_rate`,
-    /// `stream_budget`, `fsr_fg_version`). Started by VI:MP, the program never sees them and falls back to the
-    /// title's saved output size (3840x2160 on Series X), so VI:MP passes them the same way.
+    /// `stream_budget`, `fsr_fg_version`). Started by VI-DINO, the program never sees them and falls back to the
+    /// title's saved output size (3840x2160 on Series X), so VI-DINO passes them the same way.
     ///
     /// AmericasLauncher also starts VODKA and Vodka-RDNA: for the ones it installed, its `ConsoleMode` and
     /// `Resolution` count, not those of VODKA's own launcher.
@@ -567,7 +567,7 @@ impl Runtime {
     pub fn default_data(&self) -> Option<PathBuf> {
         let local = || std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
         match self.family {
-            // larp's folder if it has one (VI:MP's test install), then VODKA's launcher's, else where larp and its
+            // larp's folder if it has one (VI-DINO's test install), then VODKA's launcher's, else where larp and its
             // forks keep them by default (`vodka.exe config`).
             Family::Larp => Some(self.root.join("data"))
                 .filter(|d| d.is_dir())
@@ -610,31 +610,31 @@ impl Runtime {
         }
     }
 
-    /// Freeroam without a save uses VI:MP's own data. A packaged larp keeps its portable layout;
+    /// Freeroam without a save uses VI-DINO's own data. A packaged larp keeps its portable layout;
     /// source builds need a profile outside the workspace because newer larp/VODKA rejects data in it.
-    pub fn vimp_data(&self, player: &str) -> Result<PathBuf, String> {
+    pub fn vidino_data(&self, player: &str) -> Result<PathBuf, String> {
         if self.family == Family::Larp && !in_source_tree(&self.root) {
-            return Ok(self.root.join("vimp").join(player).join("data"));
+            return Ok(self.root.join("vidino").join(player).join("data"));
         }
         let app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
         #[cfg(target_os = "macos")]
         {
             let home = std::env::var_os("HOME").map(PathBuf::from);
-            self.macos_vimp_data(player, app_data, home)
+            self.macos_vidino_data(player, app_data, home)
         }
         #[cfg(not(target_os = "macos"))]
         {
             Ok(app_data
-                .map(|l| l.join("ViMP").join(self.family.word()))
-                .unwrap_or_else(|| self.root.join("vimp"))
+                .map(|l| l.join("VI-DINO").join(self.family.word()))
+                .unwrap_or_else(|| self.root.join("vidino"))
                 .join(player)
                 .join("data"))
         }
     }
 
     #[cfg(target_os = "macos")]
-    fn macos_vimp_data(&self, player: &str, app_data: Option<PathBuf>, home: Option<PathBuf>) -> Result<PathBuf, String> {
-        let path = |base: PathBuf| base.join("ViMP").join(self.family.word()).join(player).join("data");
+    fn macos_vidino_data(&self, player: &str, app_data: Option<PathBuf>, home: Option<PathBuf>) -> Result<PathBuf, String> {
+        let path = |base: PathBuf| base.join("VI-DINO").join(self.family.word()).join(player).join("data");
         // Honour an absolute override, including one from a launcher with its own data directory.
         if let Some(app_data) = app_data.filter(|p| p.is_absolute()) {
             return Ok(path(app_data));
@@ -644,11 +644,11 @@ impl Runtime {
         if new.starts_with(&self.root) {
             return Err("the macOS data folder would be inside the runtime's workspace; set LOCALAPPDATA to an absolute directory outside it".into());
         }
-        let old = self.root.join("vimp").join(player).join("data");
+        let old = self.root.join("vidino").join(player).join("data");
         let exists = |p: &Path| p.try_exists().map_err(|e| format!("cannot check {}: {e}", p.display()));
         if !exists(&new)? && (exists(&old)? || exists(&old.with_extension("made"))?) {
             return Err(format!(
-                "an older VI:MP profile exists at {}; it has not been moved or changed. For a fresh profile, use another player name. To keep this one, back up and copy the profile folder outside the runtime's workspace, then use --save --data <copied data folder>. The default location for this player is {}.",
+                "an older VI-DINO profile exists at {}; it has not been moved or changed. For a fresh profile, use another player name. To keep this one, back up and copy the profile folder outside the runtime's workspace, then use --save --data <copied data folder>. The default location for this player is {}.",
                 old.display(),
                 new.display(),
             ));
@@ -1046,24 +1046,24 @@ mod tests {
     }
 
     fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-rt-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-rt-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
     }
 
     #[test]
-    fn vimp_data_stays_out_of_a_source_tree() {
-        // An unpacked larp: VI:MP's data in its folder, as before.
+    fn vidino_data_stays_out_of_a_source_tree() {
+        // An unpacked larp: VI-DINO's data in its folder, as before.
         let larp = tmp("larp-zip");
         std::fs::create_dir_all(larp.join("bin")).unwrap();
         std::fs::write(larp.join("bin").join("larp.exe"), b"..L\0A\0R\0P\0_\0N\0O\0_\0M\0O\0D\0S\0..").unwrap();
         let rt = Runtime::open(&larp, None, None, None).unwrap();
         assert!(!in_source_tree(&rt.root));
-        assert_eq!(rt.vimp_data("Alex").unwrap(), larp.join("vimp").join("Alex").join("data"));
+        assert_eq!(rt.vidino_data("Alex").unwrap(), larp.join("vidino").join("Alex").join("data"));
 
         // VODKA built from its source (AmericasLauncher): the program in target\release under a Rust workspace.
-        // larp refuses game data inside that tree, so VI:MP's goes to %LOCALAPPDATA%\ViMP\larp.
+        // larp refuses game data inside that tree, so VI-DINO's goes to %LOCALAPPDATA%\VI-DINO\larp.
         let repo = tmp("vodka-src");
         std::fs::create_dir_all(repo.join("target").join("release")).unwrap();
         std::fs::write(repo.join("Cargo.toml"), "[workspace]").unwrap();
@@ -1071,9 +1071,9 @@ mod tests {
         let rt = Runtime::open(&repo, None, None, None).unwrap();
         assert_eq!(rt.family, Family::Larp);
         assert!(in_source_tree(&rt.root));
-        let data = rt.vimp_data("Alex").unwrap();
+        let data = rt.vidino_data("Alex").unwrap();
         assert!(!data.starts_with(&repo), "{}", data.display());
-        assert!(data.ends_with(Path::new("ViMP").join("larp").join("Alex").join("data")), "{}", data.display());
+        assert!(data.ends_with(Path::new("VI-DINO").join("larp").join("Alex").join("data")), "{}", data.display());
 
         // A git checkout without a workspace file at its top counts too.
         let git = tmp("larp-git");
@@ -1090,24 +1090,24 @@ mod tests {
         std::fs::write(repo.join("target/release/vodka.exe"), b"..L\0A\0R\0P\0_\0D\0A\0T\0A\0_\0D\0I\0R\0..").unwrap();
         let rt = Runtime::open(&repo, None, None, None).unwrap();
         let home = tmp("vodka-profile-home");
-        let new = home.join("Library/Application Support/ViMP/larp/Alex/data");
-        let old = repo.join("vimp/Alex/data");
+        let new = home.join("Library/Application Support/VI-DINO/larp/Alex/data");
+        let old = repo.join("vidino/Alex/data");
         let explicit = home.join("override");
-        assert_eq!(rt.macos_vimp_data("Alex", None, Some(home.clone())).unwrap(), new);
-        assert_eq!(rt.macos_vimp_data("Alex", Some(explicit.clone()), None).unwrap(), explicit.join("ViMP/larp/Alex/data"));
-        assert!(rt.macos_vimp_data("Alex", None, None).is_err());
-        assert!(rt.macos_vimp_data("Alex", None, Some(repo.clone())).is_err());
+        assert_eq!(rt.macos_vidino_data("Alex", None, Some(home.clone())).unwrap(), new);
+        assert_eq!(rt.macos_vidino_data("Alex", Some(explicit.clone()), None).unwrap(), explicit.join("VI-DINO/larp/Alex/data"));
+        assert!(rt.macos_vidino_data("Alex", None, None).is_err());
+        assert!(rt.macos_vidino_data("Alex", None, Some(repo.clone())).is_err());
         std::fs::create_dir_all(&old).unwrap();
         std::fs::write(old.join("Player~bb"), "previous profile").unwrap();
         std::fs::write(old.with_extension("made"), "previous source").unwrap();
-        let err = rt.macos_vimp_data("Alex", None, Some(home.clone())).unwrap_err();
+        let err = rt.macos_vidino_data("Alex", None, Some(home.clone())).unwrap_err();
         assert!(err.contains(&*old.to_string_lossy()) && err.contains(&*new.to_string_lossy()) && err.contains("--save --data"));
         assert!(!new.exists());
         assert_eq!(std::fs::read_to_string(old.join("Player~bb")).unwrap(), "previous profile");
         assert_eq!(std::fs::read_to_string(old.with_extension("made")).unwrap(), "previous source");
         // An already selected new profile takes precedence, with the old one untouched.
         std::fs::create_dir_all(&new).unwrap();
-        assert_eq!(rt.macos_vimp_data("Alex", None, Some(home)).unwrap(), new);
+        assert_eq!(rt.macos_vidino_data("Alex", None, Some(home)).unwrap(), new);
         assert!(old.join("Player~bb").is_file());
     }
 
@@ -1225,7 +1225,7 @@ mod tests {
         assert_eq!(rt.mods, src.join("target").join("release").join("mods"));
         let _ = std::fs::remove_dir_all(&src);
 
-        // A larp fork with a name VI:MP does not know: found by its signature, beside the other programs.
+        // A larp fork with a name VI-DINO does not know: found by its signature, beside the other programs.
         let fork = tmp("fork");
         std::fs::create_dir_all(fork.join("bin")).unwrap();
         std::fs::write(fork.join("bin").join("game_scarlett_master.exe"), b"..LARP_DATA_DIR..").unwrap();

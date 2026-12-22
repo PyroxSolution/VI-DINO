@@ -9,7 +9,7 @@ body { min-width: 1100px; overflow: hidden; user-select: none; cursor: default; 
 
 /* custom title bar */
 .titlebar { display: flex; align-items: center; padding: 0 0 0 18px; background: var(--night-0); border-bottom: 1px solid var(--night-2); }
-.titlebar .vimp { font-size: 22px; }
+.titlebar .vidino { font-size: 22px; }
 .titlebar nav { display: flex; gap: 2px; margin-left: 34px; height: 100%; }
 .titlebar nav a { font-family: var(--display); font-weight: 700; font-size: 15px; letter-spacing: .1em; text-transform: uppercase; color: var(--mist);
   padding: 0 16px; display: flex; align-items: center; position: relative; }
@@ -787,7 +787,7 @@ td.x .rm { margin-left: 4px; }
 .photo .mode.dmode .tag { height: 20px; padding: 0 9px; margin-left: 12px; display: inline-flex; align-items: center; line-height: 1; border: 0; border-radius: 2px;
   font-size: 12px; font-weight: 800; letter-spacing: .1em; color: var(--night-0); background: var(--flamingo); vertical-align: 0; }
 /* Logo: the same as vimp.app (sunset VI, the two dots, MP), a little bigger in the title bar. */
-.titlebar .vimp { font-size: 26px; }
+.titlebar .vidino { font-size: 26px; }
 /* Full: the number stays centred in its column, with a small solid badge under it in the same style as the
    name's tags (neutral, so it informs without shouting). */
 .players.full { flex-direction: column; gap: 4px; }

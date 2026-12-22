@@ -1,4 +1,4 @@
-// VI:MP's client scripts (see scripts.h). The Lua side is server/src/prelude.lua, shared with the
+// VI-DINO's client scripts (see scripts.h). The Lua side is server/src/prelude.lua, shared with the
 // server; this file is the host under it: msgpack and json, natives by FiveM name, resources,
 // events, exports, state bags, convars, commands, key mappings and key-value storage.
 //
@@ -215,7 +215,7 @@ std::string g_currentFile;
 uint64_t g_lastFileAt = 0;
 uint64_t g_scriptsHelloAt = 0;
 
-// The resource cache (filecache.h): VIMP_CACHE_DIR, set by the vimp.exe that started the game. Empty: no cache, and
+// The resource cache (filecache.h): VIDINO_CACHE_DIR, set by the vidino.exe that started the game. Empty: no cache, and
 // no HELLO_CACHE (the server sends the files whole, as before).
 std::filesystem::path g_cacheDir;
 // The files a resource still waits for (asked with KIND_FILE_WANT), and its START when it came before them: it
@@ -356,10 +356,10 @@ int nativeVec(lua_State* L, int idx, float c[4]) {
     return n;
 }
 
-// The vector size of the table at `idx` (its metatable's __vimp_vec), or 0.
+// The vector size of the table at `idx` (its metatable's __vidino_vec), or 0.
 int vecSize(lua_State* L, int idx) {
     if (!lua_getmetatable(L, idx)) return 0;
-    lua_getfield(L, -1, "__vimp_vec");
+    lua_getfield(L, -1, "__vidino_vec");
     int n = lua_isinteger(L, -1) ? static_cast<int>(lua_tointeger(L, -1)) : 0;
     lua_pop(L, 2);
     return n;
@@ -407,7 +407,7 @@ void pack(lua_State* L, int idx, std::string& o, int depth) {
         break;
     }
     case LUA_TFUNCTION: {
-        lua_getglobal(L, "__vimp_reffunc");
+        lua_getglobal(L, "__vidino_reffunc");
         lua_pushvalue(L, idx);
         lua_call(L, 1, 1);
         putExt(o, EXT_FUNCREF, lua_tostring(L, -1));
@@ -507,7 +507,7 @@ void unpackExt(lua_State* L, Rd& r, size_t n) {
     int8_t ty = static_cast<int8_t>(r.get(L, 1));
     const char* d = r.take(L, n);
     if (ty == EXT_FUNCREF) {
-        lua_getglobal(L, "__vimp_makeref");
+        lua_getglobal(L, "__vidino_makeref");
         lua_pushlstring(L, d, n);
         lua_call(L, 1, 1);
         return;
@@ -931,7 +931,7 @@ int pushResult(lua_State* L, char ret, const uint64_t* r) {
 
 // Citizen.PointerValueInt() and friends: a pointer argument, to memory this host owns for the call.
 // Its value after the call is one more result, as in FiveM.
-const char* const kPointerMeta = "vimp.pointer";
+const char* const kPointerMeta = "vidino.pointer";
 struct PointerArg {
     char type;  // 'i' int, 'f' float, 'v' vector3, 'e' entity (a 16-byte reference, given back as a handle)
     int32_t i;
@@ -1467,7 +1467,7 @@ void dispatch(const std::string& name, const std::string& payload, int src, bool
     std::vector<Vm*> vms;
     for (auto& v : g_vms) vms.push_back(v.get());
     for (Vm* vm : vms) {
-        callIn(vm, "event", name, "__vimp_dispatch", [&](lua_State* L) {
+        callIn(vm, "event", name, "__vidino_dispatch", [&](lua_State* L) {
             lua_pushlstring(L, name.data(), name.size());
             lua_pushlstring(L, payload.data(), payload.size());
             if (src) lua_pushinteger(L, src); else lua_pushnil(L);
@@ -1493,7 +1493,7 @@ void stateChanged(const std::string& bag, const std::string& key, const std::str
     std::vector<Vm*> vms;
     for (auto& v : g_vms) vms.push_back(v.get());
     for (Vm* vm : vms) {
-        callIn(vm, "state", key, "__vimp_statechange", [&](lua_State* L) {
+        callIn(vm, "state", key, "__vidino_statechange", [&](lua_State* L) {
             lua_pushlstring(L, bag.data(), bag.size());
             lua_pushlstring(L, key.data(), key.size());
             lua_pushlstring(L, value.data(), value.size());
@@ -1520,7 +1520,7 @@ void runCommand(const std::string& line) {
         return;
     }
     if (Vm* vm = findVm(f->second)) {
-        callIn(vm, "command", cmd, "__vimp_command", [&](lua_State* L) {
+        callIn(vm, "command", cmd, "__vidino_command", [&](lua_State* L) {
             lua_pushstring(L, cmd.c_str());
             lua_pushinteger(L, 0);
             lua_pushstring(L, l.c_str());
@@ -1597,7 +1597,7 @@ void kvpSave(Vm* vm) {
 int h_resource_name(lua_State* L) { lua_pushstring(L, vmOf(L)->name.c_str()); return 1; }
 int h_is_server(lua_State* L) { lua_pushboolean(L, 0); return 1; }
 int h_now(lua_State* L) { lua_pushinteger(L, static_cast<lua_Integer>(GetTickCount64() - g_start)); return 1; }
-// GetVimpServerTime(): the server's clock, nil until the game has heard from it.
+// GetVidinoServerTime(): the server's clock, nil until the game has heard from it.
 int h_server_time(lua_State* L) {
     int64_t ms = 0;
     if (g_env.serverTime && g_env.serverTime(ms)) lua_pushinteger(L, static_cast<lua_Integer>(ms));
@@ -1839,7 +1839,7 @@ int callOther(lua_State* L, const char* fn, const std::string& target, const std
 int h_call_export(lua_State* L) {
     size_t n;
     const char* p = luaL_checklstring(L, 3, &n);
-    return callOther(L, "__vimp_export", luaL_checkstring(L, 1), luaL_checkstring(L, 2), std::string(p, n), vmOf(L)->name);
+    return callOther(L, "__vidino_export", luaL_checkstring(L, 1), luaL_checkstring(L, 2), std::string(p, n), vmOf(L)->name);
 }
 
 int h_call_ref(lua_State* L) {
@@ -1848,8 +1848,8 @@ int h_call_ref(lua_State* L) {
     const char* p = luaL_checklstring(L, 2, &n);
     size_t colon = ref.rfind(':');
     if (colon == std::string::npos) return luaL_error(L, "bad function reference");
-    // __vimp_callref takes (id, payload): the third argument is ignored.
-    return callOther(L, "__vimp_callref", ref.substr(0, colon), ref.substr(colon + 1), std::string(p, n), "");
+    // __vidino_callref takes (id, payload): the third argument is ignored.
+    return callOther(L, "__vidino_callref", ref.substr(0, colon), ref.substr(colon + 1), std::string(p, n), "");
 }
 
 int h_register_command(lua_State* L) { g_commands[luaL_checkstring(L, 1)] = vmOf(L)->name; return 0; }
@@ -1857,7 +1857,7 @@ int h_execute(lua_State* L) { runCommand(luaL_checkstring(L, 1)); return 0; }
 
 int h_get_convar(lua_State* L) {
     const char* name = luaL_checkstring(L, 1);
-    if (g_env.clientConvar && !std::strncmp(name, "vimp_client_", 12)) {
+    if (g_env.clientConvar && !std::strncmp(name, "vidino_client_", 14)) {
         std::string v = g_env.clientConvar(name);
         if (!v.empty()) { lua_pushstring(L, v.c_str()); return 1; }
     }
@@ -2182,8 +2182,8 @@ int l_blip_custom_name(lua_State* L) {
 }
 
 // ---- the game's prompts (native_prompts.h) --------------------------------------------------------------
-// The UiPrompt* natives are the game's, by their GTA VI names. What the engine needs on top, VI:MP does
-// underneath: UiPromptRegisterEnd also puts the prompt in VI:MP's prompt group (so the game draws it),
+// The UiPrompt* natives are the game's, by their GTA VI names. What the engine needs on top, VI-DINO does
+// underneath: UiPromptRegisterEnd also puts the prompt in VI-DINO's prompt group (so the game draws it),
 // UiPromptDelete takes it out, and a stopping resource's prompts are deleted.
 constexpr uint64_t kPromptDelete = 0xB2EC30A6FF121772ull;  // UI_PROMPT_DELETE
 
@@ -2202,7 +2202,7 @@ int l_prompt_delete(lua_State* L) {
     return callTyped(L, upNative(L), 1);
 }
 
-// UiPromptSetText(prompt, label): the native takes a game label's hash. VI:MP's extension: a string is the
+// UiPromptSetText(prompt, label): the native takes a game label's hash. VI-DINO's extension: a string is the
 // text itself (the game has no native to add a label of our own). A string is never hashed here.
 int l_prompt_set_text(lua_State* L) {
     if (lua_type(L, 2) == LUA_TSTRING) {
@@ -2372,7 +2372,7 @@ int h_voice_talking(lua_State* L) {
     lua_pushboolean(L, voice::talkingFn && voice::talkingFn(static_cast<int>(luaL_checkinteger(L, 1))));
     return 1;
 }
-// GetVimpVoiceState(): our own voice, for a resource's voice HUD; nil while voice does not run.
+// GetVidinoVoiceState(): our own voice, for a resource's voice HUD; nil while voice does not run.
 int h_voice_state(lua_State* L) {
     voice::State s;
     if (!voice::stateFn) { lua_pushnil(L); return 1; }
@@ -2463,8 +2463,8 @@ int h_nui_reply(lua_State* L) {
     nui::reply(static_cast<uint32_t>(luaL_checkinteger(L, 1)), std::string(s, n));
     return 0;
 }
-// TakeVimpScreenshot (the prelude): asks the native capture queue for a picture of the game's frame; the answer comes back to
-// the resource that asked through __vimp_shot (tick, below).
+// TakeVidinoScreenshot (the prelude): asks the native capture queue for a picture of the game's frame; the answer comes back to
+// the resource that asked through __vidino_shot (tick, below).
 std::map<uint32_t, std::string> g_shots;  // picture id -> resource
 int h_screenshot(lua_State* L) {
     const double w = luaL_optnumber(L, 1, shot::kDefaultWidth), q = luaL_optnumber(L, 2, 0.92);
@@ -2701,7 +2701,7 @@ int h_delete_world_marker(lua_State* L) {
     return 1;
 }
 // SetPlayerModel(player, model): true once asked. The game's own SET_PLAYER_MODEL does nothing in free roam (it
-// queues a request nothing applies), so vimp.cpp does what works: a new ped of the model, and control moved to it.
+// queues a request nothing applies), so vidino.cpp does what works: a new ped of the model, and control moved to it.
 int h_set_player_model(lua_State* L) {
     uint64_t model = argHash(L, 1);
     lua_pushboolean(L, g_env.askPlayerModel && model && g_env.askPlayerModel(model) == 1);
@@ -3160,7 +3160,7 @@ int h_block_keys(lua_State* L) {
 }
 
 bool gameFocused();
-// GetGamepadButtons (VI:MP): the pad's XINPUT_GAMEPAD_* buttons (A is cross, B circle), or nil with no pad, the game
+// GetGamepadButtons (VI-DINO): the pad's XINPUT_GAMEPAD_* buttons (A is cross, B circle), or nil with no pad, the game
 // not in front, or a ViceHook without getPadState. ViceHook's merged pads (XInput, and larp's SDL pads), never blocked:
 // while a page holds the keyboard, blockGameInput hides the d-pad, A and B from every other reader of the pad.
 int h_pad_buttons(lua_State* L) {
@@ -3187,7 +3187,7 @@ int h_raw_keymap(lua_State* L) {
 // Only the local launcher's language tag, when available.
 int h_launcher_language(lua_State* L) {
     char code[32];
-    const DWORD n = GetEnvironmentVariableA("VIMP_LAUNCHER_LANGUAGE", code, sizeof code);
+    const DWORD n = GetEnvironmentVariableA("VIDINO_LAUNCHER_LANGUAGE", code, sizeof code);
     if (!n || n >= sizeof code) return 0;
     for (DWORD i = 0; i < n; ++i) {
         const char c = code[i];
@@ -3237,7 +3237,7 @@ bool runtimeLua(const std::string& res, const std::string& op, const std::string
     }
     lua_State* L = vm->L;
     const int top = lua_gettop(L);
-    lua_getglobal(L, "__vimp_rt_in");
+    lua_getglobal(L, "__vidino_rt_in");
     lua_pushlstring(L, op.data(), op.size());
     lua_pushlstring(L, a.data(), a.size());
     lua_pushlstring(L, b.data(), b.size());
@@ -3319,7 +3319,7 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
             if (script_guard::validResourceFile(page)) nui::page(name, page, files);
             else logLine("scripts: " + name + ": ui_page refused");
         }
-        // Its map files: placed by distance from now on (vimp.cpp), until it stops.
+        // Its map files: placed by distance from now on (vidino.cpp), until it stops.
         auto mp = files.find(kMapsFile);
         if (mp != files.end() && g_env.mapLoad) {
             const std::string& list = mp->second;
@@ -3411,14 +3411,14 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
     lua_pushvalue(L, -1);
     int hostRef = luaL_ref(L, LUA_REGISTRYINDEX);  // the prelude takes __host away; the second layer gets it again
     lua_setglobal(L, "__host");
-    if (luaL_loadbuffer(L, kPreludeLua, strlen(kPreludeLua), "@vimp/prelude.lua") != LUA_OK || lua_pcall(L, 0, 0, 0) != LUA_OK) {
+    if (luaL_loadbuffer(L, kPreludeLua, strlen(kPreludeLua), "@vidino/prelude.lua") != LUA_OK || lua_pcall(L, 0, 0, 0) != LUA_OK) {
         reportError(name, std::string("prelude: ") + (lua_tostring(L, -1) ? lua_tostring(L, -1) : "?"));
         lua_close(L);
         return false;
     }
     lua_rawgeti(L, LUA_REGISTRYINDEX, hostRef);
     lua_setglobal(L, "__host");
-    if (luaL_loadbuffer(L, kPreludeCompatLua, strlen(kPreludeCompatLua), "@vimp/prelude_compat.lua") != LUA_OK || lua_pcall(L, 0, 0, 0) != LUA_OK) {
+    if (luaL_loadbuffer(L, kPreludeCompatLua, strlen(kPreludeCompatLua), "@vidino/prelude_compat.lua") != LUA_OK || lua_pcall(L, 0, 0, 0) != LUA_OK) {
         reportError(name, std::string("prelude_compat: ") + (lua_tostring(L, -1) ? lua_tostring(L, -1) : "?"));
         lua_close(L);
         return false;
@@ -3430,11 +3430,11 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
     // not trusted from the server (which could send .net.dll files to a game that never said HELLO_CS).
     const bool csHere = hasCs && cs::ready() && g_env.csAllowed && g_env.csAllowed();
     if (hasCs && !cs::ready()) logLine("scripts: " + name + ": its C# assemblies are left out (C# is off here)");
-    else if (hasCs && !csHere) logLine("scripts: " + name + ": its C# assemblies are left out (this server is not in cs= of vimp.ini)");
+    else if (hasCs && !csHere) logLine("scripts: " + name + ": its C# assemblies are left out (this server is not in cs= of vidino.ini)");
     if ((hasJs && js::ready()) || csHere) {
         lua_rawgeti(L, LUA_REGISTRYINDEX, hostRef);
         lua_setglobal(L, "__host");
-        if (luaL_loadbuffer(L, kPreludeRuntimesLua, strlen(kPreludeRuntimesLua), "@vimp/prelude_runtimes.lua") != LUA_OK ||
+        if (luaL_loadbuffer(L, kPreludeRuntimesLua, strlen(kPreludeRuntimesLua), "@vidino/prelude_runtimes.lua") != LUA_OK ||
             lua_pcall(L, 0, 0, 0) != LUA_OK) {
             reportError(name, std::string("prelude_runtimes: ") + (lua_tostring(L, -1) ? lua_tostring(L, -1) : "?"));
             lua_pop(L, 1);
@@ -3475,8 +3475,8 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
     const std::pair<const char*, lua_CFunction> clientFns[] = {
         {"GetSharedNpcs", l_shared_npcs}, {"GetSharedNpcOutfit", l_npc_outfit},
         {"RemoveSharedNpcOutfitPiece", l_remove_npc_piece},
-        {"DrawVimpText", l_draw_text}, {"MeasureVimpText", l_measure_text}, {"DrawVimpRect", l_draw_rect},
-        {"VimpBuildingDoor", l_building_door},
+        {"DrawVidinoText", l_draw_text}, {"MeasureVidinoText", l_measure_text}, {"DrawVidinoRect", l_draw_rect},
+        {"VidinoBuildingDoor", l_building_door},
         {"GetVehicleDeformationData", l_get_vehicle_deformation},
         {"SetVehicleDeformationData", l_set_vehicle_deformation},
     };
@@ -3485,6 +3485,9 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
         lua_pushcclosure(L, f.second, 1);
         lua_setglobal(L, f.first);
     }
+    // DrawVimpText and the others by the names they had before VI-DINO (prelude_compat.lua, docs/RENAME.md).
+    lua_getglobal(L, "__vidino_old_names");
+    if (lua_pcall(L, 0, 0, 0) != LUA_OK) lua_pop(L, 1);
     // Citizen.InvokeNative and its result markers.
     lua_getglobal(L, "Citizen");
     lua_pushlightuserdata(L, raw);
@@ -3560,7 +3563,7 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
         }
         std::string chunkName = "@" + name + "/" + path;
         // Through the prelude: FiveM's `hash` literals become numbers first.
-        lua_getglobal(L, "__vimp_load");
+        lua_getglobal(L, "__vidino_load");
         lua_pushlstring(L, f->second.data(), f->second.size());
         lua_pushstring(L, chunkName.c_str());
         if (lua_pcall(L, 2, 2, 0) != LUA_OK || lua_isnil(L, -2)) {
@@ -3762,10 +3765,10 @@ void init(const Env& env, const std::string& dataDir) {
         else logLine("scripts: no C#: " + why);
     }
     wchar_t buf[1024];
-    DWORD got = GetEnvironmentVariableW(L"VIMP_CACHE_DIR", buf, sizeof buf / sizeof buf[0]);
+    DWORD got = GetEnvironmentVariableW(L"VIDINO_CACHE_DIR", buf, sizeof buf / sizeof buf[0]);
     g_cacheDir = got > 0 && got < sizeof buf / sizeof buf[0] ? std::filesystem::path(std::wstring(buf, got)) : std::filesystem::path();
     // The server's loading screen, which the launcher downloaded (cli/src/loadscreen.rs): shown now, before we are let in.
-    got = GetEnvironmentVariableW(L"VIMP_LOADSCREEN_DIR", buf, sizeof buf / sizeof buf[0]);
+    got = GetEnvironmentVariableW(L"VIDINO_LOADSCREEN_DIR", buf, sizeof buf / sizeof buf[0]);
     if (g_enabled && got > 0 && got < sizeof buf / sizeof buf[0]) {
         loadscreen::Folder f;
         std::string why;
@@ -3971,7 +3974,7 @@ void tick() {
     nui::poll([&](const std::string& res, const std::string& name, const std::string& body, uint32_t id) {
         Vm* vm = pageVm(res);
         if (!vm) return nui::reply(id, "");
-        callIn(vm, "NUI callback", name, "__vimp_nui_call", [&](lua_State* L) {
+        callIn(vm, "NUI callback", name, "__vidino_nui_call", [&](lua_State* L) {
             lua_pushstring(L, name.c_str());
             lua_pushlstring(L, body.data(), body.size());
             lua_pushinteger(L, id);
@@ -3991,7 +3994,7 @@ void tick() {
         const std::string res = it->second;
         g_shots.erase(it);
         if (Vm* vm = findVm(res))
-            callIn(vm, "screenshot", "", "__vimp_shot", [&](lua_State* L) {
+            callIn(vm, "screenshot", "", "__vidino_shot", [&](lua_State* L) {
                 lua_pushinteger(L, a.id);
                 if (a.data.empty()) lua_pushnil(L);
                 else lua_pushlstring(L, a.data.data(), a.data.size());
@@ -4015,7 +4018,7 @@ void tick() {
         g_keys[i].down = down;
         if (k.raw) {
             if (Vm* vm = findVm(k.res))
-                callIn(vm, "key", k.cmd, "__vimp_rawkey", [&](lua_State* L) {
+                callIn(vm, "key", k.cmd, "__vidino_rawkey", [&](lua_State* L) {
                     lua_pushstring(L, k.cmd.c_str());
                     lua_pushboolean(L, down);
                     return 2;
@@ -4032,7 +4035,7 @@ void tick() {
         refreshBlips(v.get());
         vms.push_back(v.get());
     }
-    for (Vm* vm : vms) callIn(vm, "tick", "", "__vimp_tick", [](lua_State*) { return 0; });
+    for (Vm* vm : vms) callIn(vm, "tick", "", "__vidino_tick", [](lua_State*) { return 0; });
     std::vector<std::string> rtRes;
     for (auto& v : g_vms)
         if (v->js || v->cs) rtRes.push_back(v->name);
@@ -4133,7 +4136,7 @@ std::vector<std::string> profiler(const std::vector<std::string>& words) {
     auto folder = [] {
         wchar_t buf[MAX_PATH];
         const DWORD got = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
-        return got > 0 && got < MAX_PATH ? fs::path(std::wstring(buf, got)) / L"ViMP" / L"profiles" : fs::path();
+        return got > 0 && got < MAX_PATH ? fs::path(std::wstring(buf, got)) / L"VI-DINO" / L"profiles" : fs::path();
     };
     auto write = [](const fs::path& p, const std::string& text) {
         std::error_code ec;
@@ -4185,11 +4188,11 @@ std::vector<std::string> profiler(const std::vector<std::string>& words) {
     const auto trace = [] { return g_lastProfileNui ? nuiframe::profileJson() : g_prof.json("client"); };
     const fs::path dir = folder();
     if (dir.empty()) return {"profiler: LOCALAPPDATA is not set"};
-    if (!view) return {write(dir / a.file, trace()) ? "Saved: %LOCALAPPDATA%\\ViMP\\profiles\\" + a.file : "profiler save: the file cannot be written"};
+    if (!view) return {write(dir / a.file, trace()) ? "Saved: %LOCALAPPDATA%\\VI-DINO\\profiles\\" + a.file : "profiler save: the file cannot be written"};
     std::string json;
     if (saved) {
         std::ifstream f(dir / a.file, std::ios::binary);
-        if (!f) return {"profiler view: no " + a.file + " in %LOCALAPPDATA%\\ViMP\\profiles"};
+        if (!f) return {"profiler view: no " + a.file + " in %LOCALAPPDATA%\\VI-DINO\\profiles"};
         json.assign(std::istreambuf_iterator<char>(f), {});
     } else {
         json = trace();
@@ -4198,7 +4201,7 @@ std::vector<std::string> profiler(const std::vector<std::string>& words) {
     if (!write(page, prof::page(kProfilerHtml, std::move(json)))) return {"profiler view: the page cannot be written"};
     // Off this thread: starting a browser takes a moment, and the game waits for this one.
     std::thread([page] { ShellExecuteW(nullptr, L"open", page.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }).detach();
-    return {"Opening the recording in your browser (%LOCALAPPDATA%\\ViMP\\profiles\\view.html)"};
+    return {"Opening the recording in your browser (%LOCALAPPDATA%\\VI-DINO\\profiles\\view.html)"};
 }
 
 bool command(const std::string& line) {

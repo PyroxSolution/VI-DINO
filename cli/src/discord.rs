@@ -1,4 +1,4 @@
-//! Discord Rich Presence: while the launcher is open, the player's Discord profile says they are on VI:MP, and while
+//! Discord Rich Presence: while the launcher is open, the player's Discord profile says they are on VI-DINO, and while
 //! they play, on which server, with a Join button that others can use.
 //!
 //! Discord's desktop app listens on a local named pipe, `\\.\pipe\discord-ipc-0` (up to `-9`). A frame there is
@@ -10,17 +10,17 @@
 //! What is shown (Presence):
 //! - the launcher open: "In the launcher";
 //! - playing (a game the window started runs): the server's name, its players when known, how long, and a "Join"
-//!   button to `https://vimp.app/join/<host>:<port>`, a page that opens `vimp://connect/<host>:<port>` (link.rs).
+//!   button to `https://vimp.app/join/<host>:<port>`, a page that opens `vidino://connect/<host>:<port>` (link.rs).
 //!   Discord shows buttons to others only, never to the player themself. A server on a private or local address
 //!   gets no button: nobody else could reach it.
 //! - hosting from the Host server screen: "Hosting a server" and its name.
 //!
-//! Config `discord`: on (the default, no key), `private` (VI:MP, but never which server) or `off` (nothing is
+//! Config `discord`: on (the default, no key), `private` (VI-DINO, but never which server) or `off` (nothing is
 //! sent and the pipe stays closed). `discord_app` replaces the application id (for tests or another app).
 
 use std::net::Ipv4Addr;
 
-/// VI:MP's Discord application (the one resources.vimp.app signs in with). Its name is what Discord shows as
+/// VI-DINO's Discord application (the one resources.vimp.app signs in with). Its name is what Discord shows as
 /// "Playing ...". Public: it is in every Discord link that signs in with it.
 pub const APP_ID: &str = "1581710184504361142";
 /// The picture beside the presence: an https address Discord fetches itself (no art assets to upload).
@@ -76,9 +76,9 @@ fn text(s: &str) -> String {
 }
 
 /// The Join button's address for a server, or None when others could not reach it (a private, local or odd
-/// address). Only what link.rs accepts in a `vimp://` link goes in, so the page and the launcher read the same.
+/// address). Only what link.rs accepts in a `vidino://` link goes in, so the page and the launcher read the same.
 pub fn join_url(addr: &str) -> Option<String> {
-    let addr = crate::link::server(&format!("vimp://{addr}"))?;
+    let addr = crate::link::server(&format!("vidino://{addr}"))?;
     let (host, _) = addr.rsplit_once(':')?;
     if let Ok(ip) = host.parse::<Ipv4Addr>() {
         if ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_unspecified() || ip.is_broadcast() || (ip.octets()[0] == 100 && (64..128).contains(&ip.octets()[1])) {
@@ -92,7 +92,7 @@ pub fn join_url(addr: &str) -> Option<String> {
 
 /// The SET_ACTIVITY activity for a presence.
 pub fn activity_json(p: &Presence) -> String {
-    let assets = format!("\"assets\":{{\"large_image\":{},\"large_text\":\"VI:MP\"}}", js(ICON));
+    let assets = format!("\"assets\":{{\"large_image\":{},\"large_text\":\"VI-DINO\"}}", js(ICON));
     match p {
         Presence::Launcher { since } => {
             format!("{{\"type\":0,\"details\":{},\"timestamps\":{{\"start\":{since}}},{assets}}}", js(&text("In the launcher")))
@@ -108,7 +108,7 @@ pub fn activity_json(p: &Presence) -> String {
                 js(&text("Playing"))
             );
             if let Some((n, max)) = players.filter(|(n, max)| *max > 0 && *n <= *max && *n > 0) {
-                out.push_str(&format!(",\"party\":{{\"id\":{},\"size\":[{n},{max}]}}", js(&format!("vimp:{addr}"))));
+                out.push_str(&format!(",\"party\":{{\"id\":{},\"size\":[{n},{max}]}}", js(&format!("vidino:{addr}"))));
             }
             if let Some(url) = join_url(addr) {
                 out.push_str(&format!(",\"buttons\":[{{\"label\":\"Join\",\"url\":{}}}]", js(&url)));
@@ -266,7 +266,7 @@ mod tests {
         for addr in ["192.168.1.186:7789", "10.0.0.2:7788", "172.16.4.1:7788", "127.0.0.1:7788", "100.64.1.2:7788", "localhost:7788", "mypc:7788", "box.lan:7788"] {
             assert_eq!(join_url(addr), None, "{addr}");
         }
-        // What a vimp:// link would refuse never becomes a button.
+        // What a vidino:// link would refuse never becomes a button.
         for addr in ["a b:7788", "1.2.3.4:0", "1.2.3.4:7788/x", "\"--x\":1", ""] {
             assert_eq!(join_url(addr), None, "{addr}");
         }
@@ -276,16 +276,16 @@ mod tests {
     fn playing_shows_the_server_its_players_and_a_join_button() {
         let p = Presence::Playing {
             addr: "201.188.198.177:7788".into(),
-            name: Some("VI:MP \"Public\" #1".into()),
+            name: Some("VI-DINO \"Public\" #1".into()),
             players: Some((4, 32)),
             since: 1_800_000_000,
             hide_server: false,
         };
         assert_eq!(
             activity_json(&p),
-            "{\"type\":0,\"details\":\"VI:MP \\\"Public\\\" #1\",\"state\":\"Playing\",\"timestamps\":{\"start\":1800000000},\
-             \"assets\":{\"large_image\":\"https://vimp.app/discord-icon.png\",\"large_text\":\"VI:MP\"},\
-             \"party\":{\"id\":\"vimp:201.188.198.177:7788\",\"size\":[4,32]},\
+            "{\"type\":0,\"details\":\"VI-DINO \\\"Public\\\" #1\",\"state\":\"Playing\",\"timestamps\":{\"start\":1800000000},\
+             \"assets\":{\"large_image\":\"https://vimp.app/discord-icon.png\",\"large_text\":\"VI-DINO\"},\
+             \"party\":{\"id\":\"vidino:201.188.198.177:7788\",\"size\":[4,32]},\
              \"buttons\":[{\"label\":\"Join\",\"url\":\"https://vimp.app/join/201.188.198.177:7788\"}]}"
         );
     }
@@ -302,8 +302,8 @@ mod tests {
         assert!(!activity_json(&host).contains("Alex"));
     }
 
-    /// Against the Discord app on this machine: `cargo test --release -p vimp -- --ignored discord_live`. Shows a
-    /// playing presence for 15 seconds (VIMP_DISCORD_SECONDS), then clears it.
+    /// Against the Discord app on this machine: `cargo test --release -p vidino -- --ignored discord_live`. Shows a
+    /// playing presence for 15 seconds (VIDINO_DISCORD_SECONDS), then clears it.
     #[cfg(windows)]
     #[test]
     #[ignore]
@@ -311,13 +311,13 @@ mod tests {
         let mut c = Client::connect(APP_ID).expect("Discord running and logged in");
         let p = Presence::Playing {
             addr: "201.188.198.177:7788".into(),
-            name: Some("VI:MP Public Server #1 (Stable)".into()),
+            name: Some("VI-DINO Public Server #1 (Stable)".into()),
             players: Some((4, 32)),
             since: std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs(),
             hide_server: false,
         };
         c.set(Some(&activity_json(&p))).expect("Discord takes the activity");
-        let secs = std::env::var("VIMP_DISCORD_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(15u64).min(3600);
+        let secs = std::env::var("VIDINO_DISCORD_SECONDS").ok().and_then(|s| s.parse().ok()).unwrap_or(15u64).min(3600);
         std::thread::sleep(std::time::Duration::from_secs(secs));
         c.set(None).expect("cleared");
     }

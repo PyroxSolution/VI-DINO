@@ -12,7 +12,7 @@
 //  - IMZ Map Editor's XML (`<IMZMap>`): <Item kind="prop" key="0x..." x y z pitch roll yaw frozen collision visible
 //    invincible/> and <Hide key="0x..." x y z radius/>; angles in degrees.
 // Both are read here from scratch (std only, so mapper_test.cpp runs anywhere); the game side is the Game class
-// vimp.cpp gives Runtime::tick.
+// vidino.cpp gives Runtime::tick.
 #pragma once
 
 #include <algorithm>

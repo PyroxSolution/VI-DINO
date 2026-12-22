@@ -1,6 +1,6 @@
 (() => {
   'use strict';
-  const cfg = window.__vimpPreviewConfig;
+  const cfg = window.__vidinoPreviewConfig;
   const select = document.getElementById('messages');
   const send = document.getElementById('send');
   const reload = document.getElementById('reload');

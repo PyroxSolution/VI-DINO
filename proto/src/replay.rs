@@ -1,6 +1,6 @@
-//! Plays a server recording (`rec::Recording`, `vimp-rec 2`) as a client: its player's poses as its own, and each
+//! Plays a server recording (`rec::Recording`, `vidino-rec 2`) as a client: its player's poses as its own, and each
 //! vehicle the recorded player drove as a vehicle of its own (claimed, with the recorded model and state), so a bot
-//! drives the way the recorded player drove. `vimp-bot --replay` uses it (docs/RECORDING.md).
+//! drives the way the recorded player drove. `vidino-bot --replay` uses it (docs/RECORDING.md).
 
 use std::collections::BTreeMap;
 

@@ -1,5 +1,5 @@
 using System;
-using Vimp.Runtime;
+using Vidino.Runtime;
 
 namespace CitizenFX.Core
 {

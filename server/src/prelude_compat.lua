@@ -1,6 +1,6 @@
--- VI:MP's second layer of the FiveM API, run after prelude.lua in every resource's Lua state.
+-- VI-DINO's second layer of the FiveM API, run after prelude.lua in every resource's Lua state.
 -- Written from FiveM's documented behaviour (docs/FIVEM-COMPAT.md), not from its code.
--- It only uses what the host gives; a host function that is missing (vimp.asi has fewer than the
+-- It only uses what the host gives; a host function that is missing (vidino.asi has fewer than the
 -- server) turns its part off, so the same file loads on both sides.
 
 local host = __host
@@ -15,7 +15,7 @@ function Citizen.SetTimeout(ms, fn)
 	nextTimer = nextTimer + 1
 	local id = nextTimer
 	timers[id] = true
-	__vimp_spawn_for(fn, function()
+	__vidino_spawn_for(fn, function()
 		Wait(ms)
 		if timers[id] then
 			timers[id] = nil
@@ -189,7 +189,7 @@ function AddConvarChangeListener(filter, fn)
 	return nextListener
 end
 function RemoveConvarChangeListener(id) listeners[id] = nil end
-function __vimp_convar(name)
+function __vidino_convar(name)
 	for _, l in pairs(listeners) do
 		if name:match(l.pat) then
 			CreateThread(function() l.fn(name, nil) end)
@@ -332,7 +332,7 @@ if IS_SERVER then
 		end
 		return nil
 	end
-	-- Hardware tokens: VI:MP has none.
+	-- Hardware tokens: VI-DINO has none.
 	function GetNumPlayerTokens() return 0 end
 	function GetPlayerToken() return nil end
 	function GetPlayerTokens() return {} end
@@ -344,7 +344,7 @@ if IS_SERVER then
 	function RconLog() end
 	-- Banned for 10 minutes: FiveM does not say how long its temporary ban lasts.
 	function TempBanPlayer(id, reason) host.temp_ban(tonumber(id) or 0, tostring(reason or '')) end
-	-- Cfx.re's shop (Tebex): not in VI:MP. Nobody owns anything.
+	-- Cfx.re's shop (Tebex): not in VI-DINO. Nobody owns anything.
 	function CanPlayerStartCommerceSession() return false end
 	function DoesPlayerOwnSku() return false end
 	function DoesPlayerOwnSkuExt() return false end
@@ -444,7 +444,7 @@ if host.colshape_create then
 	local function flat(count, ...)
 		local args, out = table.pack(...), {}
 		for i = 1, args.n do
-			local parts = { __vimp_vecparts(args[i]) }
+			local parts = { __vidino_vecparts(args[i]) }
 			if parts[1] == 0 then parts = { 1, tonumber(args[i]) or NAN } end
 			for j = 2, #parts do out[#out + 1] = parts[j] + 0.0 end
 		end
@@ -517,15 +517,27 @@ function ProfilerExitScope()
 	if host.prof_exit then host.prof_exit() end
 end
 
--- GetGameName() says 'fivem' so that scripts that check it run as they are; this tells VI:MP apart.
-function IsVimp() return true end
+-- GetGameName() says 'fivem' so that scripts that check it run as they are; this tells VI-DINO apart.
+function IsVidino() return true end
+
+-- ---- the names from before VI-DINO -------------------------------------------------------------------
+-- Up to 0.3.7-beta.1 VI-DINO's own functions had Vimp in their names (IsVimp, VimpDbQuery): a script that calls them so
+-- gets the same function (docs/RENAME.md). The game calls this again once the functions it adds itself are there.
+function __vidino_old_names()
+	local old = {}
+	for k, f in pairs(_G) do
+		if type(k) == 'string' and type(f) == 'function' and k:find('Vidino', 1, true) then old[(k:gsub('Vidino', 'Vimp'))] = f end
+	end
+	for k, f in pairs(old) do rawset(_G, k, f) end
+end
+__vidino_old_names()
 
 -- ---- CfxLua ------------------------------------------------------------------------------------------
 -- The Lua is FiveM's (third_party/cfxlua): its syntax (+=, ?., `hash`, /* */, in-unpacking) and its
 -- vectors, a type of their own (type(v) == 'vector3', #v, v.xy). The server's host (mlua) does not
 -- know that type: it asks here for a vector's numbers. Count first; 5 is a quaternion (x, y, z, w).
 local vec_count = { vector2 = 2, vector3 = 3, vector4 = 4, quat = 5 }
-function __vimp_vecparts(v)
+function __vidino_vecparts(v)
 	local n = vec_count[type(v)]
 	if not n then return 0 end
 	if n == 2 then return 2, v.x, v.y end

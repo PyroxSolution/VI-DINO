@@ -1,21 +1,21 @@
-# JavaScript (`vimp_js`, `VIMP_JS`)
+# JavaScript (`vidino_js`, `VIDINO_JS`)
 
 A resource's JavaScript runs as it does in FiveM. Its **server** scripts run in Node.js and its **client** scripts run
 in V8 inside the players' games. Both get FiveM's JS API and sit next to the resource's Lua, talking to it. The two
 sides share one implementation of that API (`server/src/js_api.js`). Both are **off by default** until they have been
 tested with real resources and, for the client, in the game.
 
-- [Server JavaScript](#server-javascript-nodejs): `set vimp_js 1` in `server.cfg`. Node.js is in the runtimes zip.
-- [Client JavaScript](#client-javascript-v8-in-the-game): `js=1` in the player's `vimp.ini`. V8 is in the runtimes zip.
+- [Server JavaScript](#server-javascript-nodejs): `set vidino_js 1` in `server.cfg`. Node.js is in the runtimes zip.
+- [Client JavaScript](#client-javascript-v8-in-the-game): `js=1` in the player's `vidino.ini`. V8 is in the runtimes zip.
 
-The main zip carries the `vimp.asi` built for JavaScript. The runtimes themselves are in a zip of their own:
+The main zip carries the `vidino.asi` built for JavaScript. The runtimes themselves are in a zip of their own:
 
 ### The runtimes zip
 
-Each release publishes `VI-MP-runtimes-v<version>-x64.zip` next to the main zip: V8 (`v8`), Node.js (`node`) and the
+Each release publishes `VI-DINO-runtimes-v<version>-x64.zip` next to the main zip: V8 (`v8`), Node.js (`node`) and the
 .NET 10 runtime for [C#](CSHARP.md) (`dotnet`), about 88 MB. They are not in the main zip so that every update does
 not download them for players who never use them. Whoever turns JavaScript or C# on, on a server or in the game,
-extracts that zip once into the VI:MP folder (beside `vimp.exe` and `vimp-server`). Updates add and replace files but
+extracts that zip once into the VI-DINO folder (beside `vidino.exe` and `vidino-server`). Updates add and replace files but
 never remove them, so the folders stay; take the zip again only when a release's notes say the runtimes changed.
 `SHA256SUMS.txt` on the release page lists the zip and every file in it.
 
@@ -23,28 +23,28 @@ never remove them, so the folders stay; take the zip again only when a release's
 
 ### Turning it on
 
-1. Extract the [runtimes zip](#the-runtimes-zip) into the server's VI:MP folder: Node.js 26 goes into a `node`
-   folder beside `vimp-server` (`tools\fetch-node.ps1` downloads it, checked against nodejs.org's SHA-256). Without that folder, `vimp-server`
+1. Extract the [runtimes zip](#the-runtimes-zip) into the server's VI-DINO folder: Node.js 26 goes into a `node`
+   folder beside `vidino-server` (`tools\fetch-node.ps1` downloads it, checked against nodejs.org's SHA-256). Without that folder, `vidino-server`
    takes `node` from the PATH, 18 or newer. Players need nothing for server JS.
 2. In `server.cfg`, before the `ensure` lines:
 
    ```
-   set vimp_js 1
+   set vidino_js 1
    ```
 
 3. A resource names its JS like its Lua: `server_script 'server.js'` or `server_scripts { 'server/*.js' }`. A
    resource may have both; they share its events, exports and commands. For npm packages, run `npm install` in the
    resource's folder: `require` finds its `node_modules`.
 
-When the first JS resource starts, the console says `[js] Node.js v26.15.0 runs the resources' server JavaScript (vimp_js)`.
-Without `vimp_js`, a resource's JS is skipped with a line that says how to turn it on. When Node cannot start, the line
-says why (`Node.js not found (node): extract the release's VI-MP-runtimes zip into VI:MP's folder (its node folder goes beside vimp-server), install Node.js 18 or newer, or set
-vimp_js_node`).
+When the first JS resource starts, the console says `[js] Node.js v26.15.0 runs the resources' server JavaScript (vidino_js)`.
+Without `vidino_js`, a resource's JS is skipped with a line that says how to turn it on. When Node cannot start, the line
+says why (`Node.js not found (node): extract the release's VI-DINO-runtimes zip into VI-DINO's folder (its node folder goes beside vidino-server), install Node.js 18 or newer, or set
+vidino_js_node`).
 
 | Convar | Default | What it does |
 |---|---|---|
-| `vimp_js` | `0` | `1` runs the resources' server JavaScript in Node.js. Read when each resource starts |
-| `vimp_js_node` | `node\node.exe` beside `vimp-server` (on Linux `node/bin/node`, Node.js's own tarball extracted as `node`, or `node/node`), else `node` on the PATH | Another Node.js program (18 or newer) |
+| `vidino_js` | `0` | `1` runs the resources' server JavaScript in Node.js. Read when each resource starts |
+| `vidino_js_node` | `node\node.exe` beside `vidino-server` (on Linux `node/bin/node`, Node.js's own tarball extracted as `node`, or `node/node`), else `node` on the PATH | Another Node.js program (18 or newer) |
 
 ### What a server script has
 
@@ -66,7 +66,7 @@ FiveM's server JS API, plus Node.
   is not started again until it has settled. All of them go when the resource stops.
 - **State bags**: `GlobalState`, `Player(id).state`, `Entity(id).state`, with `.set(key, value, replicated)`.
 - **Players**: `getPlayers()`, `getPlayerIdentifiers(id)`, `getPlayerTokens(id)`.
-- **Natives**: every server function of VI:MP's Lua ([SERVER-API.md](SERVER-API.md)) under the same name:
+- **Natives**: every server function of VI-DINO's Lua ([SERVER-API.md](SERVER-API.md)) under the same name:
   `GetPlayerName(source)`, `DropPlayer`, `GetConvar`, `SetConvar`, `RegisterCommand`, `ExecuteCommand`,
   `IsPlayerAceAllowed`, `SetResourceKvp`, `SaveResourceFile`... A vector comes back as an array `[x, y, z]`.
 - **Node**:
@@ -76,7 +76,7 @@ FiveM's server JS API, plus Node.
 
 ### How it works on the server
 
-- `vimp-server` starts one Node process the first time a resource with JS starts (`server/src/js.rs`). It gives that
+- `vidino-server` starts one Node process the first time a resource with JS starts (`server/src/js.rs`). It gives that
   process `server/src/js_api.js` followed by `server/src/js_host.js`. Each resource gets its own V8 context, as in
   FXServer.
 - Calls are synchronous both ways, as FiveM's are, and they nest: a JS handler can call a Lua export that calls a JS
@@ -97,32 +97,32 @@ FiveM's server JS API, plus Node.
 
 ## Client JavaScript (V8, in the game)
 
-See [Game frame capture](CLIENT-API.md#game-frame-capture) for `TakeVimpScreenshot`, its parameters, return value and a client example.
+See [Game frame capture](CLIENT-API.md#game-frame-capture) for `TakeVidinoScreenshot`, its parameters, return value and a client example.
 
 ### Turning it on
 
-1. **VI:MP's release** has it: its `vimp.asi` is built with `-DVIMP_JS=ON`. V8 comes in the
-   [runtimes zip](#the-runtimes-zip): extracted into the VI:MP folder, it is a `v8` folder beside `vimp.exe` (about
+1. **VI-DINO's release** has it: its `vidino.asi` is built with `-DVIDINO_JS=ON`. V8 comes in the
+   [runtimes zip](#the-runtimes-zip): extracted into the VI-DINO folder, it is a `v8` folder beside `vidino.exe` (about
    50 MB). To build it yourself:
 
    ```
    tools\fetch-v8.ps1
-   cmake -S client -B build\client -A x64 -DVICEHOOK_DIR=C:\vicehook -DVIMP_JS=ON
+   cmake -S client -B build\client -A x64 -DVICEHOOK_DIR=C:\vicehook -DVIDINO_JS=ON
    cmake --build build\client --config Release
    ```
 
    `tools\fetch-v8.ps1` downloads V8 13.0 into `third_party\v8` and checks it (see `THIRD_PARTY.md`). The build puts
-   V8's files in `build\client\Release\v8`. A `vimp.asi` built without `VIMP_JS` (the default of a build of your
+   V8's files in `build\client\Release\v8`. A `vidino.asi` built without `VIDINO_JS` (the default of a build of your
    own) is the same as before and needs no `v8` folder.
-2. **The player** puts `js=1` in `vimp.ini`. `vimp.asi` then loads V8 from the `v8` folder beside the `vimp.exe`
-   that started the game (else the one beside `vimp.asi`) and writes `scripts: JavaScript ready (V8 13.0.245.25)` in
-   `vimp.log`. It also tells the server, with `HELLO_JS` ([PROTOCOL.md](PROTOCOL.md)).
-3. **The server** needs nothing. `vimp_js` is for server JS only. A resource names its client JS like its Lua:
+2. **The player** puts `js=1` in `vidino.ini`. `vidino.asi` then loads V8 from the `v8` folder beside the `vidino.exe`
+   that started the game (else the one beside `vidino.asi`) and writes `scripts: JavaScript ready (V8 13.0.245.25)` in
+   `vidino.log`. It also tells the server, with `HELLO_JS` ([PROTOCOL.md](PROTOCOL.md)).
+3. **The server** needs nothing. `vidino_js` is for server JS only. A resource names its client JS like its Lua:
    `client_script 'client.js'`.
 
 The server lists a resource's `.js` client scripts only to games that said `HELLO_JS`. Any other game gets only the
-Lua scripts, as before: an older `vimp.asi`, a `vimp.asi` without `VIMP_JS`, or `js=0`. It still downloads the `.js`
-files. When V8 cannot load, `vimp.log` says why (`v8.dll did not load from ... (error 126)`) and the game goes on with
+Lua scripts, as before: an older `vidino.asi`, a `vidino.asi` without `VIDINO_JS`, or `js=0`. It still downloads the `.js`
+files. When V8 cannot load, `vidino.log` says why (`v8.dll did not load from ... (error 126)`) and the game goes on with
 Lua only. V8's DLLs need the Visual C++ 2015-2022 x64 runtime.
 
 ### What a client script has
@@ -141,22 +141,22 @@ FiveM's client JS API.
   - `queueMicrotask`, promises and `async` / `await`.
 - **State bags**: `GlobalState`, `LocalPlayer.state`, `Player(id).state`, `Entity(id).state`.
 - **Natives** by their FiveM names, as the resource's Lua has them: the game's (`client/natives_fivem.inc`) and
-  VI:MP's own (`PlayerPedId`, `GetPlayerServerId`, `CreateVehicle`...).
+  VI-DINO's own (`PlayerPedId`, `GetPlayerServerId`, `CreateVehicle`...).
   - `GetEntityCoords(PlayerPedId(), false)` gives `[x, y, z]`.
   - `Citizen.invokeNative(hash, ...)` calls a native by its hash.
   - A native is looked up the first time a script uses its name. A name that is none is `undefined`.
 - **NUI** through the Lua functions of the same names: `SendNUIMessage`, `RegisterNUICallback`,
   `RegisterNuiCallbackType` with `on('__cfx_nui:name', (data, cb) => ...)`, and `SetNuiFocus`.
-- **The rest of the client API** of VI:MP's Lua: `RegisterCommand`, `ExecuteCommand`, `GetConvar`, KVP, key mappings...
+- **The rest of the client API** of VI-DINO's Lua: `RegisterCommand`, `ExecuteCommand`, `GetConvar`, KVP, key mappings...
 - **Other globals**:
-  - `console`: lines go to `vimp.log` and the F8 console as `[resource] ...`;
+  - `console`: lines go to `vidino.log` and the F8 console as `[resource] ...`;
   - `TextEncoder`, `TextDecoder`, `msgpack_pack`, `msgpack_unpack`;
   - `global`, `window`.
 - Not there, as in FiveM's client: `require`, Node and `fetch`.
 
 ### How it works in the game
 
-- `vimp.asi` starts V8 once (`client/js.cpp`), with one isolate and a host context. The host context runs the shared
+- `vidino.asi` starts V8 once (`client/js.cpp`), with one isolate and a host context. The host context runs the shared
   API (`server/src/js_api.js`) and `client/js_client.js`. Each resource gets its own context.
 - Everything runs on the game's script fiber. Each entry into V8 sets V8's stack limit from the fiber's own stack.
 - Errors:
@@ -174,7 +174,7 @@ FiveM's client JS API.
   export in another resource.
 - **resmon** counts a JS resource's time with its Lua. Its memory column is still the Lua state's only.
 - **Tested** with `scripts_test` (below), where the natives are stubbed, and in the game, with the same demo resource.
-- **Size and updates.** V8 is about 50 MB beside `vimp.exe` (17 MB of the runtimes zip). The build is pmed/v8-nuget's newest listed build,
+- **Size and updates.** V8 is about 50 MB beside `vidino.exe` (17 MB of the runtimes zip). The build is pmed/v8-nuget's newest listed build,
   13.0.245.25; take newer ones as they come, as browsers do.
 
 ## Both sides
@@ -187,7 +187,7 @@ FiveM's client JS API.
 
 ## Tests
 
-- **Server**: `cargo test --release -p vimp-server javascript`. It covers:
+- **Server**: `cargo test --release -p vidino-server javascript`. It covers:
   - JS and Lua resources together: events both ways, net events, exports both ways with an async one, commands,
     `setTick`, timers, state bags, deferrals;
   - `require` of a local file and of a `node_modules` package, stop and restart;
@@ -195,11 +195,11 @@ FiveM's client JS API.
 
   These tests need `node` on the PATH. They are skipped with a note when it is not there. The simulation test
   `javascript_client_scripts_are_listed_only_to_clients_that_run_them` checks `HELLO_JS`.
-- **Client**: build with `-DVIMP_JS=ON`, then run:
+- **Client**: build with `-DVIDINO_JS=ON`, then run:
 
   ```
-  target\release\vimp-server --bind 127.0.0.1:7799 --cfg testdata\js\server.cfg
-  set VIMP_TEST_JS=1
+  target\release\vidino-server --bind 127.0.0.1:7799 --cfg testdata\js\server.cfg
+  set VIDINO_TEST_JS=1
   build\client\Release\scripts_test 127.0.0.1:7799 8
   ```
 

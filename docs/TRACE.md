@@ -1,17 +1,17 @@
-# VI:MP client trace channel (JSONL)
+# VI-DINO client trace channel (JSONL)
 
 One file carries **logs**, **devtools samples** (record, autotest/vista) and **sync snapshots** for humans and scripts.
 
 ## File
 
-Beside `vimp.asi`, derived from `log=`:
+Beside `vidino.asi`, derived from `log=`:
 
 | `log=` | Trace file |
 |--------|------------|
-| `vimp.log` | `vimp.trace.jsonl` |
-| `vimp-Alice.log` | `vimp-Alice.trace.jsonl` |
+| `vidino.log` | `vidino.trace.jsonl` |
+| `vidino-Alice.log` | `vidino-Alice.trace.jsonl` |
 
-Override with `trace_file=my.events.jsonl`. On a new session the previous trace is kept as `*-anterior.trace.jsonl` (same rotation as `vimp.log`).
+Override with `trace_file=my.events.jsonl`. On a new session the previous trace is kept as `*-anterior.trace.jsonl` (same rotation as `vidino.log`).
 
 ## Enable
 
@@ -20,10 +20,10 @@ The launcher sets these in Settings > Advanced (an empty value, its Auto, is the
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `trace` | `1` when `dev=1`, else `0` | Write JSONL |
-| `trace_legacy_log` | `1` | Mirror each line into `vimp.log` (timestamps + server clock when synced) |
+| `trace_legacy_log` | `1` | Mirror each line into `vidino.log` (timestamps + server clock when synced) |
 | `trace_level` | `info` | `error`, `warn`, `info`, `debug` |
 | `trace_snapshot_hz` | `2` when `debug=1`, else `0` | `sync.snapshot` events per second |
-| `trace_csv` | `1` when `vista=1`, else `0` | Also write legacy CSV sidecars (`*-pista.csv`, `vimp-rec-*.csv`) |
+| `trace_csv` | `1` when `vista=1`, else `0` | Also write legacy CSV sidecars (`*-pista.csv`, `vidino-rec-*.csv`) |
 
 Every `logf` line becomes a JSON event with `type":"log"` and `cat` taken from the prefix before the first `:` (`weapon: …` → `cat=weapon`).
 
@@ -70,8 +70,8 @@ Common `type` values:
 ## Tools
 
 ```bash
-python tools/trace_tail.py path/to/vimp.trace.jsonl --type sync.snapshot
-python tools/trace_tail.py path/to/vimp.trace.jsonl --cat weapon --follow
+python tools/trace_tail.py path/to/vidino.trace.jsonl --type sync.snapshot
+python tools/trace_tail.py path/to/vidino.trace.jsonl --cat weapon --follow
 ```
 
 `tools/vista.py` reads `*.trace.jsonl` when `pista.csv` is missing. `tools/autotest.ps1` copies the trace file into the run folder.
@@ -79,5 +79,5 @@ python tools/trace_tail.py path/to/vimp.trace.jsonl --cat weapon --follow
 ## Code
 
 - [`client/trace.h`](../client/trace.h), [`client/trace.cpp`](../client/trace.cpp) — emitter  
-- [`client/vimp.cpp`](../client/vimp.cpp) — `logf` bridge, snapshots, record/vista hooks  
+- [`client/vidino.cpp`](../client/vidino.cpp) — `logf` bridge, snapshots, record/vista hooks  
 - [`client/trace_test.cpp`](../client/trace_test.cpp) — unit test (`trace_test` target)

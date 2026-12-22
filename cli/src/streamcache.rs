@@ -1,19 +1,19 @@
-//! Streamed files (a server's `stream/` folders, server/src/stream.rs): downloaded by `vimp play` before the game
-//! starts, because the game takes new models only as it starts (client/vimp_stream.cpp).
+//! Streamed files (a server's `stream/` folders, server/src/stream.rs): downloaded by `vidino play` before the game
+//! starts, because the game takes new models only as it starts (client/vidino_stream.cpp).
 //!
 //! The server lists them at `/vimp/stream.json` (a revision and, per file, resource, path, SHA-256 and size) and
 //! sends each at `/vimp/stream/<sha256>`. Files are kept once by their hash in
-//! `%LOCALAPPDATA%\ViMP\cache\stream\blobs\<two hex digits>\<sha256>`, and each server gets a folder of its own,
+//! `%LOCALAPPDATA%\VI-DINO\cache\stream\blobs\<two hex digits>\<sha256>`, and each server gets a folder of its own,
 //! `...\stream\servers\<server key>\<revision>\<file name>`, laid out flat with the files' real names (the game knows an
-//! asset by its file name, and its path buffer is short), with a `.revision` file. `vimp play` hands that folder and the revision to the game
-//! (VIMP_STREAM_DIR, VIMP_STREAM_REV); the game says the revision to the server (HELLO_STREAM).
+//! asset by its file name, and its path buffer is short), with a `.revision` file. `vidino play` hands that folder and the revision to the game
+//! (VIDINO_STREAM_DIR, VIDINO_STREAM_REV); the game says the revision to the server (HELLO_STREAM).
 //!
 //! A server that streams nothing (or an older one) answers 404: its folder is removed and the game starts without.
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
-use vimp_proto::sha256;
+use vidino_proto::sha256;
 
 use crate::rescache;
 use crate::update::Json;
@@ -54,13 +54,13 @@ pub struct Done {
     pub bytes: u64,
 }
 
-/// `%LOCALAPPDATA%\ViMP\cache\stream` (VIMP_STREAM_CACHE overrides it).
+/// `%LOCALAPPDATA%\VI-DINO\cache\stream` (VIDINO_STREAM_CACHE overrides it).
 pub fn base() -> PathBuf {
-    if let Some(d) = std::env::var_os("VIMP_STREAM_CACHE").filter(|d| !d.is_empty()) {
+    if let Some(d) = std::env::var_os("VIDINO_STREAM_CACHE").filter(|d| !d.is_empty()) {
         return PathBuf::from(d);
     }
     let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    local.join("ViMP").join("cache").join("stream")
+    local.join("VI-DINO").join("cache").join("stream")
 }
 
 /// A server's folder: a short key of its address (the game's paths are at most 250 bytes).
@@ -69,8 +69,8 @@ pub fn dir_for(base: &Path, server: &str) -> PathBuf {
     base.join("servers").join(&sha256::hex(&h)[..16])
 }
 
-pub use vimp_proto::streamfile::path_allowed;
-use vimp_proto::streamfile::asset_name;
+pub use vidino_proto::streamfile::path_allowed;
+use vidino_proto::streamfile::asset_name;
 
 /// `/vimp/stream.json` into its list. Err when it is not one, or lists a file this launcher will not take: the game
 /// would say the server's revision without having all of its files.
@@ -91,10 +91,10 @@ pub fn parse_list(body: &str) -> Result<List, String> {
         };
         let shown: String = path.chars().take(80).filter(|c| !c.is_control()).collect();
         if !path_allowed(path) {
-            return Err(format!("it streams a file this version of VI:MP does not take ({shown}): update VI:MP, or tell the server's owner"));
+            return Err(format!("it streams a file this version of VI-DINO does not take ({shown}): update VI-DINO, or tell the server's owner"));
         }
         if !(1.0..=MAX_FILE as f64).contains(&size) {
-            return Err(format!("it streams a file of a size VI:MP does not take ({shown}: {size} bytes)"));
+            return Err(format!("it streams a file of a size VI-DINO does not take ({shown}: {size} bytes)"));
         }
         if !names.insert(asset_name(path)) {
             return Err(format!("it streams two files named {}", asset_name(path)));
@@ -170,14 +170,14 @@ fn drop_others(server_dir: &Path, keep: &Path) {
     }
 }
 
-/// Downloads what the server streams and lays out its folder. `can_load`: this game will load them (vimp_stream.dll
+/// Downloads what the server streams and lays out its folder. `can_load`: this game will load them (vidino_stream.dll
 /// goes into its mods); when not, a server that streams is an error and nothing is downloaded. `progress` gets bytes done, bytes to fetch and the
 /// file (resource/path) before each file, and an empty name at the end.
 pub fn fetch(a: &SocketAddr, server: &str, password: Option<&str>, base: &Path, can_load: bool, progress: impl FnMut(u64, u64, &str)) -> Result<Done, String> {
     fetch_with(a, server, password, base, can_load, true, progress)
 }
 
-/// The same for a game that is running (`vimp stream-fetch`, client/vimp_stream.cpp): the folders of the revisions
+/// The same for a game that is running (`vidino stream-fetch`, client/vidino_stream.cpp): the folders of the revisions
 /// before stay, because the game reads its files from them as it needs them.
 pub fn fetch_live(a: &SocketAddr, server: &str, password: Option<&str>, base: &Path) -> Result<Done, String> {
     fetch_with(a, server, password, base, true, false, |_, _, _| {})
@@ -220,7 +220,7 @@ fn fetch_with(
     }
     // Said before gigabytes are downloaded: the server would put this game out as it joins.
     if !can_load {
-        return Err(format!("{a} streams custom models and maps, and this game build cannot load them (vimp_stream.dll is missing, or the game layer loads no mods DLL)"));
+        return Err(format!("{a} streams custom models and maps, and this game build cannot load them (vidino_stream.dll is missing, or the game layer loads no mods DLL)"));
     }
     // One folder per revision: a game still running with the last one keeps its files open, and they stay.
     let server_dir = dir;
@@ -286,7 +286,7 @@ mod tests {
     use std::net::TcpListener;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-streamcache-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-streamcache-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
@@ -432,7 +432,7 @@ mod tests {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let a = l.local_addr().unwrap();
         drop(l);
-        let base = std::env::temp_dir().join(format!("vimp-stream-none-{}", std::process::id()));
+        let base = std::env::temp_dir().join(format!("vidino-stream-none-{}", std::process::id()));
         let d = fetch(&a, "nobody", None, &base, true, |_, _, _| {}).unwrap();
         assert!(d.unreachable.is_some() && d.ready.is_none() && d.fetched == 0);
         let _ = std::fs::remove_dir_all(&base);

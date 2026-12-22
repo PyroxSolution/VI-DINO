@@ -1,8 +1,8 @@
-# Kerosene to VI:MP: sync matrix
+# Kerosene to VI-DINO: sync matrix
 
-A reference for porting techniques from [Kerosene](https://github.com/ACDevkit/Kerosene) (MIT) into VI:MP (GPL).
+A reference for porting techniques from [Kerosene](https://github.com/ACDevkit/Kerosene) (MIT) into VI-DINO (GPL).
 
-| VI:MP area | VI:MP files | Kerosene equivalent | Gap / what to do |
+| VI-DINO area | VI-DINO files | Kerosene equivalent | Gap / what to do |
 |------------|-------------|---------------------|------------------|
 | Clothes (network) | `client/outfit.h`, `outfitsync.h` | `src/metaped.cpp`, `wardrobe.cpp`, `wearlook.cpp`, `looks.cpp` | Pool outfit against MetaPed live dress; 1:1 by key, through `outfit_mode`, format 2 |
 | Vehicle | `client/vehsync.h`, `vehstate.h` | `src/vehcustom.cpp`, `vehmods.cpp` | RGB and siren when the preset is not enough: optional VEHSTATE fields |

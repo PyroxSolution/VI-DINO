@@ -1,6 +1,6 @@
 # Discord accounts on game servers
 
-A player can link VI:MP to their Discord account once, and every server they join then knows that account as the
+A player can link VI-DINO to their Discord account once, and every server they join then knows that account as the
 identifier `discord:<id>`, as FiveM's. Unlike FiveM's, nobody can claim it: resources.vimp.app checks it. A server can
 give roles and permissions by it (`add_principal identifier.discord:<id> group.admin`), and a resource such as
 vimp-discord can match the player to its Discord server's members.
@@ -25,9 +25,9 @@ server   ──POST /api/game/redeem {pass}────────▶ resources
 1. **Linking.** The launcher (`cli/src/gamelink.rs`) listens on a free port of `127.0.0.1` and opens
    `https://resources.vimp.app/auth/game?port=&state=`. After the Discord sign-in and the **Link** button, the site
    sends the browser back to that port with a link token, which only this PC receives. The token is kept in
-   `%LOCALAPPDATA%\VIMP\discord-link.txt`; the site keeps only its SHA-256.
+   `%LOCALAPPDATA%\VI-DINO\discord-link.txt`; the site keeps only its SHA-256.
 2. **A pass per server.** Before it starts the game, the launcher trades the token for a pass made for the server's
-   address as the player dialed it (`host:port`) and gives it to the game (`VIMP_DISCORD_PASS`). The game says it at
+   address as the player dialed it (`host:port`) and gives it to the game (`VIDINO_DISCORD_PASS`). The game says it at
    the end of HELLO, and only to that server.
 3. **Redeeming.** The server (`server/src/script.rs`) asks `https://resources.vimp.app/api/game/redeem` whose pass it
    is, over IPv4, before `playerConnecting`: the handlers already see the identifier. It waits 6 seconds at most; with
@@ -78,5 +78,5 @@ an older game sends none. No handshake is needed: nothing else is sent either wa
 
 ## Tests
 
-`VIMP_GAME_LINK_REDEEM` sets the address the server redeems at (a local stand-in), and the bot says a pass with
-`vimp-bot --discord-pass <64 hex>`. The site's side is tested in VI-MP/resources (`test/gamelink.test.js`).
+`VIDINO_GAME_LINK_REDEEM` sets the address the server redeems at (a local stand-in), and the bot says a pass with
+`vidino-bot --discord-pass <64 hex>`. The site's side is tested in VI-MP/resources (`test/gamelink.test.js`).

@@ -1,11 +1,11 @@
-// freeroam=1 (VIMP_FREEROAM=1, what `vimp play` asks by default): the game as a place to meet, not the story.
+// freeroam=1 (VIDINO_FREEROAM=1, what `vidino play` asks by default): the game as a place to meet, not the story.
 //
-// Included inside vimp.cpp's namespace, just before tick() (it uses logf, iniString, sendMsg, vec, nowMs).
+// Included inside vidino.cpp's namespace, just before tick() (it uses logf, iniString, sendMsg, vec, nowMs).
 // What it does, once the world is up:
 // - Asks the server where players start (INFO; the server's --spawn) and puts us there, once per start.
-//   freeroam_spawn=x,y,z[,heading] in vimp.ini wins over the server's.
+//   freeroam_spawn=x,y,z[,heading] in vidino.ini wins over the server's.
 // - No police: wanted level capped at 0 and cleared every second (freeroam_wanted=1 leaves it alone).
-// - Lists the game's script threads (hash of each) in vimp.log at start and whenever the list changes, so
+// - Lists the game's script threads (hash of each) in vidino.log at start and whenever the list changes, so
 //   the story's scripts can be named; freeroam_kill=hash,hash,... ends those threads whenever they run. The story
 //   starts its prologue again about once a second; looked for once a second (as before 0.2.7), each new one ran up
 //   to a second before it was ended, and in that time it took the player's tasks away: getting into a car was
@@ -15,7 +15,7 @@
 //   keeps them: with every story script ended they are still there.
 // - The story's missions and the side jobs go from the pause map too: its Story list, their icons, and the purple
 //   icons of the side characters (Shirley's errands). See hideMissions().
-// - Says in vimp.log how the start went, so a player who is left in the prologue can send why: a "freeroam: start
+// - Says in vidino.log how the start went, so a player who is left in the prologue can send why: a "freeroam: start
 //   report:" line 30 s after the world is up (was the prologue seen, ended, did it stay ended, the spawn), and a line
 //   when the world is not up a minute after our ped exists (nothing is ended until it is). See report().
 #pragma once
@@ -84,7 +84,7 @@ void load() {
     g.loaded = true;
     g.on = iniString("freeroam", "0") == "1";
     if (!g.on) {
-        // Said for the diagnostics: a story game (vimp play --story) ends nothing, so a new game plays its prologue.
+        // Said for the diagnostics: a story game (vidino play --story) ends nothing, so a new game plays its prologue.
         logf("freeroam: off (story mode): the story's scripts are left alone, a new game plays its prologue");
         return;
     }
@@ -94,8 +94,8 @@ void load() {
     if (!peds.empty()) g.peds = peds[0];
     if (!cars.empty()) g.cars = cars[0];
     // Always ended: F024C932, the prologue (a new game starts it; the story starts it again whenever it ends), and
-    // 02FF4AE9, the story's script of a game past the prologue (a save, VI:MP's base save). freeroam_kill adds to
-    // them (a vimp.ini written by an older version names only the prologue).
+    // 02FF4AE9, the story's script of a game past the prologue (a save, VI-DINO's base save). freeroam_kill adds to
+    // them (a vidino.ini written by an older version names only the prologue).
     g.kill = {kPrologue, 0x02FF4AE9u};
     std::string kill = iniString("freeroam_kill", "");
     for (const char* p = kill.c_str(); *p;) {
@@ -113,7 +113,7 @@ void load() {
         for (size_t k = 0; k < 4; ++k) g.spawn[k] = k < sp.size() ? sp[k] : 0.0f;
     }
     logf("freeroam: on (police %s, peds %.2f, cars %.2f, %zu scripts to end, looked for every %d ms, spawn %s)",
-         g.wanted ? "on" : "off", g.peds, g.cars, g.kill.size(), g.killMs, g.haveLocalSpawn ? "from vimp.ini" : "from the server");
+         g.wanted ? "on" : "off", g.peds, g.cars, g.kill.size(), g.killMs, g.haveLocalSpawn ? "from vidino.ini" : "from the server");
 }
 
 // INFO_REPLY (type 13): u64 t, u16 version, string name, u8 players, u8 max, u8 has spawn, [4 Ã— f32].
@@ -504,7 +504,7 @@ void step(Ped me, uint64_t now) {
     report(me, now);
 }
 
-// For the log of a cancelled enter (vimp.cpp enterWatch): what the story's script did around then.
+// For the log of a cancelled enter (vidino.cpp enterWatch): what the story's script did around then.
 std::string intruderText(uint64_t now) {
     if (!g.on || g.kill.empty()) return "none to end";
     if (!g.lastIntruderStart) return "none seen yet";

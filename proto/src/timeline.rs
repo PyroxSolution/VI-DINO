@@ -1,5 +1,5 @@
 //! Where a remote entity is, on the shared clock: the reference for the client's playback
-//! (client/vimp.cpp does the same in C++), and what the tests measure.
+//! (client/vidino.cpp does the same in C++), and what the tests measure.
 
 use std::collections::VecDeque;
 

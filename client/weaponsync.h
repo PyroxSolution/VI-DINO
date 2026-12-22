@@ -3,7 +3,7 @@
 // Our own weapon goes out as its item hash: what GET_CURRENT_PED_WEAPON says, mapped back to the item when it is
 // not one (the weapon's info hash, as the HUD reads it).
 // Always on (no setting); a build whose functions are not the dump's only tells the copy SET_CURRENT_PED_WEAPON. Included
-// by vimp.cpp inside its namespace, after vehsync.h; log lines start "weapon:".
+// by vidino.cpp inside its namespace, after vehsync.h; log lines start "weapon:".
 // Always on too: a second way of giving, as a backup (`giveInternal`): when the inventory refuses
 // the weapon with rounds, with -1 and with 0, or it never shows up in 5 s, the two inner steps of the game's own
 // give-weapon script function are called (parse the request, give it) under the inventory's lock.
@@ -14,7 +14,7 @@
 // crates/viper-rt/src/engine.rs (weapon_exists, inventory, find_item, for_each_item, add_weapon_item,
 // weapons_enabled, enable_weapons, draw_item) with the addresses and offsets of crates/viper-layout/src/game.rs,
 // GPL-3.0-or-later, Copyright (c) the viper contributors.
-// Changed: written in C++ for VI:MP's client; every function is checked against the dump (its first 16 bytes) before
+// Changed: written in C++ for VI-DINO's client; every function is checked against the dump (its first 16 bytes) before
 // it is called and every call and read is guarded; the copy is reached by its script reference (resolveEntity, the
 // id at +0x9C); the info-to-item map looks only at the ped's own inventory.
 //

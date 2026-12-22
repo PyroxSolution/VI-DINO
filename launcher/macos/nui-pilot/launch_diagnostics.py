@@ -29,15 +29,15 @@ def local_stamp(line):
 
 def report(lab):
     hook = list(lines(lab / "mods" / "ViceHook.log"))
-    hook_load = next((local_stamp(line) for line in hook if "plugin vimp.asi loaded" in line), None)
+    hook_load = next((local_stamp(line) for line in hook if "plugin vidino.asi loaded" in line), None)
     first_tick = next((local_stamp(line) for line in hook if "plugin scripts run in game script thread" in line), None)
     client_up = None
     derby_page = joined = False
-    for log in (lab / "mods").glob("vimp-*.log"):
+    for log in (lab / "mods").glob("vidino-*.log"):
         if log.name.endswith("-cajanegra.log"):
             continue
         for line in lines(log):
-            if "VI:MP client up (" in line:
+            if "VI-DINO client up (" in line:
                 client_up = local_stamp(line)
             joined |= "welcome: we are player" in line
             if "nui: page of vimp-derby:" in line:
@@ -60,9 +60,9 @@ def report(lab):
         if evidence:
             viewport = evidence[1]
         native_match |= line.startswith("NUI pilot: measured and matched the native game window")
-        helper_started |= "vimp-nui-dispatch.exe was started by the game" in line
-        derby_finished |= ("finish Optional(vimppack://vimp-derby/" in line
-                           or "finish SwiftUI vimppack://vimp-derby/" in line)
+        helper_started |= "vidino-nui-dispatch.exe was started by the game" in line
+        derby_finished |= ("finish Optional(vidinopack://vimp-derby/" in line
+                           or "finish SwiftUI vidinopack://vimp-derby/" in line)
         cleanup_denied |= "PermissionError: [Errno 1] Operation not permitted" in line
     return dict(
         plugin_loaded=hook_load is not None,

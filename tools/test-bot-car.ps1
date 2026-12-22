@@ -1,22 +1,22 @@
-# Game test with ONE game and a bot as the second player (vimp-bot --scenario car): the bot drives a car near our
+# Game test with ONE game and a bot as the second player (vidino-bot --scenario car): the bot drives a car near our
 # player, sending known pitch and roll; gets out; starts over with a new session number. The script does it all:
 #
 #   1. takes the shared lock (C:\Projects\VIctory-runs\JUEGO-EN-USO.txt); stops if it is someone else's or a game
 #      is open;
-#   2. backs up larp-runtime\mods\vimp.asi, vimp.ini and ViceHook.dll and puts the kit's there;
-#   3. starts its own vimp-server on a free port (7811-7830) and one game, Jugador1, with the ultra-low profile;
-#   4. waits for "welcome: we are player" in mods\vimp-Jugador1.log and 20 s more for the world; nobody plays,
+#   2. backs up larp-runtime\mods\vidino.asi, vidino.ini and ViceHook.dll and puts the kit's there;
+#   3. starts its own vidino-server on a free port (7811-7830) and one game, Jugador1, with the ultra-low profile;
+#   4. waits for "welcome: we are player" in mods\vidino-Jugador1.log and 20 s more for the world; nobody plays,
 #      so larp's scripted pad (LARP_INPUT_SCRIPT, LARP_INPUT_LIVE) presses A every 5 s until the welcome, to get
 #      past the start screen and the menus (-NoPad: no presses);
 #   5. runs the bot; reads the game's log from where it stood at the start and writes PASS or FAIL per check;
 #   6. closes ITS game and ITS server by their PIDs, puts the mods back and lets the lock go.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\test-bot-car.ps1 [-Kit <folder>] [-Path line|circle] [-Drive 30]
-#   powershell -ExecutionPolicy Bypass -File tools\test-bot-car.ps1 -NoGame [-SampleLog <a vimp-*.log>]
+#   powershell -ExecutionPolicy Bypass -File tools\test-bot-car.ps1 -NoGame [-SampleLog <a vidino-*.log>]
 #
-# -Kit: a folder with vimp.exe, vimp-server.exe, vimp-bot.exe, vimp.asi, ViceHook.dll, vimp.ini.example, config.ini.
-# -Chat: the game runs with VIMP_DEV=1 and, after the bot, gets chat commands through mods\vimp-chat-<player>.txt
-#   (a vimp.asi that reads it: test/ronda3): car, car 2 (a model to load), clearworld peds, clearworld cars, tasks 10; then 30 s to see the
+# -Kit: a folder with vidino.exe, vidino-server.exe, vidino-bot.exe, vidino.asi, ViceHook.dll, vidino.ini.example, config.ini.
+# -Chat: the game runs with VIDINO_DEV=1 and, after the bot, gets chat commands through mods\vidino-chat-<player>.txt
+#   (a vidino.asi that reads it: test/ronda3): car, car 2 (a model to load), clearworld peds, clearworld cars, tasks 10; then 30 s to see the
 #   game is still up. Checks: the model's load and the car's making with their times, clearworld's start and done
 #   with what it deleted, tasks' start and end, the game alive.
 # -NoGame: no lock, no mods, no game: the server, a walking bot named Jugador1 in place of the game and the scenario
@@ -44,7 +44,7 @@ $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $Out = Join-Path $Kit "logs\test-bot-car-$Stamp"
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Resp = "$Out\respaldo-mods"
-$Files = 'vimp.asi', 'vimp.ini', 'ViceHook.dll'
+$Files = 'vidino.asi', 'vidino.ini', 'ViceHook.dll'
 $Tag = "test-bot-car $Stamp"
 $results = New-Object System.Collections.Generic.List[string]
 function Say($m) { $l = "{0:HH:mm:ss} {1}" -f (Get-Date), $m; Write-Host $l; Add-Content "$Out\test.log" $l }
@@ -55,13 +55,13 @@ function Check($name, [bool]$ok, $detail) {
 function Games { @(Get-Process larp, vodka, victory -ErrorAction SilentlyContinue) }
 function FreePort { $p = 7811; while ((Get-NetUDPEndpoint -LocalPort $p -ErrorAction SilentlyContinue) -and $p -lt 7830) { $p++ }; $p }
 
-foreach ($f in 'vimp.exe', 'vimp-server.exe', 'vimp-bot.exe', 'vimp.asi', 'ViceHook.dll', 'vimp.ini.example') {
+foreach ($f in 'vidino.exe', 'vidino-server.exe', 'vidino-bot.exe', 'vidino.asi', 'ViceHook.dll', 'vidino.ini.example') {
     if (-not (Test-Path "$Kit\$f")) { throw "the kit has no $f ($Kit)" }
 }
 $server = $null; $gamePid = $null; $tookLock = $false; $modsSwapped = $false; $fake = $null
-$logFile = "$Mods\vimp-$Player.log"
+$logFile = "$Mods\vidino-$Player.log"
 $logFrom = 0
-$chatFile = "$Mods\vimp-chat-$Player.txt"
+$chatFile = "$Mods\vidino-chat-$Player.txt"
 $chatMade = $false
 # The game's log from where it stood at the start (read while the game writes it).
 function GameLog {
@@ -97,35 +97,35 @@ try {
             if (Test-Path "$Mods\$f") { Copy-Item "$Mods\$f" "$Resp\$f" } else { New-Item -ItemType File "$Resp\$f.no-habia" | Out-Null }
         }
         $modsSwapped = $true
-        Copy-Item -Force "$Kit\vimp.asi" "$Mods\vimp.asi"
+        Copy-Item -Force "$Kit\vidino.asi" "$Mods\vidino.asi"
         Copy-Item -Force "$Kit\ViceHook.dll" "$Mods\ViceHook.dll"
-        Copy-Item -Force "$Kit\vimp.ini.example" "$Mods\vimp.ini"
-        Say "mods: the kit's vimp.asi ($((Get-FileHash "$Kit\vimp.asi").Hash.Substring(0, 12))), ViceHook.dll and vimp.ini; backup in $Resp"
+        Copy-Item -Force "$Kit\vidino.ini.example" "$Mods\vidino.ini"
+        Say "mods: the kit's vidino.asi ($((Get-FileHash "$Kit\vidino.asi").Hash.Substring(0, 12))), ViceHook.dll and vidino.ini; backup in $Resp"
     }
     # 3. The server.
     $port = FreePort
-    $server = Start-Process "$Kit\vimp-server.exe" -ArgumentList "--bind 127.0.0.1:$port --name test-bot-car" -WorkingDirectory $Kit `
+    $server = Start-Process "$Kit\vidino-server.exe" -ArgumentList "--bind 127.0.0.1:$port --name test-bot-car" -WorkingDirectory $Kit `
         -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Out\server.log" -RedirectStandardError "$Out\server-err.log"
     Start-Sleep 1
     if ($server.HasExited) { throw "the server did not start (see $Out\server-err.log)" }
     Say "server: pid $($server.Id), 127.0.0.1:$port"
     if ($NoGame) {
-        $fake = Start-Process "$Kit\vimp-bot.exe" -ArgumentList "--server 127.0.0.1:$port --count 1 --names $Player --center 100,200,10 --seconds $($Drive + 60)" `
+        $fake = Start-Process "$Kit\vidino-bot.exe" -ArgumentList "--server 127.0.0.1:$port --count 1 --names $Player --center 100,200,10 --seconds $($Drive + 60)" `
             -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Out\player-bot.log"
         Say "no game: a walking bot named $Player (pid $($fake.Id)) stands in for it"
     } else {
         if (Test-Path $logFile) { $logFrom = (Get-Item $logFile).Length }
-        if ($Chat) { if (Test-Path $chatFile) { Remove-Item -Force $chatFile }; $env:VIMP_DEV = '1' }
-        $env:VIMP_CONFIG = "$Kit\config.ini"
+        if ($Chat) { if (Test-Path $chatFile) { Remove-Item -Force $chatFile }; $env:VIDINO_DEV = '1' }
+        $env:VIDINO_CONFIG = "$Kit\config.ini"
         $ups = 'off'
         $sl = 'C:\Projects\_respaldo-codigo-2026-12-10\streamline-x64'
-        if (Test-Path "$sl\sl.interposer.dll") { $env:VIMP_STREAMLINE = $sl; $ups = 'dlss' }
+        if (Test-Path "$sl\sl.interposer.dll") { $env:VIDINO_STREAMLINE = $sl; $ups = 'dlss' }
         $a = @('play', "127.0.0.1:$port", '--name', $Player, '--no-install', '--game', $Game, '--cache', "$Rt\cache", '--log', "$Out\larp.log",
             '--console', 's', '--resolution', '1280x720', '--fps', '30', '--upscaler', $ups, '--fg', 'off', '--controls', 'mnk',
             '--set', 'LARP_TEXTURE_DETAIL=2 levels down', '--set', 'LARP_PRELOAD_THREADS=low', '--set', 'LARP_DSTORAGE_WORKERS=4',
             '--set', 'LARP_KEPT_MIPS_MB=128', '--set', 'LARP_PERF_OVERLAY=0', '--set', 'LARP_FIRST_PERSON=off')
         if ($ups -eq 'dlss') { $a += '--quality', 'ultra-performance' }
-        if ($Chat) { $a += '--set', 'VIMP_DEV=1' }
+        if ($Chat) { $a += '--set', 'VIDINO_DEV=1' }
         $pad = "$Out\pad.txt"
         if (-not $NoPad) {
             "# test-bot-car: A every 5 s until the welcome (lines added while the game runs)" | Set-Content -Encoding ascii $pad
@@ -133,8 +133,8 @@ try {
         }
         $a += '--', '--card-budget', '4096', '--stream-budget', "$StreamMB"
         $before = @(Games | ForEach-Object Id)
-        & "$Kit\vimp.exe" @a
-        if ($LASTEXITCODE -ne 0) { throw "vimp play failed ($LASTEXITCODE)" }
+        & "$Kit\vidino.exe" @a
+        if ($LASTEXITCODE -ne 0) { throw "vidino play failed ($LASTEXITCODE)" }
         for ($i = 0; $i -lt 60 -and -not $gamePid; $i++) {
             Start-Sleep 1
             $gamePid = (Games | Where-Object { $before -notcontains $_.Id } | Select-Object -First 1).Id
@@ -161,7 +161,7 @@ try {
     }
     # 5. The bot.
     $botOut = "$Out\scenario.log"
-    $bot = Start-Process "$Kit\vimp-bot.exe" -ArgumentList "--server 127.0.0.1:$port --scenario car --for $Player --path $Path --drive $Drive --wait 120" `
+    $bot = Start-Process "$Kit\vidino-bot.exe" -ArgumentList "--server 127.0.0.1:$port --scenario car --for $Player --path $Path --drive $Drive --wait 120" `
         -PassThru -WindowStyle Hidden -RedirectStandardOutput $botOut -RedirectStandardError "$Out\scenario-err.log"
     if (-not $bot.WaitForExit(($Drive + 180) * 1000)) { Stop-Process -Id $bot.Id; Say "the bot did not finish: stopped (pid $($bot.Id))" }
     $sc = Get-Content $botOut, "$Out\scenario-err.log" -ErrorAction SilentlyContinue
@@ -177,7 +177,7 @@ try {
     elseif (Test-Path $logFile) {
         $fs = [IO.File]::Open($logFile, 'Open', 'Read', 'ReadWrite')
         try { $fs.Seek($logFrom, 'Begin') | Out-Null; $log = (New-Object IO.StreamReader($fs)).ReadToEnd() -split "`r?`n" } finally { $fs.Close() }
-        $log | Set-Content "$Out\vimp-$Player.log"
+        $log | Set-Content "$Out\vidino-$Player.log"
     }
     if ($log.Count -eq 0) { Say 'no game log to check' }
     else {
@@ -236,7 +236,7 @@ try {
         $n = @(GameLog).Count
         SendChat 'car'
         $seen = WaitLine 'dev chat: car' 10 $n
-        Check 'chat file read (dev=1)' ([bool]$seen) $(if ($seen) { $seen } else { 'no "dev chat: car" in 10 s: an old vimp.asi or dev off' })
+        Check 'chat file read (dev=1)' ([bool]$seen) $(if ($seen) { $seen } else { 'no "dev chat: car" in 10 s: an old vidino.asi or dev off' })
         $made = WaitLine 'car command: (0x[0-9A-F]+ made in \d+ ms|spawnVehicle .* refused)|ui: /car' 80 $n
         $l = (Since $n)
         $chosen = $l | Select-String 'car command: 0x[0-9A-F]+ chosen: .*' | Select-Object -First 1
@@ -283,7 +283,7 @@ try {
         Start-Sleep 30
         $alive = [bool](Get-Process -Id $gamePid -ErrorAction SilentlyContinue)
         Check 'game alive 30 s after the commands' $alive $(if ($alive) { "pid $gamePid" } else { 'it closed; last line: ' + (@(GameLog) | Where-Object { $_ } | Select-Object -Last 1) })
-        @(GameLog) | Set-Content "$Out\vimp-$Player.log"
+        @(GameLog) | Set-Content "$Out\vidino-$Player.log"
     }
 } catch {
     Say "stopped: $($_.Exception.Message)"

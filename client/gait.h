@@ -1,5 +1,5 @@
 // How fast a player goes, told from its buttons and its speed, and how a running copy is kept going; no game
-// (gait_test.exe checks it). The game side is vimp.cpp (stateFlags, keepStraight, drive).
+// (gait_test.exe checks it). The game side is vidino.cpp (stateFlags, keepStraight, drive).
 //
 // Why (staging, 2026-12-16, 0.3.3-beta.7): a player sprinting at 5.2-5.6 m/s was sent as "run" (IS_PED_SPRINTING
 // never said it), so its copy was given a run's pace (blend 2.5) and went 2-3.6 m/s, fell 2-4 m behind and was placed

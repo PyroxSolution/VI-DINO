@@ -1,16 +1,16 @@
-//! What every game should show the same that is not anyone's entity: the clock and the weather (vimp_world), and the
+//! What every game should show the same that is not anyone's entity: the clock and the weather (vidino_world), and the
 //! explosions players' games report (EVENT_EXPLOSION), checked and told once.
 //!
-//! The clock (`vimp_time`): a time of day that runs at `vimp_time_scale` (the game's own pace: a game minute every 2
-//! real seconds; 0 stands still), the real time (`real`: the server's UTC clock plus `vimp_time_utc_offset` hours),
-//! or none (`off`: each game keeps its own). The weather (`vimp_weather`): one id, a list that changes every
-//! `vimp_weather_cycle` minutes (in order, or at random by weight with `vimp_weather_random`), or none; a change
-//! takes `vimp_weather_blend` seconds in the games. Every one of these may change while the server runs (SetConvar,
+//! The clock (`vidino_time`): a time of day that runs at `vidino_time_scale` (the game's own pace: a game minute every 2
+//! real seconds; 0 stands still), the real time (`real`: the server's UTC clock plus `vidino_time_utc_offset` hours),
+//! or none (`off`: each game keeps its own). The weather (`vidino_weather`): one id, a list that changes every
+//! `vidino_weather_cycle` minutes (in order, or at random by weight with `vidino_weather_random`), or none; a change
+//! takes `vidino_weather_blend` seconds in the games. Every one of these may change while the server runs (SetConvar,
 //! the console's worldtime, worldweather and worldscale). Games that said KIND_HELLO_WORLD are sent KIND_WORLD at
 //! once, every WORLD_EVERY_MS and on each change. A resource that sets the time or weather itself
 //! (vimp-timeweather, the trainer) wins in the games: they stop applying this while one does.
 
-use vimp_proto::blob;
+use vidino_proto::blob;
 
 /// How often games are told the world again (they also correct a clock that drifted).
 pub const WORLD_EVERY_MS: u64 = 30_000;
@@ -18,13 +18,13 @@ pub const WORLD_EVERY_MS: u64 = 30_000;
 pub const DEFAULT_MS_PER_MINUTE: u16 = 2_000;
 /// The convars this reads (server.cfg, and SetConvar while it runs).
 pub const CONVARS: &[&str] = &[
-    "vimp_time",
-    "vimp_time_scale",
-    "vimp_time_utc_offset",
-    "vimp_weather",
-    "vimp_weather_cycle",
-    "vimp_weather_random",
-    "vimp_weather_blend",
+    "vidino_time",
+    "vidino_time_scale",
+    "vidino_time_utc_offset",
+    "vidino_weather",
+    "vidino_weather_cycle",
+    "vidino_weather_random",
+    "vidino_weather_blend",
 ];
 
 /// An explosion reported within this of one told less than EXPLOSION_SAME_MS ago is the same one (two games that
@@ -256,7 +256,7 @@ impl Clock {
     pub fn convar(&mut self, now: u64, name: &str, value: &str) -> Result<String, String> {
         let v = value.trim();
         match name {
-            "vimp_time" => match v.to_ascii_lowercase().as_str() {
+            "vidino_time" => match v.to_ascii_lowercase().as_str() {
                 "real" => {
                     self.mode = TimeMode::Real;
                     Ok("the real time".into())
@@ -266,41 +266,41 @@ impl Clock {
                     Ok("no clock: each game keeps its own".into())
                 }
                 _ => {
-                    let (h, m) = Self::parse_time(v).ok_or_else(|| format!("vimp_time {v} is not HH:MM, real or off"))?;
+                    let (h, m) = Self::parse_time(v).ok_or_else(|| format!("vidino_time {v} is not HH:MM, real or off"))?;
                     self.set_time(now, h, m);
                     Ok(format!("{h:02}:{m:02}"))
                 }
             },
-            "vimp_time_scale" => {
-                let ms = v.parse::<u16>().map_err(|_| format!("vimp_time_scale {v} is not the real ms a game minute lasts (2000; 0 stands still)"))?;
+            "vidino_time_scale" => {
+                let ms = v.parse::<u16>().map_err(|_| format!("vidino_time_scale {v} is not the real ms a game minute lasts (2000; 0 stands still)"))?;
                 self.set_scale(now, ms);
                 Ok(self.describe_scale(ms))
             }
-            "vimp_time_utc_offset" => {
-                let h = v.parse::<f64>().ok().filter(|h| (-14.0..=14.0).contains(h)).ok_or_else(|| format!("vimp_time_utc_offset {v} is not hours from -14 to 14"))?;
+            "vidino_time_utc_offset" => {
+                let h = v.parse::<f64>().ok().filter(|h| (-14.0..=14.0).contains(h)).ok_or_else(|| format!("vidino_time_utc_offset {v} is not hours from -14 to 14"))?;
                 self.utc_offset_min = (h * 60.0).round() as i32;
                 Ok(format!("real time is UTC{h:+}"))
             }
-            "vimp_weather" => {
+            "vidino_weather" => {
                 self.set_weathers(now, v)?;
                 Ok(self.describe())
             }
-            "vimp_weather_cycle" => {
-                let m = v.parse::<u64>().map_err(|_| format!("vimp_weather_cycle {v} is not minutes (0: never)"))?;
+            "vidino_weather_cycle" => {
+                let m = v.parse::<u64>().map_err(|_| format!("vidino_weather_cycle {v} is not minutes (0: never)"))?;
                 self.cycle_ms = m * 60_000;
                 self.plan(now);
                 Ok(self.describe())
             }
-            "vimp_weather_random" => {
+            "vidino_weather_random" => {
                 self.random = match v.to_ascii_lowercase().as_str() {
                     "on" | "1" | "true" | "yes" => true,
                     "off" | "0" | "false" | "no" => false,
-                    _ => return Err(format!("vimp_weather_random {v} is not on or off")),
+                    _ => return Err(format!("vidino_weather_random {v} is not on or off")),
                 };
                 Ok(self.describe())
             }
-            "vimp_weather_blend" => {
-                self.blend_s = v.parse::<u16>().map_err(|_| format!("vimp_weather_blend {v} is not seconds"))?;
+            "vidino_weather_blend" => {
+                self.blend_s = v.parse::<u16>().map_err(|_| format!("vidino_weather_blend {v} is not seconds"))?;
                 Ok(format!("a change of weather takes {} s", self.blend_s))
             }
             _ => Err(format!("{name} is not a world convar")),
@@ -424,7 +424,7 @@ mod tests {
     fn configured_day_lengths_and_runtime_scale_changes() {
         for (scale, day_minutes) in [(2000_u16, 48_u64), (4000, 96), (6000, 144)] {
             let mut c = Clock::default();
-            c.convar(0, "vimp_time_scale", &scale.to_string()).unwrap();
+            c.convar(0, "vidino_time_scale", &scale.to_string()).unwrap();
             c.set_time(0, 23, 59);
             assert_eq!(c.time(u64::from(scale)), Some((0, 0, 0)));
             assert_eq!(c.time(day_minutes * 60_000 / 2), Some((11, 59, 0)));
@@ -434,27 +434,27 @@ mod tests {
 
         let mut c = Clock::default();
         c.set_time(0, 23, 59);
-        c.convar(1_000, "vimp_time_scale", "0").unwrap();
+        c.convar(1_000, "vidino_time_scale", "0").unwrap();
         assert_eq!(c.time(10_000), Some((23, 59, 30)));
         assert!(c.message(10_000).frozen);
-        c.convar(10_000, "vimp_time_scale", "4000").unwrap();
+        c.convar(10_000, "vidino_time_scale", "4000").unwrap();
         assert_eq!(c.time(14_000), Some((0, 0, 30)));
         assert!(!c.message(14_000).frozen);
-        assert!(c.convar(14_000, "vimp_time_scale", "65536").is_err());
-        assert!(c.convar(14_000, "vimp_time_scale", "-1").is_err());
+        assert!(c.convar(14_000, "vidino_time_scale", "65536").is_err());
+        assert!(c.convar(14_000, "vidino_time_scale", "-1").is_err());
         assert_eq!(c.message(14_000).ms_per_minute, 4000);
-        c.convar(14_000, "vimp_time", "off").unwrap();
-        let said = c.convar(14_000, "vimp_time_scale", "6000").unwrap();
+        c.convar(14_000, "vidino_time", "off").unwrap();
+        let said = c.convar(14_000, "vidino_time_scale", "6000").unwrap();
         assert!(said.contains("clock is off"));
         assert_eq!(c.time(14_000), None);
         assert!(c.message(14_000).no_clock);
-        c.convar(14_000, "vimp_time", "23:59").unwrap();
+        c.convar(14_000, "vidino_time", "23:59").unwrap();
         assert_eq!(c.time(20_000), Some((0, 0, 0)));
 
         c.set_unix(0);
-        c.convar(20_000, "vimp_time", "real").unwrap();
+        c.convar(20_000, "vidino_time", "real").unwrap();
         let before = c.time(20_000);
-        let said = c.convar(20_000, "vimp_time_scale", "0").unwrap();
+        let said = c.convar(20_000, "vidino_time_scale", "0").unwrap();
         assert!(said.contains("clock uses real time"));
         assert_eq!(c.mode, TimeMode::Real);
         assert_eq!(c.time(20_000), before);
@@ -468,28 +468,28 @@ mod tests {
         let mut c = Clock::default();
         // 2026-12-14 15:30:00 UTC at the server's clock 0.
         c.set_unix(1_797_262_200_000);
-        assert_eq!(c.convar(0, "vimp_time", "real"), Ok("the real time".into()));
+        assert_eq!(c.convar(0, "vidino_time", "real"), Ok("the real time".into()));
         assert_eq!(c.time(0), Some((15, 30, 0)));
-        c.convar(0, "vimp_time_utc_offset", "-5").unwrap();
+        c.convar(0, "vidino_time_utc_offset", "-5").unwrap();
         assert_eq!(c.time(60_000), Some((10, 31, 0)), "Miami in winter, a minute later");
         assert_eq!(c.message(0).ms_per_minute, 60_000);
-        c.convar(0, "vimp_time_utc_offset", "5.5").unwrap();
+        c.convar(0, "vidino_time_utc_offset", "5.5").unwrap();
         assert_eq!(c.time(0), Some((21, 0, 0)));
-        assert!(c.convar(0, "vimp_time_utc_offset", "20").is_err());
-        c.convar(0, "vimp_time", "off").unwrap();
+        assert!(c.convar(0, "vidino_time_utc_offset", "20").is_err());
+        c.convar(0, "vidino_time", "off").unwrap();
         assert_eq!(c.time(0), None);
         assert!(c.message(0).no_clock);
-        c.convar(0, "vimp_time", "06:15").unwrap();
+        c.convar(0, "vidino_time", "06:15").unwrap();
         assert_eq!(c.time(0), Some((6, 15, 0)));
-        assert!(c.convar(0, "vimp_time", "noon").is_err());
+        assert!(c.convar(0, "vidino_time", "noon").is_err());
     }
 
     #[test]
     fn a_list_of_weathers_changes_in_order_or_at_random() {
         let h = crate::script::joaat;
         let mut c = Clock::default();
-        c.convar(0, "vimp_weather_cycle", "10").unwrap();
-        c.convar(0, "vimp_weather", "am_sunny, am_clouds, am_rain").unwrap();
+        c.convar(0, "vidino_weather_cycle", "10").unwrap();
+        c.convar(0, "vidino_weather", "am_sunny, am_clouds, am_rain").unwrap();
         assert_eq!(c.weather, h("am_sunny"));
         assert!(!c.step(599_999));
         assert!(c.step(600_000));
@@ -504,8 +504,8 @@ mod tests {
         c.pick_weather(10_000_000, "auto").unwrap();
         assert!(c.step(10_600_000));
         // At random, by weight, never the same twice in a row.
-        c.convar(0, "vimp_weather_random", "on").unwrap();
-        c.convar(0, "vimp_weather", "am_sunny:30, am_rain:1").unwrap();
+        c.convar(0, "vidino_weather_random", "on").unwrap();
+        c.convar(0, "vidino_weather", "am_sunny:30, am_rain:1").unwrap();
         let mut rain = 0;
         for k in 1..=40u64 {
             let before = c.weather;
@@ -515,13 +515,13 @@ mod tests {
         }
         assert_eq!(rain, 20, "two weathers, never the same twice: they alternate");
         // One weather: it never changes; none: each game keeps its own.
-        c.convar(0, "vimp_weather", "am_fog").unwrap();
+        c.convar(0, "vidino_weather", "am_fog").unwrap();
         assert!(!c.cycles() && !c.step(100_000_000));
-        c.convar(0, "vimp_weather", "none").unwrap();
+        c.convar(0, "vidino_weather", "none").unwrap();
         assert_eq!(c.weather, 0);
-        assert!(c.convar(0, "vimp_weather", "am sunny").is_err());
-        assert!(c.convar(0, "vimp_weather", "am_sunny:x").is_err());
-        assert_eq!(c.convar(0, "vimp_weather_blend", "5"), Ok("a change of weather takes 5 s".into()));
+        assert!(c.convar(0, "vidino_weather", "am sunny").is_err());
+        assert!(c.convar(0, "vidino_weather", "am_sunny:x").is_err());
+        assert_eq!(c.convar(0, "vidino_weather_blend", "5"), Ok("a change of weather takes 5 s".into()));
     }
 
     #[test]

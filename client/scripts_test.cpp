@@ -1,12 +1,12 @@
-// scripts_test: the client scripts (scripts.cpp) against a real vimp-server, with no game.
+// scripts_test: the client scripts (scripts.cpp) against a real vidino-server, with no game.
 //
-//   vimp-server --bind 127.0.0.1:7799 --cfg <server.cfg>
+//   vidino-server --bind 127.0.0.1:7799 --cfg <server.cfg>
 //   scripts_test [127.0.0.1:7799] [seconds 12]
 //
 // One client: joins, says HELLO_SCRIPTS, gets the resources and runs their client scripts here,
 // with natives answered by stubs (zeros; PlayerPedId a ped, GetEntityCoords a fixed place).
 // Prints what the scripts log. Exit code 0 when resources started and no script error happened.
-// VIMP_TEST_REMOTE=1: there is also another player, whose copy is made again after 4 s and who leaves after 8 s,
+// VIDINO_TEST_REMOTE=1: there is also another player, whose copy is made again after 4 s and who leaves after 8 s,
 // and the blips the scripts add and remove on it are counted.
 #include <filesystem>
 #include <fstream>
@@ -181,7 +181,7 @@ std::vector<uint8_t> g_blob;
 uint8_t g_blobKind = 0;
 int g_errors = 0;
 int g_shotBusy = 0;
-int g_shotAnswers = 0;  // TakeVimpScreenshot answers seen by the drawing test
+int g_shotAnswers = 0;  // TakeVidinoScreenshot answers seen by the drawing test
 int g_blobs[32] = {};
 int g_rels = 0;
 int g_prompts = 0;  // prompts the scripts registered (native_prompts saw them)
@@ -323,11 +323,11 @@ int languageTest() {
         if (std::strstr(line, "script error")) ++g_errors;
     };
     scripts::init(env, ".");
-    SetEnvironmentVariableA("VIMP_LAUNCHER_LANGUAGE", nullptr);
+    SetEnvironmentVariableA("VIDINO_LAUNCHER_LANGUAGE", nullptr);
     startTestResource("automatic", "assert(GetPlayerLanguage() == nil)");
-    SetEnvironmentVariableA("VIMP_LAUNCHER_LANGUAGE", "pt-BR");
+    SetEnvironmentVariableA("VIDINO_LAUNCHER_LANGUAGE", "pt-BR");
     startTestResource("explicit", "assert(GetPlayerLanguage() == 'pt-BR')");
-    SetEnvironmentVariableA("VIMP_LAUNCHER_LANGUAGE", "invalid/value");
+    SetEnvironmentVariableA("VIDINO_LAUNCHER_LANGUAGE", "invalid/value");
     startTestResource("invalid", "assert(GetPlayerLanguage() == nil)");
     return g_errors ? 1 : 0;
 }
@@ -706,14 +706,14 @@ int drawingTest() {
     env.log = [](const char* line) {
         std::printf("%s\n", line);
         if (std::strstr(line, "script error")) ++g_errors;
-        // TakeVimpScreenshot with no game frame drawn on: answered through its callback, with no picture.
+        // TakeVidinoScreenshot with no game frame drawn on: answered through its callback, with no picture.
         if (std::strstr(line, "shot busy")) ++g_shotBusy;
         if (std::strstr(line, "shot answer: nil not drawn")) ++g_shotAnswers;
     };
     env.measureResourceText = [](const std::string& text, float size) { return static_cast<float>(text.size()) * size; };
     env.enabled = false;
     scripts::init(env, ".");
-    startTestResource("scripts_off", "DrawVimpRect(0, 0, 1, 1, 0, 1)");
+    startTestResource("scripts_off", "DrawVidinoRect(0, 0, 1, 1, 0, 1)");
     if (scripts::running() != 0 || !scripts::drawCommands().empty()) ++g_errors;
     scripts::reset();
 
@@ -721,20 +721,23 @@ int drawingTest() {
     scripts::init(env, ".");
     scripts::beginDrawFrame();
     startTestResource("first", R"lua(
-        assert(MeasureVimpText("abc", 10, "plain") == 30)
-        assert(PressVimpPhoneButton() == false)  -- no game: nothing to press
-        assert(not pcall(MeasureVimpText, "x", 10, "plain\0bad"))
-        assert(not pcall(MeasureVimpText, string.rep("a", 257), 10, "plain"))
-        assert(not pcall(DrawVimpText, "a\0b", 0, 0, 10, "plain", 0, 1, 0))
-        assert(not pcall(DrawVimpRect, 0/0, 0, 1, 1, 0, 1))
-        assert(not pcall(DrawVimpRect, 0, 0, -1, 1, 0, 1))
-        assert(not pcall(DrawVimpRect, 0, 0, 1, 1, 0, 2))
-        assert(not pcall(DrawVimpText, "a", 0, 0, 10, "plain", 0, 1, 3))
-        DrawVimpRect(1, 2, 30, 40, 0xabcdef, 0.5)
-        DrawVimpText("hello", 3, 4, 12, "plain", 0xffffff, 1, 2)
-        AddEventHandler("onResourceStop", function() DrawVimpRect(0, 0, 1, 1, 0, 1) end)
+        assert(MeasureVidinoText("abc", 10, "plain") == 30)
+        assert(PressVidinoPhoneButton() == false)  -- no game: nothing to press
+        -- The names from before VI-DINO (docs/RENAME.md), the game's own functions included.
+        assert(IsVimp() and MeasureVimpText == MeasureVidinoText and DrawVimpRect == DrawVidinoRect and VimpBuildingDoor == VidinoBuildingDoor)
+        assert(PressVimpPhoneButton == PressVidinoPhoneButton and TakeVimpScreenshot == TakeVidinoScreenshot and GetVimpServerTime)
+        assert(not pcall(MeasureVidinoText, "x", 10, "plain\0bad"))
+        assert(not pcall(MeasureVidinoText, string.rep("a", 257), 10, "plain"))
+        assert(not pcall(DrawVidinoText, "a\0b", 0, 0, 10, "plain", 0, 1, 0))
+        assert(not pcall(DrawVidinoRect, 0/0, 0, 1, 1, 0, 1))
+        assert(not pcall(DrawVidinoRect, 0, 0, -1, 1, 0, 1))
+        assert(not pcall(DrawVidinoRect, 0, 0, 1, 1, 0, 2))
+        assert(not pcall(DrawVidinoText, "a", 0, 0, 10, "plain", 0, 1, 3))
+        DrawVidinoRect(1, 2, 30, 40, 0xabcdef, 0.5)
+        DrawVidinoText("hello", 3, 4, 12, "plain", 0xffffff, 1, 2)
+        AddEventHandler("onResourceStop", function() DrawVidinoRect(0, 0, 1, 1, 0, 1) end)
     )lua");
-    startTestResource("second", "DrawVimpRect(5, 6, 7, 8, 0, 1)");
+    startTestResource("second", "DrawVidinoRect(5, 6, 7, 8, 0, 1)");
     const auto& cmds = scripts::drawCommands();
     if (cmds.size() != 3 || cmds[0].resource != "first" || cmds[0].kind != resource_draw::Command::Rect ||
         cmds[0].width != 30 || cmds[1].text != "hello" || cmds[1].align != 2 || cmds[2].resource != "second") ++g_errors;
@@ -743,16 +746,16 @@ int drawingTest() {
     scripts::beginDrawFrame();
     if (!cmds.empty()) ++g_errors;
     startTestResource("limit", R"lua(
-        for i = 1, 256 do MeasureVimpText("x", 10, "plain") end
-        assert(not pcall(DrawVimpRect, 0, 0, 1, 1, 0, 1))
+        for i = 1, 256 do MeasureVidinoText("x", 10, "plain") end
+        assert(not pcall(DrawVidinoRect, 0, 0, 1, 1, 0, 1))
     )lua");
     if (!cmds.empty()) ++g_errors;
     scripts::reset();
-    startTestResource("reset_limit", "assert(not pcall(DrawVimpRect, 0, 0, 1, 1, 0, 1))");
+    startTestResource("reset_limit", "assert(not pcall(DrawVidinoRect, 0, 0, 1, 1, 0, 1))");
     scripts::beginDrawFrame();
     startTestResource("again", R"lua(
-        for i = 1, 256 do DrawVimpRect(0, 0, 1, 1, 0, 1) end
-        assert(not pcall(MeasureVimpText, "x", 10, "plain"))
+        for i = 1, 256 do DrawVidinoRect(0, 0, 1, 1, 0, 1) end
+        assert(not pcall(MeasureVidinoText, "x", 10, "plain"))
     )lua");
     if (cmds.size() != 256) ++g_errors;
     scripts::reset();
@@ -761,9 +764,9 @@ int drawingTest() {
     // Stopping a resource must release all slots immediately, even before a tick.
     startTestResource("camera", R"lua(
         for i = 1, 8 do
-            assert(TakeVimpScreenshot(function() error("stale capture") end) > 0)
+            assert(TakeVidinoScreenshot(function() error("stale capture") end) > 0)
         end
-        assert(TakeVimpScreenshot() == 0)
+        assert(TakeVidinoScreenshot() == 0)
     )lua");
     scripts::onBlob(5, std::vector<uint8_t>{'c','a','m','e','r','a'});
 
@@ -772,11 +775,11 @@ int drawingTest() {
         local function answer(data, err)
             print("shot answer: " .. tostring(data) .. " " .. ((err or ""):find("not drawn") and "not drawn" or tostring(err)))
         end
-        assert(TakeVimpScreenshot({ width = 640, quality = 0.8 }, answer) > 0)
-        assert(TakeVimpScreenshot(answer) > 0)
-        for i = 1, 6 do assert(TakeVimpScreenshot({ width = 0/0 }) > 0) end
+        assert(TakeVidinoScreenshot({ width = 640, quality = 0.8 }, answer) > 0)
+        assert(TakeVidinoScreenshot(answer) > 0)
+        for i = 1, 6 do assert(TakeVidinoScreenshot({ width = 0/0 }) > 0) end
         local returned = false
-        assert(TakeVimpScreenshot(function(data, err)
+        assert(TakeVidinoScreenshot(function(data, err)
             assert(returned and data == nil and err:find("too many"))
             print("shot busy")
         end) == 0)
@@ -861,7 +864,7 @@ int vehicleJobsTest() {
         local ok, err = pcall(table.sort, {2, 1}, function() return attempt() end)
         assert(not ok and err:find('outside a thread'))
         CreateThread(function()
-            -- A plain Lua coroutine is yieldable but is not owned by the VI:MP scheduler.
+            -- A plain Lua coroutine is yieldable but is not owned by the VI-DINO scheduler.
             local nested, why = coroutine.resume(coroutine.create(attempt))
             assert(not nested and why:find('outside a thread'))
         end)
@@ -1322,7 +1325,7 @@ int profilerTest() {
         g_shownLines.push_back(line);
     };
     scripts::init(env, ".");
-    const auto dir = std::filesystem::temp_directory_path() / ("vimp-prof-" + std::to_string(GetCurrentProcessId()));
+    const auto dir = std::filesystem::temp_directory_path() / ("vidino-prof-" + std::to_string(GetCurrentProcessId()));
     SetEnvironmentVariableW(L"LOCALAPPDATA", dir.c_str());
     auto say = [](std::vector<std::string> words) {
         for (const auto& l : scripts::profiler(words)) {
@@ -1361,7 +1364,7 @@ int profilerTest() {
     expectLines(g_shownLines, "Recording: No", 1);
     say({"profiler", "save", "shop"});
     expectLines(g_shownLines, "Saved: ", 1);
-    std::ifstream f(dir / "ViMP" / "profiles" / "shop.json", std::ios::binary);
+    std::ifstream f(dir / "VI-DINO" / "profiles" / "shop.json", std::ios::binary);
     const std::string j((std::istreambuf_iterator<char>(f)), {});
     f.close();
     for (const char* name : {"load [client.lua] (shop)", "tick (shop)", "tick (bank)", "shop/client.lua:1", "stock", "shop/client.lua:8",
@@ -1370,7 +1373,7 @@ int profilerTest() {
             std::printf("FAIL: no %s in the recording\n", name);
             ++g_errors;
         }
-    if (j.find("vimp/") != std::string::npos) std::printf("FAIL: our own wrappers are named\n"), ++g_errors;
+    if (j.find("vidino/") != std::string::npos) std::printf("FAIL: our own wrappers are named\n"), ++g_errors;
     if (g_errors) std::printf("%s\n", j.c_str());
     scripts::reset();
     std::filesystem::remove_all(dir);
@@ -1632,7 +1635,7 @@ int main(int argc, char** argv) {
     }, true);
     env.myServerId = []() { return g_id; };
     env.myName = []() { return std::string("scripts_test"); };
-    static bool fakeRemote = getenv("VIMP_TEST_REMOTE") != nullptr;
+    static bool fakeRemote = getenv("VIDINO_TEST_REMOTE") != nullptr;
     static uint64_t began = GetTickCount64();
     env.remotes = []() {
         std::vector<scripts::Env::Remote> out;
@@ -1656,30 +1659,30 @@ int main(int argc, char** argv) {
     env.pool = [](int type) { return type == 3 ? std::vector<Entity>{ownPed} : std::vector<Entity>{}; };
     char tmp[MAX_PATH];
     GetTempPathA(MAX_PATH, tmp);
-    if (getenv("VIMP_TEST_JS")) {
+    if (getenv("VIDINO_TEST_JS")) {
         char exe[MAX_PATH];
         GetModuleFileNameA(nullptr, exe, MAX_PATH);
         std::string dir = exe;
         env.js = true;
         env.jsDir = dir.substr(0, dir.find_last_of("\\/") + 1) + "v8\\";
     }
-    if (getenv("VIMP_TEST_CS")) {
+    if (getenv("VIDINO_TEST_CS")) {
         char exe[MAX_PATH];
         GetModuleFileNameA(nullptr, exe, MAX_PATH);
         std::string dir = exe;
         env.cs = true;
-        // VIMP_TEST_CS_DENY: the test server is not one C# may run for (cs= names another): its .net.dll files
+        // VIDINO_TEST_CS_DENY: the test server is not one C# may run for (cs= names another): its .net.dll files
         // must be left out, as a server that sends C# to a game whose player did not name it.
-        env.csAllowed = getenv("VIMP_TEST_CS_DENY") ? +[]() { return false; } : +[]() { return true; };
+        env.csAllowed = getenv("VIDINO_TEST_CS_DENY") ? +[]() { return false; } : +[]() { return true; };
         env.csDir = dir.substr(0, dir.find_last_of("\\/") + 1) + "cs\\";
-        if (const char* root = getenv("VIMP_TEST_DOTNET")) {
+        if (const char* root = getenv("VIDINO_TEST_DOTNET")) {
             // hostfxr is loaded by full path: a relative one (third_party\dotnet, as CSHARP.md says) is made whole here.
             char full[MAX_PATH];
             const DWORD got = GetFullPathNameA(root, MAX_PATH, full, nullptr);
             env.dotnetDir = got > 0 && got < MAX_PATH ? full : root;
         }
     }
-    if (const char* host = getenv("VIMP_TEST_NUI")) env.nuiHost = host;
+    if (const char* host = getenv("VIDINO_TEST_NUI")) env.nuiHost = host;
     env.serverAddress = addr;
     scripts::init(env, tmp);
 
@@ -1691,12 +1694,12 @@ int main(int argc, char** argv) {
             Writer w(HELLO);
             w.put<uint16_t>(kVersion);
             w.str("scripts_test");
-            // As vimp.asi sends it: an empty install key, an empty password, a session number, then our version.
-            // A server with vimp_min_client_version (its own version by default) turns a HELLO without one away.
+            // As vidino.asi sends it: an empty install key, an empty password, a session number, then our version.
+            // A server with vidino_min_client_version (its own version by default) turns a HELLO without one away.
             w.put<uint8_t>(0);
             w.put<uint8_t>(0);
             w.put<uint64_t>(1);
-            const char* ver = VIMP_VERSION_STR;
+            const char* ver = VIDINO_VERSION_STR;
             w.put<uint8_t>(static_cast<uint8_t>(std::strlen(ver)));
             for (const char* p = ver; *p; ++p) w.put<uint8_t>(static_cast<uint8_t>(*p));
             send(w);

@@ -1,12 +1,12 @@
-// vimp.asi: the VI:MP client, a ViceHook plugin.
+// vidino.asi: the VI-DINO client, a ViceHook plugin.
 //
-// Connects to a vimp-server over UDP, sends the local player's pose 20 times a
+// Connects to a vidino-server over UDP, sends the local player's pose 20 times a
 // second, and shows every other player the server reports as a ped of its own
 // in this game (a "remote"): created with ViceHook's spawnPed, made passive,
 // and moved towards the interpolated pose. A name tag is drawn over each one,
 // and a status line in the corner.
 //
-// Settings: vimp.ini beside this file (see vimp.ini.example). Log: vimp.log beside it.
+// Settings: vidino.ini beside this file (see vidino.ini.example). Log: vidino.log beside it.
 // Protocol: docs/PROTOCOL.md (the Rust side is proto/src/lib.rs).
 #include <climits>
 #include <mutex>
@@ -111,7 +111,7 @@ std::string g_dir;  // this plugin's folder, with a trailing backslash
 
 struct Settings {
     std::string server = "127.0.0.1:7788";
-    std::string password;                    // password (or VIMP_PASSWORD): the server's sv_password, sent in HELLO
+    std::string password;                    // password (or VIDINO_PASSWORD): the server's sv_password, sent in HELLO
     std::string name;
     uint64_t model = 0x32EDCFD0174003E8ull;  // a_m_m_aa_bigshot_beachpop_mixed_high_00
     float tagHeight = 1.0f;
@@ -142,11 +142,11 @@ struct Settings {
     int clearWorldEvery = 0;                 // clear_world_every: seconds between clearworld runs (0: only by hand)
     float carClear = 4.0f;                   // car_clear: metres of the game's own cars cleared where a remote's copy appears (0: off)
     // A remote car more than carSnap m off its pose (across) is put back at once; below that it is steered toward it,
-    // carPull times its gap a second (capped at 12 m/s). Fixed, no vimp.ini key: 15 m covers a car at 200 km/h a
+    // carPull times its gap a second (capped at 12 m/s). Fixed, no vidino.ini key: 15 m covers a car at 200 km/h a
     // quarter of a second late without a jump, yet never leaves one far off for long (6 m and 3 until 0.3.3).
     float carSnap = 15.0f;
     float carPull = 2.0f;
-    // vimp_car_predict_ms (server): a remote car is drawn in the present, at most this far past its newest pose (carTime)
+    // vidino_car_predict_ms (server): a remote car is drawn in the present, at most this far past its newest pose (carTime)
     int carPredictMs = 300;
     float carSnapLift = 0.3f;                // car_snap_lift: a car put back at once, standing, is put this far above its pose
     float carSnapLiftMoving = 0.05f;         // car_snap_lift_moving: and moving (over 2 m/s); 0.3 as before lifted it off its wheels
@@ -168,7 +168,7 @@ struct Settings {
     std::string cs;
     bool serverKeys = true;                  // server_keys=0: the install's key to every server, as before 0.3.1-beta.5 (serverkeys.h)
     bool observe =
-#ifdef VIMP_TEST_BUILD
+#ifdef VIDINO_TEST_BUILD
         true;  // test build: measure remotes unless observe=0
 #else
         false;  // observe=1: measure remote players as the mirror is measured, and go near them
@@ -180,7 +180,7 @@ struct Settings {
     int mirrorDelayMs = 1500;
     float mirrorOffset[2] = {2.0f, 0.0f};
     float mirrorVehOffset[2] = {5.0f, 0.0f};  // the mirror's copy of our car: further aside
-    bool record = false;                     // record=1: our state at 20 Hz into vimp-rec-<name>.csv
+    bool record = false;                     // record=1: our state at 20 Hz into vidino-rec-<name>.csv
     int jumpMode = 23;                       // jump_mode=23 (TASK_JUMP; standing: from the walk motion state), test, or 0..25
     bool aimFace = true;                     // aim_face=0: the copy does not turn to the aim point
     int aheadMs = 500;                       // ahead_ms: the ped follows the pose this much later (0 off; 400-700 halve the error)
@@ -190,22 +190,22 @@ struct Settings {
     float blendGain = 2.0f;                  // blend_gain: lead fits the copy's pace (walk..sprint) to its player's speed (0: the gait, as before)
     float leadGoalMinM = 5.0f;               // lead_goal_min_m: lead's walk order aims at least this far while its player moves (0: 1-2 m, as before)
     // rp-sync-v2: a copy is never slid, only placed when a gap lasts (follow.h), and walks with TASK_GO_STRAIGHT_TO_COORD
-    // (rp-beta6 probe 8). ahead_cap also from the server (vimp_ahead_cap):
+    // (rp-beta6 probe 8). ahead_cap also from the server (vidino_ahead_cap):
     bool aheadCap = true;                    // ahead_cap=1: ahead_ms / lead_ms never past the newest pose (no guessed target)
     // walk_catchup: a walking copy behind its player may go at most this many times its player's speed (1.4 v + 1 m/s
-    // at most before, which made a walking copy break into a run each time it fell behind). Server: vimp_walk_catchup.
+    // at most before, which made a walking copy break into a run each time it fell behind). Server: vidino_walk_catchup.
     float walkCatchup = 1.25f;
     // stop_ahead=1: once its player's newest pose has stopped, a walking or running copy is sent to that very spot
-    // (the go-to slows it down there) instead of 8 m on: it no longer walks 0.5-0.7 m past and back. Server: vimp_stop_ahead.
+    // (the go-to slows it down there) instead of 8 m on: it no longer walks 0.5-0.7 m past and back. Server: vidino_stop_ahead.
     bool stopAhead = true;
     // stop_slide: metres the stop order slides at its end (TASK_GO_STRAIGHT_TO_COORD's distance to slide, as GTA V's).
     // 0 (default): jumptest walks on 16-12 stopped within 0.4 m in 8 of 12 (the rest 0.5-0.9 m past); 0.6 was not
-    // measured better. Server: vimp_stop_slide.
+    // measured better. Server: vidino_stop_slide.
     float stopSlide = 0.0f;
     // stand_turn=1: a standing copy turns to its player's heading at most stand_turn_dps degrees a second (every frame),
     // instead of being set to it at once (a quarter turn in one frame when its player stopped facing another way).
-    // TASK_ACHIEVE_HEADING turned a copy ~70 deg/s, too slow for a player turning before a run. Server: vimp_stand_turn,
-    // vimp_stand_turn_dps.
+    // TASK_ACHIEVE_HEADING turned a copy ~70 deg/s, too slow for a player turning before a run. Server: vidino_stand_turn,
+    // vidino_stand_turn_dps.
     bool standTurn = true;
     float standTurnDps = 540.0f;
     // A copy whose player stopped (or that landed from a jump) gets no stand-still task: TASK_STAND_STILL(-1) also
@@ -217,23 +217,23 @@ struct Settings {
     // while it jumps kept the standing jump from playing).
     float standHeadingDeg = 6.0f;
     int jumpTurnPauseMs = 300;
-    // path_aim=1: a go-straight order aims at a point on its player's path a horizon ahead. Server: vimp_path_aim.
+    // path_aim=1: a go-straight order aims at a point on its player's path a horizon ahead. Server: vidino_path_aim.
     bool pathAim = true;
     // straight_turn_deg: a go-straight order is given again once the way to its target turns this much (20 before: a
-    // copy that set off 13-17 degrees wrong kept that way and ended 0.9 m off a 6 m walk). Server: vimp_straight_turn_deg.
+    // copy that set off 13-17 degrees wrong kept that way and ended 0.9 m off a 6 m walk). Server: vidino_straight_turn_deg.
     float straightTurnDeg = 8.0f;
     float trimMaxM = 0.0f;                   // trim_max_m: a moving, animating copy set at most this toward its pose a frame (0: off; follow.h)
     float maxRate = 1.4f;                    // max_rate: lead's fastest walk animation while catching up (1.6 crashed the game while sprinting)
     int leadMs = 700;                        // lead_ms: lead aims at the timeline this far ahead
-    bool autotest = false;                   // autotest=1 (or VIMP_AUTOTEST=1): walk ourselves through a fixed route, measure
+    bool autotest = false;                   // autotest=1 (or VIDINO_AUTOTEST=1): walk ourselves through a fixed route, measure
     bool dev =
-#ifdef VIMP_TEST_BUILD
+#ifdef VIDINO_TEST_BUILD
         true;  // test build: dev tools allowed unless dev=0
 #else
-        false;  // dev=1 (or VIMP_DEV=1): the test bench above may run; without it it is off
+        false;  // dev=1 (or VIDINO_DEV=1): the test bench above may run; without it it is off
 #endif
     bool debug = false;                      // debug=1: the panel and world marks
-    bool promptDebug = false;                // prompt_debug=1: the game prompts' state and labels in vimp.log
+    bool promptDebug = false;                // prompt_debug=1: the game prompts' state and labels in vidino.log
     int debugKey = VK_F11;                   // debug_key=F11 shows and hides them (larp has F5-F10; ViceHook F4)
     // Animation sync (animsync.h, anim.h).
     int orderBudget = 16;                    // order_budget: walk and stand orders a frame across all copies
@@ -257,7 +257,7 @@ struct Settings {
     bool crouchProbe = true;                 // crouch_probe: config flags that change on foot go to the log (nothing changed)
     bool copyHitGuard = true;
     bool meleeAtUs = false;
-    bool meleeGuarded = false;               // melee_guarded / vimp_melee_guarded: a copy fighting us gets the fighting AI, guarded (animsync.h)
+    bool meleeGuarded = false;               // melee_guarded / vidino_melee_guarded: a copy fighting us gets the fighting AI, guarded (animsync.h)
     bool meleeNpc = true;                    // melee_npc=0: a fight with a shared person is sent with no target, as before
     int copyHealthFloor = 100;               // copy_health_floor: with death_sync, a living player's copy has this much at least
     int respawnMs = 400;                     // respawn_ms: a respawned player's dead copy is made again this soon                  // melee_at_us=1: a copy fighting us gets the game's fighting AI (it killed)
@@ -327,7 +327,7 @@ struct Settings {
     float worldSweepRadius = 300.0f;         // world_sweep_radius: metres around us
     // world_sweep_new (clearworld.h), with players_only=1 and empty_world=1: every frame, a person the game has just
     // made (a pointer new in its ped pool) is deleted at once, wherever it is, before it is seen walking about.
-    // The server's vimp_world_sweep_new sets it for everyone.
+    // The server's vidino_world_sweep_new sets it for everyone.
     // npcsync.h, with a server that says HELLO_NPCS: the game's own people near us are shared, and the others' shown.
     // Off for now, no setting (2026-12-20, with the traffic): we never say HELLO_NPCS, show no one's people, and the
     // world sweep takes the game's own away. true brings back the sharing (one game makes the people, npcowner.h).
@@ -362,7 +362,7 @@ struct Settings {
     bool passengerStay = true;               // passenger_stay=0: the game may move a passenger to an empty driver's seat, as beta.3
     int passengerFlag = 184;                 // passenger_flag: the ped flag set while riding by G (0: none)
     // The player's own resources from resources.vimp.app (personal.h): pages over the game and a theme.
-    std::string personalDir;                 // personal_dir (VIMP_PERSONAL_DIR, set by the launcher): where they are
+    std::string personalDir;                 // personal_dir (VIDINO_PERSONAL_DIR, set by the launcher): where they are
     bool personalPages = true;               // personal_pages=0: none of our own pages shown (themes still apply)
     std::string theme;                       // theme: a theme's name, none, or empty: the one installed last
     // Phase 1-6 sync plan: every feature is always on (objects, NPCs, traffic, crime, vehicle and player polish), each
@@ -381,9 +381,9 @@ struct Settings {
     bool syncScoreboard = false;             // S34: sync_scoreboard=1 (F4 test diagnostics)
     int scoreboardKey = VK_F4;               // S34: scoreboard_key=F4
     // Phase 0 network transport switches (HELLO_NET bits server-gated off by default; RTO/fast-retransmit replicate from server.cfg).
-    bool netBatch = true;                    // N1: net_batch=1 (server gate: vimp_net_batch)
-    bool netQuant = true;                    // N3: net_quant=1 (server gate: vimp_net_quant)
-    bool netSessionToken = true;             // N12: net_session_token=1 (server gate: vimp_session_token)
+    bool netBatch = true;                    // N1: net_batch=1 (server gate: vidino_net_batch)
+    bool netQuant = true;                    // N3: net_quant=1 (server gate: vidino_net_quant)
+    bool netSessionToken = true;             // N12: net_session_token=1 (server gate: vidino_session_token)
     int maxDgramBytes = 1200;                // N11: max_dgram_bytes (512..1200)
 } g_cfg;
 // The game's phone (phone.h): disable_phone=1 keeps phone_key from the game (T: larp's dpad_up) and disables
@@ -408,7 +408,7 @@ uint32_t joaatName(const std::string& s) {
     return h;
 }
 // One key name of phone_key: a letter or digit, F1-F24, UP DOWN LEFT RIGHT; 0 when not one.
-// A key as vimp.ini names it, for every *_key option (the launcher and the F2 menu write these names): a letter or a
+// A key as vidino.ini names it, for every *_key option (the launcher and the F2 menu write these names): a letter or a
 // digit, F1-F24, Enter, UP DOWN LEFT RIGHT, CAPSLOCK, LALT (or ALT), or a Windows key code of two or three digits.
 // 0: none, or not a key (the caller keeps its default where a key must be there).
 int keyByName(std::string k) {
@@ -451,7 +451,7 @@ namespace console {
 constexpr uint8_t KIND_DEVTOOLS_ASK = 58, KIND_DEVTOOLS = 59;
 void onDevtools(const std::vector<uint8_t>& body);
 }
-bool nuiDevtoolsOff() { return serverui::says(scripts::serverConvar("vimp_nui_devtools")) == 0; }
+bool nuiDevtoolsOff() { return serverui::says(scripts::serverConvar("vidino_nui_devtools")) == 0; }
 bool gameInFront();
 namespace drops {  // drops.h
 void hello();
@@ -573,8 +573,8 @@ void forget(uint16_t id);
 FILE* g_log = nullptr;
 bool g_logJoined = false;     // this log cannot be attributed to a server before WELCOME
 const char* g_step = "";   // what tick() is doing now, for the "pause:", "hang:" and "crash:" lines
-// vimp.log, or VIMP_LOG / log= (several games of one folder each keep their own, e.g. vimp-Larp 2.log).
-std::string g_logName = "vimp.log";
+// vidino.log, or VIDINO_LOG / log= (several games of one folder each keep their own, e.g. vidino-Larp 2.log).
+std::string g_logName = "vidino.log";
 
 // The server's clock now (ms), shared by every game, to line two games' logs up; false before it is known.
 bool logServerTime(uint32_t& ms);
@@ -583,21 +583,21 @@ bool logServerTime(uint32_t& ms);
 concore::Log g_conLog;
 
 // The revision of the server's streamed files that the launcher put in place before the game started
-// (VIMP_STREAM_REV, 64 hex digits; cli/src/streamcache.rs), as KIND_HELLO_STREAM sends it: 32 bytes, none, or one 0.
+// (VIDINO_STREAM_REV, 64 hex digits; cli/src/streamcache.rs), as KIND_HELLO_STREAM sends it: 32 bytes, none, or one 0.
 // The revision taken while playing (KIND_STREAM_CHANGED, streamTick), which wins over the one the game started with;
 // set and read on the game's thread only.
 std::vector<uint8_t> g_streamLiveRev;
 std::vector<uint8_t> streamRevision() {
     if (!g_streamLiveRev.empty()) return g_streamLiveRev;
     char hex[80] = {};
-    DWORD n = GetEnvironmentVariableA("VIMP_STREAM_REV", hex, sizeof hex);
+    DWORD n = GetEnvironmentVariableA("VIDINO_STREAM_REV", hex, sizeof hex);
     std::vector<uint8_t> out;
     if (n != 64) return out;
-    // Only a game that took them says so: without vimp_stream.dll, or with its hook off (another game build), the
+    // Only a game that took them says so: without vidino_stream.dll, or with its hook off (another game build), the
     // one byte 0 tells the server why this game does not have its files.
     using SyncFn = int (*)();
-    HMODULE m = GetModuleHandleA("vimp_stream.dll");
-    SyncFn sync = m ? reinterpret_cast<SyncFn>(GetProcAddress(m, "vimp_stream_state")) : nullptr;
+    HMODULE m = GetModuleHandleA("vidino_stream.dll");
+    SyncFn sync = m ? reinterpret_cast<SyncFn>(GetProcAddress(m, "vidino_stream_state")) : nullptr;
     if (!sync || sync() != 2) return {0};
     auto nib = [](char c) { return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1; };
     for (int i = 0; i < 64; i += 2) {
@@ -647,7 +647,7 @@ void logf(const char* fmt, ...) {
 void synctestAction(const char* stage, uint16_t actor, uint32_t t) {
     static const std::string run = [] {
         char buf[65] = {};
-        DWORD n = GetEnvironmentVariableA("VIMP_SYNCTEST_ACTION_RUN", buf, static_cast<DWORD>(sizeof buf));
+        DWORD n = GetEnvironmentVariableA("VIDINO_SYNCTEST_ACTION_RUN", buf, static_cast<DWORD>(sizeof buf));
         if (!n || n >= sizeof buf) return std::string{};
         for (DWORD i = 0; i < n; ++i) {
             char c = buf[i];
@@ -670,22 +670,22 @@ void synctestAction(const char* stage, uint16_t actor, uint32_t t) {
 
 std::string iniString(const char* key, const std::string& def) {
     char buf[256];
-    // VIMP_<KEY> (VIMP_NAME, VIMP_SERVER...) wins over vimp.ini.
-    std::string env = "VIMP_";
+    // VIDINO_<KEY> (VIDINO_NAME, VIDINO_SERVER...) wins over vidino.ini.
+    std::string env = "VIDINO_";
     for (const char* c = key; *c; ++c) env += static_cast<char>(*c >= 'a' && *c <= 'z' ? *c - 32 : *c);
     DWORD got = GetEnvironmentVariableA(env.c_str(), buf, sizeof buf);
     if (got > 0 && got < sizeof buf) return buf;
-    GetPrivateProfileStringA("vimp", key, def.c_str(), buf, sizeof buf, (g_dir + "vimp.ini").c_str());
+    GetPrivateProfileStringA("vidino", key, def.c_str(), buf, sizeof buf, (g_dir + "vidino.ini").c_str());
     return buf;
 }
 
 // Text a player typed (the name, the server's password), in UTF-8 as the wire and the game's text want it. The
-// launcher hands it over as VIMP_<KEY>, which the ANSI call above gives in the Windows code page: "Dómasosoy" left
+// launcher hands it over as VIDINO_<KEY>, which the ANSI call above gives in the Windows code page: "Dómasosoy" left
 // as Windows-1252 bytes, the server could not read that HELLO and the player waited on FETCHING SERVER for ever.
-// vimp.ini, which the launcher writes in UTF-8, comes through the ANSI call unchanged. Paths keep iniString: the
+// vidino.ini, which the launcher writes in UTF-8, comes through the ANSI call unchanged. Paths keep iniString: the
 // file calls that open them are the ANSI ones.
 std::string iniText(const char* key, const std::string& def) {
-    std::wstring env = L"VIMP_";
+    std::wstring env = L"VIDINO_";
     for (const char* c = key; *c; ++c) env += static_cast<wchar_t>(*c >= 'a' && *c <= 'z' ? *c - 32 : *c);
     wchar_t buf[256];
     DWORD got = GetEnvironmentVariableW(env.c_str(), buf, 256);
@@ -697,8 +697,8 @@ std::string iniText(const char* key, const std::string& def) {
 }
 
 // The install's key, said in HELLO: the server makes this player's `license:` identifier of it (FiveM
-// scripts save and ban by that). Made once and kept in %LOCALAPPDATA%\VIMP\license.key, so that it
-// outlives a reinstall of the mod; VIMP_LICENSE_KEY sets another one (tests). Empty: none is sent.
+// scripts save and ban by that). Made once and kept in %LOCALAPPDATA%\VI-DINO\license.key, so that it
+// outlives a reinstall of the mod; VIDINO_LICENSE_KEY sets another one (tests). Empty: none is sent.
 extern "C" BOOLEAN NTAPI SystemFunction036(PVOID buf, ULONG len);  // RtlGenRandom, advapi32
 std::string g_installKey;
 #include "serverkeys.h"
@@ -712,13 +712,13 @@ bool goodKey(const std::string& k) {
 
 void loadInstallKey() {
     char buf[MAX_PATH] = {};
-    DWORD got = GetEnvironmentVariableA("VIMP_LICENSE_KEY", buf, sizeof buf);
+    DWORD got = GetEnvironmentVariableA("VIDINO_LICENSE_KEY", buf, sizeof buf);
     if (got > 0 && got < sizeof buf && goodKey(buf)) {
         g_installKey = buf;
         return;
     }
     got = GetEnvironmentVariableA("LOCALAPPDATA", buf, sizeof buf);
-    std::string dir = got > 0 && got < sizeof buf ? std::string(buf) + "\\VIMP\\" : g_dir;
+    std::string dir = got > 0 && got < sizeof buf ? std::string(buf) + "\\VIDINO\\" : g_dir;
     CreateDirectoryA(dir.c_str(), nullptr);
     std::string file = dir + "license.key";
     if (FILE* f = std::fopen(file.c_str(), "rb")) {
@@ -748,7 +748,7 @@ void loadInstallKey() {
 }
 
 // Per-server keys (server_keys, on by default; serverkeys.h, docs/SERVER-KEYS.md): the secret they are made from, beside
-// license.key, made once (VIMP_SERVER_KEYS_SECRET sets another one: tests), and the servers the install's key was
+// license.key, made once (VIDINO_SERVER_KEYS_SECRET sets another one: tests), and the servers the install's key was
 // said to. Empty secret: none could be kept, so the install's key is said as before.
 std::string g_serverKeySecret;
 std::string g_keyDir;
@@ -757,7 +757,7 @@ std::string keyDir() {
     if (g_keyDir.empty()) {
         char buf[MAX_PATH] = {};
         DWORD got = GetEnvironmentVariableA("LOCALAPPDATA", buf, sizeof buf);
-        g_keyDir = got > 0 && got < sizeof buf ? std::string(buf) + "\\VIMP\\" : g_dir;
+        g_keyDir = got > 0 && got < sizeof buf ? std::string(buf) + "\\VIDINO\\" : g_dir;
         CreateDirectoryA(g_keyDir.c_str(), nullptr);
     }
     return g_keyDir;
@@ -765,7 +765,7 @@ std::string keyDir() {
 
 void loadServerKeySecret() {
     char buf[MAX_PATH] = {};
-    DWORD got = GetEnvironmentVariableA("VIMP_SERVER_KEYS_SECRET", buf, sizeof buf);
+    DWORD got = GetEnvironmentVariableA("VIDINO_SERVER_KEYS_SECRET", buf, sizeof buf);
     if (got >= 32 && got < sizeof buf && goodKey(buf)) {
         g_serverKeySecret = buf;
         return;
@@ -799,7 +799,7 @@ void loadServerKeySecret() {
 
 std::string runtimeDir(const char* name) {
     char buf[MAX_PATH];
-    DWORD got = GetEnvironmentVariableA("VIMP_NUI_HOST", buf, sizeof buf);
+    DWORD got = GetEnvironmentVariableA("VIDINO_NUI_HOST", buf, sizeof buf);
     if (got > 0 && got < sizeof buf) {
         std::string host(buf, got);
         std::string dir = host.substr(0, host.find_last_of("\\/") + 1) + name + "\\";
@@ -821,7 +821,7 @@ bool csharpFor(const std::string& list, const std::string& server) {
     return false;
 }
 
-// The Discord pass for g_cfg.server (docs/DISCORD.md): the launcher sets VIMP_DISCORD_PASS to "<server>|<64 hex>" when
+// The Discord pass for g_cfg.server (docs/DISCORD.md): the launcher sets VIDINO_DISCORD_PASS to "<server>|<64 hex>" when
 // this PC is linked to Discord; resources.vimp.app made it for that server's address only, so another server gets
 // none. Empty: none.
 const std::string& discordPass() {
@@ -832,7 +832,7 @@ const std::string& discordPass() {
     forServer = g_cfg.server;
     pass.clear();
     char buf[512] = {};
-    DWORD got = GetEnvironmentVariableA("VIMP_DISCORD_PASS", buf, sizeof buf);
+    DWORD got = GetEnvironmentVariableA("VIDINO_DISCORD_PASS", buf, sizeof buf);
     if (got == 0 || got >= sizeof buf) return pass;
     std::string v(buf, got);
     size_t bar = v.rfind('|');
@@ -855,7 +855,7 @@ const serverkeys::Choice& helloKeys() {
     forServer = g_cfg.server;
     if (g_cfg.serverKeys && g_serverKeySecret.empty()) loadServerKeySecret();
     char known[8] = {};
-    DWORD got = GetEnvironmentVariableA("VIMP_KNOWN_SERVER", known, sizeof known);
+    DWORD got = GetEnvironmentVariableA("VIDINO_KNOWN_SERVER", known, sizeof known);
     bool launcherKnows = got > 0 && got < sizeof known && known[0] == '1';
     std::string listFile = keyDir() + "license-servers.txt";
     std::string list;
@@ -887,7 +887,7 @@ const serverkeys::Choice& helloKeys() {
 // endpoint scope is never written into the upload stream, and legacy markers carry no origin.
 std::string g_prevLog;         // the kept log's name, beside ours ("" when there was none)
 bool g_prevUnclean = false;    // the last session left a marker
-std::string g_sessionMark;     // vimp-<name>-sesion.txt, full path
+std::string g_sessionMark;     // vidino-<name>-sesion.txt, full path
 std::string g_prevLogOrigin;
 std::string g_prevSwitchIntent;
 std::string g_crashLogScope;
@@ -920,7 +920,7 @@ void writeLogOriginMarker(FILE* log) {
     if (FILE* f = _fsopen(g_sessionMark.c_str(), "wb", _SH_DENYWR)) {
         g_ownLogMarker = true;
         auto line = g_logJoined ? crashlog::originLine(g_crashLogScope, logIdentity(log)) : std::string();
-        if (line.empty()) line = "VI:MP is running (no log origin available).\n";
+        if (line.empty()) line = "VI-DINO is running (no log origin available).\n";
         std::fwrite(line.data(), 1, line.size(), f);
         std::fclose(f);
     }
@@ -965,7 +965,7 @@ void keepPreviousLog() {
     const std::string base = logBase(g_logName);
     g_sessionMark = g_dir + base + "-sesion.txt";
     const auto endpoint = serverkeys::normalize(g_cfg.server);
-    if (!endpoint.empty()) g_crashLogScope = filecache::hex(filecache::sha256("vimp-crash-origin-v1:" + endpoint));
+    if (!endpoint.empty()) g_crashLogScope = filecache::hex(filecache::sha256("vidino-crash-origin-v1:" + endpoint));
     g_prevUnclean = GetFileAttributesA(g_sessionMark.c_str()) != INVALID_FILE_ATTRIBUTES;
     if (g_prevUnclean) {
         if (FILE* f = _fsopen(g_sessionMark.c_str(), "rb", _SH_DENYNO)) {
@@ -995,12 +995,12 @@ void loadSettings() {
     GetComputerNameA(pc, &n);
     g_cfg.server = iniString("server", g_cfg.server);
     g_cfg.name = iniText("name", pc);
-    // Each player's own log unless log= says otherwise: two games of one folder no longer share vimp.log.
+    // Each player's own log unless log= says otherwise: two games of one folder no longer share vidino.log.
     {
         std::string who;
         for (char c : g_cfg.name)
             if (std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_') who += c;
-        g_logName = iniString("log", who.empty() ? "vimp.log" : "vimp-" + who + ".log");
+        g_logName = iniString("log", who.empty() ? "vidino.log" : "vidino-" + who + ".log");
     }
     keepPreviousLog();  // before the first line opens the log anew
     g_cfg.password = iniText("password", "");
@@ -1055,7 +1055,7 @@ void loadSettings() {
     g_cfg.voiceTestTone = iniString("voice_test_tone", "0") == "1";
     g_cfg.autotest = iniString("autotest", "0") == "1";
     g_cfg.observe = iniString("observe",
-#ifdef VIMP_TEST_BUILD
+#ifdef VIDINO_TEST_BUILD
                               "1"
 #else
                               "0"
@@ -1154,7 +1154,7 @@ void loadSettings() {
     g_cfg.syncScoreboard = iniString("sync_scoreboard", "0") == "1";
     g_cfg.scoreboardKey = keyByName(iniString("scoreboard_key", "F4"));
     // Phase 0 capabilities (HELLO_NET): client advertises support by default and lets server.cfg decide which
-    // bits to enable (old 0.3.0 servers ignore HELLO_NET; net_*=0 in vimp.ini still opts out locally).
+    // bits to enable (old 0.3.0 servers ignore HELLO_NET; net_*=0 in vidino.ini still opts out locally).
     g_cfg.netBatch = iniString("net_batch", "1") != "0";
     g_cfg.netQuant = iniString("net_quant", "1") != "0";
     g_cfg.netSessionToken = iniString("net_session_token", "1") != "0";
@@ -1201,7 +1201,7 @@ void loadSettings() {
     {
         // A crouch is always told by the crouch button, checked by the head (duckWatch). duck_detect, which picked
         // another way (the head alone, the height above the ground, two natives that do not tell it), and duck_height
-        // are no longer read; the options log says so when a vimp.ini still has them.
+        // are no longer read; the options log says so when a vidino.ini still has them.
         g_cfg.crouchProbe = iniString("crouch_probe", "1") != "0";
         g_cfg.inputGait = iniString("input_gait", "1") != "0";
         g_cfg.vaultDetect = iniString("vault_detect", "1") != "0";
@@ -1257,10 +1257,10 @@ void loadSettings() {
     g_cfg.ladderSync = iniString("ladder_sync", "1") != "0";
     g_cfg.errorBlendMs = std::clamp(std::atoi(iniString("error_blend_ms", "200").c_str()), 0, 1000);
     g_cfg.pedRunOnMs = std::clamp(std::atoi(iniString("ped_run_on_ms", "150").c_str()), 0, 250);
-    // The test bench (the mirror, the probe, the autotest...) only with dev=1 (or VIMP_DEV=1): an old vimp.ini
+    // The test bench (the mirror, the probe, the autotest...) only with dev=1 (or VIDINO_DEV=1): an old vidino.ini
     // from the tests must not put a copy of us in a normal game.
     g_cfg.dev = iniString("dev",
-#ifdef VIMP_TEST_BUILD
+#ifdef VIDINO_TEST_BUILD
                           "1"
 #else
                           "0"
@@ -1326,8 +1326,8 @@ void loadSettings() {
     logf("settings: server %s, name '%s', model 0x%016llX, move %s, delay %d ms%s", g_cfg.server.c_str(),
          g_cfg.name.c_str(), static_cast<unsigned long long>(g_cfg.model), "lead",
          g_cfg.delayMs, g_cfg.adaptiveDelay ? (" (adaptive, up to " + std::to_string(g_cfg.delayMaxMs) + " ms)").c_str() : "");
-    logf("build: vimp.asi commit %s, built %s %s; log %s%s", VIMP_COMMIT, __DATE__, __TIME__, g_logName.c_str(),
-#ifdef VIMP_TEST_BUILD
+    logf("build: vidino.asi commit %s, built %s %s; log %s%s", VIDINO_COMMIT, __DATE__, __TIME__, g_logName.c_str(),
+#ifdef VIDINO_TEST_BUILD
          "; test build (dev/observe default on, mirror off)"
 #else
          ""
@@ -1337,7 +1337,7 @@ void loadSettings() {
          "ahead_ms %d, lead_ms %d, voice %d, debug %d, dev %d",
          (int)g_cfg.playersOnly, g_cfg.carClear, g_cfg.carSnap,
          g_cfg.carPull, g_cfg.aheadMs, g_cfg.leadMs, (int)g_cfg.voice, (int)g_cfg.debug, (int)g_cfg.dev);
-    logf("rp-sync-v2: ahead_cap %d (the server may change it: vimp_ahead_cap)", (int)g_cfg.aheadCap);
+    logf("rp-sync-v2: ahead_cap %d (the server may change it: vidino_ahead_cap)", (int)g_cfg.aheadCap);
     logf("pause: pause_keep_running %d, pause_world_runs %d, pause_block %d; world: world_sweep %d s within %.0f m (players_only %d, "
          "empty_world %d)", (int)g_cfg.pauseKeepRunning, (int)g_cfg.pauseWorldRuns, (int)g_cfg.pauseBlock, g_cfg.worldSweep, g_cfg.worldSweepRadius,
          (int)g_cfg.playersOnly, (int)g_cfg.emptyWorld);
@@ -1353,7 +1353,7 @@ void loadSettings() {
     logf("jack options: jack_sync %d, jacked_leave %d", (int)g_cfg.jackSync, g_cfg.jackedLeave);
     logf("duck options: the crouch button, checked by the head; duck_drop_m %.2f", g_cfg.duckDropM);
     if (!iniString("duck_detect", "").empty() || !iniString("duck_height", "").empty())
-        logf("duck options: duck_detect and duck_height in vimp.ini are no longer read: the crouch button, checked by the "
+        logf("duck options: duck_detect and duck_height in vidino.ini are no longer read: the crouch button, checked by the "
              "head, always tells a crouch");
     logf("port options: pending_guard %s, veh_state %d, veh_look %d, veh_parts %d, veh_burnout %d, veh_lights %d, "
          "outfit_sync %d, outfit_body %d, outfit_allow %d, outfit_mode %d",
@@ -1771,23 +1771,23 @@ std::string g_connecting;  // what the server's scripts show while they decide a
 std::map<uint16_t, Remote> g_remotes;
 uint64_t g_lastHello = 0, g_lastPose = 0, g_lastPong = 0;
 double g_nextPose = 0;  // when our next pose goes: every g_poseEvery ms on average, whatever the frame rate
-// The server may set both with replicated convars (setr in its server.cfg), so its players need not touch vimp.ini:
-//   vimp_sync_hz, vimp_npc_rate, vimp_traffic_hz, vimp_aim_hz, vimp_controls_hz, vimp_motion_hz: how many times a
+// The server may set both with replicated convars (setr in its server.cfg), so its players need not touch vidino.ini:
+//   vidino_sync_hz, vidino_npc_rate, vidino_traffic_hz, vidino_aim_hz, vidino_controls_hz, vidino_motion_hz: how many times a
 //                          second each kind goes (syncrates.h, g_rates). Our pose is fixed at 30 a second (33 ms;
-//                          since 0.3.3, 20 before): vimp_pose_hz is no longer read.
-//   vimp_delay_ms 30..400: the least interpolation delay (delay_ms), in place of vimp.ini's while on that server.
-//   vimp_trim_max_m 0..0.05: trim_max_m (follow.h), in place of vimp.ini's.
-// Read once a second (applyServerSync); back to 30 a second and vimp.ini's delay when the server sets none.
+//                          since 0.3.3, 20 before): vidino_pose_hz is no longer read.
+//   vidino_delay_ms 30..400: the least interpolation delay (delay_ms), in place of vidino.ini's while on that server.
+//   vidino_trim_max_m 0..0.05: trim_max_m (follow.h), in place of vidino.ini's.
+// Read once a second (applyServerSync); back to 30 a second and vidino.ini's delay when the server sets none.
 int g_poseMs = 33;               // that interval rounded, for the delay (jitter.h)
 double g_poseEvery = 1000.0 / 30;  // and exact: 128 Hz is 7.8125 ms, not 8 (125 Hz)
 // Our pose goes 30 times a second, near or far, on foot or driving (syncrates.h; the near rate of 0.3.3-beta.3, 30
 // a second on foot near another player, is gone: 30 is the rate everywhere, and 60 measured no better for twice the
 // upload, docs/NETBENCH.md). The server passes all of them on to whoever is within 50 m and fewer to whoever is
 // farther (distance rates, vehicles too), so the far ones cost no more.
-// What the server says each kind of sync data goes at (syncrates.h: vimp_sync_hz, vimp_pose_hz, vimp_npc_rate...).
+// What the server says each kind of sync data goes at (syncrates.h: vidino_sync_hz, vidino_pose_hz, vidino_npc_rate...).
 syncrates::Rates g_rates = syncrates::read([](const char*) { return std::string(); });
-int g_iniDelayMs = -1;    // vimp.ini's delay_ms, kept while a server's vimp_delay_ms is in force
-float g_iniTrim = -1;     // vimp.ini's trim_max_m, kept while a server's vimp_trim_max_m is in force
+int g_iniDelayMs = -1;    // vidino.ini's delay_ms, kept while a server's vidino_delay_ms is in force
+float g_iniTrim = -1;     // vidino.ini's trim_max_m, kept while a server's vidino_trim_max_m is in force
 uint64_t g_syncReadAt = 0;
 // This start's session number, in HELLO and repeated in WELCOME: a new one each time we start over (our reliable
 // lanes begin again), so the server opens a new session, and a WELCOME of an earlier start is not taken.
@@ -1869,7 +1869,7 @@ int convarInt(const char* name, int lo, int hi) {
     return static_cast<int>(std::max<long>(lo, std::min<long>(hi, n)));
 }
 
-// The parts of our own interface this server turned off (serverui.h: setr vimp_builtin_ui / vimp_ui_*), read with
+// The parts of our own interface this server turned off (serverui.h: setr vidino_builtin_ui / vidino_ui_*), read with
 // the values above; nothing off once we leave (the convars go with the server).
 serverui::Off g_srvUi;
 uint8_t g_gamePacksOff = 0;
@@ -1880,7 +1880,7 @@ void applyServerUi() {
     g_gamePacksOff = packs;
     serverui::Off o = serverui::read([](const char* name) { return scripts::serverConvar(name); });
     if (o == g_srvUi) return;
-    if (o.any()) logf("ui: off on this server: %s (resources it does not run, or its vimp_builtin_ui / vimp_ui_* convars)", o.list().c_str());
+    if (o.any()) logf("ui: off on this server: %s (resources it does not run, or its vidino_builtin_ui / vidino_ui_* convars)", o.list().c_str());
     else logf("ui: every part of the interface is back (no server turns one off)");
     g_srvUi = o;
 }
@@ -1899,7 +1899,7 @@ int parseConvarBool(const std::string& raw) {
     return -1;
 }
 
-// A yes/no setting the server may hold (replicated convar `name`: `on` or `off`), else vimp.ini's (kept in `ini`,
+// A yes/no setting the server may hold (replicated convar `name`: `on` or `off`), else vidino.ini's (kept in `ini`,
 // -1 while the server's is not in force).
 int g_iniAheadCap = -1;
 void serverSwitch(const char* name, const char* on, const char* off, bool& value, int& ini) {
@@ -1908,11 +1908,11 @@ void serverSwitch(const char* name, const char* on, const char* off, bool& value
         if (ini < 0) ini = value ? 1 : 0;
         bool want = v == on;
         if (value != want) {
-            logf("sync: %s %s (server's; vimp.ini says %s)", name, v.c_str(), ini ? on : off);
+            logf("sync: %s %s (server's; vidino.ini says %s)", name, v.c_str(), ini ? on : off);
             value = want;
         }
     } else if (ini >= 0) {
-        logf("sync: %s back to vimp.ini's %s", name, ini ? on : off);
+        logf("sync: %s back to vidino.ini's %s", name, ini ? on : off);
         value = ini != 0;
         ini = -1;
     }
@@ -1924,7 +1924,7 @@ bool serverBool(const char* name, bool& value, int& ini) {
         if (ini < 0) ini = value ? 1 : 0;
         bool want = parsed != 0;
         if (value != want) {
-            logf("sync: %s %s (server's; vimp.ini says %s)", name, want ? "on" : "off", ini ? "on" : "off");
+            logf("sync: %s %s (server's; vidino.ini says %s)", name, want ? "on" : "off", ini ? "on" : "off");
             value = want;
             return true;
         }
@@ -1932,7 +1932,7 @@ bool serverBool(const char* name, bool& value, int& ini) {
         bool prev = ini != 0;
         ini = -1;
         if (value != prev) {
-            logf("sync: %s back to vimp.ini's %s", name, prev ? "on" : "off");
+            logf("sync: %s back to vidino.ini's %s", name, prev ? "on" : "off");
             value = prev;
             return true;
         }
@@ -1945,12 +1945,12 @@ void serverInt(const char* name, int lo, int hi, int& value, int& ini) {
     if (parsed >= lo) {
         if (ini < 0) ini = value;
         if (value != parsed) {
-            logf("sync: %s %d (server's; vimp.ini says %d)", name, parsed, ini);
+            logf("sync: %s %d (server's; vidino.ini says %d)", name, parsed, ini);
             value = parsed;
         }
     } else if (ini >= 0) {
         if (value != ini) {
-            logf("sync: %s back to vimp.ini's %d", name, ini);
+            logf("sync: %s back to vidino.ini's %d", name, ini);
             value = ini;
         }
         ini = -1;
@@ -1966,7 +1966,7 @@ void serverFloat(const char* name, float lo, float hi, float& value, float& ini)
             parsed = std::max(lo, std::min(hi, parsed));
             if (ini < 0.0f) ini = value;
             if (std::fabs(value - parsed) > 0.01f) {
-                logf("sync: %s %.1f (server's; vimp.ini says %.1f)", name, parsed, ini);
+                logf("sync: %s %.1f (server's; vidino.ini says %.1f)", name, parsed, ini);
                 value = parsed;
             }
             return;
@@ -1974,14 +1974,14 @@ void serverFloat(const char* name, float lo, float hi, float& value, float& ini)
     }
     if (ini >= 0.0f) {
         if (std::fabs(value - ini) > 0.01f) {
-            logf("sync: %s back to vimp.ini's %.1f", name, ini);
+            logf("sync: %s back to vidino.ini's %.1f", name, ini);
             value = ini;
         }
         ini = -1.0f;
     }
 }
 
-// Saved vimp.ini values while a server's replicated sync/net convars are in force (-1: none).
+// Saved vidino.ini values while a server's replicated sync/net convars are in force (-1: none).
 struct ServerSyncIni {
     int delayMaxMs = -1, maxDgramBytes = -1, npcOutfitRef = -1, outfitRef = -1;
     float trafficRadius = -1.0f;
@@ -2040,67 +2040,67 @@ void applyServerSync(uint64_t now) {
         g_poseEvery = every;
         g_poseMs = std::max(1, static_cast<int>(every + 0.5));
     }
-    int d = convarInt("vimp_delay_ms", 30, 400);
+    int d = convarInt("vidino_delay_ms", 30, 400);
     if (d > 0) {
         if (g_iniDelayMs < 0) g_iniDelayMs = g_cfg.delayMs;
         if (g_cfg.delayMs != d) {
-            logf("sync: delay %d ms (server's vimp_delay_ms; vimp.ini says %d)", d, g_iniDelayMs);
+            logf("sync: delay %d ms (server's vidino_delay_ms; vidino.ini says %d)", d, g_iniDelayMs);
             g_cfg.delayMs = d;
             g_cfg.delayMaxMs = std::max(g_cfg.delayMaxMs, d);
         }
     } else if (g_iniDelayMs >= 0) {
-        logf("sync: delay back to vimp.ini's %d ms", g_iniDelayMs);
+        logf("sync: delay back to vidino.ini's %d ms", g_iniDelayMs);
         g_cfg.delayMs = g_iniDelayMs;
         g_iniDelayMs = -1;
     }
-    std::string tr = scripts::serverConvar("vimp_trim_max_m");
+    std::string tr = scripts::serverConvar("vidino_trim_max_m");
     float tm = tr.empty() ? -1.0f : static_cast<float>(std::atof(tr.c_str()));
     if (tm >= 0) {
         tm = std::min(tm, 0.05f);
         if (g_iniTrim < 0) g_iniTrim = g_cfg.trimMaxM;
         if (std::fabs(g_cfg.trimMaxM - tm) > 0.0001f) {
-            logf("sync: trim_max_m %.3f (server's vimp_trim_max_m; vimp.ini says %.3f)", tm, g_iniTrim);
+            logf("sync: trim_max_m %.3f (server's vidino_trim_max_m; vidino.ini says %.3f)", tm, g_iniTrim);
             g_cfg.trimMaxM = tm;
         }
     } else if (g_iniTrim >= 0) {
-        logf("sync: trim_max_m back to vimp.ini's %.3f", g_iniTrim);
+        logf("sync: trim_max_m back to vidino.ini's %.3f", g_iniTrim);
         g_cfg.trimMaxM = g_iniTrim;
         g_iniTrim = -1;
     }
-    // rp-sync-v2's ahead_cap, from the server: one of the two words, else vimp.ini's.
-    serverSwitch("vimp_ahead_cap", "1", "0", g_cfg.aheadCap, g_iniAheadCap);
-    // vimp_jump_style <0-24>: how a remote player's jump is played (jump_mode's ways, kJumpWays), for A/B from the
-    // server (the jumptest resource goes through them; 0-20); empty: vimp.ini's jump_mode.
-    serverInt("vimp_jump_style", 0, 25, g_cfg.jumpMode, g_srvIni.jumpStyle);
-    serverFloat("vimp_walk_catchup", 1.0f, 3.0f, g_cfg.walkCatchup, g_srvIni.walkCatchup);
-    serverFloat("vimp_stand_turn_dps", 30.0f, 3600.0f, g_cfg.standTurnDps, g_srvIni.standTurnDps);
-    serverBool("vimp_stop_ahead", g_cfg.stopAhead, g_srvIni.stopAhead);
-    serverFloat("vimp_stop_slide", 0.0f, 2.0f, g_cfg.stopSlide, g_srvIni.stopSlide);
-    serverBool("vimp_stand_turn", g_cfg.standTurn, g_srvIni.standTurn);
-    serverBool("vimp_path_aim", g_cfg.pathAim, g_srvIni.pathAim);
-    serverFloat("vimp_straight_turn_deg", 2.0f, 45.0f, g_cfg.straightTurnDeg, g_srvIni.straightTurnDeg);
-    // World mode (vimp_world_mode -> players_only / empty_world).
+    // rp-sync-v2's ahead_cap, from the server: one of the two words, else vidino.ini's.
+    serverSwitch("vidino_ahead_cap", "1", "0", g_cfg.aheadCap, g_iniAheadCap);
+    // vidino_jump_style <0-24>: how a remote player's jump is played (jump_mode's ways, kJumpWays), for A/B from the
+    // server (the jumptest resource goes through them; 0-20); empty: vidino.ini's jump_mode.
+    serverInt("vidino_jump_style", 0, 25, g_cfg.jumpMode, g_srvIni.jumpStyle);
+    serverFloat("vidino_walk_catchup", 1.0f, 3.0f, g_cfg.walkCatchup, g_srvIni.walkCatchup);
+    serverFloat("vidino_stand_turn_dps", 30.0f, 3600.0f, g_cfg.standTurnDps, g_srvIni.standTurnDps);
+    serverBool("vidino_stop_ahead", g_cfg.stopAhead, g_srvIni.stopAhead);
+    serverFloat("vidino_stop_slide", 0.0f, 2.0f, g_cfg.stopSlide, g_srvIni.stopSlide);
+    serverBool("vidino_stand_turn", g_cfg.standTurn, g_srvIni.standTurn);
+    serverBool("vidino_path_aim", g_cfg.pathAim, g_srvIni.pathAim);
+    serverFloat("vidino_straight_turn_deg", 2.0f, 45.0f, g_cfg.straightTurnDeg, g_srvIni.straightTurnDeg);
+    // World mode (vidino_world_mode -> players_only / empty_world).
     bool worldChanged = serverBool("players_only", g_cfg.playersOnly, g_srvIni.playersOnly);
     worldChanged |= serverBool("empty_world", g_cfg.emptyWorld, g_srvIni.emptyWorld);
     if (worldChanged && g_cfg.playersOnly) population::emptyWorld();
     // Phase 0 (client-side transport tuning from server.cfg).
-    serverInt("vimp_delay_max_ms", 100, 2000, g_cfg.delayMaxMs, g_srvIni.delayMaxMs);
+    serverInt("vidino_delay_max_ms", 100, 2000, g_cfg.delayMaxMs, g_srvIni.delayMaxMs);
     g_cfg.delayMaxMs = std::max(g_cfg.delayMaxMs, g_cfg.delayMs);
-    serverInt("vimp_max_dgram_bytes", 512, 1200, g_cfg.maxDgramBytes, g_srvIni.maxDgramBytes);
+    serverInt("vidino_max_dgram_bytes", 512, 1200, g_cfg.maxDgramBytes, g_srvIni.maxDgramBytes);
     g_relSend.rtoMode = true;  // N2: always on (adaptive RTO, fast retransmit)
     g_relSend.fastRetransmit = true;
     // Phases 1-6 sync plan: tuning a server may send (the features themselves are always on).
-    serverInt("vimp_npc_outfit_ref", 0, 2, g_cfg.npcOutfitRef, g_srvIni.npcOutfitRef);
-    serverInt("vimp_player_outfit_ref", 0, 2, g_cfg.outfitRef, g_srvIni.outfitRef);
-    serverInt("vimp_error_blend_ms", 0, 1000, g_cfg.errorBlendMs, g_srvIni.errorBlendMs);
-    serverInt("vimp_ped_run_on_ms", 0, 250, g_cfg.pedRunOnMs, g_srvIni.pedRunOnMs);
-    serverInt("vimp_car_predict_ms", 0, 500, g_cfg.carPredictMs, g_srvIni.carPredictMs);
-    serverFloat("vimp_traffic_radius", 40.0f, 300.0f, g_cfg.trafficRadius, g_srvIni.trafficRadius);
-    serverBool("vimp_melee_guarded", g_cfg.meleeGuarded, g_srvIni.meleeGuarded);
+    serverInt("vidino_npc_outfit_ref", 0, 2, g_cfg.npcOutfitRef, g_srvIni.npcOutfitRef);
+    serverInt("vidino_player_outfit_ref", 0, 2, g_cfg.outfitRef, g_srvIni.outfitRef);
+    serverInt("vidino_error_blend_ms", 0, 1000, g_cfg.errorBlendMs, g_srvIni.errorBlendMs);
+    serverInt("vidino_ped_run_on_ms", 0, 250, g_cfg.pedRunOnMs, g_srvIni.pedRunOnMs);
+    serverInt("vidino_car_predict_ms", 0, 500, g_cfg.carPredictMs, g_srvIni.carPredictMs);
+    serverFloat("vidino_traffic_radius", 40.0f, 300.0f, g_cfg.trafficRadius, g_srvIni.trafficRadius);
+    serverBool("vidino_melee_guarded", g_cfg.meleeGuarded, g_srvIni.meleeGuarded);
     // On by default after 0.3.3-beta.6: a server can turn each off for everyone, without a release.
-    serverBool("vimp_look_sync", g_cfg.lookSync, g_srvIni.lookSync);
-    serverBool("vimp_ladder_sync", g_cfg.ladderSync, g_srvIni.ladderSync);
-    serverBool("vimp_sync_scoreboard", g_cfg.syncScoreboard, g_srvIni.syncScoreboard);
+    serverBool("vidino_look_sync", g_cfg.lookSync, g_srvIni.lookSync);
+    serverBool("vidino_ladder_sync", g_cfg.ladderSync, g_srvIni.ladderSync);
+    serverBool("vidino_sync_scoreboard", g_cfg.syncScoreboard, g_srvIni.syncScoreboard);
 }
 
 bool logServerTime(uint32_t& ms) {
@@ -3258,7 +3258,7 @@ void voiceStop() {
 }
 
 // Once a second: voice runs only while we are in a server and one of its client resources drives it through the
-// Mumble natives (voice::scripted().active: the voice resource, pma-voice...), and the player has it on. VI:MP has
+// Mumble natives (voice::scripted().active: the voice resource, pma-voice...), and the player has it on. VI-DINO has
 // no voice chat of its own: no resource, no microphone.
 bool g_voiceUsedSaid = false;
 void voiceFollowResources() {
@@ -4275,11 +4275,11 @@ void recordPose(uint64_t now, const Pose& p, uint64_t model) {
         for (char c : g_cfg.name) safe += (isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_') ? c : '_';
         const bool csv = trace::csvCompat();
         if (csv) {
-            g_rec = _fsopen((g_dir + "vimp-rec-" + safe + ".csv").c_str(), "w", _SH_DENYNO);
+            g_rec = _fsopen((g_dir + "vidino-rec-" + safe + ".csv").c_str(), "w", _SH_DENYNO);
             if (!g_rec) return;
             fprintf(g_rec, "t_ms,x,y,z,heading,vx,vy,vz,flags,model\n");
         }
-        logf("record: %s vimp-rec-%s.csv", csv ? "writing" : "samples in trace only (trace_csv=1 for csv)", safe.c_str());
+        logf("record: %s vidino-rec-%s.csv", csv ? "writing" : "samples in trace only (trace_csv=1 for csv)", safe.c_str());
     }
     if (!g_rec) return;
     fprintf(g_rec, "%llu,%.3f,%.3f,%.3f,%.2f,%.3f,%.3f,%.3f,%u,0x%016llX\n", (unsigned long long)now, p.pos[0],
@@ -4792,7 +4792,7 @@ bool trySpawnVehicle(uint16_t id, Remote& rm, uint64_t now) {
 // delay_ms behind as people on foot are. Races side by side, a car passing a player and two cars touching happen
 // where they do for its driver. A car is steered by its velocity and its physics smooths its way, so it needs no pose
 // on both sides of its moment: past its newest pose it is carried on, turning at its spin (poseAt, interp::carryOn),
-// at most car_predict_ms (vimp_car_predict_ms, 300; a line slower than that has its cars drawn that far past their
+// at most car_predict_ms (vidino_car_predict_ms, 300; a line slower than that has its cars drawn that far past their
 // newest pose); once even the time the others are shown at passes that (its driver went quiet) it brakes to a stop. A
 // new pose that moves the point it follows is eased in (error_blend_ms, driveVehicle). At 30 m/s each 10 ms is 30 cm.
 // Until 0.3.4 it aimed 80 ms past the time the others are shown at, at most 60 ms past its newest pose
@@ -5376,14 +5376,14 @@ void scanForKey(uintptr_t e, uint64_t key, const char* what) {
     logf("keyscan %s: %d paths", what, found);
 }
 
-// Black box: every order, placing and clearing on a remote ped, one line each, flushed (vimp-cajanegra.log
-// beside vimp.log): if the game closes, the last lines say what was done to which ped just before.
+// Black box: every order, placing and clearing on a remote ped, one line each, flushed (vidino-cajanegra.log
+// beside vidino.log): if the game closes, the last lines say what was done to which ped just before.
 void bb(uint16_t id, const char* what, const float* at = nullptr, float extra = 0) {
     static FILE* f = nullptr;
     static bool tried = false;
     if (!tried) {
         tried = true;
-        std::string name = g_logName;  // vimp-xxx.log -> vimp-xxx-cajanegra.log
+        std::string name = g_logName;  // vidino-xxx.log -> vidino-xxx-cajanegra.log
         size_t dot = name.rfind('.');
         name = (dot == std::string::npos ? name : name.substr(0, dot)) + "-cajanegra.log";
         f = _fsopen((g_dir + name).c_str(), "w", _SH_DENYNO);
@@ -6812,7 +6812,7 @@ void drawDebug(Ped me, uint64_t now) {
     drawRect(0.005f, 0.04f, 0.50f, 0.021f * rows + 0.01f, 0x000000A8u);
     float y = 0.045f;
     char b[320];
-    snprintf(b, sizeof b, "VI:MP debug  | %s #%d on %s | ping %d ms | clock %s | move: %s", g_cfg.name.c_str(), g_myId,
+    snprintf(b, sizeof b, "VI-DINO debug  | %s #%d on %s | ping %d ms | clock %s | move: %s", g_cfg.name.c_str(), g_myId,
              g_cfg.server.c_str(), g_clock.rttMs, g_clock.have ? "ok" : "not synced", "lead");
     line(y, b, 0x80FFFFFFu);
     snprintf(b, sizeof b, "reliable lane: %zu unacked, %u received | last data from the server %llu ms ago",
@@ -8396,7 +8396,7 @@ void sendStage2(Ped me, uint64_t now) {
     if (weapon)
         aiming = g_ownAim.step(vh::invoke<BOOL>(0xB41E31626C906982ull, player) != 0 || gearsync::binocularsUp(me, weapon), now);
     else g_ownAim.drop();
-    // While aiming, the aim point goes too (21 bytes), 10 times a second (vimp_aim_hz; 5 before #320, when a
+    // While aiming, the aim point goes too (21 bytes), 10 times a second (vidino_aim_hz; 5 before #320, when a
     // fast sweep was seen in steps of 200 ms): the copy turns to face it.
     static double nextAim = 0;
     float aimP[3] = {};
@@ -8496,7 +8496,7 @@ void sendStage2(Ped me, uint64_t now) {
 }
 
 // ---- autotest: we walk ourselves along a fixed route and the mirror is measured on each part ----
-// autotest=1 (VIMP_AUTOTEST=1). Our ped gets walk orders like a remote's; jumps are the space key
+// autotest=1 (VIDINO_AUTOTEST=1). Our ped gets walk orders like a remote's; jumps are the space key
 // while the game's window is in front (else TASK_JUMP on us). Each part logs "autotest: part ..."
 // with the mirror's numbers; at the end "autotest: done" .
 struct AtPart {
@@ -8673,7 +8673,7 @@ void atPartReport(const AtPart& pt, uint64_t now) {
 // autotest_sweep=1: look for a car to learn a vehicle model key. Points on rings of 100/200/300 m every 45 deg
 // around Jason's house (-2350, -5523), each moved to the closest road node; at each, 36 sweeps of 80 m at 1 m
 // height that hit vehicles only. At a hit: go beside it, press F (enter vehicle) and read the model once in.
-// Each native is logged before its call. The key goes to vimp.log and vimp-car-model.txt.
+// Each native is logged before its call. The key goes to vidino.log and vidino-car-model.txt.
 struct Sweep {
     int point = -1, phase = 0, dir = 0, handle = 0, enterTries = 0;
     uint64_t until = 0;
@@ -8756,7 +8756,7 @@ void sweepStep(Ped me, uint64_t now) {
             Vehicle veh = vh::invoke<Entity>(0xE5D157829F6B52FEull, me, FALSE);  // GET_VEHICLE_PED_IS_USING
             uint64_t model = veh.valid() ? modelOf(veh) : 0;
             logf("autotest: sweep: in a vehicle, model 0x%016llX, at %.1f %.1f %.1f", (unsigned long long)model, at.x, at.y, at.z);
-            if (FILE* f = _fsopen((g_dir + "vimp-car-model.txt").c_str(), "a", _SH_DENYNO)) {
+            if (FILE* f = _fsopen((g_dir + "vidino-car-model.txt").c_str(), "a", _SH_DENYNO)) {
                 std::fprintf(f, "0x%016llX %.1f %.1f %.1f\n", (unsigned long long)model, at.x, at.y, at.z);
                 std::fclose(f);
             }
@@ -9011,7 +9011,7 @@ void topCamStep(Ped me, uint64_t now) {
     const AtPart* parts = atParts(partCount);
     const char* partName = g_at.part < partCount ? parts[g_at.part].name : "fin";
     if (trace::enabled()) trace::autotestTramo(g_at.part, partName, now);
-    if (FILE* f = _fsopen((g_dir + "vimp-tramo.txt").c_str(), "w", _SH_DENYNO)) {
+    if (FILE* f = _fsopen((g_dir + "vidino-tramo.txt").c_str(), "w", _SH_DENYNO)) {
         std::fprintf(f, "%d %s @%llu\n", g_at.part, partName, (unsigned long long)now);
         std::fclose(f);
     }
@@ -9156,7 +9156,7 @@ void autotestStep(Ped me, uint64_t now) {
                 logf("autotest: car: reading the vehicle pool");
                 auto vehs = poolModels(2, 8192, used, valid);
                 logf("autotest: car: vehicle pool: %d used, %d read, %zu models", used, valid, vehs.size());
-                FILE* f = _fsopen((g_dir + "vimp-car-model.txt").c_str(), "a", _SH_DENYNO);
+                FILE* f = _fsopen((g_dir + "vidino-car-model.txt").c_str(), "a", _SH_DENYNO);
                 for (auto& v : vehs) {
                     logf("autotest: car:   vehicle model 0x%016llX name joaat 0x%08X x%d", (unsigned long long)v.key, v.nameHash, v.count);
                     if (f) std::fprintf(f, "0x%016llX joaat 0x%08X x%d (pool)\n", (unsigned long long)v.key, v.nameHash, v.count);
@@ -9417,7 +9417,7 @@ void autotestStep(Ped me, uint64_t now) {
 }
 
 // ---- observe: a second game measures a remote player (the real path: network, 120 ms delay) ----
-// observe=1 (VIMP_OBSERVE=1): we go 6 m beside the first remote player and stay near it; its numbers
+// observe=1 (VIDINO_OBSERVE=1): we go 6 m beside the first remote player and stay near it; its numbers
 // go in the log like the mirror's ("mirror:" lines every 10 s) and "observe: summary" every 30 s.
 void observeStep(Ped me, uint64_t now) {
     static uint64_t lastMove = 0, lastSum = 0;
@@ -9481,13 +9481,13 @@ void gameHudStep() {
     if (g_gameHudFault || (!off && !g_gameHudShown)) return;
     if (getGameVersion() != gamehud::kBuild) {
         g_gameHudFault = true;
-        logf("gamehud: vimp_game_*: only game build 1.0.2.1 is known, the game's own displays stay");
+        logf("gamehud: vidino_game_*: only game build 1.0.2.1 is known, the game's own displays stay");
         return;
     }
     const int r = guardedGameHud(off);
     if (r < 0) {
         g_gameHudFault = true;
-        logf("gamehud: vimp_game_*: the game's settings are not where build 1.0.2.1 has them (getter +0x%llX), the game's own displays stay",
+        logf("gamehud: vidino_game_*: the game's settings are not where build 1.0.2.1 has them (getter +0x%llX), the game's own displays stay",
              static_cast<unsigned long long>(g_gameHudGetter));
         return;
     }
@@ -9671,7 +9671,7 @@ void netDisconnect(uint64_t now) {
 // The player's own resources folder (personal_dir) as a path, never throwing. It is read as UTF-8 (iniText) and
 // converted without std::filesystem::u8path: read as ANSI, a Windows user with a non-Latin name (a Cyrillic one)
 // gave code-page bytes, u8path threw on them, and the exception ended our script right after the options were logged:
-// no connection, the game went on in story mode and vimp.log stopped there.
+// no connection, the game went on in story mode and vidino.log stopped there.
 std::filesystem::path personalPath() {
     const std::string& s = g_cfg.personalDir;
     if (s.empty()) return {};
@@ -9689,7 +9689,7 @@ void loadTheme() {
     int k = personal::pickTheme(f.themes, g_cfg.theme);
     if (k < 0) {
         if (!g_cfg.theme.empty() && g_cfg.theme != "none" && g_cfg.theme != "off" && g_cfg.theme != "0")
-            logf("theme: %s is not installed in %s: VI:MP's own colours", g_cfg.theme.c_str(), g_cfg.personalDir.c_str());
+            logf("theme: %s is not installed in %s: VI-DINO's own colours", g_cfg.theme.c_str(), g_cfg.personalDir.c_str());
         return;
     }
     const personal::Theme& t = f.themes[static_cast<size_t>(k)];
@@ -9697,12 +9697,12 @@ void loadTheme() {
     auto colours = personal::themeColours(t.json, problems);
     for (auto& [name, rgb] : colours) kit::setColour(name, rgb);
     logf("theme: %s %s, %zu colour(s)%s", t.meta.name.c_str(), t.meta.version.c_str(), colours.size(),
-         g_cfg.theme.empty() ? " (the one installed last; theme= in vimp.ini picks another, or none)" : "");
+         g_cfg.theme.empty() ? " (the one installed last; theme= in vidino.ini picks another, or none)" : "");
     for (auto& p : problems) logf("theme: %s: %s (left as it was)", t.meta.name.c_str(), p.c_str());
 }
 
 // The pages: shown once we are in a server and its files are in (its convars with them), unless it says
-// `setr vimp_personal 0` or vimp.ini personal_pages=0; gone when we leave or it says 0. Ten times a second each
+// `setr vidino_personal 0` or vidino.ini personal_pages=0; gone when we leave or it says 0. Ten times a second each
 // gets the feed (personal::State): only what this player already sees.
 struct PersonalPages {
     bool shown = false, said = false;
@@ -9714,18 +9714,18 @@ void personalStep(Ped me, uint64_t now) {
     if (g_cfg.personalDir.empty() || !g_cfg.personalPages || !nui::usable()) return;
     if (g_myId < 0) g_personal.joinedAt = 0;
     else if (!g_personal.joinedAt) g_personal.joinedAt = now;
-    std::string srv = scripts::serverConvar("vimp_personal");
+    std::string srv = scripts::serverConvar("vidino_personal");
     bool serverSaysNo = serverui::says(srv) == 0;
     bool want = g_myId >= 0 && now - g_personal.joinedAt > 3000 && !scripts::joinBusy() && !serverSaysNo;
     if (!want && g_personal.shown) {
         for (auto& n : g_personal.names) nui::personalDrop(n);
-        logf("personal: %zu page(s) put away (%s)", g_personal.names.size(), g_myId < 0 ? "left the server" : "this server says vimp_personal 0");
+        logf("personal: %zu page(s) put away (%s)", g_personal.names.size(), g_myId < 0 ? "left the server" : "this server says vidino_personal 0");
         g_personal.names.clear();
         g_personal.shown = false;
     }
     if (serverSaysNo && g_myId >= 0 && !g_personal.said) {
         g_personal.said = true;
-        logf("personal: this server turns personal pages off (vimp_personal 0)");
+        logf("personal: this server turns personal pages off (vidino_personal 0)");
     }
     if (g_myId < 0) g_personal.said = false;
     if (want && !g_personal.shown) {
@@ -9775,12 +9775,12 @@ void personalStep(Ped me, uint64_t now) {
 
 void tickBody();
 // A pass of ours over 500 ms: the game stood still for it (a copy being made waits up to 300 ticks).
-// vimp_stream.dll (the server's streamed files, vimp_stream.cpp), when the launcher put it in the mods folder: what
+// vidino_stream.dll (the server's streamed files, vidino_stream.cpp), when the launcher put it in the mods folder: what
 // loads after the game started is bound on the game's thread, from here. Its state goes to our log when it changes.
 // The server's streamed files changed while we play (KIND_STREAM_CHANGED: the new revision, or empty for none). The
-// launcher's own code downloads them (`vimp stream-fetch`, the vimp.exe that started the game: VIMP_NUI_HOST) on a
-// thread of ours; vimp_stream.dll then takes the files of new names (vimp_stream_add) and binds them on the game's
-// thread (vimp_stream_sync). Files the game already has under another content, and files gone, wait for the next
+// launcher's own code downloads them (`vidino stream-fetch`, the vidino.exe that started the game: VIDINO_NUI_HOST) on a
+// thread of ours; vidino_stream.dll then takes the files of new names (vidino_stream_add) and binds them on the game's
+// thread (vidino_stream_sync). Files the game already has under another content, and files gone, wait for the next
 // join: the player is told so. Then KIND_HELLO_STREAM again with the revision taken.
 namespace streamlive {
 std::mutex lock;
@@ -9792,12 +9792,12 @@ struct Result {
     std::vector<uint8_t> rev;
 };
 std::vector<Result> done;
-bool watching = false;  // a live change was given to vimp_stream.dll: its next sync summary goes to the chat
+bool watching = false;  // a live change was given to vidino_stream.dll: its next sync summary goes to the chat
 
 std::string runFetch() {
     char host[MAX_PATH];
-    DWORD got = GetEnvironmentVariableA("VIMP_NUI_HOST", host, sizeof host);
-    if (!got || got >= sizeof host) return "error\tno vimp.exe to download them with (VIMP_NUI_HOST)";
+    DWORD got = GetEnvironmentVariableA("VIDINO_NUI_HOST", host, sizeof host);
+    if (!got || got >= sizeof host) return "error\tno vidino.exe to download them with (VIDINO_NUI_HOST)";
     SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
     HANDLE rd = nullptr, wr = nullptr;
     if (!CreatePipe(&rd, &wr, &sa, 0)) return "error\tcannot make a pipe";
@@ -9860,15 +9860,15 @@ void work() {
         const std::string line = runFetch();
         const auto f = split(line);
         using AddFn = int (*)(const char*, char*, int);
-        HMODULE m = GetModuleHandleA("vimp_stream.dll");
-        AddFn add = m ? reinterpret_cast<AddFn>(GetProcAddress(m, "vimp_stream_add")) : nullptr;
+        HMODULE m = GetModuleHandleA("vidino_stream.dll");
+        AddFn add = m ? reinterpret_cast<AddFn>(GetProcAddress(m, "vidino_stream_add")) : nullptr;
         if (f.size() >= 3 && f[0] == "ready" && add) {
             char res[1024] = {};
             const int n = add(f[1].c_str(), res, sizeof res);
             const auto parts = split(res);
             const std::string rejoin = parts.size() >= 5 ? parts[4] : "";
             if (n < 0) {
-                r.text = "this server's custom models changed: join again from the VI:MP launcher to get them";
+                r.text = "this server's custom models changed: join again from the VI-DINO launcher to get them";
             } else {
                 r.ok = true;
                 r.rev = unhex(f[2]);
@@ -9879,7 +9879,7 @@ void work() {
         } else if (f.size() >= 1 && f[0] == "none") {
             r.text = "the server streams nothing now; what was loaded stays until you join again";
         } else if (!add) {
-            r.text = "this server's custom models changed: join again from the VI:MP launcher to get them";
+            r.text = "this server's custom models changed: join again from the VI-DINO launcher to get them";
         } else {
             r.text = "could not download the changed files: " + (f.size() >= 2 ? f[1] : line);
         }
@@ -9931,14 +9931,14 @@ void streamTick() {
     static int looked = 0, last = 0;
     if (!sync) {
         if (looked++ % 300) return;  // once every 300 frames until it is there (it never is without streamed files)
-        HMODULE m = GetModuleHandleA("vimp_stream.dll");
+        HMODULE m = GetModuleHandleA("vidino_stream.dll");
         if (!m) return;
-        sync = reinterpret_cast<SyncFn>(GetProcAddress(m, "vimp_stream_sync"));
-        status = reinterpret_cast<StatusFn>(GetProcAddress(m, "vimp_stream_status"));
+        sync = reinterpret_cast<SyncFn>(GetProcAddress(m, "vidino_stream_sync"));
+        status = reinterpret_cast<StatusFn>(GetProcAddress(m, "vidino_stream_status"));
         if (!sync) return;
     }
     const int s = sync();
-    // After a live change, what the game did with the files (vimp_stream.dll's sync summary), in words.
+    // After a live change, what the game did with the files (vidino_stream.dll's sync summary), in words.
     static std::string lastStatus;
     if (status) {
         const std::string st = status();
@@ -9951,7 +9951,7 @@ void streamTick() {
                 streamlive::watching = false;
                 std::string t = std::to_string(added + late) + " in use now";
                 if (kept) t += "; " + std::to_string(kept) + " already shown by the game, taken when it unloads them (go far away and back) or when you join again";
-                if (failed) t += "; " + std::to_string(failed) + " failed (vimp_stream.log)";
+                if (failed) t += "; " + std::to_string(failed) + " failed (vidino_stream.log)";
                 kit::chatNote("custom models", t, failed ? kit::kDanger : kit::kSun);
                 logf("stream: live change: %s", t.c_str());
             }
@@ -10156,10 +10156,10 @@ void tickBody() {
         for (size_t i = 0; i < n; i++) w.put<uint8_t>(static_cast<uint8_t>(g_cfg.password[i]));
         if (!g_session) g_session = newSession();
         w.put<uint64_t>(g_session);
-        // Then our own version: a server may let in only its version or newer (vimp_min_client_version); an older
+        // Then our own version: a server may let in only its version or newer (vidino_min_client_version); an older
         // server reads nothing past the session number.
         {
-            const char* ver = VIMP_VERSION_STR;
+            const char* ver = VIDINO_VERSION_STR;
             size_t vn = std::strlen(ver) < 32 ? std::strlen(ver) : 32;
             w.put<uint8_t>(static_cast<uint8_t>(vn));
             for (size_t i = 0; i < vn; i++) w.put<uint8_t>(static_cast<uint8_t>(ver[i]));
@@ -10489,7 +10489,7 @@ void tickBody() {
     // Name tags, the player list and the connection badge (ui.h).
     g_step = "ui";
     ui::g_pauseHud = g_cfg.pauseHideHud && pausekeep::menuUp();
-    // The server's loading screen (loadscreen.h): it closes once we are in (VI:MP's join screen would close), or at
+    // The server's loading screen (loadscreen.h): it closes once we are in (VI-DINO's join screen would close), or at
     // once when we are refused or the connection drops, so our join screen says why. While it shows nothing of ours is
     // drawn over it and the game gets no keys (the player would walk off behind it).
     if (scripts::loadscreenUp()) {
@@ -10518,7 +10518,7 @@ void tickBody() {
             }
         }
     }
-    // The settings menu (menu_key, F2) on top, and vimp.ini changes while playing (settings.h).
+    // The settings menu (menu_key, F2) on top, and vidino.ini changes while playing (settings.h).
     g_step = "settings";
     settings::frame(now);
     // The F8 console and resmon on top of everything (console.h).
@@ -10875,11 +10875,11 @@ void scriptMain() {
             logf("scripts: quit (ExecuteCommand): the game closes");
             TerminateProcess(GetCurrentProcess(), 0);
         };
-        // Resource pages (nui.h): the vimp.exe that started the game says where it is (VIMP_NUI_HOST).
+        // Resource pages (nui.h): the vidino.exe that started the game says where it is (VIDINO_NUI_HOST).
         env.nuiHost = iniString("nui_host", "");
-        // In-game pages, always on (no vimp.ini switch): drawn into the game's own frame (a Present hook, nui_frame.h),
+        // In-game pages, always on (no vidino.ini switch): drawn into the game's own frame (a Present hook, nui_frame.h),
         // the game keeps the foreground (nui_surface.h). It falls back by itself, frame -> overlay -> window, and
-        // vimp.log says why. The cursor is chosen by itself too (auto).
+        // vidino.log says why. The cursor is chosen by itself too (auto).
         env.nuiIngame = true;
         env.nuiCursor = 0;
         env.nuiFrame = true;
@@ -10904,9 +10904,9 @@ void scriptMain() {
         env.measureResourceText = [](const std::string& text, float size) {
             return kit::plainMeasure(text, kit::u(size)) / kit::U;
         };
-        // Convars the client sets for its resources (vimp_client_*): what it already does itself.
+        // Convars the client sets for its resources (vidino_client_*): what it already does itself.
         env.clientConvar = [](const std::string& name) -> std::string {
-            (void)name;  // none now (vimp_client_player_blips went with the playerblips script)
+            (void)name;  // none now (vidino_client_player_blips went with the playerblips script)
             return std::string();
         };
         env.keysTaken = []() { return ui::g_typing || ui::g_chatClosingKey != 0 || ui::g_menuOpen || ui::g_consoleOpen; };
@@ -10925,14 +10925,14 @@ void scriptMain() {
     // Voice starts when a resource uses it (voiceFollowResources).
     crashwatch::start(g_cfg.crashLog, g_cfg.hangLogMs);
     if (previousLogEndedWithSwitchRequest()) {
-        logf("log: the last recorded action was a server-switch close request; see vimp-switch.log for the next launch");
+        logf("log: the last recorded action was a server-switch close request; see vidino-switch.log for the next launch");
     } else if (!g_prevLog.empty()) {
         logf("log: the last session's log is kept locally as %s; it %s", g_prevLog.c_str(),
              g_prevUnclean ? "did not close cleanly" : "closed cleanly");
     } else if (g_prevUnclean) {
         logf("log: the last session did not close cleanly, and its log was not found");
     }
-    logf("VI:MP client up (ViceHook 0x%06X, game build stamp %u)", getHookVersion(), getGameVersion());
+    logf("VI-DINO client up (ViceHook 0x%06X, game build stamp %u)", getHookVersion(), getGameVersion());
     if (getGameVersion() != 1794606036u) logf("warning: this is not game build 1.0.2.1; natives may not match");
     native_prompts::init(reinterpret_cast<uintptr_t>(getGameBase()), getGameVersion(), [](const char* line) { logf("%s", line); },
                          g_cfg.promptDebug);
@@ -10950,10 +10950,10 @@ void scriptMain() {
     if (const char* reason = map_categories::init(reinterpret_cast<uintptr_t>(getGameBase()), getGameVersion(),
                                                  [](const char* line) { logf("[map-tabs] %s", line); }))
         logf("[map-tabs] disabled: %s", reason);
-    // A game opened from the layer's own launcher, not by `vimp play`: offline until a server is picked (lobby.h).
-    lobby::g_on = GetEnvironmentVariableA("VIMP_SERVER", nullptr, 0) == 0;
+    // A game opened from the layer's own launcher, not by `vidino play`: offline until a server is picked (lobby.h).
+    lobby::g_on = GetEnvironmentVariableA("VIDINO_SERVER", nullptr, 0) == 0;
     if (lobby::g_on) {
-        logf("lobby: no server given (the game was not started by vimp play): offline, %s lists the servers",
+        logf("lobby: no server given (the game was not started by vidino play): offline, %s lists the servers",
              iniString("menu_key", "F2").c_str());
         while (true) {
             tick();
@@ -10962,7 +10962,7 @@ void scriptMain() {
     }
     if (!openSocket()) {
         while (true) {
-            drawText("VI:MP: could not open the network (see vimp.log)", 0.01f, 0.965f, 0.02f, 0xFF6060FFu, 0);
+            drawText("VI-DINO: could not open the network (see vidino.log)", 0.01f, 0.965f, 0.02f, 0xFF6060FFu, 0);
             WAIT(0);
         }
     }

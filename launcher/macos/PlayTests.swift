@@ -54,8 +54,8 @@ enum PlayTests {
         } catch MacPlay.Failure.badAddress {}
         let p = try MacPlay.make(runtime: runtime, gameRoot: game, session: session, address: "example.test:7789", name: "Mac Test")
         precondition(p.executableURL == exe && p.arguments?.first == game.appendingPathComponent("game_scarlett_master.exe").path)
-        precondition(p.environment?["VIMP_SERVER"] == "example.test:7789")
-        precondition(p.environment?["VIMP_NUI_HOST"]?.hasSuffix("\\mods\\vimp.exe") == true)
+        precondition(p.environment?["VIDINO_SERVER"] == "example.test:7789")
+        precondition(p.environment?["VIDINO_NUI_HOST"]?.hasSuffix("\\mods\\vidino.exe") == true)
         precondition(p.environment?["LARP_UPSCALER"] == "off")
         precondition(p.environment?["LARP_FRAME_RATE"] == "30")
         precondition(p.environment?["LARP_DISPLAY_MODE"] == "windowed")
@@ -68,27 +68,27 @@ enum PlayTests {
         precondition(quality.environment?["LARP_DISPLAY_MODE"] == "borderless")
         precondition(quality.environment?["LARP_FRAME_GENERATION"] == "off")
         let mods = session.appendingPathComponent("mods")
-        precondition(fm.fileExists(atPath: mods.appendingPathComponent("vimp_stream.dll").path))
+        precondition(fm.fileExists(atPath: mods.appendingPathComponent("vidino_stream.dll").path))
         precondition(!fm.fileExists(atPath: mods.appendingPathComponent("arbitrary.dll").path))
         precondition(MacPlay.observe(session: session) == .noClient)
-        let log = mods.appendingPathComponent("vimp-VI-MPMac.log")
+        let log = mods.appendingPathComponent("vidino-VI-DINOMac.log")
         let welcome = "[12:00:00.020 s5.031] welcome: we are player 42"
         func report(_ lines: [String]) throws {
             try Data(lines.joined(separator: "\n").utf8).write(to: log)
         }
-        try Data(welcome.utf8).write(to: mods.appendingPathComponent("vimp-other.log"))
+        try Data(welcome.utf8).write(to: mods.appendingPathComponent("vidino-other.log"))
         precondition(MacPlay.observe(session: session) == .noClient)
-        let build = "[12:00:00.001] build: vimp.asi commit test, built now; log test"
-        let refused = "[12:00:00.003] refused: This server runs VI:MP 0.3.5-beta.9 and lets in that version or newer; your game has 0.3.5-beta.8"
+        let build = "[12:00:00.001] build: vidino.asi commit test, built now; log test"
+        let refused = "[12:00:00.003] refused: This server runs VI-DINO 0.3.5-beta.9 and lets in that version or newer; your game has 0.3.5-beta.8"
         try report([build, "[12:00:00.002] chat: welcome: we are player 42", "[12:00:00.003] seat: refused: independent"])
         precondition(MacPlay.observe(session: session) == .waiting)
         try report([build, "[12:00:00.002] connecting: loading resources"])
         precondition(MacPlay.observe(session: session) == .deferring)
         try report([build, refused])
         precondition(MacPlay.observe(session: session) == .versionRejected("0.3.5-beta.9"))
-        try report([build, "[12:00:00.002] refused: Update VI:MP to 0.3.5-beta.19+"])
+        try report([build, "[12:00:00.002] refused: Update VI-DINO to 0.3.5-beta.19+"])
         precondition(MacPlay.observe(session: session) == .versionRejected("0.3.5-beta.19"))
-        try report([build, "[12:00:00.002] refused: Update VI:MP to https://fake.invalid/"])
+        try report([build, "[12:00:00.002] refused: Update VI-DINO to https://fake.invalid/"])
         precondition(MacPlay.observe(session: session) == .versionRejected(nil))
         try report([build, "[12:00:00.002] refused: This server is full"])
         precondition(MacPlay.observe(session: session) == .refused)
@@ -97,7 +97,7 @@ enum PlayTests {
         try report([build, welcome, "[12:00:11.010] the server has sent nothing for 10 s: joining again"])
         precondition(MacPlay.observe(session: session) == .waiting)
         try fm.removeItem(at: log)
-        try fm.createSymbolicLink(at: log, withDestinationURL: mods.appendingPathComponent("vimp-other.log"))
+        try fm.createSymbolicLink(at: log, withDestinationURL: mods.appendingPathComponent("vidino-other.log"))
         precondition(MacPlay.observe(session: session) == .noClient)
         let runtimeLog = session.appendingPathComponent("vodka.log")
         try Data("start: Wine executable not found at selected runtime".utf8).write(to: runtimeLog)

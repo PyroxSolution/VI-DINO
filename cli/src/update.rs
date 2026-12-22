@@ -1,10 +1,10 @@
-//! Updates from the GitHub releases of VI:MP (github.com/VI-MP/VI-MP, which was github.com/bcortezf/VI-MP).
+//! Updates from the GitHub releases of VI-DINO (github.com/VI-MP/VI-MP, which was github.com/bcortezf/VI-MP).
 //!
-//! vimp.exe asks for the latest release, and when it is newer than itself, downloads its
-//! `*-windows-x64.zip` and puts the files beside vimp.exe. A running vimp.exe (or vimp-server.exe) cannot be
+//! vidino.exe asks for the latest release, and when it is newer than itself, downloads its
+//! `*-windows-x64.zip` and puts the files beside vidino.exe. A running vidino.exe (or vidino-server.exe) cannot be
 //! overwritten on Windows but can be renamed: the old file becomes `<name>.old`, the new one takes its
 //! place, and the `.old` files go at the next start. What the user made is never touched: config.ini,
-//! vimp.ini, and the server folder's files that are already there (server.cfg, resources).
+//! vidino.ini, and the server folder's files that are already there (server.cfg, resources).
 //!
 //! Std only: Windows' own curl.exe and tar.exe download and unzip (HTTPS only, and only release files of
 //! github.com/VI-MP/VI-MP, or of the names it had: `trusted_url`). Nothing is installed unless its SHA-256 (worked out here, `Sha256`) matches what
@@ -20,23 +20,23 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// The repo this version asks for its releases: the VI-MP organization's, where it has lived since the move.
+/// The repo this version asks for its releases: the VI-DINO organization's, where it has lived since the move.
 pub const REPO: &str = "VI-MP/VI-MP";
 /// Where the repo was before (github.com/bcortezf/VI-MP). GitHub sends that name's API and release files to REPO,
 /// and versions made before the move still ask there: its release files stay trusted, so that a release page that
 /// still gives the old name, or a redirect, never stops an update. Never create a new repo with this name: it
 /// would take the redirect over (AGENTS.md).
 pub const REPO_OLD: &str = "bcortezf/VI-MP";
-/// Where the repo moved (the VI-MP organization): the same as REPO since the move. Versions made before it trust
+/// Where the repo moved (the VI-DINO organization): the same as REPO since the move. Versions made before it trust
 /// this name to keep updating once their old address redirects here.
 pub const REPO_MOVED: &str = "VI-MP/VI-MP";
 /// A name the repo was going to take in the organization (VI-MP/vimp). It kept VI-MP/VI-MP, but versions out
 /// there trust this one too, so it stays trusted here: the list only grows.
 pub const REPO_FINAL: &str = "VI-MP/vimp";
 
-/// The version of this vimp.exe. VIMP_FAKE_VERSION pretends another one (to test updates).
+/// The version of this vidino.exe. VIDINO_FAKE_VERSION pretends another one (to test updates).
 pub fn current() -> String {
-    std::env::var("VIMP_FAKE_VERSION").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
+    std::env::var("VIDINO_FAKE_VERSION").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
 }
 
 /// What `update_channel` says: "stable" or "beta".
@@ -56,7 +56,7 @@ pub fn mode(value: Option<String>) -> &'static str {
     }
 }
 
-/// A vimp.exe built from the repo (in target\release or target\debug): updates would mix a release into a
+/// A vidino.exe built from the repo (in target\release or target\debug): updates would mix a release into a
 /// working copy, so they are off there.
 pub fn dev_build(exe_dir: &Path) -> bool {
     let in_target = exe_dir.parent().and_then(|p| p.file_name()).is_some_and(|n| n.eq_ignore_ascii_case("target"));
@@ -388,9 +388,9 @@ fn is_hex64(h: &str) -> bool {
     h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-/// VIMP_UPDATE_URL is set: a test (docs/UPDATES.md), where file:// and other hosts are allowed.
+/// VIDINO_UPDATE_URL is set: a test (docs/UPDATES.md), where file:// and other hosts are allowed.
 fn test_mode() -> bool {
-    std::env::var("VIMP_UPDATE_URL").is_ok_and(|u| !u.trim().is_empty())
+    std::env::var("VIDINO_UPDATE_URL").is_ok_and(|u| !u.trim().is_empty())
 }
 
 /// Whether a release file may be downloaded from `url`: HTTPS from this repo's releases on github.com (GitHub
@@ -443,10 +443,10 @@ pub fn verify(have: &str, want: &str, asset: &str) -> Result<(), String> {
     }
 }
 
-/// Where to ask: VIMP_UPDATE_URL (another repo, or a file:// to test), else the repo's latest release
+/// Where to ask: VIDINO_UPDATE_URL (another repo, or a file:// to test), else the repo's latest release
 /// (stable) or its last 30 releases, pre-releases included (beta).
 fn api_url(channel: &str) -> String {
-    std::env::var("VIMP_UPDATE_URL").ok().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| match channel {
+    std::env::var("VIDINO_UPDATE_URL").ok().filter(|u| !u.trim().is_empty()).unwrap_or_else(|| match channel {
         "beta" => format!("https://api.github.com/repos/{REPO}/releases?per_page=30"),
         _ => format!("https://api.github.com/repos/{REPO}/releases/latest"),
     })
@@ -472,7 +472,7 @@ pub(crate) fn tool(name: &str) -> Command {
 fn curl(url: &str) -> Command {
     let proto = if test_mode() { "=https,file" } else { "=https" };
     let mut c = tool("curl");
-    c.args(["-fsSL", "--proto", proto, "--proto-redir", proto, "--retry", "2", "-A"]).arg(format!("VI-MP-updater/{}", current())).arg(url);
+    c.args(["-fsSL", "--proto", proto, "--proto-redir", proto, "--retry", "2", "-A"]).arg(format!("VI-DINO-updater/{}", current())).arg(url);
     c
 }
 
@@ -505,11 +505,11 @@ pub fn latest(channel: &str) -> Result<Release, String> {
     })
 }
 
-// ---- picking a version (Settings > Updates > Version to play, `vimp update --to`) ------------------
+// ---- picking a version (Settings > Updates > Version to play, `vidino update --to`) ------------------
 //
 // Unlike the updates above, a pick may go back: Stable after a beta, or the exact version a server runs.
 
-/// The oldest release that can be picked: the first one that updates itself, so VI:MP can always come
+/// The oldest release that can be picked: the first one that updates itself, so VI-DINO can always come
 /// back from it.
 pub const OLDEST_PICK: &str = "0.2.2";
 
@@ -571,15 +571,15 @@ pub fn pick<'a>(list: &'a [Release], want: &Want) -> Result<&'a Release, String>
             .ok_or_else(|| format!("{REPO} has no {} release yet", if *ch == "beta" { "staging (beta)" } else { "stable" })),
         Want::Exact(v) => list.iter().find(|r| compare(&r.tag, v) == std::cmp::Ordering::Equal).ok_or_else(|| {
             if compare(v, OLDEST_PICK) == std::cmp::Ordering::Less {
-                format!("VI:MP {v} is older than {OLDEST_PICK}, the first that updates itself: it cannot be picked")
+                format!("VI-DINO {v} is older than {OLDEST_PICK}, the first that updates itself: it cannot be picked")
             } else {
-                format!("VI:MP {v} is not among the releases on GitHub (a build that was never published?)")
+                format!("VI-DINO {v} is not among the releases on GitHub (a build that was never published?)")
             }
         }),
     }
 }
 
-/// How to pick version `v` to play on a server that runs it: by its channel when it is the newest there, so VI:MP
+/// How to pick version `v` to play on a server that runs it: by its channel when it is the newest there, so VI-DINO
 /// keeps following that channel; else that exact version, pinned. As the window's "Play vX.Y.Z" does.
 pub fn pick_for(list: &[Release], v: &str) -> Want {
     ["stable", "beta"]
@@ -591,7 +591,7 @@ pub fn pick_for(list: &[Release], v: &str) -> Want {
 
 /// The releases on GitHub that can be picked (its last 100), newest first.
 pub fn releases() -> Result<Vec<Release>, String> {
-    let url = std::env::var("VIMP_UPDATE_URL")
+    let url = std::env::var("VIDINO_UPDATE_URL")
         .ok()
         .filter(|u| !u.trim().is_empty())
         .unwrap_or_else(|| format!("https://api.github.com/repos/{REPO}/releases?per_page=100"));
@@ -602,7 +602,7 @@ pub fn releases() -> Result<Vec<Release>, String> {
 
 fn work_dir(tag: &str) -> PathBuf {
     let tag: String = tag.chars().filter(|c| c.is_ascii_alphanumeric() || ".-_".contains(*c)).collect();
-    std::env::temp_dir().join("vimp-update").join(tag)
+    std::env::temp_dir().join("vidino-update").join(tag)
 }
 
 /// The release's SHA256SUMS.txt, if it has one (1 MB at most).
@@ -774,7 +774,7 @@ pub fn sha256_file(path: &Path) -> Result<String, String> {
     Ok(h.hex())
 }
 
-/// Unzips (tar.exe reads zips) and finds the folder with vimp.exe: the zip's root or its one folder.
+/// Unzips (tar.exe reads zips) and finds the folder with vidino.exe: the zip's root or its one folder.
 pub fn extract(zip: &Path) -> Result<PathBuf, String> {
     let dir = zip.with_file_name("files");
     let _ = std::fs::remove_dir_all(&dir);
@@ -787,20 +787,20 @@ pub fn extract(zip: &Path) -> Result<PathBuf, String> {
 }
 
 fn release_root(dir: &Path) -> Result<PathBuf, String> {
-    if dir.join("vimp.exe").is_file() {
+    if dir.join("vidino.exe").is_file() {
         return Ok(dir.to_path_buf());
     }
     let subs: Vec<PathBuf> = std::fs::read_dir(dir).map_err(|e| e.to_string())?.flatten().map(|e| e.path()).filter(|p| p.is_dir()).collect();
     match subs.as_slice() {
-        [one] if one.join("vimp.exe").is_file() => Ok(one.clone()),
-        _ => Err("the release zip has no vimp.exe".into()),
+        [one] if one.join("vidino.exe").is_file() => Ok(one.clone()),
+        _ => Err("the release zip has no vidino.exe".into()),
     }
 }
 
 // ---- install ------------------------------------------------------------------------------------
 
 /// Never written by an update, wherever they are.
-const USER_FILES: [&str; 2] = ["config.ini", "vimp.ini"];
+const USER_FILES: [&str; 2] = ["config.ini", "vidino.ini"];
 
 /// Every file under `root`, relative to it.
 fn files(root: &Path) -> Vec<PathBuf> {
@@ -837,10 +837,10 @@ const MOVE_ASIDE_WAIT: Duration = Duration::from_millis(100);
 fn move_aside_hint(path: &Path) -> Option<&'static str> {
     let name = path.file_name()?.to_string_lossy();
     let n = name.as_ref();
-    if n.eq_ignore_ascii_case("ViceHook.dll") || n.eq_ignore_ascii_case("vimp.asi") || n.eq_ignore_ascii_case("xinput1_4.dll") {
+    if n.eq_ignore_ascii_case("ViceHook.dll") || n.eq_ignore_ascii_case("vidino.asi") || n.eq_ignore_ascii_case("xinput1_4.dll") {
         Some("Close GTA VI if it is open, then try the update again.")
-    } else if n.eq_ignore_ascii_case("vimp.exe") {
-        Some("Only one VI:MP window should run during an update.")
+    } else if n.eq_ignore_ascii_case("vidino.exe") {
+        Some("Only one VI-DINO window should run during an update.")
     } else {
         None
     }
@@ -961,7 +961,7 @@ pub fn install(from: &Path, to: &Path) -> Result<Installed, String> {
     Ok(done)
 }
 
-/// The `.old` files a past update left beside vimp.exe and one folder down (the ones still held stay for
+/// The `.old` files a past update left beside vidino.exe and one folder down (the ones still held stay for
 /// next time).
 pub fn clean_old(dir: &Path) {
     let mut dirs = vec![dir.to_path_buf()];
@@ -979,7 +979,7 @@ pub fn clean_old(dir: &Path) {
 }
 
 pub fn clean_downloads() {
-    let _ = std::fs::remove_dir_all(std::env::temp_dir().join("vimp-update"));
+    let _ = std::fs::remove_dir_all(std::env::temp_dir().join("vidino-update"));
 }
 
 /// The whole update: download, check, unzip, install into `to`. `progress` gets a line for each step and
@@ -1041,11 +1041,11 @@ mod tests {
         let api = r###"{"url":"x","html_url":"https://github.com/bcortezf/VI-MP/releases/tag/v0.2.2","tag_name":"v0.2.2",
           "draft":false,"prerelease":false,"body":"## What's new\r\n- auto-update",
           "assets":[{"name":"notes.txt","size":3,"browser_download_url":"https://x/notes.txt"},
-            {"name":"VI-MP-v0.2.2-windows-x64.zip","size":4020616,"digest":"sha256:ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
-             "browser_download_url":"https://github.com/bcortezf/VI-MP/releases/download/v0.2.2/VI-MP-v0.2.2-windows-x64.zip"}]}"###;
+            {"name":"VI-DINO-v0.2.2-windows-x64.zip","size":4020616,"digest":"sha256:ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+             "browser_download_url":"https://github.com/bcortezf/VI-MP/releases/download/v0.2.2/VI-DINO-v0.2.2-windows-x64.zip"}]}"###;
         let r = release_from(api, "stable").unwrap();
         assert_eq!(r.tag, "v0.2.2");
-        assert_eq!(r.asset, "VI-MP-v0.2.2-windows-x64.zip");
+        assert_eq!(r.asset, "VI-DINO-v0.2.2-windows-x64.zip");
         assert_eq!(r.size, 4020616);
         assert_eq!(r.sha256.as_deref(), Some("abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"));
         assert!(r.notes.starts_with("## What's new"));
@@ -1059,7 +1059,7 @@ mod tests {
         let rel = |tag: &str, pre: bool| {
             format!(
                 r#"{{"tag_name":"{tag}","prerelease":{pre},"draft":false,"html_url":"h","body":"",
-                "assets":[{{"name":"VI-MP-{tag}-windows-x64.zip","size":1,"browser_download_url":"https://x/{tag}.zip"}}]}}"#
+                "assets":[{{"name":"VI-DINO-{tag}-windows-x64.zip","size":1,"browser_download_url":"https://x/{tag}.zip"}}]}}"#
             )
         };
         // GitHub lists the newest first, but do not count on it.
@@ -1107,7 +1107,7 @@ mod tests {
         let rel = |tag: &str, pre: bool| {
             format!(
                 r#"{{"tag_name":"{tag}","prerelease":{pre},"draft":false,"html_url":"h","body":"","published_at":"2026-12-12T10:00:00Z",
-                "assets":[{{"name":"VI-MP-{tag}-windows-x64.zip","size":1,"browser_download_url":"https://x/{tag}.zip"}}]}}"#
+                "assets":[{{"name":"VI-DINO-{tag}-windows-x64.zip","size":1,"browser_download_url":"https://x/{tag}.zip"}}]}}"#
             )
         };
         // As GitHub lists them: by date, not by version (beta.10 after beta.2), a draft, and ones too old.
@@ -1144,7 +1144,7 @@ mod tests {
     }
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-update-test-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-update-test-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
@@ -1164,8 +1164,8 @@ mod tests {
     fn install_keeps_the_users_files() {
         let (from, to) = (tmp("from"), tmp("to"));
         for (f, t) in [
-            ("vimp.exe", "new exe"),
-            ("vimp.asi", "new asi"),
+            ("vidino.exe", "new exe"),
+            ("vidino.asi", "new asi"),
             ("ViceHook.dll", "same"),
             ("licenses/LICENSE-new.txt", "lic"),
             ("server/server.cfg", "release cfg"),
@@ -1176,8 +1176,8 @@ mod tests {
             put(&from, f, t);
         }
         for (f, t) in [
-            ("vimp.exe", "old exe"),
-            ("vimp.asi", "old asi"),
+            ("vidino.exe", "old exe"),
+            ("vidino.asi", "old asi"),
             ("ViceHook.dll", "same"),
             ("config.ini", "mine"),
             ("server/server.cfg", "my cfg"),
@@ -1186,9 +1186,9 @@ mod tests {
             put(&to, f, t);
         }
         let done = install(&from, &to).unwrap();
-        assert_eq!(read(&to, "vimp.exe"), "new exe");
-        assert_eq!(read(&to, "vimp.exe.old"), "old exe");
-        assert_eq!(read(&to, "vimp.asi"), "new asi");
+        assert_eq!(read(&to, "vidino.exe"), "new exe");
+        assert_eq!(read(&to, "vidino.exe.old"), "old exe");
+        assert_eq!(read(&to, "vidino.asi"), "new asi");
         assert_eq!(read(&to, "ViceHook.dll.old"), "<none>");
         assert_eq!(read(&to, "licenses/LICENSE-new.txt"), "lic");
         assert_eq!(read(&to, "config.ini"), "mine");
@@ -1198,12 +1198,12 @@ mod tests {
         assert_eq!(done.replaced.len(), 2, "{done:?}");
         assert!(done.kept.iter().any(|k| k.ends_with("server.cfg")));
         // Again: an old .old is replaced, nothing else changes.
-        put(&from, "vimp.exe", "newer exe");
+        put(&from, "vidino.exe", "newer exe");
         install(&from, &to).unwrap();
-        assert_eq!(read(&to, "vimp.exe.old"), "new exe");
+        assert_eq!(read(&to, "vidino.exe.old"), "new exe");
         clean_old(&to);
-        assert_eq!(read(&to, "vimp.exe.old"), "<none>");
-        assert_eq!(read(&to, "vimp.exe"), "newer exe");
+        assert_eq!(read(&to, "vidino.exe.old"), "<none>");
+        assert_eq!(read(&to, "vidino.exe"), "newer exe");
         let _ = std::fs::remove_dir_all(&from);
         let _ = std::fs::remove_dir_all(&to);
     }
@@ -1226,9 +1226,9 @@ mod tests {
     #[test]
     fn finds_the_release_folder() {
         let d = tmp("root");
-        put(&d, "VI-MP-v0.2.2-windows-x64/vimp.exe", "x");
-        assert_eq!(release_root(&d).unwrap(), d.join("VI-MP-v0.2.2-windows-x64"));
-        put(&d, "vimp.exe", "x");
+        put(&d, "VI-DINO-v0.2.2-windows-x64/vidino.exe", "x");
+        assert_eq!(release_root(&d).unwrap(), d.join("VI-DINO-v0.2.2-windows-x64"));
+        put(&d, "vidino.exe", "x");
         assert_eq!(release_root(&d).unwrap(), d);
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -1270,14 +1270,14 @@ mod tests {
     fn checksums_must_be_published_and_agree() {
         let a = "a".repeat(64);
         let b = "b".repeat(64);
-        let zip = "VI-MP-v0.2.5-windows-x64.zip";
-        let sums = format!("{a}  {zip}\n\nFiles in the zip (VI-MP-v0.2.5-windows-x64/):\n\n{b}  vimp.exe\n");
+        let zip = "VI-DINO-v0.2.5-windows-x64.zip";
+        let sums = format!("{a}  {zip}\n\nFiles in the zip (VI-DINO-v0.2.5-windows-x64/):\n\n{b}  vidino.exe\n");
         assert_eq!(sum_for(&sums, zip).as_deref(), Some(a.as_str()));
-        assert_eq!(sum_for(&sums, "vimp.exe").as_deref(), Some(b.as_str()));
+        assert_eq!(sum_for(&sums, "vidino.exe").as_deref(), Some(b.as_str()));
         assert_eq!(sum_for(&format!("{}  {zip}", a.to_uppercase()), zip).as_deref(), Some(a.as_str()));
         assert_eq!(sum_for(&format!("{a} *{zip}"), zip).as_deref(), Some(a.as_str()), "binary-mode marker");
         assert_eq!(sum_for(&sums, "other.zip"), None);
-        assert_eq!(sum_for("xyz  VI-MP.zip", "VI-MP.zip"), None, "not a SHA-256");
+        assert_eq!(sum_for("xyz  VI-DINO.zip", "VI-DINO.zip"), None, "not a SHA-256");
         // Both there and equal, or only one of them: that one.
         assert_eq!(expected_sha256(Some(&a.to_uppercase()), Some(&sums), zip).unwrap(), a);
         assert_eq!(expected_sha256(Some(&a), None, zip).unwrap(), a);
@@ -1293,7 +1293,7 @@ mod tests {
     #[test]
     fn downloads_only_from_the_repos_releases() {
         assert_eq!(REPO, "VI-MP/VI-MP", "the organization's repo is the one asked");
-        let at = |repo: &str| format!("https://github.com/{repo}/releases/download/v0.2.5/VI-MP-v0.2.5-windows-x64.zip");
+        let at = |repo: &str| format!("https://github.com/{repo}/releases/download/v0.2.5/VI-DINO-v0.2.5-windows-x64.zip");
         assert!(trusted_url(&at(REPO), false));
         assert!(trusted_url(&at("vi-mp/vi-mp"), false), "GitHub names ignore case");
         // The name it had before the move: GitHub redirects it, and older release pages still give it.
@@ -1307,10 +1307,10 @@ mod tests {
             "https://github.com/VI-MP/VI-MP-fork/releases/download/v0.2.5/x.zip",
             "https://github.com/VI-MP/vimp-fork/releases/download/v0.2.5/x.zip",
             "https://github.com/VI-MP/hook/releases/download/v0.2.5/x.zip",
-            "https://github.com/someone/vimp/releases/download/v0.2.5/x.zip",
+            "https://github.com/someone/vidino/releases/download/v0.2.5/x.zip",
             "https://github.com/VI-MP/VI-MP/releases/download/../../../other/x.zip",
             "http://github.com/bcortezf/VI-MP/releases/download/v0.2.5/x.zip",
-            "https://github.com/someone/VI-MP/releases/download/v0.2.5/x.zip",
+            "https://github.com/someone/VI-DINO/releases/download/v0.2.5/x.zip",
             "https://github.com/bcortezf/VI-MP-fork/releases/download/v0.2.5/x.zip",
             "https://github.com.evil.example/bcortezf/VI-MP/releases/download/v0.2.5/x.zip",
             "https://github.com/bcortezf/VI-MP/releases/download/../../../other/x.zip",
@@ -1320,14 +1320,14 @@ mod tests {
         ] {
             assert!(!trusted_url(bad, false), "{bad}");
         }
-        // A test (VIMP_UPDATE_URL) may use file:// and its own server.
+        // A test (VIDINO_UPDATE_URL) may use file:// and its own server.
         assert!(trusted_url("file:///C:/test/x.zip", true));
     }
 
     #[test]
     fn a_release_lists_its_checksums_file() {
         let api = r#"{"tag_name":"v0.2.5","assets":[
-            {"name":"VI-MP-v0.2.5-windows-x64.zip","size":1,"browser_download_url":"https://github.com/bcortezf/VI-MP/releases/download/v0.2.5/VI-MP-v0.2.5-windows-x64.zip"},
+            {"name":"VI-DINO-v0.2.5-windows-x64.zip","size":1,"browser_download_url":"https://github.com/bcortezf/VI-MP/releases/download/v0.2.5/VI-DINO-v0.2.5-windows-x64.zip"},
             {"name":"SHA256SUMS.txt","size":1,"browser_download_url":"https://github.com/bcortezf/VI-MP/releases/download/v0.2.5/SHA256SUMS.txt"}]}"#;
         let r = release_from(api, "stable").unwrap();
         assert_eq!(r.sums_url.as_deref(), Some("https://github.com/bcortezf/VI-MP/releases/download/v0.2.5/SHA256SUMS.txt"));

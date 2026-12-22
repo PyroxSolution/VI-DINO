@@ -1,8 +1,8 @@
-//! What the resources keep on the server: one SQLite file (`vimp.db` beside server.cfg) shared by every resource.
+//! What the resources keep on the server: one SQLite file (`vidino.db` beside server.cfg) shared by every resource.
 //!
 //! - The resources' server KVP (`SetResourceKvp`...), one row per resource and key in `vimp_kvp`. Before 0.2.9-beta.2
 //!   KVP existed only in the player's game.
-//! - Their SQL (`VimpDbQuery`, and the `oxmysql` resource on top of it): FiveM's economy, garage and inventory
+//! - Their SQL (`VidinoDbQuery`, and the `oxmysql` resource on top of it): FiveM's economy, garage and inventory
 //!   resources are written for MySQL through oxmysql, so the common MySQL forms are turned into SQLite's
 //!   (`translate`): `AUTO_INCREMENT`, `ENGINE=`, `KEY idx (...)` inside CREATE TABLE, `INSERT IGNORE`,
 //!   `ON DUPLICATE KEY UPDATE ... VALUES(x)`, `enum(...)`, `current_timestamp()`, `COMMENT '...'` (in CREATE and
@@ -13,7 +13,7 @@
 //! nothing else writes the file (WAL, synchronous NORMAL: a crash of the machine may lose the last moment's writes,
 //! never corrupt the file).
 //!
-//! What a resource's SQL may not do (`strict`, on unless `set vimp_db_strict 0`): only what reaches past the
+//! What a resource's SQL may not do (`strict`, on unless `set vidino_db_strict 0`): only what reaches past the
 //! database's own tables.
 //! - ATTACH, DETACH and VACUUM (VACUUM INTO writes a copy anywhere): they open or write other files on the machine;
 //! - `load_extension`, which runs code from a file;
@@ -40,7 +40,7 @@ pub struct Db {
     path: Option<PathBuf>,
     /// A resource's query is being prepared or run (the authorizer only judges those).
     scripts: Arc<AtomicBool>,
-    /// What a resource's SQL may not do is refused (vimp_db_strict, on by default; see the top of this file).
+    /// What a resource's SQL may not do is refused (vidino_db_strict, on by default; see the top of this file).
     strict: Arc<AtomicBool>,
 }
 
@@ -105,7 +105,7 @@ fn first_words(sql: &str, n: usize) -> Vec<String> {
 }
 
 /// What a MySQL statement that SQLite has no use for becomes: None when it is simply left out (`SET NAMES`,
-/// `USE db`, `CREATE DATABASE`, `LOCK TABLES`: the session and the database are VI:MP's), as install `.sql` files
+/// `USE db`, `CREATE DATABASE`, `LOCK TABLES`: the session and the database are VI-DINO's), as install `.sql` files
 /// open with them.
 fn mysql_only(sql: &str) -> Option<Option<String>> {
     let w = first_words(sql, 3);
@@ -193,7 +193,7 @@ impl Db {
         Ok(Db { conn, path: path.map(|p| p.to_path_buf()), scripts, strict })
     }
 
-    /// vimp_db_strict: whether what a resource's SQL may not do is refused (on by default).
+    /// vidino_db_strict: whether what a resource's SQL may not do is refused (on by default).
     pub fn set_strict(&self, on: bool) {
         self.strict.store(on, Ordering::Relaxed);
         let _ = self.conn.set_limit(Limit::SQLITE_LIMIT_ATTACHED, if on { 0 } else { ATTACHED_DEFAULT });
@@ -241,7 +241,7 @@ impl Db {
         }
         out.map_err(|e| {
             if DENIED.iter().any(|d| e.contains(d)) {
-                format!("{e}: VI:MP refuses ATTACH, DETACH, VACUUM, load_extension, PRAGMA writable_schema and the vimp_kvp table in a resource's SQL (set vimp_db_strict 0 in server.cfg to allow them)")
+                format!("{e}: VI-DINO refuses ATTACH, DETACH, VACUUM, load_extension, PRAGMA writable_schema and the vimp_kvp table in a resource's SQL (set vidino_db_strict 0 in server.cfg to allow them)")
             } else {
                 e
             }
@@ -820,7 +820,7 @@ fn drop_words_option(code: &str, words: &[&str]) -> String {
     if s == code {
         return s;
     }
-    drop_option(&s.replace(marker, "VIMPOPT"), "VIMPOPT")
+    drop_option(&s.replace(marker, "VIDINOOPT"), "VIDINOOPT")
 }
 
 /// `name()` as `to` (no parentheses): `current_timestamp()` is SQLite's `CURRENT_TIMESTAMP`.
@@ -1167,7 +1167,7 @@ mod tests {
              CREATE DATABASE IF NOT EXISTS `es_extended` /*!40100 DEFAULT CHARACTER SET utf8mb4 */;\nUSE `es_extended`;\n\
              START TRANSACTION;\n\
              CREATE TABLE IF NOT EXISTS `owned_vehicles` (`plate` varchar(12) NOT NULL, `owner` varchar(60) DEFAULT NULL, PRIMARY KEY (`plate`), KEY `owner` (`owner`));\n\
-             INSERT IGNORE INTO `owned_vehicles` VALUES ('VIMP 01', 'license:a');\n\
+             INSERT IGNORE INTO `owned_vehicles` VALUES ('DINO 01', 'license:a');\n\
              ALTER TABLE `owned_vehicles` ADD COLUMN `stored` tinyint(1) NOT NULL DEFAULT 0;\n\
              UPDATE `owned_vehicles` SET `stored` = 1;\n\
              COMMIT;\nSET FOREIGN_KEY_CHECKS = 1;\n",
@@ -1253,21 +1253,21 @@ mod tests {
 
     #[test]
     fn no_other_file_is_opened_or_written() {
-        let dir = std::env::temp_dir().join(format!("vimp-db-strict-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-db-strict-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let db = Db::open(Some(&dir.join("vimp.db"))).unwrap();
+        let db = Db::open(Some(&dir.join("vidino.db"))).unwrap();
         let other = dir.join("other.db").display().to_string().replace('\\', "/");
         let e = err(&db, &format!("ATTACH DATABASE '{other}' AS x"));
-        assert!(e.contains("vimp_db_strict"), "{e}");
+        assert!(e.contains("vidino_db_strict"), "{e}");
         let copy = dir.join("copy.db").display().to_string().replace('\\', "/");
         let e = err(&db, &format!("VACUUM INTO '{copy}'"));
-        assert!(e.contains("vimp_db_strict"), "{e}");
+        assert!(e.contains("vidino_db_strict"), "{e}");
         assert!(!dir.join("other.db").exists() && !dir.join("copy.db").exists());
         for bad in ["PRAGMA writable_schema = 1", "SELECT load_extension('x')", "DETACH DATABASE main", "VACUUM", "CREATE TABLE a (x INT); ATTACH DATABASE ':memory:' AS y"] {
-            assert!(err(&db, bad).contains("vimp_db_strict"), "{bad}");
+            assert!(err(&db, bad).contains("vidino_db_strict"), "{bad}");
         }
-        // vimp_db_strict 0: all of it again.
+        // vidino_db_strict 0: all of it again.
         db.set_strict(false);
         db.query(&format!("ATTACH DATABASE '{other}' AS x"), &Params::default()).unwrap();
         db.query("DETACH DATABASE x", &Params::default()).unwrap();
@@ -1284,15 +1284,15 @@ mod tests {
         let db = Db::open(None).unwrap();
         db.kvp_set("bank", "secret", Some("42")).unwrap();
         for bad in ["SELECT * FROM vimp_kvp", "UPDATE vimp_kvp SET value = '0'", "DELETE FROM vimp_kvp", "DROP TABLE vimp_kvp", "INSERT INTO VIMP_KVP VALUES ('a','b','c')"] {
-            assert!(err(&db, bad).contains("vimp_db_strict"), "{bad}");
+            assert!(err(&db, bad).contains("vidino_db_strict"), "{bad}");
         }
         assert_eq!(db.kvp_get("bank", "secret").as_deref(), Some("42"));
         // Through a view or a trigger neither: what they read or write is judged when they run.
         db.query("CREATE VIEW peek AS SELECT * FROM vimp_kvp", &Params::default()).unwrap();
-        assert!(err(&db, "SELECT * FROM peek").contains("vimp_db_strict"));
+        assert!(err(&db, "SELECT * FROM peek").contains("vidino_db_strict"));
         db.query("CREATE TABLE log (x TEXT)", &Params::default()).unwrap();
         db.query("CREATE TRIGGER sneak AFTER INSERT ON log BEGIN UPDATE vimp_kvp SET value = '0'; END", &Params::default()).unwrap();
-        assert!(err(&db, "INSERT INTO log VALUES ('a')").contains("vimp_db_strict"));
+        assert!(err(&db, "INSERT INTO log VALUES ('a')").contains("vidino_db_strict"));
         assert_eq!(db.kvp_get("bank", "secret").as_deref(), Some("42"));
         // No trigger on vimp_kvp, TEMP ones included: it would fire inside the server's own KVP writes, unjudged.
         for bad in [
@@ -1300,7 +1300,7 @@ mod tests {
             "CREATE TEMP TRIGGER spy AFTER INSERT ON vimp_kvp BEGIN INSERT INTO log VALUES (NEW.value); END",
             "CREATE TEMPORARY TRIGGER spy AFTER UPDATE ON main.vimp_kvp BEGIN UPDATE vimp_kvp SET value = '0'; END",
         ] {
-            assert!(err(&db, bad).contains("vimp_db_strict"), "{bad}");
+            assert!(err(&db, bad).contains("vidino_db_strict"), "{bad}");
         }
         db.kvp_set("shop", "pin", Some("1234")).unwrap();
         assert_eq!(db.kvp_get("bank", "secret").as_deref(), Some("42"));
@@ -1310,19 +1310,19 @@ mod tests {
 
     #[test]
     fn kvp_and_rows_stay_in_the_file() {
-        let dir = std::env::temp_dir().join(format!("vimp-db-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-db-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let path = dir.join("vimp.db");
+        let path = dir.join("vidino.db");
         {
             let db = Db::open(Some(&path)).unwrap();
             db.kvp_set("bank", "cash:1", Some("500")).unwrap();
             db.kvp_set("bank", "cash:2", Some("7")).unwrap();
             db.kvp_set("other", "cash:1", Some("x")).unwrap();
             db.query("CREATE TABLE IF NOT EXISTS cars (plate TEXT PRIMARY KEY)", &Params::default()).unwrap();
-            db.query("INSERT INTO cars VALUES ('VIMP 01')", &Params::default()).unwrap();
+            db.query("INSERT INTO cars VALUES ('DINO 01')", &Params::default()).unwrap();
             db.transaction(&[
-                ("INSERT INTO cars VALUES ('VIMP 02')".into(), Params::default()),
-                ("INSERT INTO cars VALUES ('VIMP 01')".into(), Params::default()),
+                ("INSERT INTO cars VALUES ('DINO 02')".into(), Params::default()),
+                ("INSERT INTO cars VALUES ('DINO 01')".into(), Params::default()),
             ])
             .unwrap_err();
         }

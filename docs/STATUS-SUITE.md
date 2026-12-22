@@ -12,12 +12,12 @@ The legacy synctest resource in server-data is unchanged. Keep the core commit a
 From the repository root, on the commit with this suite:
 
     git submodule update --init
-    cargo build --release --locked -p vimp-server -p vimp-bot
+    cargo build --release --locked -p vidino-server -p vidino-bot
 
 No second patch is needed. The dedicated fixture lives in testdata/status-suite. For a private Windows run,
 open PowerShell in the repository root and start the server:
 
-    .\target\release\vimp-server.exe --cfg testdata/status-suite/server.cfg --bind 127.0.0.1:7788 2>&1 | Tee-Object server.log
+    .\target\release\vidino-server.exe --cfg testdata/status-suite/server.cfg --bind 127.0.0.1:7788 2>&1 | Tee-Object server.log
 
 Keep that terminal open for the server console. Use a second terminal to start the bot in the C2 steps below. The fixture listens on loopback and public listing is off. If the port is already used,
 choose a spare port and change it for the server, game and bot together. Do not run the harness on a live server.
@@ -27,7 +27,7 @@ The [fixture guide](../testdata/status-suite/README.md) includes smoke tests tha
 ```sh
 python3 tools/status-suite/coverage_runner.py --matrix tools/status-suite/status-matrix.json report
 python3 tools/status-suite/coverage_runner.py --matrix tools/status-suite/status-matrix.json plan --case C2
-vimp-bot --list-lanes
+vidino-bot --list-lanes
 ```
 
 ## C2: one observer and one repeating shooter
@@ -38,7 +38,7 @@ vimp-bot --list-lanes
    Keep camera, game build, baseline settings and audio level fixed.
 3. In the second PowerShell terminal, run:
 
-       .\target\release\vimp-bot.exe --server 127.0.0.1:7788 --synctest --lanes shoot 2>&1 | Tee-Object bot.log
+       .\target\release\vidino-bot.exe --server 127.0.0.1:7788 --synctest --lanes shoot 2>&1 | Tee-Object bot.log
 
    Do not pass --center:
    the bot should wait for the resource. The bot sends three virtual shot stimuli 250 ms apart, every 2.5 s;
@@ -55,7 +55,7 @@ vimp-bot --list-lanes
 python3 tools/status-suite/pack_run.py --matrix tools/status-suite/status-matrix.json \
   --run-id C2-base-001 --started-at 2026-12-17T22:00:00Z --profile loopback-baseline \
   --client CLIENT_BUILD --server SERVER_BUILD --bot BOT_BUILD \
-  --client-log vimp.log --server-log server.log --bot-log bot.log --video C2-base-001.mp4 --out evidence/C2-base-001
+  --client-log vidino.log --server-log server.log --bot-log bot.log --video C2-base-001.mp4 --out evidence/C2-base-001
 python3 tools/status-suite/check_pilot.py --matrix tools/status-suite/status-matrix.json \
   --run evidence/C2-base-001/run.json > evidence/C2-base-001/review.json
 python3 tools/status-suite/coverage_runner.py --matrix tools/status-suite/status-matrix.json \
@@ -95,7 +95,7 @@ synctest_suite start R6-001 9 turn 180
 synctest_suite arm R7-001 9 turn 45
 ```
 
-Run them individually. For the armed runs, start `vimp-bot --server 127.0.0.1:7788 --synctest --lanes turn`
+Run them individually. For the armed runs, start `vidino-bot --server 127.0.0.1:7788 --synctest --lanes turn`
 after the console command. For R6, start the bot before the timed run. Use `pack_run.py` with the paired logs;
 apply `check_scope.py --case R5|R6|R7 --matrix <matrix-path> --run <run-path>` to a single run. Each output
 manifest is new; do not overwrite the input. Only the scope witness can pass automatically. Missing snapshots,
@@ -121,15 +121,15 @@ presentation. The `doors` lane needs a supported four-door vehicle and at least 
 after seating to exercise every panel.
 
 The [native evidence audit](../tools/status-suite/NATIVE-EVIDENCE.md) distinguishes GTA VI
-catalog entries, typed VI:MP calls and unverified candidates. The current inventory is pinned in status-inventory.json and status-matrix.json.
+catalog entries, typed VI-DINO calls and unverified candidates. The current inventory is pinned in status-inventory.json and status-matrix.json.
 
 ## C2 optional per-action diagnostic
 
 Use this only on the private loopback fixture. Before starting the **server, bot and observer game processes**, set the same
-process-local environment variable for each, e.g. in PowerShell: `$env:VIMP_SYNCTEST_ACTION_RUN = 'C2-base-001'`.
+process-local environment variable for each, e.g. in PowerShell: `$env:VIDINO_SYNCTEST_ACTION_RUN = 'C2-base-001'`.
 Use that exact, fresh ID with `synctest_suite start`. The launcher must inherit the variable if it starts the game; restart
 the processes for a new ID. For UTF-8 logs use PowerShell 7 or set the encoding explicitly when capturing the output.
-After the run, stop the private processes and clear the variable from the shell (`Remove-Item Env:VIMP_SYNCTEST_ACTION_RUN`).
+After the run, stop the private processes and clear the variable from the shell (`Remove-Item Env:VIDINO_SYNCTEST_ACTION_RUN`).
 
 The action diagnostics are off by default. They print at most 512 records per process plus one overflow marker, and add
 no wire protocol traffic. Use exactly one `shoot` bot on foot and one in-range observer. At least one actual trace record

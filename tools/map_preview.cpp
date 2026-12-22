@@ -1,4 +1,4 @@
-// Offline VI:MP RMP validator and top-down placement preview.
+// Offline VI-DINO RMP validator and top-down placement preview.
 // Reads a locally authored .rmp map, never an archive, model, manifest or game installation.
 #include "../client/mapper.h"
 
@@ -82,15 +82,15 @@ void jsonReport(std::ostream& out, const mapper::Map& map, const mapper::RmpDiag
 }
 
 void svgPreview(std::ostream& out, const mapper::Map& map, const Bounds& b) {
-    out << R"svg(<svg xmlns="http://www.w3.org/2000/svg" width="900" height="650" viewBox="0 0 900 650" role="img" aria-label="VI:MP authored placements">
-  <title>VI:MP local map preview</title>
+    out << R"svg(<svg xmlns="http://www.w3.org/2000/svg" width="900" height="650" viewBox="0 0 900 650" role="img" aria-label="VI-DINO authored placements">
+  <title>VI-DINO local map preview</title>
   <defs><pattern id="grid" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M34 0H0V34" fill="none" stroke="#2f2842" stroke-width="1"/></pattern></defs>
   <rect width="900" height="650" fill="#151222" rx="20"/>
   <rect x="26" y="105" width="848" height="500" rx="10" fill="#1c192d" stroke="#3d3557"/>
   <rect x="26" y="105" width="848" height="500" rx="10" fill="url(#grid)"/>
   <path d="M27 8H515L510 13H27Z" fill="#f94689"/><path d="M516 8H711L706 13H511Z" fill="#ff9a4a"/><path d="M712 8H873V13H707Z" fill="#35d0c8"/>
   <g fill="#fcf1de" font-family="system-ui,sans-serif">
-    <text x="36" y="54" font-size="28" font-weight="700">VI:MP / Map preview</text>
+    <text x="36" y="54" font-size="28" font-weight="700">VI-DINO / Map preview</text>
     <text x="36" y="78" font-size="13" fill="#bab0cd">Local RMP placement plan · not a game render</text>
 )svg";
     out << "    <text x=\"862\" y=\"78\" font-size=\"13\" text-anchor=\"end\">"
@@ -170,7 +170,7 @@ int inspect(const std::filesystem::path& file, bool json) {
 }
 
 int usage() {
-    std::cerr << "usage: vimp-map-preview (--json|--svg) authored-map.rmp\n";
+    std::cerr << "usage: vidino-map-preview (--json|--svg) authored-map.rmp\n";
     return 2;
 }
 

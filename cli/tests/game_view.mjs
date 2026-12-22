@@ -36,11 +36,11 @@ function fixture() {
         token() { return sent.at(-1).split(':')[2]; },
         frame(token, width = 2, height = 1, bytes = new ArrayBuffer(8)) {
             host.dispatchEvent(Object.assign(new Event('sharedbufferreceived'), {
-                additionalData: { vimpView: token, width, height }, getBuffer: () => bytes,
+                additionalData: { vidinoView: token, width, height }, getBuffer: () => bytes,
             }));
         },
         reply(error) {
-            host.dispatchEvent(Object.assign(new Event('message'), { data: { vimpView: this.token(), error } }));
+            host.dispatchEvent(Object.assign(new Event('message'), { data: { vidinoView: this.token(), error } }));
         },
     };
 }
@@ -72,7 +72,7 @@ function canvasFixture() {
 test('a dedicated canvas zooms before drawing and follows the game aspect ratio across resizes', () => {
     const f = canvasFixture();
     const { canvas, draws } = f;
-    const view = f.window.Vimp.createGameView(canvas);
+    const view = f.window.Vidino.createGameView(canvas);
     assert.throws(() => view.setZoom(NaN), /finite/);
     for (const [w, h, factor] of [[2, 1], [2, 1, 2], [1, 2]]) {
         if (factor) assert.equal(view.setZoom(factor), 2);
@@ -96,9 +96,9 @@ test('canvas streams stay opt-in and stop only the original video tracks on clos
         const video = { readyState: 'live', stop() { this.readyState = 'ended'; } };
         return { getVideoTracks: () => [video] };
     };
-    const view = f.window.Vimp.createGameView(canvas, { fps: 23.8 });
+    const view = f.window.Vidino.createGameView(canvas, { fps: 23.8 });
     f.tick();
-    assert.match(f.sent[0], /^vimp:view:[a-f0-9]{32}:24$/);
+    assert.match(f.sent[0], /^vidino:view:[a-f0-9]{32}:24$/);
     assert.deepEqual(rates, []);
     assert.throws(() => view.captureStream(Infinity), /finite/);
     const streams = [view.captureStream(), view.captureStream(12), view.captureStream(60), view.captureStream(0)];
@@ -113,7 +113,7 @@ test('canvas streams stay opt-in and stop only the original video tracks on clos
     assert.throws(() => view.captureStream(), /ended/);
 
     let message;
-    const next = f.window.Vimp.createGameView(canvas, { fps: -10, onError: e => { message = e.message; } });
+    const next = f.window.Vidino.createGameView(canvas, { fps: -10, onError: e => { message = e.message; } });
     const [video] = next.captureStream().getVideoTracks();
     f.tick();
     assert.match(f.sent.at(-1), /:1$/);
@@ -124,7 +124,7 @@ test('canvas streams stay opt-in and stop only the original video tracks on clos
 
 test('a missing capture implementation leaves the local preview usable', () => {
     const f = canvasFixture();
-    const view = f.window.Vimp.createGameView(f.canvas, { fps: 80 });
+    const view = f.window.Vidino.createGameView(f.canvas, { fps: 80 });
     assert.throws(() => view.captureStream(), /unavailable/);
     f.canvas.captureStream = () => ({ getVideoTracks: () => [] });
     assert.throws(() => view.captureStream(), /no video track/);
@@ -139,17 +139,17 @@ test('one pull at a time, resize only when needed, restore unpack state and rele
     const f = fixture();
     const initial = f.gl.state.slice();
     const frames = [];
-    const view = f.window.Vimp.createGameTexture(f.gl, {
+    const view = f.window.Vidino.createGameTexture(f.gl, {
         onFrame: v => frames.push([v.width, v.height, f.released.length]),
     });
     assert.equal(view.captureStream, undefined);
     assert.equal(view.setZoom, undefined);
-    assert.throws(() => f.window.Vimp.createGameTexture(f.gl), /already/);
+    assert.throws(() => f.window.Vidino.createGameTexture(f.gl), /already/);
     f.tick();
     assert.equal(f.delay(), 5000); // Pending pulls only need the timeout.
     f.tick(100);
     assert.equal(f.sent.length, 1);
-    assert.match(f.sent[0], /^vimp:view:[a-f0-9]{32}:30$/);
+    assert.match(f.sent[0], /^vidino:view:[a-f0-9]{32}:30$/);
     f.reply();
     f.tick();
     assert.equal(f.sent.length, 2);
@@ -172,7 +172,7 @@ test('late buffers are released, timeout and invalid or failed captures stop the
     const f = fixture();
     let reason;
     const start = () => {
-        const view = f.window.Vimp.createGameTexture(f.gl, { onError: error => { reason = error.message; } });
+        const view = f.window.Vidino.createGameTexture(f.gl, { onError: error => { reason = error.message; } });
         f.tick();
         return view;
     };
@@ -200,7 +200,7 @@ test('late buffers are released, timeout and invalid or failed captures stop the
 
 test('capture startup and slow replies do not cause catch-up requests', () => {
     const f = fixture();
-    const view = f.window.Vimp.createGameTexture(f.gl, { fps: 25 });
+    const view = f.window.Vidino.createGameTexture(f.gl, { fps: 25 });
     f.tick();
     f.reply();
     f.tick(85);
@@ -220,7 +220,7 @@ test('a throwing frame callback releases the buffer and stops capture exactly on
     let stops = 0;
     const failures = [];
     f.canvas.captureStream = () => ({ getVideoTracks: () => [{ stop() { stops++; } }] });
-    const view = f.window.Vimp.createGameView(f.canvas, {
+    const view = f.window.Vidino.createGameView(f.canvas, {
         onFrame() {
             assert.equal(f.released.length, 1);
             throw new Error('render failed');

@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-private let landing = URL(string: "vimp-ui://bundle/launcher/index.html")!
+private let landing = URL(string: "vidino-ui://bundle/launcher/index.html")!
 
 // Only package-owned assets are served. No local filesystem URL or remote page gets the IPC bridge.
 @MainActor
@@ -40,7 +40,7 @@ final class AppAssets: NSObject, WKURLSchemeHandler {
         let file = url.lastPathComponent
         let web = ["index.html", "app.js", "launcher.css"]
         let allowed = (parts.count == 2 && parts.first == "launcher" && web.contains(file))
-            || url.path == "/design/vimp.css"
+            || url.path == "/design/vidino.css"
             || (parts.count == 3 && parts.first == "assets" && parts.dropFirst().first == "fonts"
                 && file.range(of: #"^[-A-Za-z]+\.ttf$"#, options: .regularExpression) != nil)
         guard allowed, let mime = types[url.pathExtension],
@@ -82,10 +82,10 @@ final class AppAssets: NSObject, WKURLSchemeHandler {
         let literal = String(decoding: data, as: UTF8.self)
         return """
             Object.defineProperties(window, {
-                vimpPlatform: {value: 'macos'},
-                vimpLocales: {value: \(literal)},
+                vidinoPlatform: {value: 'macos'},
+                vidinoLocales: {value: \(literal)},
                 ipc: {value: Object.freeze({postMessage: (message) =>
-                    window.webkit.messageHandlers.vimp.postMessage(message)})}
+                    window.webkit.messageHandlers.vidino.postMessage(message)})}
             });
             """
     }
@@ -148,12 +148,12 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
         config.userContentController.addUserScript(WKUserScript(source: assets.bootstrap(),
                                                                  injectionTime: .atDocumentStart,
                                                                  forMainFrameOnly: true))
-        config.userContentController.add(self, name: "vimp")
+        config.userContentController.add(self, name: "vidino")
         view = WKWebView(frame: .zero, configuration: config)
         view.navigationDelegate = self
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 790),
                           styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "VI:MP"
+        window.title = "VI-DINO"
         window.minSize = NSSize(width: 1100, height: 640)
         window.contentView = view
         window.center()
@@ -175,7 +175,7 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "vimp", message.frameInfo.isMainFrame, message.frameInfo.request.url == landing,
+        guard message.name == "vidino", message.frameInfo.isMainFrame, message.frameInfo.request.url == landing,
               let body = message.body as? String, body.utf8.count <= 4096,
               let msg = try? JSONSerialization.jsonObject(with: Data(body.utf8)) as? [String: Any],
               let command = msg["cmd"] as? String else { return }
@@ -291,7 +291,7 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     private var playClientVersion: String? {
         if !useBundledClient, let installed = verifiedManagedClient { return MacPlay.release(installed.version) }
         guard bundledClient != nil else { return nil }
-        return (Bundle.main.infoDictionary?["VIMPPlayClientVersion"] as? String).flatMap(MacPlay.release)
+        return (Bundle.main.infoDictionary?["VIDINOPlayClientVersion"] as? String).flatMap(MacPlay.release)
     }
 
     private var playOptions: MacPlay.Options {
@@ -445,7 +445,7 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                 let folder = try await Task.detached { () throws -> URL in
                     let fm = FileManager.default
                     let parent = try fm.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-                        .appendingPathComponent("VI-MP/Play", isDirectory: true)
+                        .appendingPathComponent("VI-DINO/Play", isDirectory: true)
                     try fm.createDirectory(at: parent, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
                     let folder = parent.appendingPathComponent(token.uuidString, isDirectory: true)
                     let stage: ((URL) throws -> Void)? = selectedManaged.map { item in
@@ -679,13 +679,13 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
                        "macFPS": options.frameRate.rawValue, "macDisplay": options.display.rawValue,
                        "macMetalFX": options.useMetalFX, "macBaseSaveAvailable": playSeed != nil, "macBaseSave": useBaseSave,
                        "settings": ["language": defaults.string(forKey: "languagePreference") ?? ""],
-                       "macVersion": Bundle.main.infoDictionary?["VIMPReleaseVersion"] as? String ?? "",
+                       "macVersion": Bundle.main.infoDictionary?["VIDINOReleaseVersion"] as? String ?? "",
                        "publicList": ["open": true, "tried": tried, "count": servers.count,
                                       "errorKey": failed ? "mac.list_error" : ""]])
     }
 
     private func call(_ function: String, _ data: [String: Any]) {
-        view.callAsyncJavaScript("window.vimp?.[method]?.(payload)", arguments: ["method": function, "payload": data],
+        view.callAsyncJavaScript("window.vidino?.[method]?.(payload)", arguments: ["method": function, "payload": data],
                                  in: nil, in: .page, completionHandler: nil)
     }
 }
@@ -698,7 +698,7 @@ MainActor.assumeIsolated {
     let menu = NSMenu()
     let item = NSMenuItem()
     let applicationMenu = NSMenu()
-    applicationMenu.addItem(withTitle: "Quit VI:MP", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+    applicationMenu.addItem(withTitle: "Quit VI-DINO", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     item.submenu = applicationMenu
     menu.addItem(item)
     app.mainMenu = menu

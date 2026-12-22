@@ -43,7 +43,7 @@ jobs:
 
       # The server's tests read the example server in server-data/ (the submodule above).
       - name: cargo test
-        run: cargo test --release --locked -p vimp-proto -p vimp-server -p vimp-bot
+        run: cargo test --release --locked -p vidino-proto -p vidino-server -p vidino-bot
 
       # docs/SYNC-STATUS.md is vimp.app/status: a row it cannot read stops the deploy of the whole site.
       - name: The sync status list reads
@@ -70,22 +70,22 @@ jobs:
 
       - name: Standalone status suite (private loopback)
         run: |
-          cargo build --release --locked -p vimp-server -p vimp-bot
-          python3 testdata/status-suite/tests/synctest_loopback.py target/release/vimp-server target/release/vimp-bot
-          python3 testdata/status-suite/tests/synctest_world_loopback.py target/release/vimp-server target/release/vimp-bot
+          cargo build --release --locked -p vidino-server -p vidino-bot
+          python3 testdata/status-suite/tests/synctest_loopback.py target/release/vidino-server target/release/vidino-bot
+          python3 testdata/status-suite/tests/synctest_world_loopback.py target/release/vidino-server target/release/vidino-bot
 
       # The release's Linux server archive (tools/package-server.sh), packed and started for a few seconds with its own
       # start.sh and server.cfg. The C# host is a stand-in here: the release builds the real one.
       - name: The Linux server archive starts
         run: |
-          cargo build --release --locked -p vimp-server
+          cargo build --release --locked -p vidino-server
           mkdir -p "$RUNNER_TEMP/cs" && touch "$RUNNER_TEMP/cs/CitizenFX.Core.Server.dll"
-          bash tools/package-server.sh 0.0.0-test x64 target/release/vimp-server "$RUNNER_TEMP/cs" "$RUNNER_TEMP/dist"
-          tar xzf "$RUNNER_TEMP/dist/VI-MP-server-v0.0.0-test-linux-x64.tar.gz" -C "$RUNNER_TEMP"
-          cd "$RUNNER_TEMP/VI-MP-server-v0.0.0-test-linux-x64"
+          bash tools/package-server.sh 0.0.0-test x64 target/release/vidino-server "$RUNNER_TEMP/cs" "$RUNNER_TEMP/dist"
+          tar xzf "$RUNNER_TEMP/dist/VI-DINO-server-v0.0.0-test-linux-x64.tar.gz" -C "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP/VI-DINO-server-v0.0.0-test-linux-x64"
           timeout 8 ./start.sh < /dev/null > out.txt 2>&1 || true
           cat out.txt
-          grep -q 'VI:MP server' out.txt && grep -q 'started admin' out.txt
+          grep -q 'VI-DINO server' out.txt && grep -q 'started admin' out.txt
 
       # client/integrity.h is plain C++ above its Windows part: where each layer's files are placed in the report.
       - name: The client's report of the game's files
@@ -178,7 +178,7 @@ jobs:
           save-if: ${{ github.event_name == 'push' }}
 
       - name: cargo test
-        run: cargo test --release --locked -p vimp-proto -p vimp-server
+        run: cargo test --release --locked -p vidino-proto -p vidino-server
 
   launcher:
     name: launcher (Windows)
@@ -197,7 +197,7 @@ jobs:
         run: ./tools/test-vicehook-patches.ps1
 
       - name: cargo test
-        run: cargo test --release --locked -p vimp -p vimp-proto
+        run: cargo test --release --locked -p vidino -p vidino-proto
 
       - name: Game view and WebRTC browser tests
         run: node --test cli/tests/game_view.mjs cli/tests/game_view_rtc.mjs
@@ -318,15 +318,15 @@ jobs:
         env:
           CL: /MP
         run: |
-          cmake -S client -B build/client -A x64 "-DVICEHOOK_DIR=$env:VICEHOOK_DIR" -DVIMP_JS=ON -DVIMP_CSHARP=ON
-          if ($LASTEXITCODE) { throw 'VI:MP client configure failed' }
+          cmake -S client -B build/client -A x64 "-DVICEHOOK_DIR=$env:VICEHOOK_DIR" -DVIDINO_JS=ON -DVIDINO_CSHARP=ON
+          if ($LASTEXITCODE) { throw 'VI-DINO client configure failed' }
           $tests = @('aim_test', 'burst_test', 'combat_test', 'crashlog_test', 'deformation_test', 'freeroam_handoff_test', 'handheld_runtime_off_test', 'handheld_runtime_on_test', 'interp_test', 'jitter_test', 'loadscreen_test', 'localplate_test', 'map_catalog_test', 'mapper_test', 'nui_profile_test', 'nui_surface_generation_test', 'platesync_test', 'profiler_test', 'scriptpeds_test', 'signtext_test', 'syscursor_test', 'voice_local_test')
           # Both targets build the same C# client project after linking; keep those builds separate.
-          cmake --build build/client --config Release --parallel --target vimp
-          if ($LASTEXITCODE) { throw 'VI:MP build failed' }
+          cmake --build build/client --config Release --parallel --target vidino
+          if ($LASTEXITCODE) { throw 'VI-DINO build failed' }
           cmake --build build/client --config Release --parallel --target scripts_test map_preview @tests
-          if ($LASTEXITCODE) { throw 'VI:MP tests build failed' }
-          # The client's C# assembly is built by vimp's CMake post-build step, as in release.yml.
+          if ($LASTEXITCODE) { throw 'VI-DINO tests build failed' }
+          # The client's C# assembly is built by vidino's CMake post-build step, as in release.yml.
           if (-not (Test-Path build/client/Release/cs/CitizenFX.Core.Client.dll -PathType Leaf)) {
             throw 'The client C# API was not built'
           }

@@ -5,25 +5,25 @@ local KINDS = { js = true, cs = true }
 
 local function rtfunc(kind, res, id)
 	return function(...)
-		return __vimp_settle(msgpack.unpack_args(host.rt_ref(kind, res, id, source, msgpack.pack_args(...))))
+		return __vidino_settle(msgpack.unpack_args(host.rt_ref(kind, res, id, source, msgpack.pack_args(...))))
 	end
 end
 
-local makeref = __vimp_makeref
-function __vimp_makeref(r)
+local makeref = __vidino_makeref
+function __vidino_makeref(r)
 	local res, kind, id = r:match('^(.*):(%l%l)(%d+)$')
 	if res and KINDS[kind] then return rtfunc(kind, res, id) end
 	return makeref(r)
 end
 
-local callref = __vimp_callref
-function __vimp_callref(id, payload)
+local callref = __vidino_callref
+function __vidino_callref(id, payload)
 	local kind, n = tostring(id):match('^(%l%l)(%d+)$')
 	if kind and KINDS[kind] then return host.rt_ref(kind, RES, n, nil, payload) end
 	return callref(id, payload)
 end
 
-function __vimp_rt_in(op, a, b, payload)
+function __vidino_rt_in(op, a, b, payload)
 	if op == 'call' then
 		local fn = _G[a]
 		if fn == nil then error(('%s is not a function'):format(a), 0) end
@@ -40,7 +40,7 @@ function __vimp_rt_in(op, a, b, payload)
 	error('unknown request ' .. tostring(op), 0)
 end
 
-function __vimp_rt_async(name, done, ...)
+function __vidino_rt_async(name, done, ...)
 	local fn = _G[name]
 	if type(fn) ~= 'function' then error(('%s is not a function'):format(name), 0) end
 	local args = table.pack(...)
@@ -50,7 +50,7 @@ function __vimp_rt_async(name, done, ...)
 	end)
 end
 
-function __vimp_rt_invoke(hash, ...)
+function __vidino_rt_invoke(hash, ...)
 	if not Citizen.InvokeNative then error('no natives by hash here', 0) end
 	return Citizen.InvokeNative(hash, ...)
 end

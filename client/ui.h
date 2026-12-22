@@ -1,9 +1,9 @@
-// ui.h: what VI:MP shows on screen while playing (not the F11 debug panel).
+// ui.h: what VI-DINO shows on screen while playing (not the F11 debug panel).
 //
 // - Name tags over each remote player: a dark plate with a slanted edge, the name, a health bar, and under it
 //   the state and the distance; it shrinks and fades with distance, the edge turns orange for an armed
 //   player and red for one that is down.
-// - The connection badge, bottom left: the VI:MP wordmark, a dot (green connected, amber joining, red no
+// - The connection badge, bottom left: the VI-DINO wordmark, a dot (green connected, amber joining, red no
 //   answer), the server, our name and the ping.
 // - The player list, top right (players_key, F3 by default, shows and hides it), with ourselves first, then every
 //   player in the server (roster.h): the ones in our range nearest first, with their distance, then the far ones.
@@ -14,13 +14,13 @@
 // This file turns the game's players into plain views; ui_kit.h draws them (the look, the typeface, the
 // colours), and ui_preview.cpp draws the same views without the game.
 //
-// Included by vimp.cpp inside its anonymous namespace, after the remotes, the settings and worldToScreen;
-// ui_kit.h and gamewindow.h are included at the top of vimp.cpp.
+// Included by vidino.cpp inside its anonymous namespace, after the remotes, the settings and worldToScreen;
+// ui_kit.h and gamewindow.h are included at the top of vidino.cpp.
 #pragma once
 
 namespace ui {
 
-// ---- settings (read once, from vimp.ini or VIMP_*) --------------------------------------------------
+// ---- settings (read once, from vidino.ini or VIDINO_*) --------------------------------------------------
 struct UiSettings {
     int listKey = VK_F3;         // players_key=F3
     float tagRange = 150.0f;     // tag_range: no tag past this many metres
@@ -78,7 +78,7 @@ void rosterReset() {
 int g_link = 0;  // 0 joining, 1 connected, 2 no answer, 3 refused (for the notices)
 uint64_t g_linkSince = 0;
 
-// A notice: `strong` (a name) then the rest, with the colour of its slanted edge. Also in vimp.log.
+// A notice: `strong` (a name) then the rest, with the colour of its slanted edge. Also in vidino.log.
 void notice(const std::string& strong, const std::string& rest, uint32_t colour) {
     if (!g_srvUi.part[serverui::kNotices]) kit::notify(strong, rest, colour);
     logf("ui: %s%s%s", strong.c_str(), strong.empty() ? "" : " ", rest.c_str());
@@ -155,10 +155,10 @@ void tag(uint16_t id, const Remote& rm, Vector3 mePos, const Cam& cam, uint64_t 
 }
 
 // ---- versions ---------------------------------------------------------------------------------------------
-// The server's VI:MP version, from its info.json (TCP, the same port number) once we are in: asked once, off
+// The server's VI-DINO version, from its info.json (TCP, the same port number) once we are in: asked once, off
 // the game's thread. "" until it answers, or when it does not say (an older server).
-#ifndef VIMP_VERSION_STR
-#define VIMP_VERSION_STR "?"
+#ifndef VIDINO_VERSION_STR
+#define VIDINO_VERSION_STR "?"
 #endif
 std::mutex g_serverVerMu;
 std::string g_serverVer;
@@ -193,13 +193,13 @@ void askServerVersion(bool version = true) {
                 setsockopt(sk, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<const char*>(&to), sizeof to);
                 setsockopt(sk, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<const char*>(&to), sizeof to);
                 if (connect(sk, res->ai_addr, static_cast<int>(res->ai_addrlen)) == 0) {
-                    const char req[] = "GET /info.json HTTP/1.0\r\nHost: vimp\r\nConnection: close\r\n\r\n";
+                    const char req[] = "GET /info.json HTTP/1.0\r\nHost: vidino\r\nConnection: close\r\n\r\n";
                     send(sk, req, sizeof req - 1, 0);
                     std::string body;
                     char buf[2048];
                     int n;
                     while (body.size() < 32768 && (n = recv(sk, buf, sizeof buf, 0)) > 0) body.append(buf, n);
-                    const std::string key = "\"server\":\"VI:MP ";
+                    const std::string key = "\"server\":\"VI-DINO ";
                     size_t at = body.find(key);
                     if (at != std::string::npos) {
                         at += key.size();
@@ -216,7 +216,7 @@ void askServerVersion(bool version = true) {
         if (answered) setServerChat(chat);
         g_infoAsking = false;
         if (!version) return;
-        logf("versions: this client %s, server %s", VIMP_VERSION_STR, ver.empty() ? "(did not say)" : ver.c_str());
+        logf("versions: this client %s, server %s", VIDINO_VERSION_STR, ver.empty() ? "(did not say)" : ver.c_str());
         logf("chat: the server %s", !chat.listed ? "does not list its commands (an older one): every other /command goes to it"
                                                   : ("lists " + std::to_string(chat.commands.size()) + " commands").c_str());
         std::lock_guard<std::mutex> lk(g_serverVerMu);
@@ -382,8 +382,8 @@ void badge(uint64_t now) {
     v.link = link;
     std::string sv;
     { std::lock_guard<std::mutex> lk(g_serverVerMu); sv = g_serverVer; }
-    v.ver = std::string("v") + VIMP_VERSION_STR;
-    if (link == 1 && !sv.empty() && sv != VIMP_VERSION_STR) { v.ver += " · server v" + sv; v.verWarn = true; }
+    v.ver = std::string("v") + VIDINO_VERSION_STR;
+    if (link == 1 && !sv.empty() && sv != VIDINO_VERSION_STR) { v.ver += " · server v" + sv; v.verWarn = true; }
     v.server = g_cfg.server;
     v.name = g_cfg.name;
     v.reason = link == 3 ? g_refused : (link == 0 ? g_connecting : std::string());
@@ -467,7 +467,7 @@ DWORD g_chatOpenKey = 0;               // the key that opened it, until let go: 
 int g_chatHoldFrames = 0;              // and a few frames after it is let go
 bool g_menuOpen = false;               // the settings menu (settings.h) has the keyboard
 bool g_consoleOpen = false;            // the F8 console (console.h) has it
-// The chat as it is now: the server's to decide (serverui.h: its chat resource, vimp_ui_chat). No switch of the player's.
+// The chat as it is now: the server's to decide (serverui.h: its chat resource, vidino_ui_chat). No switch of the player's.
 bool chatOn() { return !g_srvUi.part[serverui::kChat]; }
 
 size_t utf8Count(const std::string& s) {
@@ -538,7 +538,7 @@ std::wstring keyChars(DWORD vk, BYTE scan, bool& dead) {
     return n > 0 ? std::wstring(buf, n) : L"";
 }
 
-void sendChat(const std::string& line);  // vimp.cpp
+void sendChat(const std::string& line);  // vidino.cpp
 
 // Windows' clipboard, as text. The game's window owns what we put there (a null owner may make SetClipboardData fail).
 bool openClipboard() {

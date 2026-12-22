@@ -43,7 +43,7 @@ pub struct Reply {
 }
 
 /// The name as the list shows it: FiveM colour codes (`^0`..`^9`) and control characters out, runs of
-/// spaces as one, at most `MAX_NAME` characters; "VI:MP" if nothing is left.
+/// spaces as one, at most `MAX_NAME` characters; "VI-DINO" if nothing is left.
 pub fn clean_name(name: &str) -> String {
     let mut out = String::new();
     let mut chars = name.chars().peekable();
@@ -61,7 +61,7 @@ pub fn clean_name(name: &str) -> String {
     let out: String = out.trim_end().chars().take(MAX_NAME).collect();
     let out = out.trim_end().to_string();
     if out.is_empty() {
-        "VI:MP".to_string()
+        "VI-DINO".to_string()
     } else {
         out
     }
@@ -191,7 +191,7 @@ fn send(url: &str, hb: &Heartbeat, ipv4: bool) -> Result<Result<Reply, String>, 
     let mut child = cmd
         .args(["-sS", "--proto", "=https,http", "--max-time", "15", "-X", "POST"])
         .args(["-H", "Content-Type: application/json", "--data-binary", "@-", "-w", "\n%{http_code}", "-A"])
-        .arg(format!("VI-MP-server/{}", hb.version.trim()))
+        .arg(format!("VI-DINO-server/{}", hb.version.trim()))
         .arg(url)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -318,8 +318,8 @@ mod tests {
     fn name_is_cleaned() {
         assert_eq!(clean_name("^1Red ^7White"), "Red White");
         assert_eq!(clean_name("  tabs\tand\nlines\r\n  "), "tabs and lines");
-        assert_eq!(clean_name("^1^2^3"), "VI:MP");
-        assert_eq!(clean_name(""), "VI:MP");
+        assert_eq!(clean_name("^1^2^3"), "VI-DINO");
+        assert_eq!(clean_name(""), "VI-DINO");
         assert_eq!(clean_name("100^ fun"), "100^ fun");
         let long = "é".repeat(100);
         assert_eq!(clean_name(&long).chars().count(), MAX_NAME);

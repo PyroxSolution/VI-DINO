@@ -1,5 +1,5 @@
 @echo off
-REM Copy Kerosene model name lists for ViMP tooling (vehicles/peds). Requires clone at ..\Kerosene.
+REM Copy Kerosene model name lists for VI-DINO tooling (vehicles/peds). Requires clone at ..\Kerosene.
 set SRC=%~dp0..\Kerosene\data
 set DST=%~dp0
 if not exist "%SRC%\vehicles.txt" (

@@ -1,4 +1,4 @@
-# Building and testing VI:MP
+# Building and testing VI-DINO
 
 For contributors. The rules for getting a change merged are in [CONTRIBUTING.md](../CONTRIBUTING.md); this page is
 how to build, run and test the code.
@@ -16,8 +16,8 @@ how to build, run and test the code.
 | Part | Windows | Linux |
 |---|---|---|
 | `proto/`, `server/`, `bot/`, `tools/netbench/` (Rust) | yes | yes |
-| `cli/` (`vimp.exe`: launcher window, CLI, updater) | yes | no |
-| `client/` (`vimp.asi`, C++ with MSVC) | yes | no |
+| `cli/` (`vidino.exe`: launcher window, CLI, updater) | yes | no |
+| `client/` (`vidino.asi`, C++ with MSVC) | yes | no |
 
 So a server, protocol or bot change can be built and tested on Linux; anything touching the client or the launcher
 needs Windows, and anything that changes what players see needs a run in the game.
@@ -26,7 +26,7 @@ needs Windows, and anything that changes what players see needs a run in the gam
 
 - Rust (cargo) and Visual Studio 2022 Build Tools with CMake (MSVC).
 - ViceHook from the `larp-support` branch of [ACDevkit/vicehook](https://github.com/ACDevkit/vicehook) (MIT).
-  The pinned [overlay fix](https://github.com/ACDevkit/vicehook/commit/ca2620d665cec897908921f0de695bd77e7951a2) creates the overlay without a window owner, so painting it does not couple its input queue to the game thread. The VI:MP patch for background drawing still applies.
+  The pinned [overlay fix](https://github.com/ACDevkit/vicehook/commit/ca2620d665cec897908921f0de695bd77e7951a2) creates the overlay without a window owner, so painting it does not couple its input queue to the game thread. The VI-DINO patch for background drawing still applies.
   `tools\fetch-vicehook.ps1` gets it the way a release does (the commit `release.yml` pins, with
   `third_party\vicehook-patches` applied) and builds it in `vicehook` beside this repo (or `-Dest <folder>`).
   Reusing a checkout verifies both the Git revision and patch state. If a patch conflicts with local changes,
@@ -35,19 +35,19 @@ needs Windows, and anything that changes what players see needs a run in the gam
 - The example server, a submodule (`server-data`, from [VI-MP/server-data](https://github.com/VI-MP/server-data)):
   clone with `--recurse-submodules`, or run `git submodule update --init` once. The server's tests and
   `tools\package-release.ps1` read it.
-- Only for client JavaScript (`-DVIMP_JS=ON`, as the release builds it): V8, with `tools\fetch-v8.ps1`
+- Only for client JavaScript (`-DVIDINO_JS=ON`, as the release builds it): V8, with `tools\fetch-v8.ps1`
   ([JAVASCRIPT.md](JAVASCRIPT.md)).
-- Only for C# (`-DVIMP_CSHARP=ON`, as the release builds it): the .NET 10 SDK. `tools\build.cmd` then builds the
+- Only for C# (`-DVIDINO_CSHARP=ON`, as the release builds it): the .NET 10 SDK. `tools\build.cmd` then builds the
   server's C# host into `target\release\cs`, and a client built with C# gets its API in a `cs` folder
   ([CSHARP.md](CSHARP.md)).
-- The Linux server archive of a release (`VI-MP-server-v<version>-linux-<arch>.tar.gz`), on Linux:
-  `cargo build --release --locked -p vimp-server`, the C# host with
+- The Linux server archive of a release (`VI-DINO-server-v<version>-linux-<arch>.tar.gz`), on Linux:
+  `cargo build --release --locked -p vidino-server`, the C# host with
   `dotnet build dotnet/CitizenFX.Core.Server -c Release -o build/cs`, then
-  `bash tools/package-server.sh <version> x64 target/release/vimp-server build/cs dist`. The release workflow does
+  `bash tools/package-server.sh <version> x64 target/release/vidino-server build/cs dist`. The release workflow does
   that on Ubuntu 22.04, so the binary needs glibc 2.35 or newer.
 - For a release: Node.js and the .NET runtime, with `tools\fetch-node.ps1` and `tools\fetch-dotnet.ps1`. They and
-  V8 go into the release's runtimes zip (`VI-MP-runtimes-v<version>-x64.zip`), apart from the main zip, so updates
-  stay small; whoever turns JavaScript or C# on extracts it once into the VI:MP folder.
+  V8 go into the release's runtimes zip (`VI-DINO-runtimes-v<version>-x64.zip`), apart from the main zip, so updates
+  stay small; whoever turns JavaScript or C# on extracts it once into the VI-DINO folder.
 
 ## Build and install
 
@@ -61,14 +61,14 @@ tools\install.cmd C:\larp C:\vicehook
 ```text
   tools\build.cmd <ViceHook folder>
      |
-     +-- cargo build --release ........ target\release\vimp.exe, vimp-server.exe, vimp-bot.exe
+     +-- cargo build --release ........ target\release\vidino.exe, vidino-server.exe, vidino-bot.exe
      +-- cargo test --release
-     +-- cmake client\ (x64) .......... build\client\Release\vimp.asi
+     +-- cmake client\ (x64) .......... build\client\Release\vidino.asi
 ```
 
-`install.cmd` copies `ViceHook.dll`, `vimp.asi` and `vimp.ini` into `<larp>\mods\`. To take VI:MP out, delete those
-three files. A `vimp.exe` built from the repo does the same by itself when its window opens
-(`target\release\vimp.exe`: double click, or `vimp window` from a terminal).
+`install.cmd` copies `ViceHook.dll`, `vidino.asi` and `vidino.ini` into `<larp>\mods\`. To take VI-DINO out, delete those
+three files. A `vidino.exe` built from the repo does the same by itself when its window opens
+(`target\release\vidino.exe`: double click, or `vidino window` from a terminal).
 
 ## Tests
 
@@ -79,12 +79,12 @@ cargo test --release
 
 - **The submodule comes first.** The server's script tests read the example server in `server-data/`; without it
   they fail with missing files, not with a clear message.
-- On Linux, test the crates that build there: `cargo test --release -p vimp-proto -p vimp-server -p vimp-bot`.
+- On Linux, test the crates that build there: `cargo test --release -p vidino-proto -p vidino-server -p vidino-bot`.
 - The wire format exists twice, in `proto/` (Rust) and `client/wire.h` (C++). A change to one needs the other, and
-  both have tests (`cargo test -p vimp-proto`, and `wire_test` in the client's CMake project).
+  both have tests (`cargo test -p vidino-proto`, and `wire_test` in the client's CMake project).
 - A pull request runs `.github/workflows/test.yml`: the Linux tests above, `client/integrity_test.cpp` built with
   g++ (the report of the game's files, which has one row per game layer), and the launcher's tests on Windows
-  (`cargo test -p vimp`, how it finds each layer). The release workflow runs `cargo test` on Windows before it
+  (`cargo test -p vidino`, how it finds each layer). The release workflow runs `cargo test` on Windows before it
   publishes. Nothing runs the game: say in the pull request what you tested there. The same tests run on each push to
   `develop`, and only those runs save the CI caches (Rust's built dependencies, the ViceHook SDK): a pull request
   reads them from `develop` but never writes its own.
@@ -96,7 +96,7 @@ cargo test --release
   (`client/integrity_test.cpp`) and what the server makes of its report (`server/src/integrity.rs`, `BUILDS`). A
   new build gets a row in each.
 - **Starting each build** is tested too: `cli/tests/ports.rs` lays out a folder as each build's, with a small
-  program in the place of its own, and runs `vimp play` against it: the build is found and named, the client goes
+  program in the place of its own, and runs `vidino play` against it: the build is found and named, the client goes
   where it loads mods from, its program runs with the game and the server, and the client comes out afterwards.
   `tools\test-ports.ps1 <folder>...` does the same with the builds installed on a PC, and closes each game as
   soon as the client is loaded in it.
@@ -110,7 +110,7 @@ cargo test --release
   Software adapter timings do not predict performance on the player's GPU.
 - Live game view: `node --test cli/tests/game_view.mjs cli/tests/game_view_rtc.mjs` exercises the browser
   API with fake frames, including callback errors, signalling cancellation and WebRTC recovery.
-  On a Windows desktop with Direct3D 12 and WebView2, build `vimp.exe` and run the following from the repo root.
+  On a Windows desktop with Direct3D 12 and WebView2, build `vidino.exe` and run the following from the repo root.
   The integration test draws changing colours into an off-screen swap chain, takes JPEG screenshots before
   opening a page and while the live feed runs, checks the WebGL pixels before
   and after a resize, checks that a slow source delivers more than one picture every two presents, verifies
@@ -120,11 +120,11 @@ cargo test --release
   Run from the repository root. These tests need no game or external service.
 
   ```
-  cargo build --release -p vimp
+  cargo build --release -p vidino
   cmake --build build\client --config Release --target shot_test game_view_calls_test game_view_test
   build\client\Release\shot_test.exe
   build\client\Release\game_view_calls_test.exe
-  build\client\Release\game_view_test.exe target\release\vimp.exe
+  build\client\Release\game_view_test.exe target\release\vidino.exe
   ```
 
   See [Live game view](NUI.md#live-game-view-in-a-resource-page) for the in-game check.
@@ -136,9 +136,9 @@ cargo test --release
 tools\test-bots.cmd
 ```
 
-starts `vimp-server` on 127.0.0.1:7788 and three bots that wait for you, then walk in circles a few metres from where
+starts `vidino-server` on 127.0.0.1:7788 and three bots that wait for you, then walk in circles a few metres from where
 you stand. Start the game; the badge in the corner turns green and the player list (F3) shows them once they are
-there. `<larp>\mods\vimp.log` says what the client did; the server window prints joins, leaves and traffic.
+there. `<larp>\mods\vidino.log` says what the client did; the server window prints joins, leaves and traffic.
 
 The client writes a trace of what it does ([TRACE.md](TRACE.md)); [SYNC-TEST-CHECKLIST.md](SYNC-TEST-CHECKLIST.md)
 lists what to check in the game for each sync feature.
@@ -161,13 +161,13 @@ The installer is built from that folder with Inno Setup ([INSTALLER.md](INSTALLE
 ## Repository layout
 
 ```text
-VI-MP/
-|-- client/         vimp.asi, the in-game client (C++, a ViceHook plugin), vimp.ini.example
-|-- server/         vimp-server, the dedicated server (Rust; Lua resources through mlua)
+VI-DINO/
+|-- client/         vidino.asi, the in-game client (C++, a ViceHook plugin), vidino.ini.example
+|-- server/         vidino-server, the dedicated server (Rust; Lua resources through mlua)
 |-- proto/          the wire protocol both sides share
-|-- cli/            vimp.exe: the launcher window and the `vimp` command line
+|-- cli/            vidino.exe: the launcher window and the `vidino` command line
 |-- launcher/       the launcher's page (HTML, CSS, JS)
-|-- bot/            vimp-bot, test players
+|-- bot/            vidino-bot, test players
 |-- packaging/      what the release zip adds: server.cfg.example, README-RELEASE.txt
 |-- examples/       other ways to run the server (Pterodactyl)
 |-- tools/          build, install, fetch ViceHook, libopus and V8, package a release, test scripts

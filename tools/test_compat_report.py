@@ -10,7 +10,7 @@ import compat_report
 class CompatibilityTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.lua = compat_report.vimp_lua()
+        cls.lua = compat_report.vidino_lua()
 
     def test_commented_game_filter(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(compat_report, "FIVEM", pathlib.Path(tmp)):

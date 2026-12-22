@@ -10,9 +10,9 @@
 //! JUMP_MS, and the MOTION node (jump, then back to the gait). Aiming is the WEAPON node: a pistol, the aim flag and
 //! the point aimed at (the player's chest).
 
-use vimp_proto::blob;
-use vimp_proto::client::Client;
-use vimp_proto::{motion, weapon, Pose, EVENT_JUMP, F_JUMP, NODE_MOTION, NODE_WEAPON};
+use vidino_proto::blob;
+use vidino_proto::client::Client;
+use vidino_proto::{motion, weapon, Pose, EVENT_JUMP, F_JUMP, NODE_MOTION, NODE_WEAPON};
 
 pub const JUMPS_EACH: u32 = 3;
 const JUMP_MS: u64 = 700;

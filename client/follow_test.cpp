@@ -160,7 +160,7 @@ static bool snapRules() {
 }
 
 // The point ahead the ped is sent to: `aheadMs` later on the path; with `adapt`, nearer where the path turns
-// between now and there (as vimp.cpp's ahead_adapt).
+// between now and there (as vidino.cpp's ahead_adapt).
 static Row aheadOf(const std::vector<Row>& rows, const Row& r, double t, double aheadMs, bool adapt) {
     if (adapt) {
         Row f = at(rows, t + aheadMs);
@@ -323,7 +323,7 @@ static Result run(const std::vector<Row>& rows, follow::Mode mode, bool rateWork
     return res;
 }
 
-// trim (vimp.ini trim_max_m / the server's vimp_trim_max_m): a moving copy that animates is trimmed toward its pose by
+// trim (vidino.ini trim_max_m / the server's vidino_trim_max_m): a moving copy that animates is trimmed toward its pose by
 // at most trimMaxM a frame, every frame, instead of the catch-up's part-of-the-gap slides once it is well behind
 // (GotTwoApples docs/research/loco2: a few cm with SET_ENTITY_COORDS_NO_OFFSET keep the run animation).
 static int trimChecks() {

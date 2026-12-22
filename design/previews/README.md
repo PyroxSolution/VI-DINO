@@ -1,6 +1,6 @@
 # Connect / join previews
 
-Use only assets that match `design/vimp.css` and `docs/IDENTITY.md`.
+Use only assets that match `design/vidino.css` and `docs/IDENTITY.md`.
 
 | File | What it is |
 |------|------------|

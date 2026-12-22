@@ -1,4 +1,4 @@
-// block_slowmo (vimp.ini, default 1; server: vimp_block_slowmo): no slow motion in a game with others. Players saw it
+// block_slowmo (vidino.ini, default 1; server: vidino_block_slowmo): no slow motion in a game with others. Players saw it
 // come on with Shift in 0.3.3-beta.7; time slowed for one player only puts that player out of step with everyone.
 //
 // Found in the game's code (offline, game_scarlett_master.exe 1.0.2.1):

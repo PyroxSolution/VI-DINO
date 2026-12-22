@@ -1,7 +1,7 @@
 // Game files: which program files this game process has, said to a server that asks (server/src/integrity.rs).
 //
 //   We say HELLO_INTEGRITY after WELCOME; a server that checks its players' games answers the same, and only then
-//   do we send KIND_INTEGRITY: every .asi / .dll / .exe in the mods folder (where vimp.asi is, and one folder down),
+//   do we send KIND_INTEGRITY: every .asi / .dll / .exe in the mods folder (where vidino.asi is, and one folder down),
 //   and every module loaded into the game from outside Windows' own folder, each with where it is, its SHA-256 and
 //   whether Windows finds a valid signature on it. "Where" is the mods folder, the layer's own folders (its folder
 //   with everything under it, and its cache, where larp and its forks keep the game images they load as DLLs), or

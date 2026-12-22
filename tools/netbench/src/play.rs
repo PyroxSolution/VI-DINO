@@ -1,10 +1,10 @@
-//! How a client draws a remote: the shared-clock timeline (vimp_proto::Timeline) played a delay behind, the delay
+//! How a client draws a remote: the shared-clock timeline (vidino_proto::Timeline) played a delay behind, the delay
 //! adaptive as client/jitter.h does it (lateness percentile plus the sender's interval and a margin, moved a little
 //! each frame) or fixed. And what the bench counts.
 
 use std::collections::VecDeque;
 
-use vimp_proto::{Pose, Timeline};
+use vidino_proto::{Pose, Timeline};
 
 // client/jitter.h's Params (configurable for N9 sweep and N8 smooth post-extrapolation return).
 #[derive(Debug, Clone, Copy)]

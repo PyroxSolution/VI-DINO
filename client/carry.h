@@ -9,7 +9,7 @@
 // goes is sent as before, so a game that missed the node still sees it move.
 // What is carried is read two ways: the game's "first entity the ped carries" (_GET_FIRST_ENTITY_PED_IS_CARRYING, a
 // guessed name, guarded), else a person near us attached to us (IS_ENTITY_ATTACHED_TO_ENTITY). Only people are sent.
-// vimp.log: "carry:" lines.
+// vidino.log: "carry:" lines.
 #pragma once
 
 namespace carry {

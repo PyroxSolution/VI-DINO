@@ -1,13 +1,13 @@
 // personal.h: the player's own resources from resources.vimp.app (kinds `page` and `theme`, docs/RESOURCES.md),
-// read from the `personal` folder the launcher installs them into (VIMP_PERSONAL_DIR, or personal_dir in vimp.ini).
+// read from the `personal` folder the launcher installs them into (VIDINO_PERSONAL_DIR, or personal_dir in vidino.ini).
 //
 // A page is HTML, CSS and JavaScript with no Lua: it is shown over the game like a resource's page (nui.h), but
 // in a sandbox of its own (cli/src/nui.rs): it calls no game function, sends nothing to any server, never takes
 // the keyboard or the mouse, and loads nothing from the internet. What it gets is a fixed feed of what the player
 // already sees (State below, as `message` events): never another player. A server turns pages off with
-// `setr vimp_personal 0`; the player with personal_pages=0.
+// `setr vidino_personal 0`; the player with personal_pages=0.
 //
-// A theme is theme.json: colours for VI:MP's own interface (ui_kit.h's palette). No code at all.
+// A theme is theme.json: colours for VI-DINO's own interface (ui_kit.h's palette). No code at all.
 //
 // Everything here is plain C++ (no game, no Windows): personal_test.cpp checks it.
 #pragma once
@@ -282,7 +282,7 @@ struct Page {
 struct Theme {
     Meta meta;
     std::string json;      // theme.json
-    int64_t installed = 0; // when vimp-resource.json was written (the newest theme wins when vimp.ini names none)
+    int64_t installed = 0; // when vimp-resource.json was written (the newest theme wins when vidino.ini names none)
 };
 struct Found {
     std::vector<Page> pages;
@@ -423,7 +423,7 @@ inline std::map<std::string, uint32_t> themeColours(const std::string& text, std
     return out;
 }
 
-// Which theme: vimp.ini's `theme` (a name, or none/off), else the one installed last. -1: none.
+// Which theme: vidino.ini's `theme` (a name, or none/off), else the one installed last. -1: none.
 inline int pickTheme(const std::vector<Theme>& themes, const std::string& wanted) {
     if (wanted == "none" || wanted == "off" || wanted == "0") return -1;
     if (!wanted.empty()) {
@@ -502,7 +502,7 @@ inline std::string jsonNumber(double v, int decimals) {
 
 inline std::string stateJson(const State& s) {
     std::string w = weatherName(s.weatherHash);
-    std::string o = "{\"type\":\"vimp:state\",\"version\":1";
+    std::string o = "{\"type\":\"vidino:state\",\"version\":1";
     o += ",\"alive\":" + std::string(s.alive ? "true" : "false");
     o += ",\"health\":" + std::to_string(s.health) + ",\"maxHealth\":" + std::to_string(s.maxHealth);
     o += ",\"position\":[" + jsonNumber(s.x, 2) + "," + jsonNumber(s.y, 2) + "," + jsonNumber(s.z, 2) + "]";

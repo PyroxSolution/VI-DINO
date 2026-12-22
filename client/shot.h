@@ -1,4 +1,4 @@
-// shot.h: screenshots of the game's frame for scripts (TakeVimpScreenshot), the parts with no Direct3D in them.
+// shot.h: screenshots of the game's frame for scripts (TakeVidinoScreenshot), the parts with no Direct3D in them.
 //
 // The capture worker converts a mapped frame to BGR, then encodes it as a JPEG data URI.
 #pragma once

@@ -1,7 +1,7 @@
 // chatcmd.h: the chat's commands ("/help", "/players", "/time 14:30"), without the game.
 //
 // What each command is called and does, the words of a line, coordinates and clock times, the commands a server
-// lists in its info.json ("vimpChat"), completion with Tab and /me lines. vimp.cpp runs the commands (they need
+// lists in its info.json ("vimpChat"), completion with Tab and /me lines. vidino.cpp runs the commands (they need
 // the game's natives); chatcmd_test.cpp checks this part.
 #pragma once
 #include <cctype>
@@ -44,9 +44,9 @@ inline const std::vector<Spec>& specs() {
         {"ban", "<id> [reason]", "admins: bans a player", SERVER},
         {"unban", "<name>", "admins: takes a ban away", SERVER},
         {"banlist", "", "admins: the bans", SERVER},
-        // Ours, for tests: only with debug=1 in vimp.ini, and only with the "/" (vimp.ini.example says more).
+        // Ours, for tests: only with debug=1 in vidino.ini, and only with the "/" (vidino.ini.example says more).
         {"ents", "", "the remote players and cars, and marks over them", DEBUG},
-        {"mark", "<text>", "a line in vimp.log with the time and where you are", DEBUG},
+        {"mark", "<text>", "a line in vidino.log with the time and where you are", DEBUG},
         {"clearworld", "[peds | cars]", "the game's own people and cars within 150 m go", DEBUG},
         {"tasks", "", "the tasks of your character, in the log", DEBUG},
         {"scripts", "[kill <name>]", "the game scripts that run", DEBUG},

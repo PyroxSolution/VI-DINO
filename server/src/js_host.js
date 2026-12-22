@@ -265,7 +265,7 @@ function nodeGlobals(res, g) {
 	g.console = new Console({ stdout: out, stderr: out, colorMode: false });
 }
 
-const api = vimpJs({
+const api = vidinoJs({
 	side: 'server',
 	host,
 	utf8: (s) => Buffer.from(s, 'utf8'),
@@ -305,9 +305,9 @@ const OPS = {
 		const g = {};
 		const res = api.makeResource(n, g, text(natives).split('\n'));
 		const d = text(dir);
-		g.require = createRequire(path.join(d, '__vimp_resource__.js'));
+		g.require = createRequire(path.join(d, '__vidino_resource__.js'));
 		g.module = { exports: {} };
-		g.__filename = path.join(d, '__vimp_resource__.js');
+		g.__filename = path.join(d, '__vidino_resource__.js');
 		g.__dirname = d;
 		res.ctx = vm.createContext(g, { name: `resource ${n}` });
 		g.global = vm.runInContext('globalThis', res.ctx);

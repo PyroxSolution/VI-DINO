@@ -1,6 +1,6 @@
 //! The server's PvP rule and each player's passive mode, checked before a hit is handed to its victim.
 //!
-//! - The rule (`set vimp_pvp "..."` in server.cfg):
+//! - The rule (`set vidino_pvp "..."` in server.cfg):
 //!   - `off`: no player hurts another, ever.
 //!   - `opt-in`: players join passive and turn PvP on with `/pvp`.
 //!   - `on` (default): players join PvP-active and may go passive.
@@ -13,9 +13,9 @@
 //!
 //! Ported from ReVIved-MP (https://github.com/ReVIvedMP/ReVIved-MP, commit 60ea182), server/src/pvp.rs (B129),
 //! GPL-3.0-or-later, Copyright (c) the ReVIvedMP contributors.
-//! Changed for VI:MP: a player's state is kept by a key the server gives (its `license:` when its HELLO had one,
+//! Changed for VI-DINO: a player's state is kept by a key the server gives (its `license:` when its HELLO had one,
 //! else its name), not by name, and the name only goes into the lines the others read; times are the server's
-//! milliseconds; the rule is the `vimp_pvp` convar; the per-player state event (A137) is left out.
+//! milliseconds; the rule is the `vidino_pvp` convar; the per-player state event (A137) is left out.
 
 use std::collections::HashMap;
 

@@ -6,8 +6,8 @@
     let active;
 
     function receive(meta, event) {
-        if (!meta?.vimpView) return;
-        const view = active?.token === meta.vimpView ? active : null;
+        if (!meta?.vidinoView) return;
+        const view = active?.token === meta.vidinoView ? active : null;
         try {
             const buffer = event?.getBuffer();
             try {
@@ -192,7 +192,7 @@
             if (performance.now() - last >= 5000) return fail(new Error('No game view frame received in 5 seconds'));
             if (!view.pending) {
                 view.pending = true;
-                try { host.postMessage('vimp:view:' + token + ':' + rate); }
+                try { host.postMessage('vidino:view:' + token + ':' + rate); }
                 catch (error) { return fail(error); }
             }
             timer = setTimeout(poll, Math.max(1, 5000 - (performance.now() - last))); // Missing reply.
@@ -203,7 +203,7 @@
         return handle;
     }
 
-    const api = window.Vimp ??= {};
+    const api = window.Vidino ??= {};
     api.createGameView = (canvas, options) => create(canvas.getContext('webgl2', { alpha: false, antialias: false }), canvas, options);
     api.createGameTexture = (gl, options) => create(gl, null, options);
 })();

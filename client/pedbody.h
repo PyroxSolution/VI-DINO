@@ -1,5 +1,5 @@
 // The body controls and the size of a ped in the game, for bodyshape.h (which says what is held and for how long).
-// docs/ENGINE-ADDRESSES.md, "Body shape and size", has the addresses and offsets. Included by vimp.cpp inside its
+// docs/ENGINE-ADDRESSES.md, "Body shape and size", has the addresses and offsets. Included by vidino.cpp inside its
 // namespace, after pendingguard.h; log lines start "body shape:".
 //
 // Adapted from Modmee Character Editor (GPL-3.0-or-later), source/src/plugin.cpp: slot_of, store_of, dofs_of, set_param

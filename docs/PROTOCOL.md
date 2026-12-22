@@ -1,4 +1,4 @@
-# VI:MP protocol, version 2
+# VI-DINO protocol, version 2
 
 UDP. One datagram is one message. Each one starts with the magic `VM` (2 bytes) and a type byte.
 Numbers are little-endian; floats are IEEE f32 and must be finite. A string is a length byte (at most 32)
@@ -8,7 +8,7 @@ and that many UTF-8 bytes; *data* is a length byte (at most 200) and that many b
 - The game client's C++ copy: `client/wire.h`.
 - Design: `docs/SYNC-V2.md`.
 
-A v1 client (HELLO with version 1) is answered REFUSE "protocol 1, server speaks 2: update vimp.asi".
+A v1 client (HELLO with version 1) is answered REFUSE "protocol 1, server speaks 2: update vidino.asi".
 
 ## Concepts
 
@@ -37,7 +37,7 @@ A v1 client (HELLO with version 1) is answered REFUSE "protocol 1, server speaks
   follow for the sender, neither needs the receiver's help: a NODE still waiting to go out is replaced by a newer
   version of the same (entity, node) (newest wins; one already on the wire is never rewritten, only resent as the
   newest version waiting), and the pieces of a big blob (a resource's files, a long event, 2 kB and up) go at
-  `vimp_bulk_kbps`, so entities, nodes and events queued meanwhile are numbered ahead of the rest of it. Blobs keep
+  `vidino_bulk_kbps`, so entities, nodes and events queued meanwhile are numbered ahead of the rest of it. Blobs keep
   their order and their pieces stay together, as the receiver's assembler requires (it starts over on a change of kind).
 
 ## Messages
@@ -52,9 +52,9 @@ A v1 client (HELLO with version 1) is answered REFUSE "protocol 1, server speaks
 | 5 | PONG | u64 the PING's time, u64 server ms | server, answer to PING |
 | 10 | WELCOME | u16 player id, u16 tick rate, u64 server ms; u64 session number, when the HELLO had one | server, answer to HELLO (again if HELLO repeats) |
 | 11 | REFUSE | string reason; then, optionally, u16 + the whole reason (UTF-8, at most 512 bytes) | server: wrong version, server full, banned, kicked |
-| 12 | SNAPSHOT | u32 tick, u8 count, count × (u16 net, u32 t, pose); then, when any entry has a spin, a tail: u8 1 (SNAP_SPIN), u8 n, n × (u8 entry index, spin) | server: 20 Hz, the entities in your range, at most 27 per datagram and at most 1,200 bytes (fewer entries when spins ride along). An older client reads the entries and stops before the tail. An entity may come more than once: the poses that arrived since the last tick (at most 3), oldest first, then its newest. Each MOVE also goes on at once to the players who see it, and the tick leaves out a pose that already went: a player is sent such a SNAPSHOT at most once in `vimp_relay_batch_ms` (10), the poses that came meanwhile together; reliable items go as soon as they are queued |
-| 25 | GLOBAL_BLIPS | u32 snapshot sequence, u8 part index, u8 part count, u8 player count, count × (u16 player id, f32 x, f32 y, f32 z) | server: once a second, only to clients that sent HELLO_GLOBAL_BLIPS, while the `playerblips` resource runs with `Config.Global = true` in its `config.lua` (it calls `VimpSetGlobalBlips`). Full snapshots are split into at most 8 parts of at most 32 players (255 total); coordinates are finite game metres. Players without a pose newer than 2 s and dead players are omitted. Clients apply only complete, newer snapshots and expire them after 3 s. This deliberately reveals every live player's position server-wide; it does not change proximity replication. |
-| 6 | INFO | u64 asker's time | anyone, no HELLO needed: the server list (`vimp servers`) and freeroam |
+| 12 | SNAPSHOT | u32 tick, u8 count, count × (u16 net, u32 t, pose); then, when any entry has a spin, a tail: u8 1 (SNAP_SPIN), u8 n, n × (u8 entry index, spin) | server: 20 Hz, the entities in your range, at most 27 per datagram and at most 1,200 bytes (fewer entries when spins ride along). An older client reads the entries and stops before the tail. An entity may come more than once: the poses that arrived since the last tick (at most 3), oldest first, then its newest. Each MOVE also goes on at once to the players who see it, and the tick leaves out a pose that already went: a player is sent such a SNAPSHOT at most once in `vidino_relay_batch_ms` (10), the poses that came meanwhile together; reliable items go as soon as they are queued |
+| 25 | GLOBAL_BLIPS | u32 snapshot sequence, u8 part index, u8 part count, u8 player count, count × (u16 player id, f32 x, f32 y, f32 z) | server: once a second, only to clients that sent HELLO_GLOBAL_BLIPS, while the `playerblips` resource runs with `Config.Global = true` in its `config.lua` (it calls `VidinoSetGlobalBlips`). Full snapshots are split into at most 8 parts of at most 32 players (255 total); coordinates are finite game metres. Players without a pose newer than 2 s and dead players are omitted. Clients apply only complete, newer snapshots and expire them after 3 s. This deliberately reveals every live player's position server-wide; it does not change proximity replication. |
+| 6 | INFO | u64 asker's time | anyone, no HELLO needed: the server list (`vidino servers`) and freeroam |
 | 13 | INFO_REPLY | u64 the INFO's time, u16 version, string server name, u8 players, u8 max, u8 has spawn, then if 1: f32 x, y, z, heading | server, answer to INFO |
 | 7 | VOICE | u16 seq, u8 flags (1: proximity), f32 range m, u8 n + n i32 channels, u8 m + m u16 players, data (one 20 ms Opus frame) | client, unreliable: see [VOICE.md](VOICE.md) |
 | 8 | VOICE_STATE | i32 channel (0: none), u8 n + n i32 listened channels | client, on change and every second |
@@ -189,17 +189,17 @@ before (two games that both had it). A receiver shows it at once with ADD_EXPLOS
 `explosion_damage` (0 by default: fire, sound and shake; hits between players already go as HIT/HURT). An older
 server passes the event on as any other; an older client ignores it.
 
-The world's clock and weather (0.3.0; on by default: the server's `vimp_world`, the client's `world_sync`). The clock (`vimp_time`) is a time of day that runs at `vimp_time_scale` real ms a game minute (2000,
-the game's own; 0 stands still), the real time (`real`: the server's UTC clock plus `vimp_time_utc_offset` hours; sent
+The world's clock and weather (0.3.0; on by default: the server's `vidino_world`, the client's `world_sync`). The clock (`vidino_time`) is a time of day that runs at `vidino_time_scale` real ms a game minute (2000,
+the game's own; 0 stands still), the real time (`real`: the server's UTC clock plus `vidino_time_utc_offset` hours; sent
 as 60000 ms a minute), or none (`off`, flags bit 1). Changing the scale while the clock is `real` or `off` retains that
-mode and stores the scale for a later fixed clock. The weather (`vimp_weather`) is one id, a list that changes
-every `vimp_weather_cycle` minutes ("am_sunny:30, am_clouds:10, am_rain": id and weight; in order, or at random by
-weight and never the same twice with `vimp_weather_random`), or none. Every one of them may change while the server
+mode and stores the scale for a later fixed clock. The weather (`vidino_weather`) is one id, a list that changes
+every `vidino_weather_cycle` minutes ("am_sunny:30, am_clouds:10, am_rain": id and weight; in order, or at random by
+weight and never the same twice with `vidino_weather_random`), or none. Every one of them may change while the server
 runs (SetConvar), and the console commands worldtime HH:MM, worldweather <id|none|auto> (a hand pick stops the
 cycle; auto starts it again) and worldscale <ms> change them too (not `time` and `weather`: vimp-timeweather
 registers those). A client that sends HELLO_WORLD (39) is sent WORLD (40) at once, every 30 s and on each change.
 Once a second it sets its clock when it is 2 minutes or more off (or stands still) and says the weather again; a new
-weather comes in over `vimp_weather_blend` seconds (SET_CURR_WEATHER_STATE each frame; 0, or a 10-byte WORLD from an
+weather comes in over `vidino_weather_blend` seconds (SET_CURR_WEATHER_STATE each frame; 0, or a 10-byte WORLD from an
 earlier server: at once). A resource that sets the time or weather itself (vimp-timeweather, a trainer:
 SetClockTime, PauseClock, SetWeatherType and the like) wins: while one did in the last 10 s the client sets nothing.
 
@@ -229,7 +229,7 @@ blob, takes part; an older client or server ignores the blob and everything stay
   vehicle, i8 seat, u16 player (0: free), u8 result: 0 the seat's state (to everyone who takes part and
   sees the vehicle), or to the asker alone 1 taken (by player), 2 too far (over 12 m), 3 no such vehicle;
   4 jacked, to the player pulled out alone (player: who took it; their game gets them out).
-  A jack is given when the server's `vimp_jacking` is on (default) and the asker is within 12 m; else it is
+  A jack is given when the server's `vidino_jacking` is on (default) and the asker is within 12 m; else it is
   refused as a take would be (an older server reads 2 as a take). For 6 s after, the VEHICLE node of the
   player pulled out naming that seat does not take it back.
   A seat asked for is held 10 s for the player's VEHICLE node to say they sit there; the VEHICLE node
@@ -249,7 +249,7 @@ blob, takes part; an older client or server ignores the blob and everything stay
   5) where it stands, so it stays in everyone's game and anyone can take its wheel. Our car becomes a copy
   (as for any hand-over). A PARK while someone sits at the wheel, or of a vehicle not the sender's, is ignored;
   no OWNER within 5 s and the client sends GONE as before. A vehicle the server keeps goes after
-  `vimp_vehicle_keep` minutes (30 by default; 0 until the server stops; before 0.3.0: 5 minutes), and the server
+  `vidino_vehicle_keep` minutes (30 by default; 0 until the server stops; before 0.3.0: 5 minutes), and the server
   keeps 256 at most (past that the one kept longest goes).
 - Pushing (after 0.3.5-beta.7, V14): the copy of someone else's car is drawn where its owner's game has it, so it does
   not give way when we push it. To a server whose HELLO_VEHICLES answer has bit 1, a client sends PUSH (60) when its
@@ -297,30 +297,30 @@ u16 length and UTF-8. A blob over 4 MB is dropped. Kinds:
 | 22 | DROPPED | u32 drop id, u16 player who dropped it, then a DROP's body | server: a weapon lies here |
 | 23 | PICKUP | u32 drop id | client: give us this one |
 | 24 | PICKED | u32 drop id, u16 player who got it (0: gone, nobody) | server: it is no longer on the ground |
-| 25 | HELLO_LOGS | (none) | both ways: client, I can send my log (`log_upload=1`); server, keep sending it (`vimp_client_logs on`) |
+| 25 | HELLO_LOGS | (none) | both ways: client, I can send my log (`log_upload=1`); server, keep sending it (`vidino_client_logs on`) |
 | 26 | LOG | the next whole lines of the client's log, UTF-8, at most 1024 bytes | client: appended to its file on the server (below) |
-| 27 | HELLO_NPCS | client: (none). Server: u8 the most people one player may share, u8 flags (1: hits on people are passed, `vimp_npc_damage`) | both ways: I share the game's own people (below). Not sent or answered for now: clients from 0.3.6 never send it and servers from 0.3.6 do not answer it (servers from 0.3.5-beta.1 to 0.3.6-beta.5 answered it always) |
+| 27 | HELLO_NPCS | client: (none). Server: u8 the most people one player may share, u8 flags (1: hits on people are passed, `vidino_npc_damage`) | both ways: I share the game's own people (below). Not sent or answered for now: clients from 0.3.6 never send it and servers from 0.3.6 do not answer it (servers from 0.3.5-beta.1 to 0.3.6-beta.5 answered it always) |
 | 28 | NPC_HIT | u16 the person's entity, u16 damage, u64 weapon (as HIT) | client: our shot, blow or car took that much health from the copy of someone's person |
 | 29 | NPC_HURT | u16 the person's entity, u16 player who did it, u16 damage, u64 weapon | server, to the person's owner: hurt it |
 | 30 | HELLO_PLAYERS | (none) | client: I list every player in the server, not only the ones in my range. The server answers with PLAYERS at once. An older server ignores it |
 | 31 | PLAYERS | u16 count, count × (u16 player id, string name) | server, to whoever sent HELLO_PLAYERS: every player that joined (the receiver too), lowest id first; the whole list again whenever someone joins or leaves. The in-game player list shows the ones out of range as far |
 | 32 | HELLO_CACHE | empty | client, before HELLO_SCRIPTS: it keeps resource files on disk by their SHA-256. It is then sent FILE_REF in place of FILE. An older server ignores it and sends the files whole. |
-| 33 | FILE_REF | string resource, string path, 32-byte SHA-256, u32 size | server, to a client that sent HELLO_CACHE: a resource file by its hash. The client takes it from its cache (`%LOCALAPPDATA%\ViMP\cache\files`, filled by the launcher from `/vimp/files.json` and `/vimp/file/<sha256>` over HTTP) or asks with FILE_WANT; it starts the resource once all its files are there. |
+| 33 | FILE_REF | string resource, string path, 32-byte SHA-256, u32 size | server, to a client that sent HELLO_CACHE: a resource file by its hash. The client takes it from its cache (`%LOCALAPPDATA%\VI-DINO\cache\files`, filled by the launcher from `/vimp/files.json` and `/vimp/file/<sha256>` over HTTP) or asks with FILE_WANT; it starts the resource once all its files are there. |
 | 34 | FILE_WANT | string resource, string path, 32-byte SHA-256 | client: send me this file whole (a FILE). Only a file it was offered, once each. |
 | 35 | FILE_KEY | 32 bytes | server, to a client that sent HELLO_CACHE but not HELLO_SEAL (an older client), before its first FILE_REF: the key the files are sealed with for the cache and `/vimp/file/` (ChaCha20, proto/src/seal.rs; kept in resources.key beside server.cfg). FILE_REF hashes are those of the sealed files; the client opens them in memory, and seals a FILE it asked for before keeping it. |
 | 36 | RESMON_ASK | empty | client, from the F8 console's `resmon` once a second while it shows: what do your resources use? An older server ignores it. |
 | 37 | RESMON | u8 status (0 ok, 1 denied: no `command.resmon`, 2 no scripts), u16 count, then per resource: string name, f32 ms of the last second, f32 its longest call (ms), u32 KiB of its Lua | server, the answer to RESMON_ASK. |
 | 38 | PARK | u16 vehicle | client, to a server whose HELLO_VEHICLES answer has bit 0: I leave this vehicle of mine behind (below) |
-| 39 | HELLO_WORLD | (none) | client: I take the server's clock and weather; a server with `vimp_world` on answers with WORLD |
+| 39 | HELLO_WORLD | (none) | client: I take the server's clock and weather; a server with `vidino_world` on answers with WORLD |
 | 40 | WORLD | u8 hour, u8 minute, u8 second, u8 flags (bit 0 the clock stands still, bit 1 no clock: each game keeps its own), u16 real ms a game minute lasts (60000: real time), u32 weather (joaat of its id; 0 each game keeps its own), u16 seconds a change of weather takes | server: on HELLO_WORLD, every 30 s and on each change (below) |
-| 52 | HELLO_GLOBAL_BLIPS | (none) | client: I can show server-wide player positions on the map. Servers with `VimpSetGlobalBlips` always echo it (the resource can turn the positions on later); servers before that echoed it only with `vimp_global_blips` on, and older servers ignore it. The client sends no position data. |
+| 52 | HELLO_GLOBAL_BLIPS | (none) | client: I can show server-wide player positions on the map. Servers with `VidinoSetGlobalBlips` always echo it (the resource can turn the positions on later); servers before that echoed it only with `vidino_global_blips` on, and older servers ignore it. The client sends no position data. |
 | 53 | HELLO_INTEGRITY | client: (none), or u8 caps; server: (none) | client: I can say which program files my game has loaded. Caps bit 0 (LAYER): its place 2 is every folder of the game layer, see "Game files"; the client of 0.3.3 sends no body, and later bytes are for later versions. server, in answer: the same, and it wants the report. A client sends INTEGRITY only to a server that answered; an older server ignores it. |
 | 54 | INTEGRITY | u8 format (1), u16 count, count × (u8 place, u8 flags, 32 bytes SHA-256, u8 name length, name) | client, after the server's HELLO_INTEGRITY, at once and again when the list changed: the files of the game process (see "Game files"). At most 512 files; a name is at most 64 bytes of UTF-8, without a folder. |
 | 55 | HELLO_STREAM | 32-byte revision, empty, or one byte 0 (the launcher got the files but the game could not load them) | client, after WELCOME: the revision of the server's streamed files the launcher put in place before the game started (empty: none; docs/MAPS.md). A server with files to stream drops a client whose revision is not its own, with a message to join again from the launcher. A server without streamed files takes any; an older server ignores it, and a client that never says it is not checked. |
 | 56 | HELLO_STREAM_LIVE | empty | client, after WELCOME: it takes changed streamed files while it plays. Only then does the server send it STREAM_CHANGED; an older client never says it and gets them when it joins again, as before. An older server ignores it. |
-| 57 | STREAM_CHANGED | 32-byte revision, or empty (nothing is streamed now) | server, to a client that said HELLO_STREAM_LIVE, when a resource with a `stream/` folder starts or stops. The client downloads the new list and files (`vimp stream-fetch`), gives the game the files of new names, tells the player in the chat which changed files need a new join, and says HELLO_STREAM again with the revision it took. From its second HELLO_STREAM on, the server only logs it: a game already in is never put out for its streamed files. |
-| 58 | DEVTOOLS_ASK | empty | client, from the F8 console's `nui_devtools` on a server with `vimp_nui_devtools` off: may I open DevTools on your pages? Only a server that sets `vimp_nui_devtools` is asked, and an older server ignores it. |
-| 59 | DEVTOOLS | u8: 1 the access lists allow `vimp.nui_devtools`, 0 not (or no scripts) | server, the answer to DEVTOOLS_ASK. |
+| 57 | STREAM_CHANGED | 32-byte revision, or empty (nothing is streamed now) | server, to a client that said HELLO_STREAM_LIVE, when a resource with a `stream/` folder starts or stops. The client downloads the new list and files (`vidino stream-fetch`), gives the game the files of new names, tells the player in the chat which changed files need a new join, and says HELLO_STREAM again with the revision it took. From its second HELLO_STREAM on, the server only logs it: a game already in is never put out for its streamed files. |
+| 58 | DEVTOOLS_ASK | empty | client, from the F8 console's `nui_devtools` on a server with `vidino_nui_devtools` off: may I open DevTools on your pages? Only a server that sets `vidino_nui_devtools` is asked, and an older server ignores it. |
+| 59 | DEVTOOLS | u8: 1 the access lists allow `vidino.nui_devtools`, 0 not (or no scripts) | server, the answer to DEVTOOLS_ASK. |
 | 60 | PUSH | u16 vehicle | client, to a server whose HELLO_VEHICLES answer has bit 1: I push this vehicle no one drives (or, with bit 2, my car is about to hit it); give it to me (above) |
 | 61 | HELLO_SEAL | 32-byte X25519 public key (RFC 7748) | client, before HELLO_CACHE: the public half of a key it made for this session. The server answers at once with HELLO_SEAL and the public half of its own fresh key, and both work out the session key: HMAC-SHA256 under `VI:MP session 1` of the shared secret, the client's half and the server's half (proto/src/session.rs, client/sessionseal.h). The server then sends FILE_KEY_SEALED in place of FILE_KEY and FILE_SEALED in place of FILE, so neither the file key nor a file crosses the network in the clear. Both halves are new at every join: each player and each session has its own key. An older server ignores it and sends FILE_KEY; an older client never says it and is sent FILE_KEY, as before. |
 | 62 | FILE_KEY_SEALED | 48 bytes: the file key XORed with the ChaCha20 stream of (HMAC(session, `file key stream`), nonce 0, counter 1), then the first 16 bytes of HMAC(HMAC(session, `file key tag`), those 32 bytes) | server, in place of FILE_KEY to a client whose HELLO_SEAL it answered, before its first FILE_REF. A client whose session key does not open it takes no key (and its cached files do not open). |
@@ -365,7 +365,7 @@ whole record on the ordinary reliable lane. Intermediate revisions may therefore
 The server keeps one accepted shape per vehicle. It replays that shape when a player enters scope, negotiates
 the feature late or takes ownership. Reconnecting players receive it when the same vehicle comes into scope
 again. The server can retain a damaged car even when the last player leaves. The normal parked vehicle limits
-apply (`vimp_vehicle_keep` in minutes, default 30, 0 until shutdown, up to 256 retained vehicles). Removal,
+apply (`vidino_vehicle_keep` in minutes, default 30, 0 until shutdown, up to 256 retained vehicles). Removal,
 model replacement and server shutdown discard the shape. A [garage resource](CLIENT-API.md#vehicle-deformation)
 can store VDF1 separately across restarts.
 
@@ -409,7 +409,7 @@ stays broken in the shooter's game only, as before.
 ## The game's own people (NPCs)
 
 A client that sends blob HELLO_NPCS and is answered shares the people its game made near it (`client/npcsync.h`):
-the nearest on foot within `npc_radius`, at most the number in the answer (`vimp_npc_max`, 24 by default; apart from
+the nearest on foot within `npc_radius`, at most the number in the answer (`vidino_npc_max`, 24 by default; apart from
 the 16 vehicles a player may claim). Each is an ENTITY_PED (kind 3) the client CLAIMs (its local numbers start at
 0x1000); it sends its APPEARANCE (model key, outfit 0), its MOVE (`npc_rate` a second, no epoch) and a HEALTH node
 when it dies, and GONE when its game removes it or it is left behind. The server passes them on as any entity: to
@@ -459,7 +459,7 @@ blobs: shots stay shown, nothing is hurt. Health and damage are in the game's ow
   0xA2719263 (not 0), so the victim's game takes it as a blow (`melee_react`: a cry and a small push).
 - The server drops a HIT on oneself, on a player that did not say HELLO_COMBAT, with damage 0, between players
   more than 1000 m apart, or past 20 a second (burst 30); damage over 250 is cut to 250. Then the PvP rule: with
-  `vimp_pvp off` no hit goes; a passive player can't hurt or be hurt; on a `teams` server teammates can't. With
+  `vidino_pvp off` no hit goes; a passive player can't hurt or be hurt; on a `teams` server teammates can't. With
   resources running, the scripts' `weaponDamageEvent` (source the attacker; arguments the sender and a table with
   `hitGlobalId`, `hitGlobalIds`, `weaponType`, `weaponDamage`, `damageType` 3 and `willKill` false) can cancel
   it with CancelEvent. What is left goes to the victim alone as HURT, and its game takes the health off its player. The shooter's copy of
@@ -472,7 +472,7 @@ blobs: shots stay shown, nothing is hurt. Health and damage are in the game's ow
 - SHOOT events of a player's own ped are relayed only within 20 a second (burst 30), with a finite target no
   farther than 1500 m from the shooter.
 
-The rule is the convar `vimp_pvp` in server.cfg: `on` (the default: everyone can hurt everyone), `opt-in` (players
+The rule is the convar `vidino_pvp` in server.cfg: `on` (the default: everyone can hurt everyone), `opt-in` (players
 start passive), `teams` (as on, and `/team N`, 1 to 8, 0 for none, protects teammates) or `off`. Chat commands
 (answered by the server, not relayed): `/passive` (refused for 2 minutes after hurting a player), `/pvp` (back to
 PvP after 30 s, passive until then), `/pvp status`, `/team N`. A player's state is kept by its license (its name
@@ -481,7 +481,7 @@ when it has none), so leaving and coming back does not clear the 2 minutes.
 ## Weapons on the ground
 
 Weapons dropped by players (`server/src/drops.rs`, `client/drops.h`). A client sends HELLO_DROPS after WELCOME;
-a server with `vimp_weapon_drops on` (the default) answers the same and sends a DROPPED for each weapon on the
+a server with `vidino_weapon_drops on` (the default) answers the same and sends a DROPPED for each weapon on the
 ground, so a player who joins late sees them. An older client or server ignores the five blobs.
 
 - A client sends DROP when its player dies with a weapon or lets one go
@@ -499,29 +499,29 @@ ground, so a player who joins late sees them. An older client or server ignores 
 A server's owner can keep its players' logs to find what went wrong in their games (`client/logup.h`,
 `Core::take_client_logs` and `ClientLogs` in `server/src/main.rs`). Off by default.
 
-- After WELCOME a client with `log_upload=1` (the default) sends HELLO_LOGS. A server with `vimp_client_logs on`
+- After WELCOME a client with `log_upload=1` (the default) sends HELLO_LOGS. A server with `vidino_client_logs on`
   answers the same, says in the chat to that player alone that it keeps their log, and writes a `client log:` line.
-  The client then sends its log (`vimp.log`, or the file `log=` names) from its first line, and each line written
+  The client then sends its log (`vidino.log`, or the file `log=` names) from its first line, and each line written
   after, as LOG pieces of whole lines (a line over 1024 bytes is cut), about 16 KB a second and only while little
   waits on its reliable channel. A server that keeps none never answers, and nothing is sent.
-- The server appends them to `<vimp_client_logs_dir>/<UTC date>/<UTC time>-<name>-id<id>.log` (default
+- The server appends them to `<vidino_client_logs_dir>/<UTC date>/<UTC time>-<name>-id<id>.log` (default
   `client-logs` beside `server.cfg`), one file per visit, which starts with a `#` line: the player's name, id,
   `license:` identifier, and the server's name and version. In a name only letters, digits, `-` and `_` stay.
 - Limits: 32 KB a second from one player (past that it is dropped, and the file says how much),
-  `vimp_client_log_max_mb` a file (50) and `vimp_client_logs_total_mb` for the folder (2000; past that nothing is
+  `vidino_client_log_max_mb` a file (50) and `vidino_client_logs_total_mb` for the folder (2000; past that nothing is
   written and the console says so once). Control characters but tab, new line and carriage return become `?`.
 - The client's log holds no password or key. Old files are not removed by the server.
-- The last session first: at every start a client keeps its last log as `vimp-<name>-anterior.log`. When that
-  session did not close cleanly (its `vimp-<name>-sesion.txt` was still there: a crash, a hang ended by hand) and
+- The last session first: at every start a client keeps its last log as `vidino-<name>-anterior.log`. When that
+  session did not close cleanly (its `vidino-<name>-sesion.txt` was still there: a crash, a hang ended by hand) and
   `log_upload_previous=1` (the default), a joined server that requests logs may receive the end of a saved log
   only if the old session joined the same configured server address and the saved file matches its local marker.
   Unattributed, offline, legacy or other-server logs stay local: no previous log lines are copied into the
   current log. An eligible excerpt (`log_previous_kb`, 256) goes first, between two `-----` lines, once a game.
   The origin marker stays local. Nothing new on the wire: the excerpt is part of the same LOG stream. With `crash_log=1` and
   `hang_log_ms` (`client/crashwatch.h`) that log ends with the `crash:` or `hang:` lines that say what happened.
-- The server's own console: `vimp_server_log on` (off by default) writes it to
-  `<vimp_server_log_dir>/<UTC date>_<UTC time>.log` (default `server-logs`), one file per start, the lines before
-  the cfg was read included; `vimp_server_log_total_mb` (500) for the folder.
+- The server's own console: `vidino_server_log on` (off by default) writes it to
+  `<vidino_server_log_dir>/<UTC date>_<UTC time>.log` (default `server-logs`), one file per start, the lines before
+  the cfg was read included; `vidino_server_log_total_mb` (500) for the folder.
 
 ## Limits on a client's events
 
@@ -538,7 +538,7 @@ A server with resources asks them about every new player (`playerConnecting`, `s
 answers WELCOME. Meanwhile the player is *connecting*: no entity, no slot, a temporary id from 65000. While the
 resources defer, the server sends CONNECTING (a line `resource: message` for each one still at work), at once and
 again for each repeated HELLO. It ends with WELCOME or with REFUSE and the reason. A connecting player is given
-up after 20 s without a HELLO, and refused ("connection timed out") after `vimp_deferral_timeout` seconds (120).
+up after 20 s without a HELLO, and refused ("connection timed out") after `vidino_deferral_timeout` seconds (120).
 At most 32 connect at once, 4 from one address; past that a HELLO is not answered yet. "server full" is said
 only once the resources have let the player in, so that they can keep a queue.
 
@@ -570,7 +570,7 @@ A server checks which program files its players' games have loaded (`client/inte
 It is always on; an older client or server takes no part.
 
 - After WELCOME the client says HELLO_INTEGRITY. The server answers the same, and the client then sends INTEGRITY:
-  every `.asi`, `.dll` and `.exe` in the mods folder (where `vimp.asi` is, and one folder down), loaded or not,
+  every `.asi`, `.dll` and `.exe` in the mods folder (where `vidino.asi` is, and one folder down), loaded or not,
   and every module loaded into the game from outside Windows' own folder. It reads the list again every 30 s and
   sends it again only when it changed.
 - A file is: its place (1 the mods folder, 2 the game layer's own folders, 3 anywhere else), its flags (bit 0
@@ -583,24 +583,24 @@ It is always on; an older client or server takes no part.
   game images they prepare and load as unsigned DLLs (`larp-image-<hash>.dll`). A client that places files so says
   LAYER in its HELLO_INTEGRITY. The client of 0.3.3 does not: its place 2 is only the folder of the layer's
   program, so the layer's other files come as place 3, and the server of 0.3.3 put every player out for them.
-- The server takes: `vimp.asi`, `ViceHook.dll` and `xinput1_4.dll` whose SHA-256 is the one of the release the
+- The server takes: `vidino.asi`, `ViceHook.dll` and `xinput1_4.dll` whose SHA-256 is the one of the release the
   client's HELLO names (that release's `SHA256SUMS.txt` on GitHub, asked once and kept 30 minutes; or
   `client-hashes/<version>.txt` beside server.cfg; or the `client.sha256` of the release folder the server runs
   from, for its own version); the modules of the layer's own folders; signed modules from elsewhere; and whatever
-  `vimp_allowed_files` names (a SHA-256 or a file name). It refuses: any other program in mods, an unsigned module
+  `vidino_allowed_files` names (a SHA-256 or a file name). It refuses: any other program in mods, an unsigned module
   from outside the layer's folders (only from a client that said LAYER; from another one it is written to the log
   and not judged), a client file of a version that is no published release, a report without a
-  loaded `mods\vimp.asi`, a report it cannot read, and whatever `vimp_blocked_files` names. When the release cannot
+  loaded `mods\vidino.asi`, a report it cannot read, and whatever `vidino_blocked_files` names. When the release cannot
   be looked up (no network), the client's own files go unchecked and the rest is still checked.
 - **For now nobody is put out** (`PUTS_OUT` in `server/src/integrity.rs`): the server writes
   `integrity: <player> would be refused: ...` to its log, once for each different list, and the player stays. What
   follows is what it does when it puts players out.
 - A refused player is put out with REFUSE (see "Putting players out"); the text names the files. A client that
   says this server's version or a newer one and has sent no report 120 s after it joined is put out too. An older
-  client, which a server lets in only when `vimp_min_client_version` was lowered, cannot report and is not asked.
+  client, which a server lets in only when `vidino_min_client_version` was lowered, cannot report and is not asked.
 - A player whose address is the server's own machine (loopback) is never put out for its files: the log says what
   would have been refused.
-- The report is the client's word. It finds a trainer dropped in mods, a changed `vimp.asi` and a DLL injected into
+- The report is the client's word. It finds a trainer dropped in mods, a changed `vidino.asi` and a DLL injected into
   an unchanged game; a client changed to lie passes. What players may do is decided by the server's own checks.
 
 ## Per-server keys
@@ -617,7 +617,7 @@ The install key field keeps its place:
 
 A server that does not know per-server keys stops reading before the field; nothing else changes for it.
 
-A server that knows them (`vimp_server_keys`, on by default; `server/src/keys.rs`) takes the license as follows:
+A server that knows them (`vidino_server_keys`, on by default; `server/src/keys.rs`) takes the license as follows:
 
 - A server key it has linked: the license it is linked to.
 - The install key with a server key not linked yet: the install key's license, and the two are linked (kept in
@@ -626,7 +626,7 @@ A server that knows them (`vimp_server_keys`, on by default; `server/src/keys.rs
 - A server key alone: a license of its own.
 
 After WELCOME it sends `HELLO_KEYS` (blob 49, below), and only to a game whose HELLO had a server key. A game that
-gets no `HELLO_KEYS` is on an older server or one with `vimp_server_keys 0`. It changes nothing for that game: the
+gets no `HELLO_KEYS` is on an older server or one with `vidino_server_keys 0`. It changes nothing for that game: the
 choice of key was made before HELLO.
 
 ## Rules
@@ -638,19 +638,19 @@ choice of key was made before HELLO.
   the entity). A pose held back goes at no tick either.
   Nothing changes on the wire: a receiver measures each sender's interval itself (`adaptive_delay`). A game sends its
   pose 30 times a second, near or far, on foot or driving (fixed since 0.3.3; 0.3.3-beta.3 to beta.11 sent 30 near
-  another player on foot and `vimp_pose_hz` otherwise).
+  another player on foot and `vidino_pose_hz` otherwise).
 - Corrections (after 0.3.3-beta.6, client/blend.h): a person's copy is carried past its newest pose for at most
-  `vimp_ped_run_on_ms` (150; 250 before). The on-foot player target starts braking halfway through that horizon and
+  `vidino_ped_run_on_ms` (150; 250 before). The on-foot player target starts braking halfway through that horizon and
   supplies zero velocity at the end. Between player samples, gait can follow the closer sample but discrete flags stay
-  on the older sample until the new sample's time. A step of the point it follows that its own motion does not explain (a late pose, the end of a pause) is eased out over `vimp_error_blend_ms` (200; 0: followed at
+  on the older sample until the new sample's time. A step of the point it follows that its own motion does not explain (a late pose, the end of a pause) is eased out over `vidino_error_blend_ms` (200; 0: followed at
   once, as before) instead of followed at once. A step past `teleport_m` (8 m) is not eased. Nothing changes on the
   wire.
-- Cars in the present (after 0.3.4, client/vimp.cpp `carTime`, client/interp.h `carryOn`): a remote car is drawn
+- Cars in the present (after 0.3.4, client/vidino.cpp `carTime`, client/interp.h `carryOn`): a remote car is drawn
   where its driver is now on the shared clock, not `delay_ms` behind as people on foot are. Past its newest pose it
-  is carried on by its velocity, turning at its spin, for at most `vimp_car_predict_ms` (300; a line slower than that
+  is carried on by its velocity, turning at its spin, for at most `vidino_car_predict_ms` (300; a line slower than that
   shows it that far past its newest pose); once even the time people are shown at passes that, its driver has gone
   quiet and it brakes to a stop in 0.5 s. A new pose that moves the point it follows is eased in over
-  `vimp_error_blend_ms` like a person's; a step past `car_snap` (15 m) puts it there. Until then a car aimed 80 ms
+  `vidino_error_blend_ms` like a person's; a step past `car_snap` (15 m) puts it there. Until then a car aimed 80 ms
   past the time people are shown at, at most 60 ms past its newest pose. Nothing changes on the wire.
 - Range: an entity enters your view within 300 m and leaves beyond 350 m (`--range`). A player with
   no pose yet sees every entity that has one. Entering sends ENTITY and then every node; leaving
@@ -723,16 +723,16 @@ Optional `SNAPSHOT` tail `SNAP_ACK` (`u8 2`, `u32 upto`, `u32 mask`) rides after
 | 41 | `HELLO_NET` | `u8 flags` (`NET_BATCH`, `NET_QUANT`, `NET_DELTA` (reserved: never answered), `NET_TOKEN`, `NET_PLAYER_BASELINE`), optional `u32 token` (server -> client) | both ways |
 | 42 | `HELLO_OBJECTS` | client: optional `u8 flags` (`OBJECTS_TRUE_BROKEN` = 1: it reports an object as broken only when `HAS_OBJECT_BEEN_BROKEN` says so); server: empty | both ways (S4). A client that sends no flags (before this) read `GET_OBJECT_FRAGMENT_DAMAGE_HEALTH`, which is 0 for every object that does not break, and reported those as broken: the server sends it the broken objects as before but ignores its `OBJ_STATE` |
 | 43 | `OBJ_STATE` | `u32 model`, `f32 x, y, z`, `u8 state` (`OBJ_BROKEN`, `OBJ_LOOTED`, `OBJ_FRAG`), `u8 frag_idx`, `u16 flags` | both ways (S4) |
-| 44 | `NPC_RELEASE` | `u16 net` | client -> server (`vimp_npc_handover`, S10) |
+| 44 | `NPC_RELEASE` | `u16 net` | client -> server (`vidino_npc_handover`, S10) |
 | 45 | `HELLO_TRAFFIC` | client: empty; server: `u8 max_traffic`, `u8 max_parked`, `u8 flags` (bit 0 handover, bit 1 parked) | both ways (S13–S16). Not sent or answered for now: clients from 0.3.6 never send it and servers from 0.3.6 do not answer it, so the game's own cars are not shared (servers from 0.3.5-beta.1 to 0.3.6-beta.5 answered it always). Where two players meet, one game makes the cars, as for people ("The game's own people"), with `traffic_radius` + 25 m as the keep range; the others drop theirs (GONE) and remove them with the people in them who are not players. A traffic or parked car a player drives is that player's car from then on: the server forgets its traffic kind (handed over and kept like any player's car), clients forget it on its KIND_OWNER, and a game that gets into a car it shares as traffic sends GONE for it before claiming it as its own |
-| 46 | `TRAFFIC_RELEASE` | `u16 net` | client -> server (`vimp_traffic_handover`, S16) |
+| 46 | `TRAFFIC_RELEASE` | `u16 net` | client -> server (`vidino_traffic_handover`, S16) |
 | 47 | `HELLO_CRIME` | empty | both ways (S17–S21) |
 | 48 | `CRIME_EVENT` | `u8 kind` (1..6 robbery/register/safe/alarm), `u32 loc_hash`, `f32 x, y, z`, `u8 state`, `u16 actor_net` | both ways (S17–S21) |
 | 49 | `HELLO_KEYS` | `u8 state`: 0 a license of its own here, 1 its license from before, linked now, 2 its license, by the server key linked before | server -> client, after WELCOME, to a game whose HELLO ended with a server key ([Per-server keys](#per-server-keys)) |
-| 50 | `HELLO_JS` | empty | client -> server, before HELLO_SCRIPTS: it runs JavaScript client scripts (a vimp.asi built with `VIMP_JS`, `js=1` in its vimp.ini; docs/JAVASCRIPT.md). Its START then lists a resource's `.js` client scripts with the `.lua` ones, in the manifest's order. An older server ignores it and lists only the `.lua` ones |
-| 51 | `HELLO_CS` | empty | client -> server, before HELLO_SCRIPTS: it runs C# client scripts (a vimp.asi built with `VIMP_CSHARP`, `cs` on in its vimp.ini for this server; docs/CSHARP.md). Its START then lists a resource's `.net.dll` client scripts too, in the manifest's order. An older server ignores it and lists none of them |
+| 50 | `HELLO_JS` | empty | client -> server, before HELLO_SCRIPTS: it runs JavaScript client scripts (a vidino.asi built with `VIDINO_JS`, `js=1` in its vidino.ini; docs/JAVASCRIPT.md). Its START then lists a resource's `.js` client scripts with the `.lua` ones, in the manifest's order. An older server ignores it and lists only the `.lua` ones |
+| 51 | `HELLO_CS` | empty | client -> server, before HELLO_SCRIPTS: it runs C# client scripts (a vidino.asi built with `VIDINO_CSHARP`, `cs` on in its vidino.ini for this server; docs/CSHARP.md). Its START then lists a resource's `.net.dll` client scripts too, in the manifest's order. An older server ignores it and lists none of them |
 
-`HELLO_NPCS` (27) server flags byte adds bit 1 (`NPCS_HANDOVER = 2`) when `vimp_npc_handover` is enabled.
+`HELLO_NPCS` (27) server flags byte adds bit 1 (`NPCS_HANDOVER = 2`) when `vidino_npc_handover` is enabled.
 
 ### New Nodes (14–20) and Events (8–9)
 

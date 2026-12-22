@@ -20,14 +20,14 @@ EXAMPLE = gen.ROOT / "examples/luals-resource"
 class MetadataTest(unittest.TestCase):
     def test_new_undocumented_global_would_fail_the_check(self):
         with patch.object(gen, "load_prelude_globals", return_value={"NewPublicNative": {"client"}, "Wait": {"shared"}}):
-            self.assertEqual(gen.undocumented(gen.read_json("tools/vimp_api_docs.json")), ["NewPublicNative"])
+            self.assertEqual(gen.undocumented(gen.read_json("tools/vidino_api_docs.json")), ["NewPublicNative"])
 
     def test_generated_names_and_scope(self):
-        api = gen.read_json("tools/vimp_api_docs.json")
+        api = gen.read_json("tools/vidino_api_docs.json")
         lib = gen.generate(api)
         self.assertEqual(lib, gen.generate(api))
-        self.assertIn("---@return VimpModelKey", lib["shared"])
-        self.assertIn("---@param model VimpModelKey|string", lib["client"])
+        self.assertIn("---@return VidinoModelKey", lib["shared"])
+        self.assertIn("---@param model VidinoModelKey|string", lib["client"])
         self.assertIn("function PlayerPedId()", lib["client"])
         self.assertNotIn("function PlayerPedId(", lib["shared"] + lib["server"])
         self.assertNotIn("function DropPlayer(", lib["shared"] + lib["client"])
@@ -65,12 +65,12 @@ def validate(binary: str):
                    [(0, "undefined-global"), (1, "undefined-global")]),
     }
     model = (
-        "---@type VimpModelKey\n"
+        "---@type VidinoModelKey\n"
         "local key = 0xFEDCBA9876543210\n"
         "SetPlayerModel(0, key)\n"
         "SetPlayerModel(0, '0xFEDCBA9876543210')\n"
     )
-    with tempfile.TemporaryDirectory(prefix="vimp-luals-") as td:
+    with tempfile.TemporaryDirectory(prefix="vidino-luals-") as td:
         tmp = pathlib.Path(td)
         shutil.copytree(gen.OUTPUT, tmp / "sdk/luals")
         target = tmp / "examples/luals-resource"

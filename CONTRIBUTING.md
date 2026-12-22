@@ -1,4 +1,4 @@
-# Contributing to VI:MP
+# Contributing to VI-DINO
 
 Thanks for helping. This page is everything you need to get a change merged.
 
@@ -15,15 +15,15 @@ Thanks for helping. This page is everything you need to get a change merged.
 
 | You want to... | Do this |
 |---|---|
-| Report a bug | Open an [issue](https://github.com/VI-MP/VI-MP/issues/new/choose) with your VI:MP version, your game layer and `vimp.log` |
+| Report a bug | Open an [issue](https://github.com/VI-MP/VI-MP/issues/new/choose) with your VI-DINO version, your game layer and `vidino.log` |
 | Suggest something | Open an issue, or talk it over on [Discord](https://discord.gg/PAAVfqVw6M) first |
 | Report a security problem | **Not** in a public issue: follow [docs/SECURITY.md](docs/SECURITY.md) |
 | Translate the launcher | One JSON file: [docs/TRANSLATING.md](docs/TRANSLATING.md) |
 | Send screenshots | Real captures from a running game or launcher (never renders or generated images), in a pull request to `design/screenshots/` |
-| Share what you found out about a native | Add a note on [vimp.app/natives](https://vimp.app/natives) through [VI-MP/natives](https://github.com/VI-MP/natives#contribute-what-you-found), without sharing your script. Natives whose effect other players should see are what VI:MP needs to sync |
+| Share what you found out about a native | Add a note on [vimp.app/natives](https://vimp.app/natives) through [VI-MP/natives](https://github.com/VI-MP/natives#contribute-what-you-found), without sharing your script. Natives whose effect other players should see are what VI-DINO needs to sync |
 | Share a resource | Publish it on [resources.vimp.app](https://resources.vimp.app); default resources live in [VI-MP/server-data](https://github.com/VI-MP/server-data) |
 | Change the website, the server list or the hub | They are other repositories: [web](https://github.com/VI-MP/web), [masterlist](https://github.com/VI-MP/masterlist), [resources](https://github.com/VI-MP/resources) |
-| Change VI:MP itself | Read on |
+| Change VI-DINO itself | Read on |
 
 ## The short version
 
@@ -51,7 +51,7 @@ Thanks for helping. This page is everything you need to get a change merged.
   request, and its licence must be compatible with GPL-3.0-or-later.
 - Never add game files, dumped game code or Rockstar / Take-Two assets.
 
-After the merge, the VI:MP team builds `develop`, tests it in the game and puts it in a release.
+After the merge, the VI-DINO team builds `develop`, tests it in the game and puts it in a release.
 
 ## Commits
 
@@ -89,12 +89,12 @@ Everything new goes in **on by default**, even while it is still a test, with **
 off. It is tried in the game on `develop`: if it works it stays; if it does not, it is fixed or removed. The only
 options accepted are real settings that tune something (a range, a rate, a key, a volume). Where one is needed:
 
-- **Server:** a `vimp_*` convar for what the core itself does, documented in [packaging/server.cfg.example](packaging/server.cfg.example).
-- **Client:** an option the player can set **in the launcher's Settings**. A key that exists only in `vimp.ini`
+- **Server:** a `vidino_*` convar for what the core itself does, documented in [packaging/server.cfg.example](packaging/server.cfg.example).
+- **Client:** an option the player can set **in the launcher's Settings**. A key that exists only in `vidino.ini`
   is not accepted: players should never have to edit a file by hand. Everyday options go in the *In game* list,
   the rest under *Advanced*. [AGENTS.md](AGENTS.md#client-options) lists the four places to touch.
 - **Resource:** anything that belongs to one resource (chat, player blips, voice, a game mode...) goes in a config
-  file inside that resource's folder (`config.lua`), never in a `vimp_*` convar or `vimp.ini`. If the core has to
+  file inside that resource's folder (`config.lua`), never in a `vidino_*` convar or `vidino.ini`. If the core has to
   act on it, the resource's script hands the value to a function of the core at start
   ([AGENTS.md](AGENTS.md#resource-options)).
 
@@ -103,7 +103,7 @@ is not accepted; an old one is removed (feature always on) the next time its fea
 
 ## Rules that must not be broken
 
-These protect people who already have VI:MP installed. [AGENTS.md](AGENTS.md#4-rules-that-must-not-be-broken) has
+These protect people who already have VI-DINO installed. [AGENTS.md](AGENTS.md#4-rules-that-must-not-be-broken) has
 the full text of each.
 
 - **Old clients and servers keep working.** Never change the layout of an existing message; add a new one behind
@@ -113,7 +113,7 @@ the full text of each.
 
 ## Releases
 
-Releases are made by the VI:MP team. **Contributors never bump the version**: a pull request that changes
+Releases are made by the VI-DINO team. **Contributors never bump the version**: a pull request that changes
 `version` in a `Cargo.toml` would publish a release the moment it is merged.
 
 - **Beta:** the team sets a version such as `0.4.0-beta.1` on `develop`; the release workflow publishes it as a

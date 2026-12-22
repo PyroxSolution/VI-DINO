@@ -1,5 +1,5 @@
 // How far behind the shared clock remote entities are drawn, and the clock they are drawn on: pure decisions, no game
-// calls, so jitter_test.exe can check them without the game. vimp.cpp feeds them (vimp.ini adaptive_delay=, delay_ms=,
+// calls, so jitter_test.exe can check them without the game. vidino.cpp feeds them (vidino.ini adaptive_delay=, delay_ms=,
 // delay_max_ms=).
 //
 //   - Lateness : how late the newest pose of a sender comes (the shared clock when it arrived minus its time). It is
@@ -165,9 +165,9 @@ struct ClockSlew {
 };
 
 // How often a sender really sends (ms), from the times on its last poses (its clock, oldest first): the median gap
-// of the last ~20, gaps of 500 ms or more (a pause) left out, 5..100 (vimp_pose_hz goes up to 128, 7.8 ms; 20 was the
+// of the last ~20, gaps of 500 ms or more (a pause) left out, 5..100 (vidino_pose_hz goes up to 128, 7.8 ms; 20 was the
 // floor up to 60 Hz and drew a 128 Hz sender 12 ms further back than it is). Too few poses: 50 (20 Hz, the default).
-// On a server with vimp_pose_hz 30 a player on an older client still sends every 50 ms; using our own 33 ms for it
+// On a server with vidino_pose_hz 30 a player on an older client still sends every 50 ms; using our own 33 ms for it
 // drew it 17 ms too close to its newest pose.
 inline int senderInterval(const uint32_t* times, size_t n) {
     if (n < 6) return 50;

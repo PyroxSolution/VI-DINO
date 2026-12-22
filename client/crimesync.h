@@ -1,6 +1,6 @@
 // S17-S21: Wanted level sync (NODE_WANTED), armed/police NPC combat sync, store robberies, registers, safes and alarms.
-// Behind wanted_sync=0, npc_combat_sync=0, robbery_sync=0, alarm_sync=0 in vimp.ini (all off by default).
-// Included by vimp.cpp inside its anonymous namespace.
+// Behind wanted_sync=0, npc_combat_sync=0, robbery_sync=0, alarm_sync=0 in vidino.ini (all off by default).
+// Included by vidino.cpp inside its anonymous namespace.
 // Log: "crime:" every 60 s with wanted/alarm/robbery counters.
 #pragma once
 

@@ -30,7 +30,7 @@ void check(bool ok, const char* what) {
 
 void names() {
     using script_guard::validResourceName;
-    for (const char* ok : {"hello", "native-prompt", "pma-test", "vimp_trainer", "A1", "x"}) check(validResourceName(ok), ok);
+    for (const char* ok : {"hello", "native-prompt", "pma-test", "vidino_trainer", "A1", "x"}) check(validResourceName(ok), ok);
     const std::string bad[] = {"",
                                "..",
                                "..\\..\\x",
@@ -87,7 +87,7 @@ void files() {
 
 void containment() {
     namespace fs = std::filesystem;
-    fs::path base = fs::temp_directory_path() / ("vimp-guard-test-" + std::to_string(GetCurrentProcessId()));
+    fs::path base = fs::temp_directory_path() / ("vidino-guard-test-" + std::to_string(GetCurrentProcessId()));
     std::error_code ec;
     fs::create_directories(base / "sub", ec);
     using script_guard::pathInside;

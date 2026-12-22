@@ -1,6 +1,6 @@
 # Voice chat
 
-VI:MP itself has no voice chat. It only **carries** voice, as FiveM does: `vimp.asi` captures the microphone, sends it
+VI-DINO itself has no voice chat. It only **carries** voice, as FiveM does: `vidino.asi` captures the microphone, sends it
 in 20 ms Opus frames over the game's UDP connection, the server passes each frame on to the right players, and the
 client plays it. What players get (proximity voice, radio, phone calls, the HUD) is up to a **resource**, through the
 FiveM Mumble natives ([CLIENT-API.md](CLIENT-API.md#voice-chat-mumble-compatible-opus)).
@@ -27,17 +27,17 @@ menu's *Voice chat* row says that no resource on this server uses voice chat (th
 The HUD sits bottom right. While you are quiet it shows your push-to-talk key; while you talk, **TALKING** and what the
 server says became of your voice (`VOICE_ACK`, four times a second): HEARD BY 2 PLAYERS, NOBODY IN RANGE HEARS YOU,
 THE SERVER MUTED YOU, NO REPLY FROM THE SERVER, or THE MICROPHONE HEARS NOTHING. Above it, the players talking now.
-It draws with VI:MP's resource drawing natives (`DrawVimpText`, `DrawVimpRect`).
+It draws with VI-DINO's resource drawing natives (`DrawVidinoText`, `DrawVidinoRect`).
 
-A resource reads that state with `GetVimpVoiceState()` (client): `nil` while the microphone is off, else a table with
+A resource reads that state with `GetVidinoVoiceState()` (client): `nil` while the microphone is off, else a table with
 `talking`, `mode` (`ptt`, `open`, or `listen`), `key`, `micLevel` (0..1), `monitor`, `muted`, `ackAgo` (seconds since the server's
 last reply, `-1` never), `heardBy` and `serverMuted`.
 
 ### Updating a server from before
 
-Voice was built in until VI:MP 0.3.3-beta.10. A `server.cfg` from then has no `ensure voice`, so after updating its
+Voice was built in until VI-DINO 0.3.3-beta.10. A `server.cfg` from then has no `ensure voice`, so after updating its
 players would have no voice: add `ensure voice`, and copy `resources/voice` from server-data (or the release zip's
-`server\resources`) if your resources folder lacks it. VI:MP's window does it once by itself for the `server\server.cfg`
+`server\resources`) if your resources folder lacks it. VI-DINO's window does it once by itself for the `server\server.cfg`
 it hosts (the Host server screen, the installer's example server): it adds the line unless the file already names
 `voice` (even as `#ensure voice`, which is how you keep it off) or a supported alternative such as `pma-voice`.
 It checks nested `exec` configs too, and leaves everything unchanged if an include cannot be read or is outside
@@ -48,7 +48,7 @@ the hosted config directory. In that case, add the resource yourself only if you
 These are the player's own, in the F2 menu and the launcher's Settings. `voice=0` keeps this player's microphone and
 speakers off on every server; it cannot turn voice on where no resource uses it.
 
-| `vimp.ini` key | Default | What it does |
+| `vidino.ini` key | Default | What it does |
 |---|---|---|
 | `voice` | `1` | `0` turns voice off: no microphone, no speakers |
 | `voice_key` | `N` | Push-to-talk key: a letter, `F1`..`F12`, `CAPSLOCK`, `LALT`, or a virtual-key number |
@@ -85,7 +85,7 @@ The F2 menu's *Microphone and speakers* rows:
 
 Listen-only also prevents the launcher's microphone test while the mode is selected.
 The launcher's Settings has the same: both lists, a level meter with *Hear yourself*, and a test sound. It writes
-the same keys to `larp\mods\vimp.ini`, and a running game switches devices within a second.
+the same keys to `larp\mods\vidino.ini`, and a running game switches devices within a second.
 
 The debug panel (F11) has a `voice:` line:
 - whether you are talking;
@@ -125,7 +125,7 @@ The debug panel (F11) has a `voice:` line:
 ## Resources (pma-voice)
 
 The client prelude (`server/src/prelude.lua`) keeps what scripts set through FiveM's voice natives, and hands it to
-`vimp.asi` once a frame when it changes:
+`vidino.asi` once a frame when it changes:
 
 | Natives | Effect |
 |---|---|
@@ -140,7 +140,7 @@ The client prelude (`server/src/prelude.lua`) keeps what scripts set through Fiv
 
 ## Tests
 
-- `voice_test 127.0.0.1:7799` runs two clients against a real `vimp-server`. One talks a 440 Hz tone. The test checks
+- `voice_test 127.0.0.1:7799` runs two clients against a real `vidino-server`. One talks a 440 Hz tone. The test checks
   the pitch and level the other hears in each case:
   - by channel, and on another channel (where nothing should be heard);
   - by distance, in range and out of range;
@@ -150,6 +150,6 @@ The client prelude (`server/src/prelude.lua`) keeps what scripts set through Fiv
   hears. Use it to test the game against a talking player.
 - `voice_test` also checks, without a server, that *Hear yourself* plays the microphone back and that the test chime
   plays and stops; and, with one, that the speaker is told how many players its voice reached.
-- `voice_test` with `voice_test_tone=1` and `dev=1` in the game's `vimp.ini`: the game talks a test tone 3 s of every
+- `voice_test` with `voice_test_tone=1` and `dev=1` in the game's `vidino.ini`: the game talks a test tone 3 s of every
   5 instead of the microphone, to see the indicator without speaking.
 - `scripts_test` prints what pma-voice set: channel, listened channels, target and range.

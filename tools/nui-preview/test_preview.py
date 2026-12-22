@@ -55,9 +55,9 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(headers["Cross-Origin-Resource-Policy"], "same-origin")
         self.assertEqual(self.ask("/app.css")[:2], (200, b"body{color:red}"))
         self.assertEqual(self.ask("/app.css", method="HEAD")[:2], (200, b""))
-        self.assertEqual(self.ask("/__vimp_preview/")[0], 200)
-        self.assertIn(b'my-resource', self.ask("/__vimp_preview/config.js")[1])
-        self.assertIn(b'window.GetParentResourceName', self.ask("/__vimp_preview/bridge.js")[1])
+        self.assertEqual(self.ask("/__vidino_preview/")[0], 200)
+        self.assertIn(b'my-resource', self.ask("/__vidino_preview/config.js")[1])
+        self.assertIn(b'window.GetParentResourceName', self.ask("/__vidino_preview/bridge.js")[1])
 
     def test_refuses_non_preview_paths_and_never_exposes_fixture_file(self):
         for url in ("/../outside.css", "/%2e%2e/outside.css", "/%2e%2e%2foutside.css",
@@ -66,9 +66,9 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(self.ask("/app.css", headers={"Host": "not-loopback.example"})[0], 403)
         self.assertEqual(self.ask("/app.css", method="POST")[0], 501)
         for site in ("cross-site", "same-site"):
-            self.assertEqual(self.ask("/__vimp_preview/config.js", headers={"Sec-Fetch-Site": site})[0], 403)
-        self.assertEqual(self.ask("/__vimp_preview/config.js", headers={"Origin": "https://example.invalid"})[0], 403)
-        self.assertEqual(self.ask("/__vimp_preview/config.js", headers={"Sec-Fetch-Site": "same-origin"})[0], 200)
+            self.assertEqual(self.ask("/__vidino_preview/config.js", headers={"Sec-Fetch-Site": site})[0], 403)
+        self.assertEqual(self.ask("/__vidino_preview/config.js", headers={"Origin": "https://example.invalid"})[0], 403)
+        self.assertEqual(self.ask("/__vidino_preview/config.js", headers={"Sec-Fetch-Site": "same-origin"})[0], 200)
         try:
             (self.assets / "link.css").symlink_to(self.root / "outside.css")
         except OSError:

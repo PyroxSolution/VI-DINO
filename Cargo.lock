@@ -2248,12 +2248,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
-name = "vimp"
+name = "vidino"
 version = "0.3.7-beta.1"
 dependencies = [
  "embed-resource",
  "tao",
- "vimp-proto",
+ "vidino-proto",
  "webview2-com",
  "windows",
  "windows-core",
@@ -2261,34 +2261,34 @@ dependencies = [
 ]
 
 [[package]]
-name = "vimp-bot"
+name = "vidino-bot"
 version = "0.3.7-beta.1"
 dependencies = [
  "embed-resource",
- "vimp-proto",
+ "vidino-proto",
 ]
 
 [[package]]
-name = "vimp-netbench"
+name = "vidino-netbench"
 version = "0.0.0"
 dependencies = [
- "vimp-bot",
- "vimp-proto",
- "vimp-server",
+ "vidino-bot",
+ "vidino-proto",
+ "vidino-server",
 ]
 
 [[package]]
-name = "vimp-proto"
+name = "vidino-proto"
 version = "0.3.7-beta.1"
 
 [[package]]
-name = "vimp-server"
+name = "vidino-server"
 version = "0.3.7-beta.1"
 dependencies = [
  "embed-resource",
  "mlua",
  "rusqlite",
- "vimp-proto",
+ "vidino-proto",
 ]
 
 [[package]]

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use vimp_proto::{ENTITY_PED, ENTITY_PLAYER, ENTITY_VEHICLE};
+use vidino_proto::{ENTITY_PED, ENTITY_PLAYER, ENTITY_VEHICLE};
 
 pub const CIRCLE: u8 = 1;
 pub const CUBOID: u8 = 2;

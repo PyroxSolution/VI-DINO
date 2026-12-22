@@ -48,8 +48,8 @@ int main() {
         check(sum == kCount && countOff(0x1F) == kCount, "every setting is in exactly one pack");
         bool names = true;
         for (int p = 0; p < kPackCount; ++p)
-            if (std::string(kPackConvar[p]).rfind("vimp_game_", 0) != 0) names = false;
-        check(names, "every pack has a vimp_game_ convar");
+            if (std::string(kPackConvar[p]).rfind("vidino_game_", 0) != 0) names = false;
+        check(names, "every pack has a vidino_game_ convar");
     }
     {
         playerDefaults();

@@ -1,6 +1,6 @@
 // console.h: the F8 console, as in FiveM. console_key (F8) opens and closes it; console=0: none.
 //
-// - What vimp.log says shows as it is written (concore::Log, fed by logf), and what each command answers. Errors red,
+// - What vidino.log says shows as it is written (concore::Log, fed by logf), and what each command answers. Errors red,
 //   warnings amber, the lines typed aqua. PgUp/PgDn (or the wheel's keys) scroll, Ctrl+L empties it. Ctrl+F filters,
 //   Ctrl+E keeps the errors, Ctrl+Up/Down picks a line, Enter opens its object and Ctrl+C copies it (concore::View,
 //   consoleview.h, logtree.h).
@@ -15,7 +15,7 @@
 //   command.resmon (`add_ace group.admin command allow` covers it).
 // - F8 is also VODKA's vehicle camera: the layer does not see console_key (keyfilter, phone.h), whatever is open.
 //
-// Included by vimp.cpp after phone.h; console::frame runs after settings::frame, console::step on the tick (the
+// Included by vidino.cpp after phone.h; console::frame runs after settings::frame, console::step on the tick (the
 // commands need the game's thread), console::onKey on ViceHook's input thread.
 #pragma once
 #include "concore.h"
@@ -59,10 +59,10 @@ struct Setting {
 std::vector<Setting>& settingsList() {
     static std::vector<Setting> s = {
         {"debug", "the F11 panel, the marks over remote players and the test commands", &g_cfg.debug},
-        {"prompt_debug", "the game prompts' state and labels in vimp.log", &g_cfg.promptDebug},
+        {"prompt_debug", "the game prompts' state and labels in vidino.log", &g_cfg.promptDebug},
         {"fps", "a frames-a-second counter", &ui::g_fpsShown},
         {"tag_range", "no name tag past this many metres", nullptr, &ui::s.tagRange, 10, 2000},
-        {"ui_scale", "everything of VI:MP bigger or smaller", nullptr, &ui::s.scale, 0.5f, 3},
+        {"ui_scale", "everything of VI-DINO bigger or smaller", nullptr, &ui::s.scale, 0.5f, 3},
     };
     return s;
 }
@@ -101,7 +101,7 @@ void setting(Setting& s, const std::vector<std::string>& w) {
         *s.f = v;
         reply(std::string(s.name) + " = " + valueText(s));
     }
-    logf("console: %s=%s (until the game closes; vimp.ini keeps it)", s.name, valueText(s).c_str());
+    logf("console: %s=%s (until the game closes; vidino.ini keeps it)", s.name, valueText(s).c_str());
     if (s.b == &g_cfg.debug && g_cfg.debug) g_debugShown = true;
 }
 
@@ -275,7 +275,7 @@ void cmdlist() {
 }
 
 void onDevtools(const std::vector<uint8_t>& body) {
-    if (body.empty() || body[0] != 1) warn("nui_devtools: this server turns DevTools off (vimp_nui_devtools off; vimp.nui_devtools allows them)");
+    if (body.empty() || body[0] != 1) warn("nui_devtools: this server turns DevTools off (vidino_nui_devtools off; vidino.nui_devtools allows them)");
     else if (nui::openDevTools()) reply("opening NUI DevTools window...");
     else warn("no NUI window running yet (join a server with a resource page first)");
 }
@@ -339,7 +339,7 @@ void run(const std::string& raw, uint64_t now) {
         else if (cmd == "nui_devtools") {
             if (nuiDevtoolsOff() && g_myId >= 0) {
                 sendBlob(KIND_DEVTOOLS_ASK, {});
-                reply("nui_devtools: asking this server (vimp.nui_devtools)...");
+                reply("nui_devtools: asking this server (vidino.nui_devtools)...");
             } else if (nui::openDevTools()) reply("opening NUI DevTools window...");
             else warn("no NUI window running yet (join a server with a resource page first)");
         }
@@ -357,7 +357,7 @@ void run(const std::string& raw, uint64_t now) {
         return;
     }
     if (Setting* s = findSetting(cmd)) { setting(*s, w); return; }
-    // The chat's own (/players, /time...): their answers go to the chat and vimp.log, so here too.
+    // The chat's own (/players, /time...): their answers go to the chat and vidino.log, so here too.
     if (const chatcmd::Spec* s = chatcmd::find(cmd); s && s->where == chatcmd::LOCAL && !chatcmd::has(ui::serverChat().commands, cmd)) {
         if (chatcmds::line("/" + line, now)) return;
     }
@@ -498,7 +498,7 @@ void load() {
     // F8 is VODKA's vehicle camera (and F5-F10 the layer's): the layer must not see the console's key.
     if (g_enabled && g_key >= VK_F1 && g_key <= VK_F24) keyfilter::g_extra.push_back(g_key);
     logf("console: %s on %s (console=0: none)", g_enabled ? "on" : "off", k.c_str());
-    reply("VI:MP console. help: the commands. resmon: what each resource takes.");
+    reply("VI-DINO console. help: the commands. resmon: what each resource takes.");
 }
 
 // ---- every tick: the lines typed (natives work here) ----------------------------------------------------------

@@ -1,8 +1,8 @@
-// players_only=1 (VIMP_PLAYERS_ONLY, on by default): a world with players only, so sync work sees players and
+// players_only=1 (VIDINO_PLAYERS_ONLY, on by default): a world with players only, so sync work sees players and
 // nothing else. Each game has its own people and traffic: what one player sees parked or driving by is not in
 // the other's game, and a car one of them takes is still parked in the other's (two cars in one spot).
 //
-// Included inside vimp.cpp's namespace, after freeroam.h (it reads freeroam's settings so it does not undo them).
+// Included inside vidino.cpp's namespace, after freeroam.h (it reads freeroam's settings so it does not undo them).
 // What it does:
 // - Every frame: people, scenario people, ambient people, traffic, random and parked car densities at 0
 //   (freeroam_peds / freeroam_cars, when freeroam=1 sets them, win).
@@ -17,7 +17,7 @@
 //   parked along the streets) off over the whole map (SET_ALL_VEHICLE_GENERATORS_ACTIVE_IN_AREA), the generators
 //   again with every clear. Both are GTA V's signatures: each is looked up in this game's native table first and
 //   called under a guard; one that faults is not called again. From elaaabozak's VI-MP (see below).
-// - The measure: "population: N people, M vehicles within 150 m (pools P, V)" in vimp.log: the game's entity
+// - The measure: "population: N people, M vehicles within 150 m (pools P, V)" in vidino.log: the game's entity
 //   pools walked, each entity's position read where our own ped's is (found once by looking for our coordinates
 //   in it), so it counts what the player can see; players and our copies included. Before the first clear, 10 s
 //   after it, and every 60 s.

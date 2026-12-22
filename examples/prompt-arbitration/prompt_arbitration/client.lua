@@ -53,6 +53,6 @@ end)
 AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() then
         entries, context = nil, nil
-        prompt.clear()  -- VI:MP also cleans up the resource's registered prompts
+        prompt.clear()  -- VI-DINO also cleans up the resource's registered prompts
     end
 end)

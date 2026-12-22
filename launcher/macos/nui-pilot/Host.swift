@@ -116,7 +116,7 @@ struct Params {
     init?(_ a:[String]) {
         guard a.count>=3, a[1]=="--socket", a[2].hasPrefix("/") else {return nil}
         socket=a[2]
-        if ProcessInfo.processInfo.environment["VIMP_NUI_OFFLINE_FIXTURE"] == "1" {
+        if ProcessInfo.processInfo.environment["VIDINO_NUI_OFFLINE_FIXTURE"] == "1" {
             guard a.count==7,let x=Double(a[3]),let y=Double(a[4]),let w=Double(a[5]),let h=Double(a[6]),
                   [x,y,w,h].allSatisfy({$0.isFinite}),w>0,h>0,w<=4096,h<=4096 else{return nil}
             rect=NSRect(x:x,y:y,width:w,height:h);target=nil;interactive=false;deferredFD=nil;return
@@ -207,7 +207,7 @@ func pathOK(_ path:String)->Bool {
         $0 >= 32 && $0 < 127 && !b("%?#:\\\"<>|").contains($0)
     } && path.split(separator:"/",omittingEmptySubsequences:false).allSatisfy{ !$0.isEmpty && $0 != "." && $0 != ".." }
 }
-#if VIMP_NUI_SWIFTUI_WEBPAGE
+#if VIDINO_NUI_SWIFTUI_WEBPAGE
 import SwiftUI
 
 @available(macOS 26.0,*)
@@ -250,7 +250,7 @@ private struct PassiveScheme:URLSchemeHandler {
         config.websiteDataStore = .nonPersistent()
         config.userContentController=controller
         config.defaultNavigationPreferences.preferredContentMode = .desktop
-        config.urlSchemeHandlers[URLScheme("vimppack")!]=scheme
+        config.urlSchemeHandlers[URLScheme("vidinopack")!]=scheme
         let web=WebPage(configuration:config,navigationDecider:PassiveNavigation(url))
         page=web;self.controller=controller
         view=NSHostingView(rootView:WebView(web).webViewContentBackground(.hidden))
@@ -306,7 +306,7 @@ private final class OverlayContent: NSView {
 }
 final class Host:NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKScriptMessageHandler, NSWindowDelegate {
     private let io:FileHandle
-    private let fixture=ProcessInfo.processInfo.environment["VIMP_NUI_OFFLINE_FIXTURE"] == "1"
+    private let fixture=ProcessInfo.processInfo.environment["VIDINO_NUI_OFFLINE_FIXTURE"] == "1"
     private let panel:ModalPanel
     private let target:ModalTarget?
     private var follower:VIGameWindowFollower?
@@ -324,11 +324,11 @@ final class Host:NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKScriptMes
     private var calls:[String:(resource: String, token: String)]=[:]
     private var fatal=false
     init(io:FileHandle,rect:NSRect,target:VIWindowTarget?,interactive:Bool,deferredFD:Int32?) throws {
-        let renderer=ProcessInfo.processInfo.environment["VIMP_NUI_RENDERER"]
+        let renderer=ProcessInfo.processInfo.environment["VIDINO_NUI_RENDERER"]
         modern=renderer=="swiftui-webpage"
         guard renderer==nil || modern else {throw Invalid.frame}
         if modern {
-            #if VIMP_NUI_SWIFTUI_WEBPAGE
+            #if VIDINO_NUI_SWIFTUI_WEBPAGE
             guard #available(macOS 26.0,*),!interactive else {throw Invalid.frame}
             #else
             throw Invalid.frame
@@ -371,7 +371,7 @@ final class Host:NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKScriptMes
     private func makeView() -> WKWebView {
         let config=WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        config.setURLSchemeHandler(self,forURLScheme:"vimppack")
+        config.setURLSchemeHandler(self,forURLScheme:"vidinopack")
         config.userContentController=scriptController()
         config.defaultWebpagePreferences.preferredContentMode = .desktop
         let view=WKWebView(frame:content.bounds, configuration:config)
@@ -481,7 +481,7 @@ final class Host:NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKScriptMes
         byController[ObjectIdentifier(p.controller)]=resource
         content.addSubview(p.view)
     }
-    #if VIMP_NUI_SWIFTUI_WEBPAGE
+    #if VIDINO_NUI_SWIFTUI_WEBPAGE
     @available(macOS 26.0,*)
     private func installModern(_ url:URL,resource:String) {
         let controller=scriptController()
@@ -520,10 +520,10 @@ final class Host:NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKScriptMes
                 guard bytes<=64<<20,files.count<2048 else {throw Invalid.frame}
                 files[key]=f[2]
             } else {
-                var u=URLComponents();u.scheme="vimppack";u.host=res;u.path="/"+path
+                var u=URLComponents();u.scheme="vidinopack";u.host=res;u.path="/"+path
                 guard let url=u.url, files[key] != nil else {throw Invalid.frame}
                 removePage(res)
-                #if VIMP_NUI_SWIFTUI_WEBPAGE
+                #if VIDINO_NUI_SWIFTUI_WEBPAGE
                 if #available(macOS 26.0,*),modern {
                     installModern(url,resource:res);return
                 }
@@ -566,7 +566,7 @@ final class Host:NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKScriptMes
             guard f.count==2,f[1].count<=256<<10 else {throw Invalid.frame}
             let id=try s(0)
             if let call=calls.removeValue(forKey:id),let state=pages[call.resource]{
-                evaluate("window.__vimpreply(i,t);",arguments:["i":call.token,"t":try s(1)],in:state)
+                evaluate("window.__vidinoreply(i,t);",arguments:["i":call.token,"t":try s(1)],in:state)
             }
         case 7,8,9,12,14,16: break  // Do not expose personal/remote pages, Win shared surface, or remote inspector.
         default: throw Invalid.frame
@@ -605,7 +605,7 @@ final class Host:NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKScriptMes
         task.didReceive(response);task.didReceive(data);task.didFinish()
     }
     private func asset(_ request:URLRequest,resource host:String) -> (URLResponse,Data)? {
-        guard let url=request.url,url.scheme=="vimppack",
+        guard let url=request.url,url.scheme=="vidinopack",
               url.host==host,url.port==nil,url.user==nil,url.password==nil,
               request.httpMethod=="GET" else {return nil}
         let path=String(url.path.dropFirst())
@@ -614,7 +614,7 @@ final class Host:NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKScriptMes
         let type=["html":"text/html","css":"text/css","js":"text/javascript","mjs":"text/javascript","json":"application/json","svg":"image/svg+xml","png":"image/png","jpg":"image/jpeg","woff2":"font/woff2","woff":"font/woff","ttf":"font/ttf","otf":"font/otf"][(path as NSString).pathExtension.lowercased()] ?? "application/octet-stream"
         var data=stored
         if type=="text/html"{data=b("""
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src vimppack: 'unsafe-inline'; style-src vimppack: 'unsafe-inline'; img-src vimppack: data:; font-src vimppack:; media-src vimppack:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src vidinopack: 'unsafe-inline'; style-src vidinopack: 'unsafe-inline'; img-src vidinopack: data:; font-src vidinopack:; media-src vidinopack:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 """)+data}
         return (URLResponse(url:url,mimeType:type,expectedContentLength:data.count,textEncodingName:nil),data)
     }
@@ -636,11 +636,11 @@ final class Host:NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKScriptMes
 (() => {
  const real=window.fetch.bind(window), pending=new Map(); let seq=1;
  window.GetParentResourceName=()=>location.hostname;
- window.__vimpreply=(i,t)=>{const p=pending.get(i);if(p){pending.delete(i);p.resolve(new Response(t||'{}',{headers:{'Content-Type':'application/json'}}))}};
+ window.__vidinoreply=(i,t)=>{const p=pending.get(i);if(p){pending.delete(i);p.resolve(new Response(t||'{}',{headers:{'Content-Type':'application/json'}}))}};
  window.fetch=(u,o={})=>{
    let href; try{ href=new URL(u,location.href) }catch{return Promise.reject(new Error('Invalid URL'))}
    const same = ['https:','http:'].includes(href.protocol) && !href.port && !href.username && !href.password && !href.search && !href.hash && [location.hostname,'cfx-nui-'+location.hostname].includes(href.hostname);
-   if(!same || String(o.method||'GET').toUpperCase()!=='POST')return href.protocol==='vimppack:' ? real(u,o) : Promise.reject(new Error('Network disabled'));
+   if(!same || String(o.method||'GET').toUpperCase()!=='POST')return href.protocol==='vidinopack:' ? real(u,o) : Promise.reject(new Error('Network disabled'));
    return new Promise((resolve,reject)=>{
       if(pending.size>=128){reject(new Error('Callback queue full'));return} const id=String(seq++);pending.set(id,{resolve,reject});
       setTimeout(()=>{if(pending.delete(id))reject(new Error('Callback timeout'))},5000);

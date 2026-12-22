@@ -1,15 +1,15 @@
-// The VI:MP window. It knows nothing about the game: it asks `host` for everything, the program that shows it
-// (vimp.exe with a WebView). Without a host (opened in a browser) it uses sample data, for design work.
+// The VI-DINO window. It knows nothing about the game: it asks `host` for everything, the program that shows it
+// (vidino.exe with a WebView). Without a host (opened in a browser) it uses sample data, for design work.
 //
 // Contract with the host (docs/IDENTITY.md):
-//   host -> window:  window.vimp.state({ profile, game, client, vicehook, clientParts: [{ name, state }], servers: [...] })
-//                    clientParts: vimp.asi, ViceHook, loader as ready|missing|other|changed|absent (the footer's word)
-//                    window.vimp.server({ id, ...fields })        one server that changed (ping, players)
-//                    window.vimp.notice({ kind: 'ok'|'bad'|'info', text })   a short notice, bottom left
+//   host -> window:  window.vidino.state({ profile, game, client, vicehook, clientParts: [{ name, state }], servers: [...] })
+//                    clientParts: vidino.asi, ViceHook, loader as ready|missing|other|changed|absent (the footer's word)
+//                    window.vidino.server({ id, ...fields })        one server that changed (ping, players)
+//                    window.vidino.notice({ kind: 'ok'|'bad'|'info', text })   a short notice, bottom left
 //   window -> host:  { cmd: 'play', id } | { cmd: 'direct', addr } | { cmd: 'fav', id, on, name }
 //                    { cmd: 'copy', text } | { cmd: 'win', what: 'min'|'max'|'close'|'drag' }
 //                    { cmd: 'copy_invite', addr } copies the server's invite link (vimp.app/join/<addr>, which opens
-//                    VI:MP on it); an address only reachable on this PC or network has none, and the host says so
+//                    VI-DINO on it); an address only reachable on this PC or network has none, and the host says so
 //                    { cmd: 'open', link: 'discord'|'fluxer'|'github' } opens one of the footer's links in the
 //                    browser, by name: the host has the addresses and opens nothing else
 //                    { cmd: 'host_save', name, port, lan, max, password, spawn, resources, ensure, convars, tickHz, range, start }
@@ -25,49 +25,50 @@
 //                    { cmd: 'public', on } the page shows Servers > Public (or left it): only then does the host
 //                    fetch the masterlist (on opening the tab, every minute while open, and on Refresh) and ask
 //                    its servers; meanwhile state.servers has none of them and publicList.count is the last count
-//   vimp:// links:   window.vimp.link({ addr }) a link named that server (cli/src/link.rs): a public server with no
-//                    password, room and a version no newer than ours is joined at once; any other is shown with its Connect button.
+//   vidino:// links: window.vidino.link({ addr }) a link named that server (cli/src/link.rs): a public server with no
+//                    password, room and a version no newer than ours is joined at once; any other is shown with its
+//                    Connect button.
 //                    The page answers { cmd: 'link_seen' }; the host repeats it until then
 //                    { cmd: 'refresh' } | { cmd: 'ready' } | { cmd: 'settings', language, name, larp, runtime, game, base_save, auto_update, update_channel, <in-game keys> }
 //                    { cmd: 'profile', name, remove } | { cmd: 'browse', what: 'larp'|'game'|'resources' }
 //   state.host: the Host server screen's server.cfg; state.hosting: the server this window runs (or null)
-//   host -> window:  window.vimp.picked({ what, path })   the file picked after 'browse'
-//   Microphone and speakers (Settings): { cmd: 'audio_devices' } -> window.vimp.audio({ inputs, outputs: [{ id, name, default }] })
-//                    { cmd: 'mic_test', on, input, output, monitor, gain } -> window.vimp.level(0..1) 25 times a second (-1: failed)
+//   host -> window:  window.vidino.picked({ what, path })   the file picked after 'browse'
+//   Microphone and speakers (Settings): { cmd: 'audio_devices' } -> window.vidino.audio({ inputs, outputs: [{ id, name, default }] })
+//                    { cmd: 'mic_test', on, input, output, monitor, gain } -> window.vidino.level(0..1) 25 times a second (-1: failed)
 //                    { cmd: 'sound_test', output }   a two-note chime on those speakers
-//   Diagnostics (Settings): { cmd: 'diag' } puts VI:MP's logs and a summary in a .zip beside config.ini and shows
+//   Diagnostics (Settings): { cmd: 'diag' } puts VI-DINO's logs and a summary in a .zip beside config.ini and shows
 //                    it in Explorer (cli/src/diag.rs), with notices as it goes | { cmd: 'logs_open' } opens that folder
-//   The game Connect started -> window.vimp.session({ stage, addr, name }) or (null) once it is gone.
-//                    stage: starting (`vimp play` returned, the game's .exe is not open yet: Connect waits) |
+//   The game Connect started -> window.vidino.session({ stage, addr, name }) or (null) once it is gone.
+//                    stage: starting (`vidino play` returned, the game's .exe is not open yet: Connect waits) |
 //                    ingame (the game's .exe is open) | running (older hosts: it runs, the server does not say).
 //   Updates (GitHub releases): { cmd: 'update_check' } | { cmd: 'update_install' } | { cmd: 'update_restart' }
 //                    | { cmd: 'update_resume' }   (a pinned version: the pin goes and updates are back on)
-//                    -> window.vimp.update({ status, current, latest, beta, page, notes, progress, error, mode, channel, checkHealth })
+//                    -> window.vidino.update({ status, current, latest, beta, page, notes, progress, error, mode, channel, checkHealth })
 //                    status: checking|current|available|pinned|downloading|installing|restarting|updated|error|off|dev
 //                    (updated: the new files are in place but it could not restart by itself: Restart now)
 //                    (pin: the version picked to stay on, or null; pinned: a newer one is out, but it stays)
 //   Versions (Settings > Updates > Version to play, and a server that runs another version):
-//                    { cmd: 'versions', force } -> window.vimp.versions({ current, channel, pin, dev, stable, staging,
+//                    { cmd: 'versions', force } -> window.vidino.versions({ current, channel, pin, dev, stable, staging,
 //                    list: [{ v, beta, date, page }], error })   stable/staging: what each would install
 //                    { cmd: 'version_use', to: 'stable'|'staging'|'<version>' }: installs it, older ones too, and
 //                    restarts. stable/staging follow that channel from then on; a version stays (pin) until the next pick
 //   Quick setup (first run): state.setup is true until it is finished or skipped, while there is no game folder.
-//                    { cmd: 'setup_check', seq, larp, game, runtime, name } -> window.vimp.setupCheck({ seq,
+//                    { cmd: 'setup_check', seq, larp, game, runtime, name } -> window.vidino.setupCheck({ seq,
 //                      layer: { ok, text, family, label, root, mods, other }, game: { ok, text, path, auto, warn },
 //                      client: { ok, text }, name: { ok, text, value } })   nothing is saved
-//                    { cmd: 'setup_scan' } -> window.vimp.setupFound([{ family, label, root, exe }])   builds on this PC
+//                    { cmd: 'setup_scan' } -> window.vidino.setupFound([{ family, label, root, exe }])   builds on this PC
 //                    Save: { cmd: 'settings', larp, game, runtime, name, setup: 'done' } | Skip: { cmd: 'setup_done' }
 //                    { cmd: 'browse', what, runtime }: runtime narrows the picker to that build's program
-//   Resources (resources.vimp.app): { cmd: 'hub', force } -> window.vimp.hub({ base, tried, error, busy, current, resdir,
+//   Resources (resources.vimp.app): { cmd: 'hub', force } -> window.vidino.hub({ base, tried, error, busy, current, resdir,
 //                    personal, resources: [{ name, title, kind, personal, summary, official, downloads, tags, version, size,
 //                    minVimp, dependencies, installed, own, ensured }] })   installed: the version the hub put here, or null;
 //                    own: a folder of that name the hub did not put there (never replaced); ensured: in server.cfg's start list
 //                    { cmd: 'hub_install', name } (what it needs too, then ensured) | { cmd: 'hub_remove', name } (to a backup)
-//                    { cmd: 'hub_info', name } -> window.vimp.hubInfo({ name, error, readme, cover, screenshots, homepage }):
+//                    { cmd: 'hub_info', name } -> window.vidino.hubInfo({ name, error, readme, cover, screenshots, homepage }):
 //                    a resource's README and pictures, for its window. Pictures are paths on the hub, shown from `base`.
-//                    -> window.vimp.hubJob({ name, text, busy }) while it works, then a notice and window.vimp.hub(...)
+//                    -> window.vidino.hubJob({ name, text, busy }) while it works, then a notice and window.vidino.hub(...)
 //                    { cmd: 'hub_open', name } opens its page on the hub (no name: the hub itself)
-//   News (vimp.app/news.json, cli/src/news.rs): { cmd: 'news', force } -> window.vimp.news({ off, tried, error,
+//   News (vimp.app/news.json, cli/src/news.rs): { cmd: 'news', force } -> window.vidino.news({ off, tried, error,
 //                    items: [{ id, date, until, kind, pinned, title: { <lang>: text }, text: { ... }, link }] })
 //                    off: news = off in config.ini (the tab hides); link: whether it has one, opened by
 //                    { cmd: 'news_open', id } (the host has the address, checked when it read the feed)
@@ -75,7 +76,7 @@
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const webview = window.chrome && window.chrome.webview;
-  const mac = window.vimpPlatform === 'macos';
+  const mac = window.vidinoPlatform === 'macos';
   if (mac) document.documentElement.classList.add('macos');
   const send = (m) => (window.ipc ? window.ipc.postMessage(JSON.stringify(m)) : webview ? webview.postMessage(m) : sample(m));
 
@@ -106,7 +107,7 @@
     }
     return 'en';
   };
-  const getJson = (f) => mac ? Promise.resolve(window.vimpLocales[f] || {}) : fetch(`locales/${f}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  const getJson = (f) => mac ? Promise.resolve(window.vidinoLocales[f] || {}) : fetch(`locales/${f}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
   async function loadLang(pref) {
     I18N.pref = pref || '';
     if (!I18N.list.length) { const l = await getJson('languages'); I18N.list = Array.isArray(l) && l.length ? l : [{ code: 'en', name: 'English' }]; }
@@ -236,7 +237,7 @@
   // Your own lists: never picked by themselves as the first tab.
   const MINE = ['favorites', 'recent'];
   let savedSrc = null;
-  try { savedSrc = localStorage.getItem('vimp.source'); } catch (_) { /* no storage */ }
+  try { savedSrc = localStorage.getItem('vidino.source'); } catch (_) { /* no storage */ }
   const st = { servers: [], sel: null, view: 'all', src: SOURCES.some((x) => x[0] === savedSrc) ? savedSrc : null, filter: 'all', q: '', info: {}, update: null, updHidden: false, confirm: null, versions: null, verAsked: false, verPick: null, verConfirm: null, gone: { manual: new Set(), recent: new Set() }, join: null, joinTick: null, session: null, news: null, newsFresh: new Set() };
   // The made-up steps of the join screen until the host says how far it is: join.step<n> and join.step<n>.sub.
   const JOIN_STEPS = [1, 2, 3, 4];
@@ -264,7 +265,7 @@
   };
   const setSource = (k) => {
     st.src = k; st.confirm = null;
-    try { localStorage.setItem('vimp.source', k); } catch (_) { /* no storage */ }
+    try { localStorage.setItem('vidino.source', k); } catch (_) { /* no storage */ }
     drawList();
   };
 
@@ -507,7 +508,7 @@
     bannerSeen.disconnect();
     $('#rows').querySelectorAll('tr[data-banner]').forEach((tr) => bannerSeen.observe(tr));
   }
-  // The game Connect started, as the host follows it (window.vimp.session): starting (no second Connect until it
+  // The game Connect started, as the host follows it (window.vidino.session): starting (no second Connect until it
   // is in or gone), ingame, running (it runs, and the server does not say whether the player got there).
   const starting = () => !!st.session && st.session.stage === 'starting';
   const playingOn = (s) => !!st.session && st.session.stage === 'ingame' && !!s && st.session.addr === s.addr;
@@ -540,7 +541,7 @@
   const waitForGame = (s) => {
     if (st.join && st.join.active && !st.join.error) return true;
     if (!starting() && !playingOn(s)) return false;
-    window.vimp.notice({ kind: 'info', text: t(starting() ? 'session.starting.hint' : 'session.ingame.hint') });
+    window.vidino.notice({ kind: 'info', text: t(starting() ? 'session.starting.hint' : 'session.ingame.hint') });
     return true;
   };
 
@@ -615,7 +616,7 @@
     discord: [['on', t('opt.discord.on')], ['private', t('opt.discord.private')], ['off', t('opt.discord.off')]],
     language: [['', t('opt.language.auto')], ...I18N.list.map((x) => [x.code, x.name])],
   });
-  // In game (the client's vimp.ini; the game's F2 menu has the same rows and picks a change up while playing).
+  // In game (the client's vidino.ini; the game's F2 menu has the same rows and picks a change up while playing).
   // [key, its options]: the label is t('game.<key>'), the hint t('game.<key>.hint') where there is one.
   const ONOFF = () => [['1', t('opt.on')], ['0', t('opt.off')]];
   const PCT = (vs) => vs.map((v) => [String(v), Math.round(v * 100) + '%']);
@@ -630,7 +631,7 @@
     ['chat_lines', [3, 5, 7, 10, 15].map((v) => [String(v), String(v)])],
     ['chat_lines_typing', [8, 12, 16, 20, 30].map((v) => [String(v), String(v)])],
   ];
-  // The game's keys, as vimp.ini names them (client/vimp.cpp keyByName); a key set by hand stays a choice (gamePick).
+  // The game's keys, as vidino.ini names them (client/vidino.cpp keyByName); a key set by hand stays a choice (gamePick).
   const KEY = (names) => names.map((n) => [n, n === 'none' ? t('opt.none') : `key.${n}` in I18N.en ? t(`key.${n}`) : n]);
   const KEYS = () => [
     ['chat_key', KEY(['Enter', 'T', 'Y', 'U'])],
@@ -756,7 +757,7 @@
     drawDiscordLink();
   }
   // ---- microphone and speakers ----
-  // Device ids are Windows' (the game's vimp.ini keeps the same ones); '' follows Windows' default.
+  // Device ids are Windows' (the game's vidino.ini keeps the same ones); '' follows Windows' default.
   const devPick = (g, k, label, list, hint) => {
     const cur = g[k] ?? '';
     const def = (list || []).find((d) => d.default);
@@ -850,7 +851,7 @@
       </div>`;
     drawEnsure(); drawConvars(); drawHostStatus();
   }
-  // Advanced: the tick rate and the range (vimp_tick_hz, vimp_range), folded unless open or changed.
+  // Advanced: the tick rate and the range (vidino_tick_hz, vidino_range), folded unless open or changed.
   function drawAdvanced(f, err, bad) {
     const a = f.advanced || { tickHz: [10, 20, 30], range: [50, 300, 1000] };
     const changed = Number(f.tickHz) !== a.tickHz[1] || Number(f.range) !== a.range[1];
@@ -938,7 +939,7 @@
   }
   function showView(view) {
     if (mac && !['all', 'settings'].includes(view)) {
-      window.vimp.notice({ kind: 'info', text: t('mac.windows') });
+      window.vidino.notice({ kind: 'info', text: t('mac.windows') });
       return;
     }
     st.view = view;
@@ -963,11 +964,11 @@
   // ---- news (vimp.app/news.json, cli/src/news.rs) ----
   // The items read: their ids, in the window's storage (the newest 200).
   let newsSeen = [];
-  try { newsSeen = JSON.parse(localStorage.getItem('vimp.news.seen') || '[]'); } catch (_) { /* no storage */ }
+  try { newsSeen = JSON.parse(localStorage.getItem('vidino.news.seen') || '[]'); } catch (_) { /* no storage */ }
   if (!Array.isArray(newsSeen)) newsSeen = [];
   const saveSeen = () => {
     newsSeen = newsSeen.slice(-200);
-    try { localStorage.setItem('vimp.news.seen', JSON.stringify(newsSeen)); } catch (_) { /* no storage */ }
+    try { localStorage.setItem('vidino.news.seen', JSON.stringify(newsSeen)); } catch (_) { /* no storage */ }
   };
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   // The items still current: one whose `until` has passed is not shown.
@@ -1364,7 +1365,7 @@
     // One line: the game, the client in a word (the long lines in its tooltip), the version, the links and the
     // fan notice. What does not fit ends in "…" and shows whole on hover.
     if (mac) {
-      $('#footer').innerHTML = `<span class="game">${esc(t('mac.preview'))} · VI:MP v${esc(i.macVersion || '…')}</span>
+      $('#footer').innerHTML = `<span class="game">${esc(t('mac.preview'))} · VI-DINO v${esc(i.macVersion || '…')}</span>
         <span class="links"><a data-open="releases">GitHub Releases</a></span>
         <span class="end">${esc(t('foot.fan'))}</span>`;
       return;
@@ -1376,7 +1377,7 @@
       <span class="end" title="${esc(t('foot.fan'))}">${esc(t('foot.fan'))}</span>`;
   }
 
-  // The client (vimp.asi, ViceHook and its loader) in one word, the worst of them: ready, installs or updates on
+  // The client (vidino.asi, ViceHook and its loader) in one word, the worst of them: ready, installs or updates on
   // Connect, or a problem in red. The host's long English lines are the tooltip. An older host sends no
   // clientParts: its lines then show as before.
   const CLIENT_ORDER = ['ready', 'other', 'missing', 'changed', 'absent'];
@@ -1425,7 +1426,7 @@
       : u.status === 'checking' ? `<a class="upd">${esc(t('updf.checking'))}</a>` : u.status === 'dev' ? `<a class="upd">${esc(t('updf.dev'))}</a>` : `<a class="upd" id="upd-check">${esc(t('updf.check'))}</a>`;
     const chip = u.pin ? ` <em class="beta pin" title="${esc(t('updf.pin.title'))}">${esc(t('updf.pin'))}</em>`
       : u.channel === 'beta' ? ` <em class="beta">${esc(t('updf.beta'))}</em>` : '';
-    return `<span>VI:MP <a class="ver" data-veropen title="${esc(t('ver.label'))}"><b>v${esc(u.current)}</b></a>${chip} · ${link}</span>`;
+    return `<span>VI-DINO <a class="ver" data-veropen title="${esc(t('ver.label'))}"><b>v${esc(u.current)}</b></a>${chip} · ${link}</span>`;
   }
 
   // ---- version to play (Settings > Updates, and a server that runs another version) ----
@@ -1448,7 +1449,7 @@
   const verOf = (pick) => { const v = st.versions || {}; return pick === 'stable' ? v.stable : pick === 'staging' ? v.staging : pick; };
   // The pick the settings say now: the pinned version, else the channel.
   const verNow = () => { const v = st.versions || {}; return v.pin ? bare(v.pin) : v.channel === 'beta' ? 'staging' : 'stable'; };
-  // A server's version as a pick: its channel when it is the newest of it, so VI:MP keeps following.
+  // A server's version as a pick: its channel when it is the newest of it, so VI-DINO keeps following.
   const pickFor = (ver) => { const v = st.versions || {}; return sameVer(ver, v.stable) ? 'stable' : sameVer(ver, v.staging) ? 'staging' : bare(ver); };
   const askVersions = (force) => { st.verAsked = true; send({ cmd: 'versions', force: !!force }); };
   const hosting = () => !!(st.info.hosting && st.info.hosting.running);
@@ -1486,7 +1487,7 @@
       ${c ? verConfirm(c) : `<div class="hint">${esc(what)}${resume} ${esc(t('ver.hint'))}</div>`}</div>`;
   }
   function drawVersionRow() { const el = $('#ver-row'); if (el) el.innerHTML = versionRow(); }
-  // A server lets in its own version or newer (vimp_min_client_version), so only one newer than ours is a problem.
+  // A server lets in its own version or newer (vidino_min_client_version), so only one newer than ours is a problem.
   function needsNewer(s) {
     const mine = (st.versions || {}).current || st.info.clientVersion || '';
     return !!s.otherVersion && (!mine || cmpVer(s.version, mine) > 0);
@@ -1514,7 +1515,7 @@
     const busy = ['downloading', 'installing', 'restarting'].includes(u.status);
     if (u.status === 'updated') {
       bar.hidden = false;
-      bar.innerHTML = `<div class="upd-head"><b>VI:MP v${esc(u.latest)}</b>${u.beta ? `<em class="beta">${esc(t('updf.beta'))}</em>` : ''}<span>${esc(t('updb.installed'))}</span></div>
+      bar.innerHTML = `<div class="upd-head"><b>VI-DINO v${esc(u.latest)}</b>${u.beta ? `<em class="beta">${esc(t('updf.beta'))}</em>` : ''}<span>${esc(t('updb.installed'))}</span></div>
         <div class="upd-btns"><div class="connect" id="upd-restart2"><span>${esc(t('updb.restart'))}</span></div></div>`;
       return;
     }
@@ -1522,7 +1523,7 @@
     // The release notes: their first lines, as text.
     const notes = String(u.notes || '').split(/\r?\n/).filter((l) => !/^\s*#/.test(l)).map((l) => l.replace(/^[#>*\-\s]+/, '').trim()).filter(Boolean).slice(0, 4);
     bar.hidden = false;
-    bar.innerHTML = `<div class="upd-head"><b>VI:MP v${esc(u.latest)}</b>${u.beta ? `<em class="beta">${esc(t('updf.beta'))}</em>` : ''}<span>${esc(busy ? updNote() : t('updb.out', { current: u.current }))}</span></div>
+    bar.innerHTML = `<div class="upd-head"><b>VI-DINO v${esc(u.latest)}</b>${u.beta ? `<em class="beta">${esc(t('updf.beta'))}</em>` : ''}<span>${esc(busy ? updNote() : t('updb.out', { current: u.current }))}</span></div>
       ${busy ? `<div class="upd-bar"><i style="width:${u.status === 'downloading' ? pct(u.progress) : '100%'}"></i></div>`
         : `${notes.length ? `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
         ${u.error ? `<div class="upd-err">${esc(u.error)}</div>` : ''}
@@ -1644,7 +1645,7 @@
     }
     if (!s || !alive(s) || s.players >= s.slots || waitForGame(s)) return;
     const pw = s.locked ? ($('#join-pw') || {}).value || '' : '';
-    if (s.locked && !pw) { $('#join-pw').focus(); return window.vimp.notice({ kind: 'info', text: t('toast.password', { name: s.name }) }); }
+    if (s.locked && !pw) { $('#join-pw').focus(); return window.vidino.notice({ kind: 'info', text: t('toast.password', { name: s.name }) }); }
     startJoin(s);
     const payload = { cmd: 'play', launcherLanguage: pickLang(I18N.pref), id: s.id, serverName: s.name, resources: (s.resources || []).join('\n') };
     if (s.locked) payload.password = pw;
@@ -1679,7 +1680,7 @@
     ['#add-host', '#add-port', '#add-name'].forEach((k) => { $(k).value = ''; });
     toggleAdd(false);
   };
-  // A vimp:// link (vimp.app's Join button): show that server with its Connect button, never join by itself
+  // A vidino:// link (vimp.app's Join button): show that server with its Connect button, never join by itself
   // (any page can open a link). Not listed (yet): wait for the Public list a little, then Direct connect.
   const findLink = () => {
     const l = st.link;
@@ -1698,7 +1699,7 @@
       if (auto && !alive(s) && Date.now() - l.at < 10000) return;
       st.link = null;
       if (auto && alive(s) && s.players < s.slots) return connect();
-      window.vimp.notice({ kind: 'info', text: t('toast.link', { name: s.name }) });
+      window.vidino.notice({ kind: 'info', text: t('toast.link', { name: s.name }) });
       return;
     }
     if (st.view !== 'all') showView('all');
@@ -1706,7 +1707,7 @@
     if (Date.now() - l.at < 10000) return;
     st.link = null;
     $('#direct').value = l.addr; toggleDirect(true);
-    window.vimp.notice({ kind: 'info', text: t('toast.link.direct', { addr: l.addr }) });
+    window.vidino.notice({ kind: 'info', text: t('toast.link.direct', { addr: l.addr }) });
   };
   // Quick join: the best public server for this player, joined as its Connect button would. Only servers that need
   // nothing from the player: answering, room, no password, the same version. Among those, ones with players come
@@ -1730,14 +1731,14 @@
     if (!s || (waited < 1500 && st.servers.some((x) => x.public && waiting(x)))) {
       if (waited < QUICK_WAIT) return;
       st.quick = null; quickBusy(false);
-      return window.vimp.notice({ kind: 'info', text: t('toast.quick.none') });
+      return window.vidino.notice({ kind: 'info', text: t('toast.quick.none') });
     }
     st.quick = null; quickBusy(false);
     st.q = ''; $('#search').value = ''; st.filter = 'all'; st.room = false; st.open = false;
     if (st.view !== 'all') showView('all');
     st.sel = s.id;
     setSource('public');
-    window.vimp.notice({ kind: 'info', text: t('toast.quick', { name: s.name }) });
+    window.vidino.notice({ kind: 'info', text: t('toast.quick', { name: s.name }) });
     connect();
   };
   const quickJoin = () => {
@@ -1977,14 +1978,14 @@
     }
   });
 
-  window.vimp = {
+  window.vidino = {
     state(e) {
       st.info = e; st.servers = hide(e.servers || []);
       if (mac) st.session = e.session || null;
       // Another language picked (Settings, or config.ini by hand): everything is drawn again in it.
       const lang = (e.settings || {}).language || '';
       if (lang !== I18N.pref) {
-        try { localStorage.setItem('vimp.lang', lang); } catch (_) { /* no storage */ }
+        try { localStorage.setItem('vidino.lang', lang); } catch (_) { /* no storage */ }
         loadLang(lang).then(() => { drawFooter(); drawUpdate(); if (st.setup) drawSetup(); showView(st.view); });
       }
       if (st.refreshing) doneRefresh();
@@ -2137,28 +2138,28 @@
 
   // The texts first (the language last used: config.ini's arrives with the first state), then the host.
   let lastLang = null;
-  try { lastLang = localStorage.getItem('vimp.lang'); } catch (_) { /* no storage */ }
+  try { lastLang = localStorage.getItem('vidino.lang'); } catch (_) { /* no storage */ }
   // Opened in a browser: ?lang=es shows the page in that language.
   if (!webview && !window.ipc) lastLang = new URLSearchParams(location.search).get('lang') || '';
   loadLang(lastLang).then(() => {
-  if (webview) webview.addEventListener('message', (e) => { const m = e.data; if (m && window.vimp[m.fn]) window.vimp[m.fn](m.arg); });
+  if (webview) webview.addEventListener('message', (e) => { const m = e.data; if (m && window.vidino[m.fn]) window.vidino[m.fn](m.arg); });
   if (webview || mac) send({ cmd: 'ready' });
   else {
     // Sample data, and a pretend host that keeps it (opened in a browser, for design work).
-    window.vimp.update({ status: 'available', current: '0.2.8-beta.5', latest: '0.2.8-beta.6', mode: 'auto', channel: 'beta', pin: null, beta: true,
+    window.vidino.update({ status: 'available', current: '0.2.8-beta.5', latest: '0.2.8-beta.6', mode: 'auto', channel: 'beta', pin: null, beta: true,
       page: 'https://github.com/VI-MP/VI-MP/releases/tag/v0.2.8-beta.6',
       notes: "## What's new\n- Updates itself from GitHub\n- Voice: mic test in Settings\n- Fixes for the server list" });
-    window.vimp.audio({ inputs: [{ id: 'mic-1', name: 'Headset Microphone (Arctis 7 Chat)', default: true }, { id: 'mic-2', name: 'Microphone (Realtek(R) Audio)' }],
+    window.vidino.audio({ inputs: [{ id: 'mic-1', name: 'Headset Microphone (Arctis 7 Chat)', default: true }, { id: 'mic-2', name: 'Microphone (Realtek(R) Audio)' }],
       outputs: [{ id: 'spk-1', name: 'Speakers (Realtek(R) Audio)', default: true }, { id: 'spk-2', name: 'Headphones (Arctis 7 Game)' }] });
     sampleState();
     // ?sample=pinned: a version picked to stay on, with a newer one out.
     if (new URLSearchParams(location.search).get('sample') === 'pinned') {
       st.sample.current = '0.2.6';
-      window.vimp.update({ status: 'pinned', current: '0.2.6', latest: '0.2.7', mode: 'notify', channel: 'stable', pin: '0.2.6', beta: false, page: '', notes: '' });
+      window.vidino.update({ status: 'pinned', current: '0.2.6', latest: '0.2.7', mode: 'notify', channel: 'stable', pin: '0.2.6', beta: false, page: '', notes: '' });
       sampleState();
     }
   }
-  // VI:MP's news: now, then every 30 minutes (the host keeps them 15).
+  // VI-DINO's news: now, then every 30 minutes (the host keeps them 15).
   send({ cmd: 'news', force: false });
   setInterval(() => send({ cmd: 'news', force: false }), 30 * 60 * 1000);
   });
@@ -2171,7 +2172,7 @@
     const servers = kind === 'empty' ? [] : [
       // (the sample's icons: drawn here; a real one is the server's PNG)
       { id: 'home', name: 'Home', addr: '192.168.1.10:7788', sub: '192.168.1.10:7788 · local network', mode: 'free', players: 3, slots: 32, ping: 2, fav: true, recent: true, lan: true, from: 'fav' },
-      pub({ id: 'stable', official: true, region: 'US', icon: sampleIcon('#ff4fa3', 'VI'), version: '0.2.8-beta.5', name: 'VI:MP Public Server #1 (Stable)', addr: '201.188.198.177:7788', sub: '201.188.198.177:7788 · internet', mode: 'free', players: 4, slots: 32, ping: 62 }),
+      pub({ id: 'stable', official: true, region: 'US', icon: sampleIcon('#ff4fa3', 'VI'), version: '0.2.8-beta.5', name: 'VI-DINO Public Server #1 (Stable)', addr: '201.188.198.177:7788', sub: '201.188.198.177:7788 · internet', mode: 'free', players: 4, slots: 32, ping: 62 }),
       pub({ id: 'leonida', region: 'GB', icon: sampleIcon('#27d3c3', 'LR'), banner: 'sample', photo: sampleBanner('#1b2a6b', '#ff4fa3'), version: '0.2.8-beta.5', name: 'Leonida Roleplay', addr: '203.0.113.7:7788', sub: '203.0.113.7:7788 · internet', mode: 'rp', language: 'English', players: 48, slots: 64, ping: 38, fav: true, recent: true, from: 'fav',
         description: 'Roleplay across all of Leonida. Proximity voice, radio and phone. Bring your character or make one when you arrive.',
         resources: ['pma-voice', 'chat', 'spawnmanager', 'economy', 'jobs', ...Array(18).fill('x')],
@@ -2196,13 +2197,13 @@
     const d = st.sample;
     // ?setup: a first run, with the quick setup.
     if (st.sampleSetup == null) st.sampleSetup = new URLSearchParams(location.search).has('setup');
-    window.vimp.state({ profile: 'Alex', setup: st.sampleSetup, settings: { language: st.sampleLang ?? I18N.pref, name: 'Alex', update_channel: (st.update || {}).channel || 'stable', ingame: { debug: '0', tag_range: '150', ui_scale: '1', voice: '1', voice_mode: 'ptt', voice_volume: '1', mic_gain: '1', voice_input_device: 'mic-2', voice_output_device: '', trace: '', trace_level: 'info', trace_snapshot_hz: '', trace_legacy_log: '1', trace_csv: '', car_copies_max: '96', stand_heading_deg: '6', jump_turn_pause_ms: '300', order_budget: '16', jump_vz_air: '1.2', duck_drop_m: '0.28', chat_lines: '7', chat_lines_typing: '12', chat_key: 'Enter', players_key: 'F3', voice_key: 'N', menu_key: 'F2', console_key: 'F8', debug_key: 'F11', scoreboard_key: 'F4', map_key: 'DOWN', big_map_key: 'none', weapon_pickup_key: 'E', weapon_drop_key: 'none', passenger_key: 'G', point_key: 'K'} },
+    window.vidino.state({ profile: 'Alex', setup: st.sampleSetup, settings: { language: st.sampleLang ?? I18N.pref, name: 'Alex', update_channel: (st.update || {}).channel || 'stable', ingame: { debug: '0', tag_range: '150', ui_scale: '1', voice: '1', voice_mode: 'ptt', voice_volume: '1', mic_gain: '1', voice_input_device: 'mic-2', voice_output_device: '', trace: '', trace_level: 'info', trace_snapshot_hz: '', trace_legacy_log: '1', trace_csv: '', car_copies_max: '96', stand_heading_deg: '6', jump_turn_pause_ms: '300', order_budget: '16', jump_vz_air: '1.2', duck_drop_m: '0.28', chat_lines: '7', chat_lines_typing: '12', chat_key: 'Enter', players_key: 'F3', voice_key: 'N', menu_key: 'F2', console_key: 'F8', debug_key: 'F11', scoreboard_key: 'F4', map_key: 'DOWN', big_map_key: 'none', weapon_pickup_key: 'E', weapon_drop_key: 'none', passenger_key: 'G', point_key: 'K'} },
       // ?client=missing (or other, changed, absent): the footer's word for the client.
-      ...((c) => (c ? { game: 'vodka · vodka-release', client: `vimp.asi ${c === 'missing' ? 'missing, installs on Connect' : c}`, vicehook: c === 'missing' ? 'missing, installs on Connect' : 'ready', clientParts: [{ name: 'ViceHook', state: c === 'missing' ? 'missing' : 'ready' }, { name: 'vimp.asi', state: c }] }
-        : { game: 'larp 1.3.0 · GTA VI 1.0.2.1', client: 'vimp.asi ready', vicehook: 'ready', clientParts: [{ name: 'ViceHook', state: 'ready' }, { name: 'vimp.asi', state: 'ready' }] }))(new URLSearchParams(location.search).get('client')),
+      ...((c) => (c ? { game: 'vodka · vodka-release', client: `vidino.asi ${c === 'missing' ? 'missing, installs on Connect' : c}`, vicehook: c === 'missing' ? 'missing, installs on Connect' : 'ready', clientParts: [{ name: 'ViceHook', state: c === 'missing' ? 'missing' : 'ready' }, { name: 'vidino.asi', state: c }] }
+        : { game: 'larp 1.3.0 · GTA VI 1.0.2.1', client: 'vidino.asi ready', vicehook: 'ready', clientParts: [{ name: 'ViceHook', state: 'ready' }, { name: 'vidino.asi', state: 'ready' }] }))(new URLSearchParams(location.search).get('client')),
       host: { name: "Alex's server", port: 7788, lan: false, max: 32, password: '', spawn: '-2283.9,-5936.5,2.9,0', defaultSpawn: '-2283.9,-5936.5,2.9,0', resources: '',
-        ensure: ['chat', 'hello'], convars: [['game_mode', 'freeroam']], path: 'C:\\Users\\alex\\AppData\\Roaming\\ViMP\\server\\server.cfg', saved: true,
-        resdir: 'C:\\Users\\alex\\AppData\\Roaming\\ViMP\\server\\resources', available: ['chat', 'hello', 'pma-voice', 'spawnmanager'],
+        ensure: ['chat', 'hello'], convars: [['game_mode', 'freeroam']], path: 'C:\\Users\\alex\\AppData\\Roaming\\VI-DINO\\server\\server.cfg', saved: true,
+        resdir: 'C:\\Users\\alex\\AppData\\Roaming\\VI-DINO\\server\\resources', available: ['chat', 'hello', 'pma-voice', 'spawnmanager'],
         tickHz: 20, range: 300, advanced: { tickHz: [10, 20, 30], range: [50, 300, 1000] } },
       hosting: null, publicList: d.publicList, clientVersion: d.current,
       servers: d.servers.map((x) => ({ ...x, otherVersion: !!x.version && !sameVer(x.version, d.current) })).filter((x) => x.fav || x.manual || x.public || x.recent || x.local || x.lan) });
@@ -2223,15 +2224,15 @@
     const channel = to === 'staging' ? 'beta' : to === 'stable' ? 'stable' : u.channel, pin = to === 'stable' || to === 'staging' ? null : v;
     const done = () => {
       d.current = v;
-      window.vimp.update({ status: 'current', current: v, mode: pin ? 'notify' : 'auto', channel, pin });
-      window.vimp.versions(sampleVersions()); sampleState();
+      window.vidino.update({ status: 'current', current: v, mode: pin ? 'notify' : 'auto', channel, pin });
+      window.vidino.versions(sampleVersions()); sampleState();
     };
-    if (sameVer(v, d.current)) { window.vimp.notice({ kind: 'ok', text: `You have VI:MP ${v} already.` }); return setTimeout(done, 100); }
-    window.vimp.notice({ kind: 'info', text: `Switching to VI:MP ${v}...` });
+    if (sameVer(v, d.current)) { window.vidino.notice({ kind: 'ok', text: `You have VI-DINO ${v} already.` }); return setTimeout(done, 100); }
+    window.vidino.notice({ kind: 'info', text: `Switching to VI-DINO ${v}...` });
     let p = 0;
     const tick = () => {
       p = Math.min(1, p + 0.25);
-      window.vimp.update({ ...u, status: p < 1 ? 'downloading' : 'restarting', latest: v, progress: p, beta: /-/.test(v) });
+      window.vidino.update({ ...u, status: p < 1 ? 'downloading' : 'restarting', latest: v, progress: p, beta: /-/.test(v) });
       if (p < 1) setTimeout(tick, 300); else setTimeout(done, 700);
     };
     tick();
@@ -2241,17 +2242,17 @@
   function sampleSetup(m) {
     const later = (f) => setTimeout(f, 180);
     if (m.cmd === 'setup_scan') {
-      later(() => window.vimp.setupFound([{ family: 'larp', build: 'VODKA', label: 'VODKA · VODKA', root: 'C:\\Games\\VODKA', exe: 'C:\\Games\\VODKA\\vodka.exe' }]));
+      later(() => window.vidino.setupFound([{ family: 'larp', build: 'VODKA', label: 'VODKA · VODKA', root: 'C:\\Games\\VODKA', exe: 'C:\\Games\\VODKA\\vodka.exe' }]));
     } else if (m.cmd === 'browse' && (m.what === 'larp' || m.what === 'game')) {
       const path = m.what === 'game' ? 'D:\\XboxGames\\GTA VI\\Content\\game_scarlett_master.exe'
         : 'C:\\Larp';
-      later(() => window.vimp.picked({ what: m.what, path }));
+      later(() => window.vidino.picked({ what: m.what, path }));
     } else if (m.cmd === 'setup_check') {
       const p = m.larp.trim(), names = { larp: 'larp', victory: 'VIctory', darner: 'Darner' };
       const fam = /vodka|larp|minixs/i.test(p) ? 'larp' : /raptor|victory/i.test(p) ? 'victory' : /darner/i.test(p) ? 'darner' : null;
       let layer;
       if (!p) layer = { ok: false, text: 'No folder yet.', other: null };
-      else if (!fam) layer = { ok: false, text: `${p} is not a game folder VI:MP knows: no bin\\larp.exe, vodka.exe, bin\\darner.exe or victory.exe`, other: null };
+      else if (!fam) layer = { ok: false, text: `${p} is not a game folder VI-DINO knows: no bin\\larp.exe, vodka.exe, bin\\darner.exe or victory.exe`, other: null };
       else {
         const exe = fam === 'victory' ? 'victory.exe' : fam === 'darner' ? 'bin\\darner.exe' : /vodka/i.test(p) ? 'vodka.exe' : 'bin\\larp.exe';
         const build = /vodka/i.test(p) ? 'VODKA' : /raptor/i.test(p) ? 'VIctory Raptor' : names[fam];
@@ -2261,13 +2262,13 @@
       const game = !layer.ok ? first : m.game.trim() ? (/\.exe$/i.test(m.game) ? { ok: true, text: 'game_scarlett_master.exe picked.', path: m.game.trim(), auto: false } : { ok: false, text: `${m.game} is not a file.` })
         : /vodka/i.test(p) ? { ok: true, text: 'Found by itself: D:\\XboxGames\\GTA VI\\Content\\game_scarlett_master.exe', path: 'D:\\XboxGames\\GTA VI\\Content\\game_scarlett_master.exe', auto: true }
         : { ok: false, text: `${names[fam]} does not say where the game is: pick game_scarlett_master.exe.` };
-      const client = layer.ok ? { ok: true, text: `ViceHook.dll, vimp.asi: VI:MP puts them in ${layer.mods} when you connect.` } : first;
+      const client = layer.ok ? { ok: true, text: `ViceHook.dll, vidino.asi: VI-DINO puts them in ${layer.mods} when you connect.` } : first;
       const n = m.name.replace(/[=[\];#"]/g, '').trim().slice(0, 24);
       const name = !n ? { ok: false, text: 'Type a name: up to 24 letters and numbers.' } : { ok: true, text: `The others see ${n} over your head and in the player list.`, value: n };
-      later(() => window.vimp.setupCheck({ seq: m.seq, layer, game, client, name }));
+      later(() => window.vidino.setupCheck({ seq: m.seq, layer, game, client, name }));
     } else if (m.cmd === 'setup_done' || (m.cmd === 'settings' && m.setup)) {
       st.sampleSetup = false;
-      if (m.setup) later(() => window.vimp.notice({ kind: 'ok', text: 'All set. Pick a server and press Connect.' }));
+      if (m.setup) later(() => window.vidino.notice({ kind: 'ok', text: 'All set. Pick a server and press Connect.' }));
     } else return false;
     return true;
   }
@@ -2276,35 +2277,35 @@
     if (!m.cmd.startsWith('hub')) return false;
     if (!st.sampleHub) {
       const r = (x) => ({ personal: false, official: false, downloads: 0, tags: [], dependencies: [], minVimp: '', installed: null, own: false, ensured: false, size: 120000, ...x });
-      st.sampleHub = { base: 'https://resources.vimp.app', tried: true, error: null, busy: false, current: '0.2.9-beta.6', resdir: 'C:\\Users\\you\\AppData\\Roaming\\ViMP\\server\\resources', personal: 'C:\\Users\\you\\AppData\\Roaming\\ViMP\\personal', resources: [
+      st.sampleHub = { base: 'https://resources.vimp.app', tried: true, error: null, busy: false, current: '0.2.9-beta.6', resdir: 'C:\\Users\\you\\AppData\\Roaming\\VI-DINO\\server\\resources', personal: 'C:\\Users\\you\\AppData\\Roaming\\VI-DINO\\personal', resources: [
         r({ name: 'vimp-speedometer', title: 'Speedometer', kind: 'server', summary: 'A sports car speedometer: speed, revs, gear and the car\'s health, bottom right.', official: true, downloads: 412, tags: ['hud'], version: '1.0.5', installed: '1.0.2', ensured: true, cover: '/media/vimp-speedometer/1.0.5/cover.webp' }),
-        r({ name: 'oxmysql', title: 'oxmysql', kind: 'server', summary: 'oxmysql\'s API over VI:MP\'s built-in database: ESX and QBCore resources save without a MySQL server.', official: true, downloads: 380, tags: ['database'], version: '2.0.0-vimp', installed: '2.0.0-vimp', ensured: true }),
+        r({ name: 'oxmysql', title: 'oxmysql', kind: 'server', summary: 'oxmysql\'s API over VI-DINO\'s built-in database: ESX and QBCore resources save without a MySQL server.', official: true, downloads: 380, tags: ['database'], version: '2.0.0-vidino', installed: '2.0.0-vidino', ensured: true }),
         r({ name: 'vimp-trainer', title: 'Trainer', kind: 'server', summary: 'Spawn cars, change the weather and the time, teleport: for your own test server.', official: true, downloads: 290, version: '1.1.0' }),
         r({ name: 'car-dealer', title: 'Car Dealer', kind: 'server', summary: 'Buy and sell cars at Vice City\'s dealerships, saved in the database.', downloads: 57, tags: ['economy'], version: '0.4.1', dependencies: ['oxmysql'] }),
         r({ name: 'neon-hud', title: 'Neon HUD', kind: 'page', personal: true, summary: 'A neon pink overlay for your speed and health. Only you see it.', downloads: 33, tags: ['hud'], version: '0.1.0' }),
-        r({ name: 'sunset-theme', title: 'Sunset', kind: 'theme', personal: true, summary: 'Warm orange colours for VI:MP\'s chat and lists.', downloads: 12, version: '1.0.0', minVimp: '0.3.0' }),
+        r({ name: 'sunset-theme', title: 'Sunset', kind: 'theme', personal: true, summary: 'Warm orange colours for VI-DINO\'s chat and lists.', downloads: 12, version: '1.0.0', minVimp: '0.3.0' }),
         r({ name: 'chat', title: 'Chat', kind: 'server', summary: 'The classic chat with commands.', downloads: 5, version: '1.0.0', own: true }),
       ] };
     }
     const h = st.sampleHub;
     const find = (n) => h.resources.find((x) => x.name === n);
-    if (m.cmd === 'hub') setTimeout(() => window.vimp.hub(h), 300);
+    if (m.cmd === 'hub') setTimeout(() => window.vidino.hub(h), 300);
     else if (m.cmd === 'hub_info') {
       const x = find(m.name) || {};
-      setTimeout(() => window.vimp.hubInfo({ name: m.name, error: null, cover: x.cover || '', homepage: '',
+      setTimeout(() => window.vidino.hubInfo({ name: m.name, error: null, cover: x.cover || '', homepage: '',
         screenshots: m.name === 'vimp-speedometer' ? ['/media/vimp-speedometer/1.0.5/shot-1.webp'] : [],
         readme: `# ${x.title}\n\n[English](#english) · [Español](#español)\n\n## English\n\n${x.summary}\n\n**Install**\n\n\`\`\`cfg\nensure ${m.name}\n\`\`\`\n\n- Works with \`oxmysql\`\n- Set it in *server.cfg*\n\n## Español\n\nEn español: ${x.summary}\n\n- Funciona con \`oxmysql\`\n\n## License\n\nMIT` }), 400);
     }
     else if (m.cmd === 'hub_install') {
       const x = find(m.name); if (!x) return true;
-      h.busy = true; window.vimp.hubJob({ name: m.name, text: `Installing ${x.title} ${x.version}…`, busy: true });
+      h.busy = true; window.vidino.hubJob({ name: m.name, text: `Installing ${x.title} ${x.version}…`, busy: true });
       setTimeout(() => {
         (x.dependencies || []).forEach((n) => { const dep = find(n); if (dep && !dep.installed) { dep.installed = dep.version; dep.ensured = true; } });
         x.installed = x.version; if (!x.personal) x.ensured = true; h.busy = false;
-        window.vimp.notice({ kind: 'ok', text: `Installed ${x.name} ${x.version}.${x.personal ? ' Only you see it.' : ' Added to your server\'s start list (Host server).'}` });
-        window.vimp.hub(h);
+        window.vidino.notice({ kind: 'ok', text: `Installed ${x.name} ${x.version}.${x.personal ? ' Only you see it.' : ' Added to your server\'s start list (Host server).'}` });
+        window.vidino.hub(h);
       }, 1200);
-    } else if (m.cmd === 'hub_remove') { const x = find(m.name); if (x) { x.installed = null; x.ensured = false; } window.vimp.notice({ kind: 'ok', text: `${m.name} taken away. It is kept in hub-backups.` }); window.vimp.hub(h); }
+    } else if (m.cmd === 'hub_remove') { const x = find(m.name); if (x) { x.installed = null; x.ensured = false; } window.vidino.notice({ kind: 'ok', text: `${m.name} taken away. It is kept in hub-backups.` }); window.vidino.hub(h); }
     else if (m.cmd === 'hub_open') window.open(`${h.base}${m.name ? `/#/r/${m.name}` : ''}`, '_blank', 'noopener');
     return true;
   }
@@ -2317,14 +2318,14 @@
         title: { en: 'Official servers down on Saturday from 10:00 to 12:00 (UTC)', es: 'Servidores oficiales caídos el sábado de 10:00 a 12:00 (UTC)' },
         text: { en: 'We are moving them to a new machine. Your progress is kept.', es: 'Los pasamos a una máquina nueva. Tu progreso se mantiene.' } },
       { id: 'launcher-news', date: '2026-12-14', kind: 'release', pinned: false, link: true,
-        title: { en: 'VI:MP 0.3.1: news in the launcher', es: 'VI:MP 0.3.1: novedades en el launcher' },
+        title: { en: 'VI-DINO 0.3.1: news in the launcher', es: 'VI-DINO 0.3.1: novedades en el launcher' },
         text: { en: 'This tab shows what is new: releases, events and maintenance.\nTurn it off in Settings > Updates.', es: 'Esta pestaña muestra lo nuevo: versiones, eventos y mantenimientos.\nApágala en Ajustes > Actualizaciones.' } },
       { id: 'race-night', date: '2026-12-10', kind: 'event', pinned: false, link: false,
         title: { en: 'Race night on the official server', es: 'Noche de carreras en el servidor oficial' },
         text: { en: 'Friday 21:00 UTC, Port Gellhorn. Bring a fast car.', es: 'Viernes 21:00 UTC, Port Gellhorn. Trae un auto rápido.' } },
-      { id: 'welcome', date: '2026-12-01', kind: 'info', pinned: false, link: false, title: { en: 'Welcome to VI:MP' }, text: { en: 'Community multiplayer for GTA VI.' } },
+      { id: 'welcome', date: '2026-12-01', kind: 'info', pinned: false, link: false, title: { en: 'Welcome to VI-DINO' }, text: { en: 'Community multiplayer for GTA VI.' } },
     ];
-    if (m.cmd === 'news') setTimeout(() => window.vimp.news(q === 'newsoff' ? { off: true, tried: false, error: null, items: [] } : { off: false, tried: true, error: null, items }), 300);
+    if (m.cmd === 'news') setTimeout(() => window.vidino.news(q === 'newsoff' ? { off: true, tried: false, error: null, items: [] } : { off: false, tried: true, error: null, items }), 300);
     else if (m.cmd === 'news_open') window.open('https://vimp.app', '_blank', 'noopener');
     return true;
   }
@@ -2334,9 +2335,9 @@
     if (m.cmd === 'play' || m.cmd === 'direct') {
       const x = st.sample && st.sample.servers.find((v) => v.id === m.id);
       const sess = { addr: x ? x.addr : m.addr || m.id, name: m.serverName || (x && x.name) || m.addr };
-      setTimeout(() => { window.vimp.join({ active: false }); window.vimp.session({ ...sess, stage: 'starting' }); }, 2600);
-      setTimeout(() => { window.vimp.session({ ...sess, stage: 'ingame' }); }, 5600);
-      setTimeout(() => window.vimp.session(null), 22600);
+      setTimeout(() => { window.vidino.join({ active: false }); window.vidino.session({ ...sess, stage: 'starting' }); }, 2600);
+      setTimeout(() => { window.vidino.session({ ...sess, stage: 'ingame' }); }, 5600);
+      setTimeout(() => window.vidino.session(null), 22600);
       return;
     }
     console.log('to host:', m);
@@ -2346,13 +2347,13 @@
     if (sampleNews(m)) return;
     const d = st.sample; if (!d) return;
     if (m.cmd === 'settings' && m.language != null) { st.sampleLang = m.language; sampleState(); }
-    if (m.cmd === 'copy_invite') { window.vimp.notice({ kind: 'ok', key: 'toast.invite', vars: { link: `https://vimp.app/join/${m.addr}` } }); return; }
-    if (m.cmd === 'versions') { setTimeout(() => window.vimp.versions(sampleVersions()), 500); return; }
+    if (m.cmd === 'copy_invite') { window.vidino.notice({ kind: 'ok', key: 'toast.invite', vars: { link: `https://vimp.app/join/${m.addr}` } }); return; }
+    if (m.cmd === 'versions') { setTimeout(() => window.vidino.versions(sampleVersions()), 500); return; }
     if (m.cmd === 'version_use') return sampleSwitch(m.to);
     // Resume updates: the pin goes, and with auto the newest of the channel installs.
     if (m.cmd === 'update_resume') {
-      window.vimp.notice({ kind: 'ok', text: `VI:MP ${d.current} is no longer pinned: updates are back on.` });
-      window.vimp.update({ ...st.update, pin: null, mode: 'auto', status: 'available' });
+      window.vidino.notice({ kind: 'ok', text: `VI-DINO ${d.current} is no longer pinned: updates are back on.` });
+      window.vidino.update({ ...st.update, pin: null, mode: 'auto', status: 'available' });
       return sampleSwitch((st.update || {}).channel === 'beta' ? 'staging' : 'stable');
     }
     const by = (a) => d.servers.find((x) => x.addr === a || x.manual === a);

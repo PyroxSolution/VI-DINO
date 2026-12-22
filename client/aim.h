@@ -13,7 +13,7 @@
 // GPL-3.0-or-later, Copyright (c) the vimp contributors; the walk-while-aiming task's arguments are ReVIved-MP's
 // (https://github.com/ReVIvedMP/ReVIved-MP, commit 60ea182, docs/findings/a92-grey-areas.md), GPL-3.0-or-later,
 // Copyright (c) the ReVIvedMP contributors.
-// Changed: written in C++ for VI:MP's client; one decision per frame (decide) that also covers a copy that walks
+// Changed: written in C++ for VI-DINO's client; one decision per frame (decide) that also covers a copy that walks
 // while it aims and one that fires without aiming first.
 #pragma once
 #include <cmath>

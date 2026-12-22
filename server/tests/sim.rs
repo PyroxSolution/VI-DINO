@@ -3,10 +3,10 @@
 
 use std::net::SocketAddr;
 
-use vimp_proto::client::Client;
-use vimp_proto::sim::{Conditions, SimNet};
-use vimp_proto::{rec, read_appearance, appearance, Msg, Pose, ENTITY_VEHICLE, EVENT_JUMP, NODE_APPEARANCE, NODE_IDENTITY, NODE_OUTFIT, NODE_VEHSTATE};
-use vimp_server::{Config, Core, ScriptIn};
+use vidino_proto::client::Client;
+use vidino_proto::sim::{Conditions, SimNet};
+use vidino_proto::{rec, read_appearance, appearance, Msg, Pose, ENTITY_VEHICLE, EVENT_JUMP, NODE_APPEARANCE, NODE_IDENTITY, NODE_OUTFIT, NODE_VEHSTATE};
+use vidino_server::{Config, Core, ScriptIn};
 
 #[path = "scenarios/snapshot_budget.rs"]
 mod snapshot_budget;
@@ -162,7 +162,7 @@ fn an_old_client_is_told_to_update() {
 #[test]
 fn movement_check_uses_accepted_poses_and_server_time() {
     let mut core = Core::new(Config::default());
-    core.on_datagram(addr(1), &Msg::Hello { version: vimp_proto::VERSION, name: "Ana".into() }.encode(), 0);
+    core.on_datagram(addr(1), &Msg::Hello { version: vidino_proto::VERSION, name: "Ana".into() }.encode(), 0);
     let id = core.player_ids()[0];
     core.take_script_in();
 
@@ -197,7 +197,7 @@ fn movement_check_uses_accepted_poses_and_server_time() {
 #[test]
 fn movement_check_ignores_stale_and_nonfinite_poses_for_sampling() {
     let mut core = Core::new(Config::default());
-    core.on_datagram(addr(1), &Msg::Hello { version: vimp_proto::VERSION, name: "Ana".into() }.encode(), 0);
+    core.on_datagram(addr(1), &Msg::Hello { version: vidino_proto::VERSION, name: "Ana".into() }.encode(), 0);
     let id = core.player_ids()[0];
     core.take_script_in();
     let send = |core: &mut Core, seq, now, x| {
@@ -216,13 +216,13 @@ fn movement_check_ignores_stale_and_nonfinite_poses_for_sampling() {
 #[test]
 fn movement_check_teleport_allowance_resets_the_sample() {
     let mut core = Core::new(Config::default());
-    core.on_datagram(addr(1), &Msg::Hello { version: vimp_proto::VERSION, name: "Ana".into() }.encode(), 0);
+    core.on_datagram(addr(1), &Msg::Hello { version: vidino_proto::VERSION, name: "Ana".into() }.encode(), 0);
     let id = core.player_ids()[0];
     core.take_script_in();
     core.on_datagram(addr(1), &Msg::Move { net: id, seq: 1, t: 0, pose: at(0.0) }.encode(), 0);
     assert!(core.allow_player_teleport(id, 1000));
     assert!(!core.allow_player_teleport(id, 0));
-    assert!(!core.allow_player_teleport(id, vimp_server::MAX_MOVE_GRACE_MS + 1));
+    assert!(!core.allow_player_teleport(id, vidino_server::MAX_MOVE_GRACE_MS + 1));
     assert!(!core.allow_player_teleport(id + 100, 1000));
 
     core.on_datagram(addr(1), &Msg::Move { net: id, seq: 2, t: 1, pose: at(5000.0) }.encode(), 500);
@@ -236,18 +236,18 @@ fn movement_check_teleport_allowance_resets_the_sample() {
 #[test]
 fn movement_check_grants_grace_after_a_revive() {
     let mut core = Core::new(Config::default());
-    core.on_datagram(addr(1), &Msg::Hello { version: vimp_proto::VERSION, name: "Ana".into() }.encode(), 0);
+    core.on_datagram(addr(1), &Msg::Hello { version: vidino_proto::VERSION, name: "Ana".into() }.encode(), 0);
     let id = core.player_ids()[0];
     core.take_script_in();
     core.on_datagram(addr(1), &Msg::Move { net: id, seq: 1, t: 0, pose: at(0.0) }.encode(), 100);
 
     let health = |seq, hp, dead| Msg::Rel {
         seq,
-        item: vimp_proto::Item::Node {
+        item: vidino_proto::Item::Node {
             net: id,
-            node: vimp_proto::NODE_HEALTH,
+            node: vidino_proto::NODE_HEALTH,
             version: seq as u16,
-            data: vimp_proto::health(hp, dead),
+            data: vidino_proto::health(hp, dead),
         },
     }
     .encode();
@@ -272,13 +272,13 @@ fn a_password_server_lets_in_only_who_knows_it() {
             m => panic!("{m:?}"),
         }
     };
-    let plain = Msg::Hello { version: vimp_proto::VERSION, name: "Ana".into() }.encode();
+    let plain = Msg::Hello { version: vidino_proto::VERSION, name: "Ana".into() }.encode();
     assert!(refused(&mut core, &plain, 1).contains("needs a password"));
     assert!(refused(&mut core, &Msg::hello_with_password("Ana", "", "nope"), 1).contains("wrong password"));
     assert!(core.player_names().is_empty());
     // The server list sees the lock.
-    core.on_datagram(addr(2), &vimp_proto::info_request(1), 0);
-    let info = vimp_proto::ServerInfo::decode(&core.take_out()[0].1).unwrap();
+    core.on_datagram(addr(2), &vidino_proto::info_request(1), 0);
+    let info = vidino_proto::ServerInfo::decode(&core.take_out()[0].1).unwrap();
     assert!(info.locked);
     core.on_datagram(addr(1), &Msg::hello_with_password("Ana", "0123456789abcdef0123", "hunter2"), 0);
     assert!(matches!(Msg::decode(&core.take_out()[0].1), Some(Msg::Welcome { .. })));
@@ -287,7 +287,7 @@ fn a_password_server_lets_in_only_who_knows_it() {
 
 #[test]
 fn per_server_keys_keep_the_license_and_stop_a_stolen_key() {
-    use vimp_server::ident::license;
+    use vidino_server::ident::license;
     const INSTALL: &str = "0123456789abcdef0123456789abcdef01234567";
     const HERE: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const ELSEWHERE: &str = "cccccccccccccccccccccccccccccccccccccccc";
@@ -319,7 +319,7 @@ fn per_server_keys_keep_the_license_and_stop_a_stolen_key() {
     let id = welcome(&mut core);
     assert_eq!(core.player_license(id), Some(license(ELSEWHERE).as_str()));
     assert_eq!(core.links().len(), 1, "nothing to link");
-    // vimp_server_keys 0: the key at the end is not read, nothing is linked or refused.
+    // vidino_server_keys 0: the key at the end is not read, nothing is linked or refused.
     let mut off = Core::new(Config { server_keys: false, ..Config::default() });
     off.on_datagram(addr(1), &Msg::hello_with_server_key("Ana", INSTALL, "", 1, "0.3.2", HERE), 0);
     let id = welcome(&mut off);
@@ -360,15 +360,15 @@ fn a_server_lets_in_only_its_version_or_newer() {
 fn tick_rate_and_range_stay_within_limits_and_welcome_says_the_rate() {
     let mut c = Config::default();
     assert_eq!((c.tick_hz, c.range_in, c.range_out), (20, 300.0, 350.0));
-    assert_eq!(c.set_tick_hz(5), vimp_proto::MIN_TICK_HZ);
-    assert_eq!(c.set_tick_hz(200), vimp_proto::MAX_TICK_HZ);
+    assert_eq!(c.set_tick_hz(5), vidino_proto::MIN_TICK_HZ);
+    assert_eq!(c.set_tick_hz(200), vidino_proto::MAX_TICK_HZ);
     assert_eq!(c.set_tick_hz(128), 128);
-    assert_eq!(c.set_range(20.0), vimp_proto::MIN_RANGE);
+    assert_eq!(c.set_range(20.0), vidino_proto::MIN_RANGE);
     assert_eq!(c.set_range(600.0), 600.0);
     assert_eq!(c.range_out, 650.0);
     c.set_tick_hz(30);
     let mut core = Core::new(c);
-    core.on_datagram(addr(1), &Msg::Hello { version: vimp_proto::VERSION, name: "Ana".into() }.encode(), 0);
+    core.on_datagram(addr(1), &Msg::Hello { version: vidino_proto::VERSION, name: "Ana".into() }.encode(), 0);
     match Msg::decode(&core.take_out()[0].1) {
         Some(Msg::Welcome { tick_hz, .. }) => assert_eq!(tick_hz, 30),
         m => panic!("{m:?}"),
@@ -462,7 +462,7 @@ fn a_vehicles_state_node_reaches_whoever_joins_later() {
 
 #[test]
 fn plates_follow_individual_vehicles_across_late_negotiation_and_range() {
-    use vimp_proto::{blob::KIND_HELLO_PLATES, NODE_PLATE};
+    use vidino_proto::{blob::KIND_HELLO_PLATES, NODE_PLATE};
     let mut w = World::new(Conditions::bad(0.10), 7);
     let owner = w.add("Owner");
     let old = w.add("Legacy");
@@ -686,7 +686,7 @@ fn a_cars_spin_reaches_the_others_with_its_pose() {
 /// join and leave. Before (2026-12-12) the list knew only the players in range, so one 300 m away was gone from it.
 #[test]
 fn the_player_list_has_everyone_far_or_near_and_follows_joins_and_leaves() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut w = World::new(Conditions::bad(0.30), 41);
     let (a, b) = (w.add("Ana"), w.add("Beto"));
     let last = |c: &Client| -> Option<Vec<(u16, String)>> {
@@ -722,7 +722,7 @@ fn the_player_list_has_everyone_far_or_near_and_follows_joins_and_leaves() {
 /// client capability all matter.
 #[test]
 fn global_blips_are_gated_and_follow_far_players_life_and_disconnects() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut w = World::new(Conditions::PERFECT, 47);
     w.core.set_global_blips(true);
     let (a, b) = (w.add("Ana"), w.add("Beto"));
@@ -766,7 +766,7 @@ fn global_blips_are_gated_and_follow_far_players_life_and_disconnects() {
 
 #[test]
 fn global_blips_send_no_positions_when_disabled_or_resource_is_absent() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
 
     let mut disabled = World::new(Conditions::PERFECT, 49);
     let (a, b) = (disabled.add("Ana"), disabled.add("Beto"));
@@ -780,7 +780,7 @@ fn global_blips_send_no_positions_when_disabled_or_resource_is_absent() {
 
     let mut no_resource = World::new(Conditions::PERFECT, 51);
     no_resource.core.set_global_blips(true);
-    no_resource.core.set_features(vimp_server::features::Features::NONE);
+    no_resource.core.set_features(vidino_server::features::Features::NONE);
     assert!(!no_resource.core.global_blips(), "stopping playerblips turns global blips off");
     no_resource.core.set_global_blips(true);
     let (a, b) = (no_resource.add("Ana"), no_resource.add("Beto"));
@@ -997,7 +997,7 @@ fn bunched_poses_all_reach_the_others_through_the_batch() {
 
 // ---- stage 2: vehicles, weapons, health --------------------------------------------------------
 
-use vimp_proto::{
+use vidino_proto::{
     health, read_health, read_shot, read_vehicle, read_weapon, shot, vehicle, weapon, ENTITY_PLAYER, EVENT_ENTER_VEHICLE,
     EVENT_LEAVE_VEHICLE, EVENT_SHOOT, NODE_HEALTH, NODE_VEHICLE, NODE_WEAPON,
 };
@@ -1184,7 +1184,7 @@ fn a_late_observer_gets_current_weapon_and_only_live_shots() {
 /// they are, so a 0.2.x server does the same); a player who comes later gets the newest MOTION and CONTROLS.
 #[test]
 fn motion_controls_and_melee_reach_the_others() {
-    use vimp_proto::{controls, melee, motion, read_controls, read_melee, read_motion, EVENT_MELEE, MB_ENTERING, MOTION_RUN,
+    use vidino_proto::{controls, melee, motion, read_controls, read_melee, read_motion, EVENT_MELEE, MB_ENTERING, MOTION_RUN,
         MOTION_VEHICLE, NODE_CONTROLS, NODE_MOTION};
     for seed in 1..=3 {
         let mut w = World::new(Conditions::bad(0.30), seed);
@@ -1232,11 +1232,11 @@ fn motion_controls_and_melee_reach_the_others() {
 /// a lossy network; events go both ways; a client that does not run scripts is never sent a blob.
 #[test]
 fn resources_and_script_events_over_a_lossy_network() {
-    use vimp_proto::blob;
-    use vimp_server::ScriptIn;
+    use vidino_proto::blob;
+    use vidino_server::ScriptIn;
     let mut w = World::new(Conditions::bad(0.30), 11);
     let big: Vec<u8> = (0..30_000u32).map(|i| (i % 251) as u8).collect();
-    w.core.set_client_resources(vec![vimp_server::ClientResource {
+    w.core.set_client_resources(vec![vidino_server::ClientResource {
         name: "voz".into(),
         files: vec![("voz".into(), "shared.lua".into(), b"Cfg = {}".to_vec().into()), ("voz".into(), "client/main.lua".into(), big.clone().into())],
         scripts: vec!["shared.lua".into(), "client/main.lua".into()],
@@ -1268,9 +1268,9 @@ fn resources_and_script_events_over_a_lossy_network() {
 
 #[test]
 fn javascript_and_csharp_client_scripts_are_listed_only_to_clients_that_run_them() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut w = World::new(Conditions::bad(0.20), 9);
-    w.core.set_client_resources(vec![vimp_server::ClientResource {
+    w.core.set_client_resources(vec![vidino_server::ClientResource {
         name: "hud".into(),
         files: vec![
             ("hud".into(), "a.lua".into(), b"x".to_vec().into()),
@@ -1307,8 +1307,8 @@ fn javascript_and_csharp_client_scripts_are_listed_only_to_clients_that_run_them
 /// is not sent to later players.
 #[test]
 fn a_restarted_resource_reaches_players_in_and_later_with_20_percent_loss() {
-    use vimp_proto::blob;
-    use vimp_server::ClientResource;
+    use vidino_proto::blob;
+    use vidino_server::ClientResource;
     let mut w = World::new(Conditions::bad(0.20), 5);
     let v = |text: &str| ClientResource {
         name: "hud".into(),
@@ -1358,8 +1358,8 @@ fn a_restarted_resource_reaches_players_in_and_later_with_20_percent_loss() {
 
 #[test]
 fn a_devtools_question_goes_to_the_scripts() {
-    use vimp_proto::blob;
-    use vimp_server::ScriptIn;
+    use vidino_proto::blob;
+    use vidino_server::ScriptIn;
     let mut w = World::new(Conditions::PERFECT, 37);
     let a = w.add("Lucía");
     w.run(1_000, |_| {});
@@ -1374,8 +1374,8 @@ fn a_devtools_question_goes_to_the_scripts() {
 /// delivers it (no handler cancelled it). /passive is a line like any other unless a resource (pvp) registers it.
 #[test]
 fn chat_goes_to_the_scripts_first_and_pvp_commands_are_a_resources() {
-    use vimp_proto::blob;
-    use vimp_server::ScriptIn;
+    use vidino_proto::blob;
+    use vidino_server::ScriptIn;
     let mut w = World::new(Conditions::PERFECT, 31);
     let a = w.add("Lucía");
     let b = w.add("Mateo");
@@ -1412,8 +1412,8 @@ fn chat_goes_to_the_scripts_first_and_pvp_commands_are_a_resources() {
 
 #[test]
 fn chat_mute_preserves_commands_and_does_not_survive_disconnect() {
-    use vimp_proto::blob;
-    use vimp_server::ScriptIn;
+    use vidino_proto::blob;
+    use vidino_server::ScriptIn;
     let mut w = World::new(Conditions::PERFECT, 33);
     let a = w.add("Ana");
     let b = w.add("Bo");
@@ -1452,7 +1452,7 @@ fn chat_mute_preserves_commands_and_does_not_survive_disconnect() {
 
 #[test]
 fn chat_reaches_everyone_who_shows_it_in_order_with_30_percent_loss() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut w = World::new(Conditions::bad(0.30), 23);
     let a = w.add("Lucía");
     let b = w.add("Mateo");
@@ -1498,7 +1498,7 @@ fn chat_reaches_everyone_who_shows_it_in_order_with_30_percent_loss() {
 #[test]
 fn a_speaker_learns_who_hears_them() {
     let mut core = Core::new(Config::default());
-    let hello = |name: &str| Msg::Hello { version: vimp_proto::VERSION, name: name.into() }.encode();
+    let hello = |name: &str| Msg::Hello { version: vidino_proto::VERSION, name: name.into() }.encode();
     core.on_datagram(addr(1), &hello("Ana"), 0);
     core.on_datagram(addr(2), &hello("Bea"), 0);
     let ids: Vec<u16> = core
@@ -1542,7 +1542,7 @@ fn a_speaker_learns_who_hears_them() {
         Some(Msg::VoiceAck { flags, .. }) => Some(flags),
         _ => None,
     }).collect();
-    assert_eq!(muted, vec![vimp_proto::VA_MUTED]);
+    assert_eq!(muted, vec![vidino_proto::VA_MUTED]);
 }
 
 /// Proximity voice stays in the speaker's routing bucket: a player near them in another bucket does not see them and does
@@ -1558,7 +1558,7 @@ fn proximity_voice_stays_in_the_routing_bucket() {
     });
     let (ida, idb) = (w.id(a), w.id(b));
     let heard = |w: &mut World, seq: u16, players: Vec<u16>| -> bool {
-        let frame = Msg::Voice { seq, flags: vimp_proto::VF_PROXIMITY, range: 15.0, channels: vec![], players, data: vec![0xFC; 20] };
+        let frame = Msg::Voice { seq, flags: vidino_proto::VF_PROXIMITY, range: 15.0, channels: vec![], players, data: vec![0xFC; 20] };
         let now = w.now;
         w.core.on_datagram(addr(a + 1), &frame.encode(), now);
         w.core.take_out().iter().any(|(to, bytes)| *to == addr(b + 1) && matches!(Msg::decode(bytes), Some(Msg::VoiceFrom { from, .. }) if from == ida))
@@ -1575,7 +1575,7 @@ fn proximity_voice_stays_in_the_routing_bucket() {
 
 mod handover {
     use super::*;
-    use vimp_proto::{blob, vehicle, NODE_VEHICLE};
+    use vidino_proto::{blob, vehicle, NODE_VEHICLE};
 
     /// Players (that take vehicles) at the given x, and A's car (claimed, at x 1) driven by A.
     fn setup(cond: Conditions, seed: u64, xs: &[f32]) -> (World, Vec<usize>, u16) {
@@ -1705,19 +1705,19 @@ mod handover {
         let (a, b) = (ids[0], ids[1]);
         let (ida, idb) = (w.id(a), w.id(b));
         w.cl[a].set_node(ida, NODE_VEHICLE, vehicle(0, 0));
-        w.cl[a].set_node(car, vimp_proto::NODE_TRAFFIC, vimp_proto::traffic_meta(2, 0));
+        w.cl[a].set_node(car, vidino_proto::NODE_TRAFFIC, vidino_proto::traffic_meta(2, 0));
         w.run(1000, |w| tick(w, &ids, &xs, car, 1.0, &[]));
         assert!(w.core.traffic.is_parked(car), "shared as parked");
         w.cl[b].request_seat(car, -1, true);
         w.run(2000, |w| tick(w, &ids, &xs, car, 20.0, &[]));
         assert_eq!(w.core.vehicle_owner(car), Some((idb, 1)), "{:?}", w.core.log);
-        assert_eq!(w.core.traffic.kind(car), vimp_server::traffic::TRAFFIC_PLAYER, "a player's car now");
+        assert_eq!(w.core.traffic.kind(car), vidino_server::traffic::TRAFFIC_PLAYER, "a player's car now");
         assert!(w.core.log.iter().any(|l| l.contains("a player's car now, no longer traffic")));
     }
 
     #[test]
     fn a_vehicle_plate_and_its_revision_survive_a_driver_change() {
-        use vimp_proto::NODE_PLATE;
+        use vidino_proto::NODE_PLATE;
         let xs = [0.0, 5.0];
         let (mut w, ids, car) = setup(Conditions::bad(0.10), 2, &xs);
         let (a, b) = (ids[0], ids[1]);
@@ -1796,9 +1796,9 @@ mod handover {
         let (mut w, ids, car) = setup(Conditions::PERFECT, 1, &xs);
         let (a, b, c) = (ids[0], ids[1], ids[2]);
         let (ida, idb, idc) = (w.id(a), w.id(b), w.id(c));
-        w.cl[a].set_node(ida, vimp_proto::NODE_HEALTH, vimp_proto::health(160, false));
-        w.cl[a].set_node(ida, vimp_proto::NODE_WEAPON, vimp_proto::weapon(0xA271_9263, false));
-        w.cl[a].set_node(car, vimp_proto::NODE_APPEARANCE, vimp_proto::appearance(0xC0B1_2764_9D0E_3347, 0));
+        w.cl[a].set_node(ida, vidino_proto::NODE_HEALTH, vidino_proto::health(160, false));
+        w.cl[a].set_node(ida, vidino_proto::NODE_WEAPON, vidino_proto::weapon(0xA271_9263, false));
+        w.cl[a].set_node(car, vidino_proto::NODE_APPEARANCE, vidino_proto::appearance(0xC0B1_2764_9D0E_3347, 0));
         w.run(1000, |w| tick(w, &ids, &xs, car, 1.0, &[]));
         let see = |w: &World, net: u16| w.core.entity_view(net).unwrap();
         let driver = see(&w, ida);
@@ -1814,7 +1814,7 @@ mod handover {
         w.run(500, |w| tick(w, &ids, &xs, car, 1.0, &[]));
         assert_eq!(see(&w, idb).vehicle, Some((car, 0)));
         w.cl[a].set_node(ida, NODE_VEHICLE, vehicle(0, 0));
-        w.cl[a].set_node(ida, vimp_proto::NODE_HEALTH, vimp_proto::health(100, true));
+        w.cl[a].set_node(ida, vidino_proto::NODE_HEALTH, vidino_proto::health(100, true));
         w.run(500, |w| tick(w, &ids, &xs, car, 1.0, &[]));
         assert_eq!((see(&w, ida).vehicle, see(&w, ida).health), (None, 0));
         assert_eq!(w.core.entity_views(), w.core.entity_views().iter().map(|v| see(&w, v.net)).collect::<Vec<_>>());
@@ -1822,7 +1822,7 @@ mod handover {
 
     #[test]
     fn scripts_read_how_a_car_moves_and_what_state_it_is_in() {
-        use vimp_proto::{VehState, NODE_MOTION, NODE_NPC_REACT, NODE_VEHSTATE};
+        use vidino_proto::{VehState, NODE_MOTION, NODE_NPC_REACT, NODE_VEHSTATE};
         let xs = [0.0, 200.0];
         let (mut w, ids, car) = setup(Conditions::PERFECT, 5, &xs);
         w.core.cfg.npc_sync = true;  // off as the server ships for now; this reads a shared person's reaction
@@ -1833,7 +1833,7 @@ mod handover {
                 let l = w.local(a);
                 w.walk(a, at(0.0));
                 w.walk(ids[1], at(200.0));
-                w.cl[a].send_vehicle_move(car, vimp_proto::Pose { vel: [3.0, 4.0, 0.0], rot: [0.5, -0.25], ..at(1.0) }, l);
+                w.cl[a].send_vehicle_move(car, vidino_proto::Pose { vel: [3.0, 4.0, 0.0], rot: [0.5, -0.25], ..at(1.0) }, l);
             }
         };
         w.run(500, drive);
@@ -1841,10 +1841,10 @@ mod handover {
         assert_eq!((seen.velocity, seen.tilt, seen.state), ([3.0, 4.0, 0.0], [0.5, -0.25], Some(VehState::UNSAID)));
         assert_eq!((see(&w, ida).state, see(&w, ida).ragdoll), (None, false));
         w.cl[a].set_node(car, NODE_VEHSTATE, vec![1, 0, 2, 0, 200, 25, 0b0100_1110, 0, 0, 0, 0, 0b0101_0000, 3, 0]);
-        w.cl[a].set_node(ida, NODE_MOTION, vimp_proto::motion(vimp_proto::MOTION_RAGDOLL, 0, 0, 0));
+        w.cl[a].set_node(ida, NODE_MOTION, vidino_proto::motion(vidino_proto::MOTION_RAGDOLL, 0, 0, 0));
         w.cl[a].send_blob(blob::KIND_HELLO_NPCS, &[]);
         w.run(500, drive);
-        w.cl[a].claim(2, vimp_proto::ENTITY_PED);
+        w.cl[a].claim(2, vidino_proto::ENTITY_PED);
         w.run(500, drive);
         let want = VehState {
             doors_open: 1,
@@ -1859,7 +1859,7 @@ mod handover {
         assert!(see(&w, ida).ragdoll);
         let npc = w.cl[a].mine[&2];
         assert!(!see(&w, npc).ragdoll);
-        w.cl[a].set_node(npc, NODE_NPC_REACT, vimp_proto::npc_react(vimp_proto::REACT_KNOCKDOWN, 0, 0));
+        w.cl[a].set_node(npc, NODE_NPC_REACT, vidino_proto::npc_react(vidino_proto::REACT_KNOCKDOWN, 0, 0));
         w.run(500, drive);
         assert!(see(&w, npc).ragdoll);
         w.run(2_500, |w| w.walk(ids[1], at(200.0)));
@@ -2174,7 +2174,7 @@ mod handover {
         assert_eq!(w.cl[a].owners.get(&car), Some(&(0, 1)), "A is told");
         assert!(w.cl[b].remotes.contains_key(&car), "B still sees it");
         assert!(w.core.log.iter().any(|l| l.contains("left it parked")));
-        // Much later (within vimp_vehicle_keep) it is still there; A takes the wheel again.
+        // Much later (within vidino_vehicle_keep) it is still there; A takes the wheel again.
         w.run(60_000, |w| tick(w, &ids, &far, car, 1.0, &[a]));
         assert_eq!(w.core.vehicle_owner(car), Some((0, 1)));
         w.cl[a].request_seat(car, -1, true);
@@ -2330,13 +2330,13 @@ mod handover {
                 w.cl[b].send_blob(blob::KIND_VEH_HIT, &blob::veh_hit(car, 1 << (i % 8), 0));
             }
             w.run(500, |w| tick(w, &ids, &xs, car, 1.0, &[]));
-            assert_eq!(hits(&w, a).len(), 1 + vimp_server::VEH_HITS_PER_S as usize);
+            assert_eq!(hits(&w, a).len(), 1 + vidino_server::VEH_HITS_PER_S as usize);
             // B 300 m off: not believed.
             let far = [0.0, 300.0];
             w.run(1500, |w| tick(w, &ids, &far, car, 1.0, &[]));
             w.cl[b].send_blob(blob::KIND_VEH_HIT, &blob::veh_hit(car, 0b1000, 0));
             w.run(1000, |w| tick(w, &ids, &far, car, 1.0, &[]));
-            assert_eq!(hits(&w, a).len(), 1 + vimp_server::VEH_HITS_PER_S as usize);
+            assert_eq!(hits(&w, a).len(), 1 + vidino_server::VEH_HITS_PER_S as usize);
         }
         // An owner that never said HELLO_VEH_HITS (an older client) is told nothing.
         let xs = [0.0, 20.0];
@@ -2350,9 +2350,9 @@ mod handover {
         assert!(w.cl[a].blobs.iter().all(|(k, _)| *k != blob::KIND_HELLO_VEH_HITS));
     }
 
-    /// A kept vehicle goes after vimp_vehicle_keep, for everyone.
+    /// A kept vehicle goes after vidino_vehicle_keep, for everyone.
     #[test]
-    fn a_kept_car_goes_after_vimp_vehicle_keep() {
+    fn a_kept_car_goes_after_vidino_vehicle_keep() {
         let xs = [0.0, 200.0];
         let (mut w, ids, car) = setup(Conditions::PERFECT, 23, &xs);
         w.core.cfg.vehicle_keep_ms = 10_000;
@@ -2403,7 +2403,7 @@ mod handover {
             assert_ne!(ida2, ida);
             assert!(w.core.log.iter().any(|l| l.contains(&format!("(id {ida}): reconnecting"))), "{:?}", w.core.log);
             assert_eq!(w.core.seat_holder(car, -1), None, "seed {seed}: its seat goes free");
-            let keeper = if bx <= vimp_server::OWNER_REACH { idb } else { 0 };
+            let keeper = if bx <= vidino_server::OWNER_REACH { idb } else { 0 };
             assert_eq!(w.core.vehicle_owner(car), Some((keeper, 1)), "seed {seed}: {:?}", w.core.log);
 
             // The new session hears of vehicles and sees the car (whoever keeps it), then takes the wheel.
@@ -2448,7 +2448,7 @@ mod handover {
         }
     }
 
-    /// VI:MP starts over in the same game (same address, a new session) while its car is out there. It asks for
+    /// VI-DINO starts over in the same game (same address, a new session) while its car is out there. It asks for
     /// its old entity back (as the game's client does: the wheel, when the server keeps it) instead of claiming
     /// its car anew: everyone sees one car, its owner the new session, epoch up. If someone took the car
     /// meanwhile, it stays theirs: the one coming back claims nothing.
@@ -2652,14 +2652,14 @@ fn a_lost_welcome_or_a_late_hello_of_the_same_start_keeps_the_session() {
     assert_eq!(welcomes(&mut core, addr(1)), vec![(id, Some(0xABCD))]);
     // (b) traffic of the session, then a late copy of the HELLO.
     core.on_datagram(addr(1), &Msg::Move { net: id, seq: 1, t: 1000, pose: at(1.0) }.encode(), 1100);
-    let claim = Msg::Rel { seq: 1, item: vimp_proto::Item::Claim { local: 1, kind: ENTITY_VEHICLE } }.encode();
+    let claim = Msg::Rel { seq: 1, item: vidino_proto::Item::Claim { local: 1, kind: ENTITY_VEHICLE } }.encode();
     core.on_datagram(addr(1), &claim, 1150);
     core.on_datagram(addr(1), &hello, 1200);
     assert_eq!(welcomes(&mut core, addr(1)), vec![(id, Some(0xABCD))]);
     assert_eq!(core.player_names().len(), 1);
     assert!(!core.log.iter().any(|l| l.contains("reconnecting")), "{:?}", core.log);
     // Its next reliable item is still heard (the lane goes on: seq 2).
-    let claim2 = Msg::Rel { seq: 2, item: vimp_proto::Item::Claim { local: 2, kind: ENTITY_VEHICLE } }.encode();
+    let claim2 = Msg::Rel { seq: 2, item: vidino_proto::Item::Claim { local: 2, kind: ENTITY_VEHICLE } }.encode();
     core.on_datagram(addr(1), &claim2, 1300);
     core.step(1300);
     let entities = core.take_out().iter().filter(|o| o.0 == addr(1)).count();
@@ -2672,7 +2672,7 @@ fn a_lost_welcome_or_a_late_hello_of_the_same_start_keeps_the_session() {
 #[test]
 fn an_older_client_without_a_session_number_is_welcomed_again() {
     let mut core = Core::new(Config::default());
-    let hello = Msg::Hello { version: vimp_proto::VERSION, name: "Old".into() }.encode();
+    let hello = Msg::Hello { version: vidino_proto::VERSION, name: "Old".into() }.encode();
     core.on_datagram(addr(1), &hello, 0);
     let w = welcomes(&mut core, addr(1));
     assert_eq!(w.len(), 1);
@@ -2812,7 +2812,7 @@ fn a_late_hello_of_an_earlier_start_is_ignored() {
 }
 
 /// (c)
-/// VI:MP in the game starts over from the same socket (the client after 8 s with nothing from the server, while
+/// VI-DINO in the game starts over from the same socket (the client after 8 s with nothing from the server, while
 /// the server still holds its session): its reliable lanes start again at 1. Its reliable items must get through.
 #[test]
 fn a_client_that_starts_over_from_the_same_address_is_heard_again() {
@@ -2851,7 +2851,7 @@ fn a_client_that_starts_over_from_the_same_address_is_heard_again() {
 
 #[test]
 fn coming_back_from_a_new_address_drops_the_old_session_at_once() {
-    use vimp_server::{ScriptIn, RECONNECTED};
+    use vidino_server::{ScriptIn, RECONNECTED};
     let mut core = Core::new(Config { max: 2, ..Config::default() });
     let welcome = |core: &mut Core| match core.take_out().iter().find_map(|o| Msg::decode(&o.1)) {
         Some(Msg::Welcome { id, .. }) => id,
@@ -2877,7 +2877,7 @@ fn coming_back_from_a_new_address_drops_the_old_session_at_once() {
     assert!(ins.contains(&ScriptIn::Dropped { id: first, reason: RECONNECTED.into() }), "{ins:?}");
     assert!(core.log.iter().any(|l| l.contains("reconnecting")));
     // No key: nothing to match, nobody is dropped (and the server is full).
-    let plain = Msg::Hello { version: vimp_proto::VERSION, name: "Bea".into() }.encode();
+    let plain = Msg::Hello { version: vidino_proto::VERSION, name: "Bea".into() }.encode();
     core.on_datagram(addr(4), &plain, 2_000);
     assert!(matches!(core.take_out().iter().find_map(|o| Msg::decode(&o.1)), Some(Msg::Refuse { .. })));
     assert_eq!(core.player_names().len(), 2);
@@ -2887,8 +2887,8 @@ fn coming_back_from_a_new_address_drops_the_old_session_at_once() {
 /// ordinary events sent after them. A client that does not put pieces together gets them at once.
 #[test]
 fn latent_events_arrive_whole_at_their_rate_and_do_not_hold_back_the_others() {
-    use vimp_proto::blob;
-    use vimp_server::ScriptIn;
+    use vidino_proto::blob;
+    use vidino_server::ScriptIn;
     let mut w = World::new(Conditions::bad(0.10), 31);
     let a = w.add("Ana");
     let old = w.add("Viejo");
@@ -2932,7 +2932,7 @@ fn latent_events_arrive_whole_at_their_rate_and_do_not_hold_back_the_others() {
 /// puts a player out with the reason on its screen, and a chat line "/ban" is a command, not chat.
 #[test]
 fn bans_keep_players_out_until_they_end_and_kicks_say_why() {
-    use vimp_server::{admin, ScriptIn};
+    use vidino_server::{admin, ScriptIn};
     let words = |s: &str| s.split(' ').map(str::to_string).collect::<Vec<_>>();
     let mut w = World::new(Conditions::bad(0.10), 41);
     // 2026-12-11 12:00 UTC.
@@ -2986,12 +2986,12 @@ fn bans_keep_players_out_until_they_end_and_kicks_say_why() {
     let bo = w.add("Bo");
     let cy = w.add("Cy");
     for i in [bo, cy] {
-        w.cl[i].send_blob(vimp_proto::blob::KIND_HELLO_CHAT, &[]);
+        w.cl[i].send_blob(vidino_proto::blob::KIND_HELLO_CHAT, &[]);
     }
     w.run(2_000, |_| {});
     w.core.take_script_in();
     w.cl[cy].blobs.clear();
-    w.cl[bo].send_blob(vimp_proto::blob::KIND_CHAT, b"/kick 1 bye");
+    w.cl[bo].send_blob(vidino_proto::blob::KIND_CHAT, b"/kick 1 bye");
     w.run(2_000, |_| {});
     let from = w.id(bo);
     assert_eq!(w.core.take_script_in(), vec![ScriptIn::Command { from, line: "/kick 1 bye".into() }]);
@@ -3002,8 +3002,8 @@ fn bans_keep_players_out_until_they_end_and_kicks_say_why() {
 /// with FiveM's message; the others are not touched.
 #[test]
 fn a_flood_of_events_is_thrown_away_and_then_the_client_is_put_out() {
-    use vimp_proto::blob;
-    use vimp_server::ScriptIn;
+    use vidino_proto::blob;
+    use vidino_server::ScriptIn;
     let mut w = World::new(Conditions::PERFECT, 7);
     let a = w.add("Ana");
     let b = w.add("Bo");
@@ -3033,9 +3033,9 @@ fn a_flood_of_events_is_thrown_away_and_then_the_client_is_put_out() {
 }
 
 /// What main.rs does between the core and the scripts, as far as joining goes.
-fn pump(w: &mut World, rt: &mut vimp_server::script::Runtime, log: &mut Vec<String>) {
-    use vimp_server::script::Out;
-    use vimp_server::ScriptIn;
+fn pump(w: &mut World, rt: &mut vidino_server::script::Runtime, log: &mut Vec<String>) {
+    use vidino_server::script::Out;
+    use vidino_server::ScriptIn;
     rt.tick();
     for i in w.core.take_script_in() {
         match i {
@@ -3064,8 +3064,8 @@ fn pump(w: &mut World, rt: &mut vimp_server::script::Runtime, log: &mut Vec<Stri
 
 #[test]
 fn adaptive_card_fallback_is_plain_connecting_text_not_a_submission() {
-    use vimp_server::{resources::Resource, script::Runtime};
-    let dir = std::env::temp_dir().join(format!("vimp-sim-card-fallback-{}", std::process::id()));
+    use vidino_server::{resources::Resource, script::Runtime};
+    let dir = std::env::temp_dir().join(format!("vidino-sim-card-fallback-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("fxmanifest.lua"), "fx_version 'cerulean'\nserver_script 'server.lua'").unwrap();
     std::fs::write(dir.join("server.lua"), r#"
@@ -3118,9 +3118,9 @@ fn adaptive_card_fallback_is_plain_connecting_text_not_a_submission() {
 /// it says meanwhile, a canceled event gives the kick reason, and one nobody decides about times out.
 #[test]
 fn deferrals_keep_players_waiting_until_the_scripts_decide() {
-    use vimp_server::resources::Resource;
-    use vimp_server::script::Runtime;
-    let dir = std::env::temp_dir().join(format!("vimp-sim-defer-{}", std::process::id())).join("allow");
+    use vidino_server::resources::Resource;
+    use vidino_server::script::Runtime;
+    let dir = std::env::temp_dir().join(format!("vidino-sim-defer-{}", std::process::id())).join("allow");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("fxmanifest.lua"), "fx_version 'cerulean'\nserver_script 'server.lua'\n").unwrap();
     std::fs::write(
@@ -3174,7 +3174,7 @@ fn deferrals_keep_players_waiting_until_the_scripts_decide() {
             break;
         }
     }
-    assert_eq!(w.cl[ana].connecting.as_deref(), Some("allow: Hello Ana, vimp:Ana, 0 in"));
+    assert_eq!(w.cl[ana].connecting.as_deref(), Some("allow: Hello Ana, vidino:Ana, 0 in"));
     assert!(w.cl[ana].id.is_none() && w.cl[ana].refused.is_none());
     assert_eq!(w.cl[rude].refused.as_deref(), Some("rude name"));
     assert!(w.core.player_names().is_empty());
@@ -3193,7 +3193,7 @@ fn deferrals_keep_players_waiting_until_the_scripts_decide() {
     run(&mut w, &mut rt, &mut log, 700);
     assert_eq!(w.cl[carla].connecting.as_deref(), Some("allow: Rules"));
     assert!(log.iter().any(|l| l.contains("presentCard")), "{log:?}");
-    w.core.ban_identifier("vimp:Banned", Some(5), "griefing", "console").unwrap().1.unwrap();
+    w.core.ban_identifier("vidino:Banned", Some(5), "griefing", "console").unwrap().1.unwrap();
     run(&mut w, &mut rt, &mut log, 600);
     assert!(w.cl[carla].id.is_some());
     assert!(w.cl[banned].refused.as_deref().is_some_and(|r| r.ends_with("griefing")), "{:?}", w.cl[banned].refused);
@@ -3213,7 +3213,7 @@ fn deferrals_keep_players_waiting_until_the_scripts_decide() {
 
 mod pvp {
     use super::*;
-    use vimp_proto::blob;
+    use vidino_proto::blob;
 
     const PISTOL: u64 = 0x1B06_D571;
 
@@ -3281,7 +3281,7 @@ mod pvp {
     /// victim last (within 10 s), with weapon 0 when a car did it, or by nobody; once per death.
     #[test]
     fn a_death_is_told_with_its_killer() {
-        use vimp_server::ScriptIn;
+        use vidino_server::ScriptIn;
         let deaths = |w: &mut World| -> Vec<(u16, Option<u16>, u64)> {
             w.core
                 .take_script_in()
@@ -3333,8 +3333,8 @@ mod pvp {
     }
 
     #[test]
-    fn with_vimp_pvp_off_no_hit_arrives() {
-        let cfg = Config { pvp: vimp_server::pvp::Rule::Off, ..Config::default() };
+    fn with_vidino_pvp_off_no_hit_arrives() {
+        let cfg = Config { pvp: vidino_server::pvp::Rule::Off, ..Config::default() };
         let (mut w, a, b) = two(cfg, 0.10, 4);
         let idb = w.id(b);
         assert_eq!(rule(&w.cl[a]), Some(blob::PVP_OFF));
@@ -3409,9 +3409,9 @@ mod pvp {
     /// weaponDamageEvent: a handler that cancels keeps the hit from its victim; one that does not lets it through.
     #[test]
     fn a_canceled_weapon_damage_event_is_not_delivered() {
-        use vimp_server::resources::Resource;
-        use vimp_server::script::Runtime;
-        let dir = std::env::temp_dir().join(format!("vimp-sim-wde-{}", std::process::id())).join("guard");
+        use vidino_server::resources::Resource;
+        use vidino_server::script::Runtime;
+        let dir = std::env::temp_dir().join(format!("vidino-sim-wde-{}", std::process::id())).join("guard");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("fxmanifest.lua"), "fx_version 'cerulean'\nserver_script 'server.lua'\n").unwrap();
         std::fs::write(
@@ -3447,7 +3447,7 @@ mod pvp {
     /// SHOOT events past the caps (a target that is not a number, or farther than a sniper reaches) are not relayed.
     #[test]
     fn bad_shots_are_not_relayed() {
-        use vimp_proto::{read_shot, shot, EVENT_SHOOT};
+        use vidino_proto::{read_shot, shot, EVENT_SHOOT};
         let (mut w, a, b) = two(Config::default(), 0.0, 8);
         let ida = w.id(a);
         for t in [[1.0, 2.0, 3.0], [f32::NAN, 0.0, 0.0], [5000.0, 0.0, 0.0], [4.0, 5.0, 6.0]] {
@@ -3466,8 +3466,8 @@ mod pvp {
 /// The default hardcap resource: with sv_maxclients 1 the second player is told the server is full.
 #[test]
 fn hardcap_refuses_past_sv_maxclients() {
-    use vimp_server::resources::Resource;
-    use vimp_server::script::Runtime;
+    use vidino_server::resources::Resource;
+    use vidino_server::script::Runtime;
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../server-data/resources/hardcap");
     let mut w = World::new(Conditions::PERFECT, 29);
     w.core.ask_before_joining(true);
@@ -3496,8 +3496,8 @@ fn hardcap_refuses_past_sv_maxclients() {
 /// The default sessionmanager resource keeps the list of who is in.
 #[test]
 fn sessionmanager_lists_who_is_in() {
-    use vimp_server::resources::Resource;
-    use vimp_server::script::{Out, Runtime};
+    use vidino_server::resources::Resource;
+    use vidino_server::script::{Out, Runtime};
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../server-data/resources/sessionmanager");
     let mut rt = Runtime::new(Default::default());
     rt.start(&Resource::load("sessionmanager", &dir).unwrap()).unwrap();
@@ -3517,13 +3517,13 @@ fn sessionmanager_lists_who_is_in() {
 }
 
 /// The default chat resource says who joins, leaves and dies; the default pvp resource hands /passive to the
-/// server; and the started resources decide the features the players are told (vimp_features).
+/// server; and the started resources decide the features the players are told (vidino_features).
 #[test]
 fn chat_and_pvp_resources_and_the_features_they_turn_on() {
-    use vimp_server::features::Features;
-    use vimp_server::manager::Manager;
-    use vimp_server::resources::Resource;
-    use vimp_server::script::{Out, Runtime};
+    use vidino_server::features::Features;
+    use vidino_server::manager::Manager;
+    use vidino_server::resources::Resource;
+    use vidino_server::script::{Out, Runtime};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../server-data/resources");
     let load = |n: &str| Resource::load(n, &root.join(n)).unwrap();
     let mut rt = Runtime::new(Default::default());
@@ -3541,7 +3541,7 @@ fn chat_and_pvp_resources_and_the_features_they_turn_on() {
     rt.player_life(1, true, Some(2), 0);
     assert_eq!(said(&mut rt), ["Ana killed Beto", "Beto died", "Beto ran over Ana"]);
     rt.player_dropped(1, "timed out");
-    rt.player_dropped(2, vimp_server::RECONNECTED);
+    rt.player_dropped(2, vidino_server::RECONNECTED);
     assert_eq!(said(&mut rt), ["Ana lost connection"]);
     rt.player_joined(3, "Caro", "127.0.0.1:3", None);
     rt.take_out();
@@ -3559,8 +3559,8 @@ fn chat_and_pvp_resources_and_the_features_they_turn_on() {
 /// The default admin resource: its commands need ACE, answer in the chat, and move players by an event.
 #[test]
 fn admin_commands_need_the_right_and_move_players() {
-    use vimp_server::resources::Resource;
-    use vimp_server::script::{Out, Runtime};
+    use vidino_server::resources::Resource;
+    use vidino_server::script::{Out, Runtime};
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../server-data/resources/admin");
     let mut rt = Runtime::new(Default::default());
     rt.start(&Resource::load("admin", &dir).unwrap()).unwrap();
@@ -3612,8 +3612,8 @@ fn admin_commands_need_the_right_and_move_players() {
 /// players; any other line stays a chat line.
 #[test]
 fn a_resource_command_typed_in_the_chat_is_not_shown_to_the_others() {
-    use vimp_proto::blob;
-    use vimp_server::ScriptIn;
+    use vidino_proto::blob;
+    use vidino_server::ScriptIn;
     let mut w = World::new(Conditions::PERFECT, 23);
     let a = w.add("Ana");
     let b = w.add("Bo");
@@ -3640,7 +3640,7 @@ fn a_resource_command_typed_in_the_chat_is_not_shown_to_the_others() {
 /// everyone sees it go; a player who joins late is sent what lies there; an older client is sent none of it.
 #[test]
 fn a_dropped_weapon_is_seen_by_all_and_taken_once_with_20_percent_loss() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     const PISTOL: u64 = 0x1B06_D571;
     let mut w = World::new(Conditions::bad(0.20), 31);
     let a = w.add("Ana");
@@ -3705,7 +3705,7 @@ fn a_dropped_weapon_is_seen_by_all_and_taken_once_with_20_percent_loss() {
     assert_eq!(got.len(), 1, "{got:?}");
     assert_eq!(got[0].pos, [0.5, 0.0, 0.0]);
     // It lies 5 minutes, then everyone is told it is gone (taken by no one).
-    w.run(vimp_server::drops::TTL_MS + 1_000, |_| {});
+    w.run(vidino_server::drops::TTL_MS + 1_000, |_| {});
     assert!(picked(&w.cl[late]).contains(&(got[0].id, 0)));
     assert!(w.core.drops.is_empty());
     // A client that never said HELLO_DROPS gets none of these blobs.
@@ -3714,10 +3714,10 @@ fn a_dropped_weapon_is_seen_by_all_and_taken_once_with_20_percent_loss() {
 
 #[test]
 fn player_scope_events_fire_when_players_enter_and_leave_range() {
-    use vimp_server::ScriptIn;
+    use vidino_server::ScriptIn;
     let mut core = Core::new(Config::default());
-    core.on_datagram(addr(1), &Msg::Hello { version: vimp_proto::VERSION, name: "Ana".into() }.encode(), 0);
-    core.on_datagram(addr(2), &Msg::Hello { version: vimp_proto::VERSION, name: "Bob".into() }.encode(), 0);
+    core.on_datagram(addr(1), &Msg::Hello { version: vidino_proto::VERSION, name: "Ana".into() }.encode(), 0);
+    core.on_datagram(addr(2), &Msg::Hello { version: vidino_proto::VERSION, name: "Bob".into() }.encode(), 0);
     let ids = core.player_ids();
     let ida = ids[0];
     let idb = ids[1];
@@ -3758,8 +3758,8 @@ fn player_scope_events_fire_when_players_enter_and_leave_range() {
 #[test]
 fn routing_buckets_hide_players_in_other_worlds() {
     let mut core = Core::new(Config::default());
-    core.on_datagram(addr(1), &Msg::Hello { version: vimp_proto::VERSION, name: "Ana".into() }.encode(), 0);
-    core.on_datagram(addr(2), &Msg::Hello { version: vimp_proto::VERSION, name: "Bob".into() }.encode(), 0);
+    core.on_datagram(addr(1), &Msg::Hello { version: vidino_proto::VERSION, name: "Ana".into() }.encode(), 0);
+    core.on_datagram(addr(2), &Msg::Hello { version: vidino_proto::VERSION, name: "Bob".into() }.encode(), 0);
     let ids = core.player_ids();
     let (ida, idb) = (ids[0], ids[1]);
     assert!(core.set_player_routing_bucket(idb, 3));
@@ -3787,7 +3787,7 @@ fn nearby_bucket_switch_pair(batch_ms: u64) -> (Core, u16, u16) {
     cfg.relay_batch_ms = batch_ms;
     let mut core = Core::new(cfg);
     for (peer, name) in [(1, "Ana"), (2, "Beto")] {
-        core.on_datagram(addr(peer), &Msg::Hello { version: vimp_proto::VERSION, name: name.into() }.encode(), 0);
+        core.on_datagram(addr(peer), &Msg::Hello { version: vidino_proto::VERSION, name: name.into() }.encode(), 0);
     }
     let ids = core.player_ids();
     let (a, b) = (ids[0], ids[1]);
@@ -3846,7 +3846,7 @@ fn new_identity_is_not_sent_to_seers_in_the_previous_bucket() {
     core.step(100);
     let names = |core: &mut Core| -> Vec<String> {
         core.take_out().into_iter().filter(|(dest, _)| *dest == addr(2)).filter_map(|(_, bytes)| match Msg::decode(&bytes) {
-            Some(Msg::Rel { item: vimp_proto::Item::Node { net, node: NODE_IDENTITY, data, .. }, .. }) if net == a =>
+            Some(Msg::Rel { item: vidino_proto::Item::Node { net, node: NODE_IDENTITY, data, .. }, .. }) if net == a =>
                 String::from_utf8(data).ok(),
             _ => None,
         }).collect()
@@ -3857,11 +3857,11 @@ fn new_identity_is_not_sent_to_seers_in_the_previous_bucket() {
     assert!(names(&mut core).iter().any(|n| n == "New display name"), "scope-in still includes the latest identity");
 }
 
-/// vimp_client_logs: a game that offers its log is asked for it, and what it sends comes out for its file in order,
+/// vidino_client_logs: a game that offers its log is asked for it, and what it sends comes out for its file in order,
 /// with 20 % loss; a game that does not offer it, or a server with it off, gets no ask; over the rate is cut and said.
 #[test]
 fn client_logs_reach_their_file_in_order_with_20_percent_loss() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut cfg = Config::default();
     cfg.client_logs = true;
     let mut w = World::with(cfg, Conditions::bad(0.20), 41);
@@ -3884,12 +3884,12 @@ fn client_logs_reach_their_file_in_order_with_20_percent_loss() {
     assert!(out.iter().all(|(f, _)| f == file), "one file for the visit");
     assert!(file.ends_with(&format!("-Ana_____-id{}.log", w.id(a))) && file.matches('/').count() == 1, "{file}");
     let head = String::from_utf8(out[0].1.clone()).unwrap();
-    assert!(head.starts_with("# VI:MP client log of Ana Ñ/.."), "{head}");
+    assert!(head.starts_with("# VI-DINO client log of Ana Ñ/.."), "{head}");
     let body: String = out[1..].iter().map(|(_, t)| String::from_utf8(t.clone()).unwrap()).collect();
     assert_eq!(body, sent, "every line, in order, control characters made '?'");
     // More than CLIENT_LOG_RATE in one second: the rest is dropped, and the next piece says how much.
     let big = vec![b'x'; blob::LOG_CHUNK];
-    for _ in 0..(vimp_server::CLIENT_LOG_RATE / blob::LOG_CHUNK * 4) {
+    for _ in 0..(vidino_server::CLIENT_LOG_RATE / blob::LOG_CHUNK * 4) {
         w.cl[a].send_blob(blob::KIND_LOG, &big);
     }
     w.run(1_500, |_| {});
@@ -3912,8 +3912,8 @@ fn client_logs_reach_their_file_in_order_with_20_percent_loss() {
 /// tells the scripts (its bag goes with it: ids are reused).
 #[test]
 fn client_state_writes_are_limited_and_a_removed_entity_is_told() {
-    use vimp_proto::blob;
-    use vimp_server::ScriptIn;
+    use vidino_proto::blob;
+    use vidino_server::ScriptIn;
     let mut w = World::new(Conditions::PERFECT, 51);
     let a = w.add("Ana");
     w.cl[a].hello_vehicles();
@@ -3921,7 +3921,7 @@ fn client_state_writes_are_limited_and_a_removed_entity_is_told() {
     let own = format!("player:{ida}");
     w.cl[a].send_blob(blob::KIND_STATE, &blob::state(&own, "ok", &[0x01]));
     w.cl[a].send_blob(blob::KIND_STATE, &blob::state("player:9999", "x", &[0x01]));
-    w.cl[a].send_blob(blob::KIND_STATE, &blob::state(&own, "big", &vec![0x01; vimp_server::STATE_MAX_VALUE + 1]));
+    w.cl[a].send_blob(blob::KIND_STATE, &blob::state(&own, "big", &vec![0x01; vidino_server::STATE_MAX_VALUE + 1]));
     w.run(300, |_| {});
     let states = |w: &mut World| -> Vec<(String, String)> {
         w.core
@@ -3941,7 +3941,7 @@ fn client_state_writes_are_limited_and_a_removed_entity_is_told() {
     }
     w.run(300, |_| {});
     let n = states(&mut w).len();
-    assert!(n >= 1 && n <= vimp_server::STATE_BURST as usize + 5, "{n} writes passed");
+    assert!(n >= 1 && n <= vidino_server::STATE_BURST as usize + 5, "{n} writes passed");
     // A claimed vehicle that goes: the scripts hear of it.
     w.cl[a].claim(1, ENTITY_VEHICLE);
     w.run(500, |_| {});
@@ -3956,7 +3956,7 @@ fn client_state_writes_are_limited_and_a_removed_entity_is_told() {
 /// An entity's state bag key goes to its owner and who sees it; a deletion to everyone.
 #[test]
 fn entity_state_goes_only_to_who_sees_it() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut w = World::with(Config::default(), Conditions::PERFECT, 52);
     let (a, b, c) = (w.add("Ana"), w.add("Bea"), w.add("Cai"));
     for &i in &[a, b, c] {
@@ -3989,11 +3989,11 @@ fn entity_state_goes_only_to_who_sees_it() {
 
 #[test]
 fn utc_dates_and_file_safe_names() {
-    assert_eq!(vimp_server::utc(0), (1970, 1, 1, 0, 0, 0));
-    assert_eq!(vimp_server::utc(1_798_000_000), (2026, 12, 23, 4, 26, 40));
-    assert_eq!(vimp_server::utc(951_782_400), (2000, 2, 29, 0, 0, 0));
-    assert_eq!(vimp_server::file_safe("a b/c\\d..e"), "a_b_c_d__e");
-    assert_eq!(vimp_server::file_safe(""), "player");
+    assert_eq!(vidino_server::utc(0), (1970, 1, 1, 0, 0, 0));
+    assert_eq!(vidino_server::utc(1_798_000_000), (2026, 12, 23, 4, 26, 40));
+    assert_eq!(vidino_server::utc(951_782_400), (2000, 2, 29, 0, 0, 0));
+    assert_eq!(vidino_server::file_safe("a b/c\\d..e"), "a_b_c_d__e");
+    assert_eq!(vidino_server::file_safe(""), "player");
 }
 
 /// People shared (HELLO_NPCS): a client that says so is answered with the most it may share, may claim that many
@@ -4002,7 +4002,7 @@ fn utc_dates_and_file_safe_names() {
 #[test]
 fn people_are_shared_after_hello_npcs_within_their_own_limit() {
     assert!(!Config::default().npc_sync, "the game's own people are not shared for now");
-    use vimp_proto::{blob, Item, ENTITY_PED};
+    use vidino_proto::{blob, Item, ENTITY_PED};
     fn items(core: &mut Core, to: SocketAddr) -> Vec<Item> {
         core.take_out()
             .iter()
@@ -4124,9 +4124,9 @@ fn the_chat_commands_the_server_lists() {
 /// while commands still reach the scripts; the pvp resource's command is answered in the sender's chat.
 #[test]
 fn without_the_chat_feature_no_line_is_relayed() {
-    use vimp_proto::blob;
-    use vimp_server::features::Features;
-    use vimp_server::ScriptIn;
+    use vidino_proto::blob;
+    use vidino_server::features::Features;
+    use vidino_server::ScriptIn;
     let mut w = World::new(Conditions::PERFECT, 33);
     let a = w.add("Lucía");
     let b = w.add("Mateo");
@@ -4151,7 +4151,7 @@ fn without_the_chat_feature_no_line_is_relayed() {
     let ida = w.id(a);
     let ins: Vec<ScriptIn> = w.core.take_script_in().into_iter().filter(|i| matches!(i, ScriptIn::Command { .. })).collect();
     assert_eq!(ins, vec![ScriptIn::Command { from: ida, line: "/passive".into() }]);
-    // What the pvp resource does with it (VimpPvpCommand).
+    // What the pvp resource does with it (VidinoPvpCommand).
     w.core.set_features(Features::ALL);
     w.core.pvp_command(ida, "/passive");
     w.run(1_000, |_| {});
@@ -4163,8 +4163,8 @@ fn without_the_chat_feature_no_line_is_relayed() {
 /// but leaving chat out must not send a welcome to a chat window that is unavailable.
 #[test]
 fn no_chat_resource_does_not_send_welcome_at_join() {
-    use vimp_proto::blob;
-    use vimp_server::features::Features;
+    use vidino_proto::blob;
+    use vidino_server::features::Features;
 
     let mut w = World::new(Conditions::PERFECT, 34);
     w.core.set_features(Features { chat: false, ..Features::ALL });
@@ -4194,9 +4194,9 @@ fn no_chat_resource_does_not_send_welcome_at_join() {
 /// have and gets only that one, once; a file it was not offered is never sent.
 #[test]
 fn a_caching_client_gets_hashes_and_only_the_files_it_asks_for() {
-    use vimp_proto::{blob, sha256::sha256};
+    use vidino_proto::{blob, sha256::sha256};
     let mut w = World::new(Conditions::bad(0.20), 7);
-    w.core.set_client_resources(vec![vimp_server::ClientResource {
+    w.core.set_client_resources(vec![vidino_server::ClientResource {
         name: "hud".into(),
         files: vec![("hud".into(), "a.lua".into(), b"A = 1".to_vec().into()), ("hud".into(), "b.lua".into(), b"B = 2".to_vec().into())],
         scripts: vec!["a.lua".into(), "b.lua".into()],
@@ -4224,11 +4224,11 @@ fn a_caching_client_gets_hashes_and_only_the_files_it_asks_for() {
 /// launcher would download over HTTP is sealed and opens only with that key.
 #[test]
 fn sealed_files_for_the_cache() {
-    use vimp_proto::{blob, seal, sha256::sha256};
+    use vidino_proto::{blob, seal, sha256::sha256};
     let mut w = World::new(Conditions::bad(0.10), 3);
     let key = [9u8; 32];
     w.core.set_file_key(key);
-    w.core.set_client_resources(vec![vimp_server::ClientResource {
+    w.core.set_client_resources(vec![vidino_server::ClientResource {
         name: "hud".into(),
         files: vec![("hud".into(), "a.lua".into(), b"secret = 1".to_vec().into())],
         scripts: vec!["a.lua".into()],
@@ -4262,11 +4262,11 @@ fn sealed_files_for_the_cache() {
 /// of its session, which opens nothing in another player's session, and a file it asks for comes sealed.
 #[test]
 fn the_file_key_goes_under_a_key_of_each_session() {
-    use vimp_proto::{blob, seal, session, sha256::sha256};
+    use vidino_proto::{blob, seal, session, sha256::sha256};
     let mut w = World::new(Conditions::bad(0.10), 4);
     let key = [9u8; 32];
     w.core.set_file_key(key);
-    w.core.set_client_resources(vec![vimp_server::ClientResource {
+    w.core.set_client_resources(vec![vidino_server::ClientResource {
         name: "hud".into(),
         files: vec![("hud".into(), "a.lua".into(), b"secret = 1".to_vec().into())],
         scripts: vec!["a.lua".into()],
@@ -4314,7 +4314,7 @@ fn the_file_key_goes_under_a_key_of_each_session() {
 /// reporter, does not.
 #[test]
 fn an_explosion_reaches_the_others_once() {
-    use vimp_proto::{explosion, read_explosion, EVENT_EXPLOSION};
+    use vidino_proto::{explosion, read_explosion, EVENT_EXPLOSION};
     let mut w = World::new(Conditions::bad(0.10), 31);
     let a = w.add("Ana");
     let b = w.add("Bea");
@@ -4347,7 +4347,7 @@ fn an_explosion_reaches_the_others_once() {
 /// A game that says HELLO_WORLD is told the server's clock and weather at once, and again on each change.
 #[test]
 fn games_are_told_the_servers_clock_and_weather() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut w = World::new(Conditions::PERFECT, 32);
     let a = w.add("Ana");
     w.run(500, |w| w.walk(a, at(0.0)));
@@ -4359,26 +4359,26 @@ fn games_are_told_the_servers_clock_and_weather() {
     let first = worlds(&w);
     assert_eq!(first.len(), 1);
     assert_eq!((first[0].hour, first[0].ms_per_minute), (12, 2000));
-    assert_eq!(first[0].weather, vimp_server::script::joaat("am_sunny"));
+    assert_eq!(first[0].weather, vidino_server::script::joaat("am_sunny"));
     w.core.set_world_time(21, 30);
     w.core.set_world_weather("am_rain").unwrap();
     w.run(500, |w| w.walk(a, at(0.0)));
     let last = *worlds(&w).last().unwrap();
-    assert_eq!((last.hour, last.minute, last.weather), (21, 30, vimp_server::script::joaat("am_rain")));
+    assert_eq!((last.hour, last.minute, last.weather), (21, 30, vidino_server::script::joaat("am_rain")));
     // SetConvar while it runs: a list that changes every minute, in order; a 5 s blend; then no clock.
     let told = worlds(&w).len();
-    assert!(w.core.world_convar("vimp_weather_cycle", "1"));
-    assert!(w.core.world_convar("vimp_weather_blend", "5"));
-    assert!(w.core.world_convar("vimp_weather", "am_clouds, am_fog"));
-    assert!(!w.core.world_convar("vimp_pvp", "off"), "not a world convar");
+    assert!(w.core.world_convar("vidino_weather_cycle", "1"));
+    assert!(w.core.world_convar("vidino_weather_blend", "5"));
+    assert!(w.core.world_convar("vidino_weather", "am_clouds, am_fog"));
+    assert!(!w.core.world_convar("vidino_pvp", "off"), "not a world convar");
     w.run(61_000, |w| w.walk(a, at(0.0)));
     let seen: Vec<u32> = worlds(&w)[told..].iter().map(|x| x.weather).collect();
-    assert!(seen.contains(&vimp_server::script::joaat("am_clouds")) && seen.last() == Some(&vimp_server::script::joaat("am_fog")), "{seen:?}");
+    assert!(seen.contains(&vidino_server::script::joaat("am_clouds")) && seen.last() == Some(&vidino_server::script::joaat("am_fog")), "{seen:?}");
     assert_eq!(worlds(&w).last().unwrap().blend_s, 5);
-    assert!(w.core.world_convar("vimp_time", "off"));
+    assert!(w.core.world_convar("vidino_time", "off"));
     w.run(500, |w| w.walk(a, at(0.0)));
     assert!(worlds(&w).last().unwrap().no_clock);
-    // vimp_world off: a game that asks is told nothing.
+    // vidino_world off: a game that asks is told nothing.
     let mut w2 = World::new(Conditions::PERFECT, 33);
     w2.core.cfg.world = false;
     let b = w2.add("Bea");
@@ -4390,7 +4390,7 @@ fn games_are_told_the_servers_clock_and_weather() {
 
 #[test]
 fn clock_scale_changes_reach_both_capable_clients() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut w = World::new(Conditions::PERFECT, 34);
     let a = w.add("Ana");
     let b = w.add("Bea");
@@ -4405,7 +4405,7 @@ fn clock_scale_changes_reach_both_capable_clients() {
         w.walk(b, at(5.0));
     });
     for (scale, frozen) in [(4000, false), (6000, false), (0, true), (2000, false)] {
-        assert!(w.core.world_convar("vimp_time_scale", &scale.to_string()));
+        assert!(w.core.world_convar("vidino_time_scale", &scale.to_string()));
         w.run(500, |w| {
             w.walk(a, at(0.0));
             w.walk(b, at(5.0));
@@ -4419,9 +4419,9 @@ fn clock_scale_changes_reach_both_capable_clients() {
         assert_eq!(first, last_world(b));
         assert_eq!((first.ms_per_minute, first.frozen), (scale, frozen));
     }
-    assert!(w.core.world_convar("vimp_time", "off"));
-    assert!(w.core.world_convar("vimp_time_scale", "4000"));
-    let response = vimp_server::admin::run(&mut w.core, &["worldscale".into(), "6000".into()], "console");
+    assert!(w.core.world_convar("vidino_time", "off"));
+    assert!(w.core.world_convar("vidino_time_scale", "4000"));
+    let response = vidino_server::admin::run(&mut w.core, &["worldscale".into(), "6000".into()], "console");
     assert!(response[0].contains("clock is off"));
     w.run(500, |w| {
         w.walk(a, at(0.0));
@@ -4439,7 +4439,7 @@ fn clock_scale_changes_reach_both_capable_clients() {
 /// Phase 0 (N1/N2/N3/N12): HELLO_NET negotiation, REL_BATCH, SNAPSHOT_QUANT and TOKEN_WRAP spoof drop.
 #[test]
 fn phase0_hello_net_batch_quant_and_session_token_spoof_protection() {
-    use vimp_proto::{blob, Msg};
+    use vidino_proto::{blob, Msg};
     let mut w = World::new(Conditions::PERFECT, 40);
     let a = w.add("Ana");
     let b = w.add("Bea");
@@ -4470,8 +4470,8 @@ fn phase0_hello_net_batch_quant_and_session_token_spoof_protection() {
 /// beside one that does.
 #[test]
 fn phase0_defaults_keep_old_clients_working() {
-    use vimp_proto::blob;
-    let c = vimp_server::Config::default();
+    use vidino_proto::blob;
+    let c = vidino_server::Config::default();
     assert_eq!(c.net_budget_kbps, 512);
     let mut w = World::new(Conditions::PERFECT, 42);
     let old = w.add("Old");
@@ -4553,7 +4553,7 @@ fn unknown_peers_get_a_bounded_number_of_replies() {
     let a = w.add("Ana");
     let stranger = SocketAddr::from(([203, 0, 113, 9], 4000));
     w.core.take_out();
-    let req = vimp_proto::info_request(7);
+    let req = vidino_proto::info_request(7);
     let mut bytes = 0usize;
     for _ in 0..1000 {
         w.core.on_datagram(stranger, &req, w.now);
@@ -4634,12 +4634,12 @@ fn the_grid_and_a_scan_give_the_same_world() {
 /// nodes another player changes meanwhile reach the downloader without waiting for it.
 #[test]
 fn a_big_download_is_paced_and_does_not_hold_back_nodes() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut cfg = Config::default();
     cfg.bulk_kbps = 800;
     let mut w = World::with(cfg, Conditions::PERFECT, 46);
     let big: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
-    w.core.set_client_resources(vec![vimp_server::ClientResource {
+    w.core.set_client_resources(vec![vidino_server::ClientResource {
         name: "map".into(),
         files: vec![("map".into(), "shared.lua".into(), b"Cfg = {}".to_vec().into()), ("map".into(), "client/data.bin".into(), big.clone().into())],
         scripts: vec!["shared.lua".into()],
@@ -4664,12 +4664,12 @@ fn a_big_download_is_paced_and_does_not_hold_back_nodes() {
         w.walk(b, at(5.0));
         if w.now % 100 == 0 {
             v = v.wrapping_add(1).max(1);
-            w.cl[a].set_node(ida, vimp_proto::NODE_HEALTH, vec![v, 0, 0]);
+            w.cl[a].set_node(ida, vidino_proto::NODE_HEALTH, vec![v, 0, 0]);
         }
         if done_at.is_none() && w.cl[b].blobs.iter().any(|x| x.0 == blob::KIND_START) {
             done_at = Some(w.now - t0);
         }
-        if let Some((_, d)) = w.cl[b].remotes.get(&ida).and_then(|r| r.nodes.get(&vimp_proto::NODE_HEALTH)) {
+        if let Some((_, d)) = w.cl[b].remotes.get(&ida).and_then(|r| r.nodes.get(&vidino_proto::NODE_HEALTH)) {
             worst_lag = worst_lag.max(v.wrapping_sub(d[0]) as u16);
         }
     });
@@ -4687,7 +4687,7 @@ fn a_big_download_is_paced_and_does_not_hold_back_nodes() {
 /// OBJECTS_TRUE_BROKEN) is shown them, but its own reports are ignored: it reported objects that do not break.
 #[test]
 fn broken_world_objects_persist_for_late_joiners() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut w = World::new(Conditions::PERFECT, 41);
     let a = w.add("Ana");
     w.run(400, |w| w.walk(a, at(10.0)));
@@ -4732,7 +4732,7 @@ fn broken_world_objects_persist_for_late_joiners() {
 /// S10: shared NPCs survive owner release / disconnect via KIND_OWNER handover.
 #[test]
 fn npc_handover_preserves_entity_when_owner_releases() {
-    use vimp_proto::{blob, ENTITY_PED};
+    use vidino_proto::{blob, ENTITY_PED};
     let mut w = World::new(Conditions::PERFECT, 42);
     w.core.cfg.npc_sync = true;
     w.core.cfg.npc_handover = true;
@@ -4772,7 +4772,7 @@ fn npc_handover_preserves_entity_when_owner_releases() {
 /// S13-S21: shared traffic and crime/robbery state sync to late joiners.
 #[test]
 fn traffic_and_crime_sync_end_to_end() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut w = World::new(Conditions::PERFECT, 43);
     w.core.cfg.traffic_sync = true;
     w.core.cfg.parked_sync = true;
@@ -4803,7 +4803,7 @@ fn traffic_and_crime_sync_end_to_end() {
 /// S32: 1-hour simulated soak test verifying bounded server counters and queues with all new subsystems active.
 #[test]
 fn soak_one_hour_keeps_counters_bounded() {
-    use vimp_proto::blob;
+    use vidino_proto::blob;
     let mut w = World::new(Conditions::PERFECT, 44);
     let a = w.add("Ana");
     let b = w.add("Bea");
@@ -4837,21 +4837,21 @@ fn soak_one_hour_keeps_counters_bounded() {
             w.now += 14_750;
             for i in [a, b] {
                 let addr = std::net::SocketAddr::from(([127, 0, 0, 1], 10_000 + (i + 1) as u16));
-                w.core.on_datagram(addr, &vimp_proto::Msg::Ping { t: w.now }.encode(), w.now);
+                w.core.on_datagram(addr, &vidino_proto::Msg::Ping { t: w.now }.encode(), w.now);
             }
             w.core.step(w.now);
             let _ = w.core.take_out();
         }
     }
-    assert!(w.core.world_objects.len() <= vimp_server::world_objects::MAX_OBJECTS);
-    assert!(w.core.crime.len() <= vimp_server::crime::MAX_CRIME_LOCS);
+    assert!(w.core.world_objects.len() <= vidino_server::world_objects::MAX_OBJECTS);
+    assert!(w.core.crime.len() <= vidino_server::crime::MAX_CRIME_LOCS);
     assert_eq!(w.core.player_names().len(), 2);
 }
 
 /// Regression: an NPC handed over whose new owner stays silent falls back to the next NPC-capable player or is removed (not kept as owner=0 vehicle).
 #[test]
 fn npc_silent_handover_removes_when_no_one_reports() {
-    use vimp_proto::{blob, ENTITY_PED};
+    use vidino_proto::{blob, ENTITY_PED};
     let mut w = World::new(Conditions::PERFECT, 45);
     w.core.cfg.npc_sync = true;
     w.core.cfg.npc_handover = true;
@@ -4888,7 +4888,7 @@ fn npc_silent_handover_removes_when_no_one_reports() {
 /// Regression: shared traffic + parked cars expand the per-player vehicle claim quota past MAX_CLAIMS (16).
 #[test]
 fn traffic_claims_expand_vehicle_quota() {
-    use vimp_proto::{blob, ENTITY_VEHICLE};
+    use vidino_proto::{blob, ENTITY_VEHICLE};
     let mut w = World::new(Conditions::PERFECT, 46);
     w.core.cfg.traffic_sync = true;
     w.core.cfg.parked_sync = true;
@@ -4908,7 +4908,7 @@ fn traffic_claims_expand_vehicle_quota() {
 /// Lua file of theirs compiles.
 #[test]
 fn spawn_resources_load_and_compile() {
-    use vimp_server::resources::Resource;
+    use vidino_server::resources::Resource;
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../server-data/resources");
     for (name, files) in [("basic-gamemode", &["config.lua", "client.lua"][..]), ("spawnmanager", &["client.lua"][..])] {
         Resource::load(name, &root.join(name)).unwrap();
@@ -4944,7 +4944,7 @@ fn poses_by_distance(far: f32, c_aims: bool) -> (usize, usize) {
         for v in [1.0f32, 0.0, 0.0] {
             d.extend(v.to_le_bytes());
         }
-        w.cl[c].set_node(idc, vimp_proto::NODE_WEAPON, d);
+        w.cl[c].set_node(idc, vidino_proto::NODE_WEAPON, d);
         w.run(1000, place);
     }
     let (mut nb, mut nc, mut lb, mut lc) = (0, 0, None, None);
@@ -4980,14 +4980,14 @@ fn far_players_get_fewer_poses_and_near_ones_all() {
 /// put out with a message to join from the launcher; one that never says (an older client) stays.
 #[test]
 fn streamed_files_are_checked_on_hello_stream() {
-    use vimp_proto::{blob, sha256};
-    let dir = std::env::temp_dir().join(format!("vimp-sim-stream-{}", std::process::id()));
+    use vidino_proto::{blob, sha256};
+    let dir = std::env::temp_dir().join(format!("vidino-sim-stream-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("plaza/stream")).unwrap();
     std::fs::write(dir.join("plaza/stream/plaza_bench.zdr"), b"RSC8bench").unwrap();
     let cfg = Config::default();
     let mut w = World::with(cfg, Conditions::PERFECT, 53);
-    w.core.set_client_resources(vec![vimp_server::ClientResource {
+    w.core.set_client_resources(vec![vidino_server::ClientResource {
         name: "plaza".into(),
         files: vec![("plaza".into(), "maps/plaza.rmp".into(), b"MAPLOADER_WORLD 1\n".to_vec().into())],
         dir: dir.join("plaza"),
@@ -5011,7 +5011,7 @@ fn streamed_files_are_checked_on_hello_stream() {
     // A server whose resources stream nothing lists nothing and checks nobody.
     std::fs::create_dir_all(dir.join("plain")).unwrap();
     let mut off = World::new(Conditions::PERFECT, 54);
-    off.core.set_client_resources(vec![vimp_server::ClientResource { name: "plain".into(), dir: dir.join("plain"), ..Default::default() }]);
+    off.core.set_client_resources(vec![vidino_server::ClientResource { name: "plain".into(), dir: dir.join("plain"), ..Default::default() }]);
     assert!(off.core.stream_index().revision.is_none());
     let x = off.add("Eva");
     off.cl[x].send_blob(blob::KIND_HELLO_STREAM, &[]);
@@ -5024,12 +5024,12 @@ fn streamed_files_are_checked_on_hello_stream() {
 /// and stays when it says HELLO_STREAM again with it, or even with another; one that did not is told nothing and stays.
 #[test]
 fn changed_streamed_files_reach_live_games() {
-    use vimp_proto::blob;
-    let dir = std::env::temp_dir().join(format!("vimp-sim-stream-live-{}", std::process::id()));
+    use vidino_proto::blob;
+    let dir = std::env::temp_dir().join(format!("vidino-sim-stream-live-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("plaza/stream")).unwrap();
     std::fs::write(dir.join("plaza/stream/plaza_bench.zdr"), b"RSC8bench").unwrap();
-    let plaza = || vimp_server::ClientResource { name: "plaza".into(), dir: dir.join("plaza"), ..Default::default() };
+    let plaza = || vidino_server::ClientResource { name: "plaza".into(), dir: dir.join("plaza"), ..Default::default() };
     let mut w = World::with(Config::default(), Conditions::PERFECT, 55);
     w.core.set_client_resources(vec![plaza()]);
     let rev = w.core.stream_index().revision.unwrap();
@@ -5042,7 +5042,7 @@ fn changed_streamed_files_reach_live_games() {
     // Another resource with a stream/ folder starts.
     std::fs::create_dir_all(dir.join("hotel/stream")).unwrap();
     std::fs::write(dir.join("hotel/stream/hotel.zdr"), b"RSC8hotel").unwrap();
-    let hotel = vimp_server::ClientResource { name: "hotel".into(), dir: dir.join("hotel"), ..Default::default() };
+    let hotel = vidino_server::ClientResource { name: "hotel".into(), dir: dir.join("hotel"), ..Default::default() };
     w.core.set_client_resources(vec![plaza(), hotel]);
     let rev2 = w.core.stream_index().revision.unwrap();
     assert_ne!(rev, rev2);
@@ -5096,12 +5096,12 @@ impl Remote {
     }
 
     /// As the client of 0.3.3: a HELLO_INTEGRITY that says nothing of what its report knows.
-    fn report(&mut self, files: &[vimp_proto::blob::IntegrityFile]) {
+    fn report(&mut self, files: &[vidino_proto::blob::IntegrityFile]) {
         self.report_as(&[], files);
     }
 
-    fn report_as(&mut self, hello: &[u8], files: &[vimp_proto::blob::IntegrityFile]) {
-        use vimp_proto::blob;
+    fn report_as(&mut self, hello: &[u8], files: &[vidino_proto::blob::IntegrityFile]) {
+        use vidino_proto::blob;
         self.cl.send_blob(blob::KIND_HELLO_INTEGRITY, hello);
         self.run(200);
         assert!(self.cl.blobs.iter().any(|(k, _)| *k == blob::KIND_HELLO_INTEGRITY), "the server answers HELLO_INTEGRITY");
@@ -5110,10 +5110,10 @@ impl Remote {
     }
 
     fn release(&mut self, hash: u8) {
-        use vimp_server::integrity::{hex, parse_sums};
+        use vidino_server::integrity::{hex, parse_sums};
         let wants = self.core.take_integrity_wants();
         assert_eq!(wants, vec![env!("CARGO_PKG_VERSION").to_string()], "the release the game says it is, asked once");
-        let sums = format!("{0}  vimp.asi\n{0}  ViceHook.dll\n{0}  loader/xinput1_4.dll\n", hex(&[hash; 32]));
+        let sums = format!("{0}  vidino.asi\n{0}  ViceHook.dll\n{0}  loader/xinput1_4.dll\n", hex(&[hash; 32]));
         self.core.set_official(&wants[0], parse_sums(&sums).unwrap());
         self.run(200);
     }
@@ -5122,7 +5122,7 @@ impl Remote {
 /// What the server did about a game it does not take. For now it puts nobody out (`integrity::PUTS_OUT`): the
 /// player stays and the log says what would be refused. When it puts players out again, the text they read.
 fn not_taken(r: &Remote) -> Option<String> {
-    if vimp_server::integrity::PUTS_OUT {
+    if vidino_server::integrity::PUTS_OUT {
         assert!(r.cl.refused.is_none() || r.core.player_names().is_empty());
         return r.cl.refused.clone();
     }
@@ -5131,10 +5131,10 @@ fn not_taken(r: &Remote) -> Option<String> {
     r.core.log.iter().rev().find(|l| l.contains("integrity: Ana") && l.contains("would be refused")).cloned()
 }
 
-fn game_files(extra: &[(u8, u8, &str)]) -> Vec<vimp_proto::blob::IntegrityFile> {
-    use vimp_proto::blob::{IntegrityFile, FILE_LOADED, PLACE_GAME, PLACE_MODS};
+fn game_files(extra: &[(u8, u8, &str)]) -> Vec<vidino_proto::blob::IntegrityFile> {
+    use vidino_proto::blob::{IntegrityFile, FILE_LOADED, PLACE_GAME, PLACE_MODS};
     let mut v = vec![
-        IntegrityFile { place: PLACE_MODS, flags: FILE_LOADED, sha256: [1; 32], name: "vimp.asi".into() },
+        IntegrityFile { place: PLACE_MODS, flags: FILE_LOADED, sha256: [1; 32], name: "vidino.asi".into() },
         IntegrityFile { place: PLACE_MODS, flags: FILE_LOADED, sha256: [1; 32], name: "vicehook.dll".into() },
         IntegrityFile { place: PLACE_GAME, flags: FILE_LOADED, sha256: [1; 32], name: "xinput1_4.dll".into() },
         IntegrityFile { place: PLACE_GAME, flags: FILE_LOADED, sha256: [5; 32], name: "game.exe".into() },
@@ -5145,7 +5145,7 @@ fn game_files(extra: &[(u8, u8, &str)]) -> Vec<vimp_proto::blob::IntegrityFile> 
 
 #[test]
 fn a_clean_game_stays_and_one_with_a_trainer_is_put_out() {
-    use vimp_proto::blob::{FILE_LOADED, PLACE_MODS};
+    use vidino_proto::blob::{FILE_LOADED, PLACE_MODS};
     let mut r = Remote::new(Config::default(), [203, 0, 113, 5]);
     r.report(&game_files(&[]));
     assert!(r.cl.refused.is_none(), "not judged before its release is known");
@@ -5153,12 +5153,12 @@ fn a_clean_game_stays_and_one_with_a_trainer_is_put_out() {
     assert!(r.cl.refused.is_none(), "{:?}", r.cl.refused);
     assert!(r.core.log.iter().any(|l| l.contains("integrity: Ana") && l.contains(" ok: ")), "{:?}", r.core.log);
     // The same report again asks nothing and changes nothing; long after the deadline it is still in.
-    r.cl.send_blob(vimp_proto::blob::KIND_INTEGRITY, &vimp_proto::blob::integrity(&game_files(&[])));
-    r.run(vimp_server::integrity::REPORT_MS + 5_000);
+    r.cl.send_blob(vidino_proto::blob::KIND_INTEGRITY, &vidino_proto::blob::integrity(&game_files(&[])));
+    r.run(vidino_server::integrity::REPORT_MS + 5_000);
     assert!(r.core.take_integrity_wants().is_empty());
     assert_eq!(r.core.player_names().len(), 1);
     // A trainer is dropped into mods and loaded while playing: the next report puts the player out.
-    r.cl.send_blob(vimp_proto::blob::KIND_INTEGRITY, &vimp_proto::blob::integrity(&game_files(&[(PLACE_MODS, FILE_LOADED, "trainer.asi")])));
+    r.cl.send_blob(vidino_proto::blob::KIND_INTEGRITY, &vidino_proto::blob::integrity(&game_files(&[(PLACE_MODS, FILE_LOADED, "trainer.asi")])));
     r.run(300);
     let said = not_taken(&r).expect("not taken");
     assert!(said.contains("mods\\trainer.asi"), "{said}");
@@ -5169,14 +5169,14 @@ fn a_clean_game_stays_and_one_with_a_trainer_is_put_out() {
 /// and the server of 0.3.3 put every such player out.
 #[test]
 fn a_game_on_larp_or_vodka_stays_with_the_client_of_0_3_3_and_with_one_that_knows_the_layer() {
-    use vimp_proto::blob::{FILE_LOADED, FILE_SIGNED, INTEGRITY_LAYER, PLACE_GAME, PLACE_OTHER};
+    use vidino_proto::blob::{FILE_LOADED, FILE_SIGNED, INTEGRITY_LAYER, PLACE_GAME, PLACE_OTHER};
     let image = "larp-image-b99f876b74d4a77f.dll";
     // The client of 0.3.3 on larp: bin\larp.exe is "the game's folder", the rest is "elsewhere".
     let old = game_files(&[(PLACE_OTHER, FILE_LOADED, image), (PLACE_OTHER, FILE_LOADED, "amd_fidelityfx_upscaler_dx12.dll"), (PLACE_OTHER, FILE_LOADED | FILE_SIGNED, "d3d12core.dll")]);
     let mut r = Remote::new(Config::default(), [203, 0, 113, 5]);
     r.report(&old);
     r.release(1);
-    r.run(vimp_server::integrity::REPORT_MS + 5_000);
+    r.run(vidino_server::integrity::REPORT_MS + 5_000);
     assert!(r.cl.refused.is_none(), "{:?}", r.cl.refused);
     assert_eq!(r.core.player_names().len(), 1);
     assert!(r.core.log.iter().any(|l| l.contains(" ok: ") && l.contains("not judged") && l.contains(image)), "the log names them: {:?}", r.core.log);
@@ -5191,7 +5191,7 @@ fn a_game_on_larp_or_vodka_stays_with_the_client_of_0_3_3_and_with_one_that_know
     // From such a client an unsigned DLL from elsewhere is one: put out.
     let mut injected = new.clone();
     injected.extend(game_files(&[(PLACE_OTHER, FILE_LOADED, "inject.dll")]).into_iter().skip(4));
-    r.cl.send_blob(vimp_proto::blob::KIND_INTEGRITY, &vimp_proto::blob::integrity(&injected));
+    r.cl.send_blob(vidino_proto::blob::KIND_INTEGRITY, &vidino_proto::blob::integrity(&injected));
     r.run(300);
     assert!(not_taken(&r).is_some_and(|s| s.contains("inject.dll")), "{:?}", r.core.log);
 }
@@ -5201,9 +5201,9 @@ fn a_changed_client_is_put_out_unless_server_cfg_allows_it() {
     let mut r = Remote::new(Config::default(), [203, 0, 113, 5]);
     r.report(&game_files(&[]));
     r.release(2); // the release's files have another hash than this game's
-    assert!(not_taken(&r).is_some_and(|s| s.contains("vimp.asi")), "{:?}", r.core.log);
+    assert!(not_taken(&r).is_some_and(|s| s.contains("vidino.asi")), "{:?}", r.core.log);
 
-    let (allowed, _) = vimp_server::integrity::parse_rules("vimp.asi ViceHook.dll xinput1_4.dll");
+    let (allowed, _) = vidino_server::integrity::parse_rules("vidino.asi ViceHook.dll xinput1_4.dll");
     let mut cfg = Config::default();
     cfg.integrity.allowed = allowed;
     let mut r = Remote::new(cfg, [203, 0, 113, 5]);
@@ -5215,20 +5215,20 @@ fn a_changed_client_is_put_out_unless_server_cfg_allows_it() {
 #[test]
 fn a_game_that_never_reports_is_put_out_but_not_on_the_server_s_own_machine() {
     let mut r = Remote::new(Config::default(), [203, 0, 113, 5]);
-    r.run(vimp_server::integrity::REPORT_MS - 5_000);
+    r.run(vidino_server::integrity::REPORT_MS - 5_000);
     assert!(r.cl.refused.is_none());
     r.run(10_000);
     assert!(not_taken(&r).is_some_and(|s| s.contains("no report")), "{:?}", r.core.log);
 
     let mut r = Remote::new(Config::default(), [127, 0, 0, 1]);
-    r.run(vimp_server::integrity::REPORT_MS + 10_000);
+    r.run(vidino_server::integrity::REPORT_MS + 10_000);
     assert!(r.cl.refused.is_none());
     assert!(r.core.log.iter().any(|l| l.contains("would be refused")), "{:?}", r.core.log);
     // A report that cannot be read is a refusal too.
     let mut r = Remote::new(Config::default(), [203, 0, 113, 5]);
-    r.cl.send_blob(vimp_proto::blob::KIND_HELLO_INTEGRITY, &[]);
+    r.cl.send_blob(vidino_proto::blob::KIND_HELLO_INTEGRITY, &[]);
     r.run(200);
-    r.cl.send_blob(vimp_proto::blob::KIND_INTEGRITY, &[9, 9, 9]);
+    r.cl.send_blob(vidino_proto::blob::KIND_INTEGRITY, &[9, 9, 9]);
     r.run(200);
     assert!(not_taken(&r).is_some_and(|s| s.contains("cannot be read")), "{:?}", r.core.log);
 }
@@ -5237,7 +5237,7 @@ fn a_game_that_never_reports_is_put_out_but_not_on_the_server_s_own_machine() {
 /// HELLO_TRAFFIC get no answer); players' vehicles still are. Handing over stays off.
 #[test]
 fn ambient_people_and_traffic_are_not_shared_by_default() {
-    use vimp_proto::{blob, Item};
+    use vidino_proto::{blob, Item};
     let cfg = Config::default();
     assert!(!cfg.npc_sync && !cfg.npc_handover && !cfg.traffic_sync && !cfg.parked_sync && !cfg.traffic_handover);
     let mut core = Core::new(cfg);
@@ -5266,11 +5266,11 @@ fn ambient_people_and_traffic_are_not_shared_by_default() {
 
 #[test]
 fn scoped_player_baseline_survives_the_first_snapshot_being_dropped_with_legacy_fallback() {
-    use vimp_proto::{blob, Item, Moved};
+    use vidino_proto::{blob, Item, Moved};
 
     let mut core = Core::new(Config::default());
     let mut join = |node, name: &str| {
-        core.on_datagram(addr(node), &Msg::Hello { version: vimp_proto::VERSION, name: name.into() }.encode(), 0);
+        core.on_datagram(addr(node), &Msg::Hello { version: vidino_proto::VERSION, name: name.into() }.encode(), 0);
         core.player_ids().into_iter().max().unwrap()
     };
     let source = join(1, "source");
@@ -5323,11 +5323,11 @@ fn scoped_player_baseline_survives_the_first_snapshot_being_dropped_with_legacy_
 /// theirs, also after a restart (player-ids.txt). kick and ban take uid:<n>, and ban takes one of someone who is gone.
 #[test]
 fn each_license_keeps_its_number_on_the_server() {
-    use vimp_server::{admin, uids::Uids};
-    let dir = std::env::temp_dir().join(format!("vimp-sim-uids-{}", std::process::id()));
+    use vidino_server::{admin, uids::Uids};
+    let dir = std::env::temp_dir().join(format!("vidino-sim-uids-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let file = dir.join(vimp_server::uids::FILE);
+    let file = dir.join(vidino_server::uids::FILE);
     let welcome = |core: &mut Core| match core.take_out().iter().find_map(|o| Msg::decode(&o.1)) {
         Some(Msg::Welcome { id, .. }) => id,
         m => panic!("{m:?}"),
@@ -5340,7 +5340,7 @@ fn each_license_keeps_its_number_on_the_server() {
     core.on_datagram(addr(2), &Msg::hello_with_key("Bea", bea), 10);
     let b = welcome(&mut core);
     // No key, no license: no number.
-    core.on_datagram(addr(3), &Msg::Hello { version: vimp_proto::VERSION, name: "Eva".into() }.encode(), 20);
+    core.on_datagram(addr(3), &Msg::Hello { version: vidino_proto::VERSION, name: "Eva".into() }.encode(), 20);
     let e = welcome(&mut core);
     assert_eq!((core.player_uid(a), core.player_uid(b), core.player_uid(e)), (Some(1), Some(2), None));
     assert_eq!(core.player_by_uid(2), Some(b));
@@ -5367,15 +5367,15 @@ fn each_license_keeps_its_number_on_the_server() {
 }
 
 /// `record` writes what a player's game sends (on foot, getting into its car, driving it, getting out) and a client
-/// playing the file back (`vimp-bot --replay`) is seen by the others doing the same: its own car of the same model,
+/// playing the file back (`vidino-bot --replay`) is seen by the others doing the same: its own car of the same model,
 /// in the same seat, on the same path (2 m aside), with the same controls, 40 % loss on the way both times.
 #[test]
 fn a_recorded_drive_is_played_back_by_another_client_in_its_own_car() {
-    use vimp_proto::rec::Recording;
-    use vimp_proto::replay::Replay;
-    use vimp_proto::{controls, read_controls, read_vehicle, vehicle, EVENT_ENTER_VEHICLE, EVENT_LEAVE_VEHICLE, NODE_CONTROLS, NODE_VEHICLE};
+    use vidino_proto::rec::Recording;
+    use vidino_proto::replay::Replay;
+    use vidino_proto::{controls, read_controls, read_vehicle, vehicle, EVENT_ENTER_VEHICLE, EVENT_LEAVE_VEHICLE, NODE_CONTROLS, NODE_VEHICLE};
     let words = |s: &str| s.split(' ').map(str::to_string).collect::<Vec<_>>();
-    let dir = std::env::temp_dir().join(format!("vimp-record-sim-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("vidino-record-sim-{}", std::process::id()));
     let mut w = World::new(Conditions::bad(0.40), 23);
     w.core.set_record_dir(dir.clone());
     let (ana, eva) = (w.add("Ana"), w.add("Eva"));
@@ -5389,7 +5389,7 @@ fn a_recorded_drive_is_played_back_by_another_client_in_its_own_car() {
     w.cl[ana].set_node(ida, NODE_APPEARANCE, appearance(0xFBF1_DAE4_1545_B75D, 9)); // Jason
     w.run(1000, |w| w.walk(ana, at(0.0)));
 
-    let said = vimp_server::admin::run(&mut w.core, &words(&format!("record {ida} drive one")), "console");
+    let said = vidino_server::admin::run(&mut w.core, &words(&format!("record {ida} drive one")), "console");
     assert!(said[0].starts_with("record: Ana"), "{said:?}");
     // On foot for a second, in, 4 s of driving along x at 10 m/s with the wheel turning, out.
     let path = |ms: u64| Pose { pos: [ms as f32 / 100.0, 5.0, 1.0], heading: 1.0, vel: [10.0, 0.0, 0.0], ..Pose::default() };
@@ -5403,7 +5403,7 @@ fn a_recorded_drive_is_played_back_by_another_client_in_its_own_car() {
         if w.now % 50 == 0 {
             let l = w.local(ana);
             w.cl[ana].send_vehicle_move(car, path(t), l);
-            w.cl[ana].send_move(ida, Pose { flags: vimp_proto::F_VEHICLE, ..path(t) }, l);
+            w.cl[ana].send_move(ida, Pose { flags: vidino_proto::F_VEHICLE, ..path(t) }, l);
             // The wheel a quarter further each second (a node goes only when it changes).
             w.cl[ana].set_node(car, NODE_CONTROLS, controls((t / 1000) as f32 / 4.0, 1.0, 0.0, 0.0));
         }
@@ -5412,7 +5412,7 @@ fn a_recorded_drive_is_played_back_by_another_client_in_its_own_car() {
     w.cl[ana].event(ida, EVENT_LEAVE_VEHICLE, car.to_le_bytes().to_vec(), l);
     w.cl[ana].set_node(ida, NODE_VEHICLE, vehicle(0, 0));
     w.run(1000, |w| w.walk(ana, at(41.0)));
-    let said = vimp_server::admin::run(&mut w.core, &words("record stop"), "console");
+    let said = vidino_server::admin::run(&mut w.core, &words("record stop"), "console");
     assert!(said[0].starts_with(&format!("record: stopped player {ida}")), "{said:?}");
 
     let text = std::fs::read_to_string(dir.join("drive_one.vrec")).unwrap();
@@ -5462,9 +5462,9 @@ fn a_recorded_drive_is_played_back_by_another_client_in_its_own_car() {
 /// leaves; a file name cannot leave the recordings folder.
 #[test]
 fn record_from_the_chat_is_of_who_typed_it_and_ends_when_they_leave() {
-    use vimp_server::admin::{run, run_from};
+    use vidino_server::admin::{run, run_from};
     let words = |s: &str| s.split(' ').filter(|w| !w.is_empty()).map(str::to_string).collect::<Vec<_>>();
-    let dir = std::env::temp_dir().join(format!("vimp-record-chat-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("vidino-record-chat-{}", std::process::id()));
     let mut w = World::new(Conditions::bad(0.0), 3);
     w.core.set_record_dir(dir.clone());
     let (ana, beto) = (w.add("Ana"), w.add("Beto"));

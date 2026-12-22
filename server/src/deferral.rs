@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 
-use vimp_proto::Msg;
+use vidino_proto::Msg;
 
 use crate::{Core, Kicked, ScriptIn, KICKED_MEMORY_MS, TIMEOUT_MS};
 
@@ -17,7 +17,7 @@ pub const TEMP_IDS: u16 = 65_000;
 /// Players connecting at once, and of them from one address: a HELLO past it waits for its turn.
 pub const MAX_PENDING: usize = 32;
 pub const MAX_PENDING_PER_IP: usize = 4;
-/// The most time scripts have to decide (convar `vimp_deferral_timeout`, in seconds).
+/// The most time scripts have to decide (convar `vidino_deferral_timeout`, in seconds).
 pub const DEFERRAL_TIMEOUT_MS: u64 = 120_000;
 /// FiveM's reason when a resource cancels the event and gives none.
 pub const DEFAULT_REASON: &str = "Resource prevented connection.";

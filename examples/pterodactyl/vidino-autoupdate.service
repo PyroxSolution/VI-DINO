@@ -1,0 +1,9 @@
+[Unit]
+Description=VI-DINO: restart the node's VI-DINO servers when their branch or release has something new
+After=network-online.target wings.service mariadb.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=-/etc/default/vidino-autoupdate
+ExecStart=/usr/local/sbin/vidino-autoupdate

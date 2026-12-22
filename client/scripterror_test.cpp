@@ -23,14 +23,14 @@ int main() {
     says("a Lua error with a colon in its text", "hud/main.lua:3: bad value: 4:5", "bad value: 4:5", "hud/main.lua", 3);
     says("a Lua error raised without its place", "no money\nstack traceback:\n\t[C]: in function 'error'\n\thud/main.lua:9: in function 'pay'",
          "no money", "hud/main.lua", 9);
-    says("a Lua error from VI:MP's own Lua", "vimp/prelude.lua:95: bad\nstack traceback:\n\tvimp/prelude.lua:95: in function 'x'\n\tshop/a.lua:7: in function 'y'",
+    says("a Lua error from VI-DINO's own Lua", "vidino/prelude.lua:95: bad\nstack traceback:\n\tvidino/prelude.lua:95: in function 'x'\n\tshop/a.lua:7: in function 'y'",
          "bad", "shop/a.lua", 7);
     says("a Lua syntax error", "hud/main.lua:2: syntax error near 'x'", "syntax error near 'x'", "hud/main.lua", 2);
 
     says("a JavaScript error", "TypeError: x is null\n    at pay (shop/client.js:8:15)\n    at shop/client.js:20:3", "TypeError: x is null",
          "shop/client.js", 8);
     says("a JavaScript error outside a function", "Error: boom\n    at shop/client.js:20:3", "Error: boom", "shop/client.js", 20);
-    says("a JavaScript error under VI:MP's own script", "Error: boom\n    at guarded (vimp/js_api.js:437:14)\n    at Array.map (<anonymous>)\n    at shop/a.js:4:1",
+    says("a JavaScript error under VI-DINO's own script", "Error: boom\n    at guarded (vidino/js_api.js:437:14)\n    at Array.map (<anonymous>)\n    at shop/a.js:4:1",
          "Error: boom", "shop/a.js", 4);
     says("a JavaScript syntax error", "shop/client.js:5: SyntaxError: Unexpected token '}'", "SyntaxError: Unexpected token '}'", "shop/client.js", 5);
     says("a rejected promise", "unhandled promise rejection: Error: late\n    at later (shop/client.js:30:9)", "unhandled promise rejection: Error: late",

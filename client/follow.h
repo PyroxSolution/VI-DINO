@@ -1,6 +1,6 @@
 // How a remote ped follows its pose timeline: pure decisions, no game calls, so follow_test.exe
-// can replay a recording through it with a simple ped model. vimp.cpp turns the decisions into
-// natives. Two ways (vimp.ini move=):
+// can replay a recording through it with a simple ped model. vidino.cpp turns the decisions into
+// natives. Two ways (vidino.ini move=):
 //   task  : walk orders toward a point a little ahead (TASK_GO_TO_COORD_ANY_MEANS), placed only
 //           when 8 m off. The animation is the game's, but the ped lags when running and turning.
 //   blend : the same walk orders for the animation, and every frame the ped's velocity is set to
@@ -30,7 +30,7 @@ struct Params {
     float leadAheadS = 1.0f;  // lead: further, so the ped never slows down for its goal
     float maxRate = 1.4f;     // lead: the walk animation at most this fast while behind
     float minRate = 0.8f;     // lead: and at least this fast while ahead
-    // lead: catching up without jumps (vimp.ini catchup_rate, 12-12 test): a copy further behind than catchupFromM
+    // lead: catching up without jumps (vidino.ini catchup_rate, 12-12 test): a copy further behind than catchupFromM
     // is slid this part of its gap a second (a few cm a frame, the walk animation goes on) until it is within
     // catchupToM; then it walks on its own again. In place of the half-way placing past 3 m, which a player saw as
     // the copy running in place and jumping 1.5 m (1.2-1.3 times a second running, 0.9-1.3 m off). 0: off (the
@@ -38,22 +38,22 @@ struct Params {
     float catchupRate = 0.0f;
     float catchupFromM = 1.0f;
     float catchupToM = 0.4f;
-    // ...while its player moves (vimp.ini catchup_moving_from_m / _to_m): a frame the copy is slid it plays no walk
+    // ...while its player moves (vidino.ini catchup_moving_from_m / _to_m): a frame the copy is slid it plays no walk
     // or run (12-12 test of 0.2.8-beta.1: with 1.0 / 0.4 m a walking copy, 0.5-1.2 m behind by nature, was slid on
     // 60-100 % of its frames and was seen gliding without legs). Only a copy well behind is slid, and only back to
     // its usual lag. 1.0 / 0.4: as in 0.2.8-beta.1.
     float catchupMovingFromM = 2.5f;
     float catchupMovingToM = 1.5f;
-    // ...and further for a fast one (vimp.ini catchup_moving_s): its gap grows with its speed (the game takes ~0.3 s to
+    // ...and further for a fast one (vidino.ini catchup_moving_s): its gap grows with its speed (the game takes ~0.3 s to
     // answer a walk order, and a running copy is 1-2 m behind by nature: 12-12 test of 0.2.8-beta.3, a running copy
     // slid on 20-34 of ~30 frames a second with the 2.5 / 1.5 m gaps). The gaps are at least speed x this (from) and
     // 0.6 x that (to). 0: the fixed gaps, as in 0.2.8-beta.2.
     float catchupMovingS = 0.0f;
-    // ...and slid only one frame in this many while its player moves (vimp.ini catchup_moving_every; issue #25: a frame
+    // ...and slid only one frame in this many while its player moves (vidino.ini catchup_moving_every; issue #25: a frame
     // placed plays no run, so the frames between keep the animation going), the part of the gap for the time since
     // the last slide. 1: every frame, as before.
     int catchupMovingEvery = 1;
-    // lead: trim (vimp.ini trim_max_m, the server's vimp_trim_max_m; 0: off, as before). Every frame a moving copy
+    // lead: trim (vidino.ini trim_max_m, the server's vidino_trim_max_m; 0: off, as before). Every frame a moving copy
     // that animates (its own speed >= 0.25 m/s) and whose walk order is not new this frame is set this much at most
     // toward its pose (trimGain of the gap per 60 Hz frame, at most half of it), with SET_ENTITY_COORDS_NO_OFFSET:
     // a few cm keep the run animation (GotTwoApples docs/research/loco2, Cause 2: that call does not clear tasks),
@@ -66,23 +66,23 @@ struct Params {
     // the gait changed, the way turned more than this, the ped is near the last goal, or this long passed. 0: always.
     float retaskTurnDeg = 0.0f;
     uint32_t retaskMaxMs = 1200;
-    // ...but never while the copy goes slower than this share of its player's speed (vimp.ini retask_slow; 12-12
+    // ...but never while the copy goes slower than this share of its player's speed (vidino.ini retask_slow; 12-12
     // test of 0.2.8-beta.4: a sprinting copy whose order was held back stood still between orders, 1.4 m/s one
     // second and placed 3 m on the next, while a walking one was fine). 0: held back whatever its speed, as beta.4.
     float retaskSlowShare = 0.0f;
-    // lead: the walk animation's rate is kept at or under this (vimp.ini rate_cap). The game drops a
+    // lead: the walk animation's rate is kept at or under this (vidino.ini rate_cap). The game drops a
     // SET_PED_MOVE_RATE_OVERRIDE above 1.15 altogether (0x4be35c0: `if (rate < 0 || rate > 1.15) return`), so a copy
     // behind, asked for up to 1.4, ran at 1.0 and was slid the rest (12-12 test of 0.2.8-beta.5: legs at 52-82 % of
     // its player, "no legs" seen). 0: not capped, as before.
     float rateCap = 0.0f;
-    // lead: the walk order's goal at least this far from the copy while its player moves (vimp.ini lead_goal_min_m),
+    // lead: the walk order's goal at least this far from the copy while its player moves (vidino.ini lead_goal_min_m),
     // along the way to the goal it had. The game slows a ped down as it nears its goal, and lead's goal was 1-2 m
     // ahead: the 12-13 logs of 0.2.8-beta.8 (three players, ~4500 s) had copies at 48-74 % of their player's speed
     // walking, 60-69 % running, 1.4-1.9 m behind and slid in 60-75 % of the running seconds, the rate at its cap. A
     // far goal also lets retask_deg hold orders back (it holds none while the last goal is within 2 m), so the stride
     // restarts less. The stand order still comes the frame its player stops. 0: the goal as before.
     float leadGoalMinM = 0.0f;
-    // lead: the copy's pace between walk, run and sprint, fitted to its player's speed (vimp.ini blend_gain). A copy's
+    // lead: the copy's pace between walk, run and sprint, fitted to its player's speed (vidino.ini blend_gain). A copy's
     // walk and run are slower than a player's: in the 12-13 test of 0.2.9-beta.1 its own legs covered 56-73 % of its
     // player's way and slides the rest, so it never looked like walking or running. The move blend ratio (1 walk,
     // 2 run, 3 sprint, any value between) rises while the copy's own speed (its velocity, slides left out) is under its
@@ -91,7 +91,7 @@ struct Params {
     float blendGain = 0.0f;
     float blendMaxUp = 1.0f;    // at most this much over the sender's gait (walk 1 to 2: a fast walk to a jog)
     float blendMaxDown = 0.4f;  // and at most this much under
-    // lead: no catch-up slides at all (vimp.ini catchup_mode=snap, server vimp_catchup_mode). A slid frame plays no
+    // lead: no catch-up slides at all (vidino.ini catchup_mode=snap, server vidino_catchup_mode). A slid frame plays no
     // walk or run (issue #25, "gliding without legs"); the pace (blendGain) and the far goal keep the copy up instead,
     // and it is placed at its pose only when the gap lasts: more than snapBehindM off for snapBehindMs while its player
     // moves, or more than snapStandM off for snapStandMs once it stands (a copy stuck on something). teleportM still

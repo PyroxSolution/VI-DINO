@@ -1,13 +1,13 @@
 // Put first into every resource page (WKUserScript at document start). The Mac counterpart of the SHIM in
-// VI:MP's cli/src/nui.rs: FiveM's GetParentResourceName() and invokeNative('openUrl'), callbacks through
+// VI-DINO's cli/src/nui.rs: FiveM's GetParentResourceName() and invokeNative('openUrl'), callbacks through
 // fetch / XMLHttpRequest, errors to the client log. The pages here are nui://<resource>/<file>, so that
 // scheme needs no rewriting and https://cfx-nui-<resource>/ addresses are turned into it.
 //
-// The second half gives the page the keys and the mouse the game took out of its own queue for it (VI:MP's
+// The second half gives the page the keys and the mouse the game took out of its own queue for it (VI-DINO's
 // in-game mode). The page's window is never the key window, so the keyboard is given to the page here
 // rather than by AppKit: the events a page listens for, and what a key does in a text field.
 (function () {
-  var R = __RES__, RL = R.toLowerCase(), H = window.webkit.messageHandlers.vimp, pend = {}, seq = 1;
+  var R = __RES__, RL = R.toLowerCase(), H = window.webkit.messageHandlers.vidino, pend = {}, seq = 1;
   function tell(o) { try { H.postMessage(o); } catch (e) {} }
   window.GetParentResourceName = function () { return R; };
   window.invokeNative = function (t, a) { if (t === 'openUrl' && typeof a === 'string') tell({ t: 'open', url: a }); };
@@ -150,7 +150,7 @@
 
   // ---- what the native side calls ----------------------------------------------------------------------
   var N = {};
-  Object.defineProperty(window, '__vimpNui', { value: N });
+  Object.defineProperty(window, '__vidinoNui', { value: N });
   N.reply = function (id, text) { var fn = pend[id]; delete pend[id]; if (fn) fn(text); };
   N.message = function (data) { window.dispatchEvent(new MessageEvent('message', { data: data })); };
 

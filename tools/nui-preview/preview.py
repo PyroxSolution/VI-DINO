@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 
-PREFIX = "/__vimp_preview/"
+PREFIX = "/__vidino_preview/"
 TOOLS = Path(__file__).resolve().parent
 SCRIPT = f'<script src="{PREFIX}config.js"></script><script src="{PREFIX}bridge.js"></script>'
 NAME = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
@@ -137,7 +137,7 @@ class Preview:
             raise PreviewError("Keep the fixture outside the served asset directory.")
         cfg = {**read_fixture(fixture), "resource": resource, "page": "/" + quote(page, safe="/")}
         # Parse a quoted JSON string, not an object literal with special __proto__ semantics.
-        js = "window.__vimpPreviewConfig=JSON.parse(" + json.dumps(json.dumps(cfg, allow_nan=False)) + ");"
+        js = "window.__vidinoPreviewConfig=JSON.parse(" + json.dumps(json.dumps(cfg, allow_nan=False)) + ");"
         return cls(root, entry, js.encode())
 
 
@@ -152,7 +152,7 @@ class PreviewServer(ThreadingHTTPServer):
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "VI-MP-preview"
+    server_version = "VI-DINO-preview"
     sys_version = ""
 
     def setup(self):

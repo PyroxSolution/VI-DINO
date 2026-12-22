@@ -1,10 +1,10 @@
-# ViMP's game test, with nobody playing (a test tool: it sets VIMP_DEV=1).
-# Opens Larp 1 with its launcher profile's environment (instances.json) and VIMP_AUTOTEST=1: vimp.asi takes the
+# VI-DINO's game test, with nobody playing (a test tool: it sets VIDINO_DEV=1).
+# Opens Larp 1 with its launcher profile's environment (instances.json) and VIDINO_AUTOTEST=1: vidino.asi takes the
 # player along a fixed route (standing, jumps, walk, zigzag run, sprint) and measures the mirror in each part.
 # Takes screenshots, waits for "autotest: done", closes the game and leaves everything in runs\autotest\<date>.
-# Its own vimp-server on -Server (127.0.0.1:7799 by default, so a server someone else runs on 7788 is left alone).
+# Its own vidino-server on -Server (127.0.0.1:7799 by default, so a server someone else runs on 7788 is left alone).
 #
-#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Move lead] [-JumpMode 5] [-Minutes 12] [-Extra 'VIMP_X=1;...']
+#   powershell -ExecutionPolicy Bypass -File tools\autotest.ps1 [-Move lead] [-JumpMode 5] [-Minutes 12] [-Extra 'VIDINO_X=1;...']
 param(
     [string]$Move = 'blend',
     [string]$JumpMode = '5',
@@ -12,12 +12,12 @@ param(
     [string]$Profile = 'Larp 1',
     [int]$ShotEverySec = 20,
     [string]$Label = '',
-    [string]$Extra = '',  # more settings: 'VIMP_FORCE_GAIT=0;VIMP_MAX_RATE=1.4'
+    [string]$Extra = '',  # more settings: 'VIDINO_FORCE_GAIT=0;VIDINO_MAX_RATE=1.4'
     [switch]$Vista,       # top view: a fixed camera above, ~6 frames/s with time and part, GIF and paths
     [string]$Server = '127.0.0.1:7799'
 )
 $ErrorActionPreference = 'Stop'
-$repo = Split-Path $PSScriptRoot -Parent  # the checkout this script is in (C:\Projects\ViMP-sync or any other)
+$repo = Split-Path $PSScriptRoot -Parent  # the checkout this script is in (C:\Projects\VI-DINO-sync or any other)
 Add-Type -AssemblyName System.Drawing
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -52,30 +52,30 @@ while ((Test-Path $lock) -or (Test-Path ($lock -replace '\.txt$', '2.txt')) -or 
     Start-Sleep 10; $waited += 10
     if ($waited -ge 600) { Note 'Still busy after 10 min: no test.'; exit 2 }
 }
-"ViMP autotest, thread sincronizacion ($Move) - $(Get-Date -Format s), up to ~15 min" | Set-Content $lock
+"VI-DINO autotest, thread sincronizacion ($Move) - $(Get-Date -Format s), up to ~15 min" | Set-Content $lock
 
-# Our vimp.asi: another thread may have installed its own. With the lock taken, this checkout's goes in.
-$own = "$repo\build\client\Release\vimp.asi"; $inst = 'C:\Projects\VIctory-runs\larp-runtime\mods\vimp.asi'
+# Our vidino.asi: another thread may have installed its own. With the lock taken, this checkout's goes in.
+$own = "$repo\build\client\Release\vidino.asi"; $inst = 'C:\Projects\VIctory-runs\larp-runtime\mods\vidino.asi'
 if ((Test-Path $own) -and ((-not (Test-Path $inst)) -or (Get-FileHash $own).Hash -ne (Get-FileHash $inst).Hash)) {
     # Keep the one that was there, to put it back when the run ends.
-    $prev = "$out\vimp.asi.antes"
+    $prev = "$out\vidino.asi.antes"
     if (Test-Path $inst) { Copy-Item $inst $prev -Force }
-    Copy-Item $own $inst -Force; Note 'vimp.asi installed (the one in mods was not this checkout''s)'
+    Copy-Item $own $inst -Force; Note 'vidino.asi installed (the one in mods was not this checkout''s)'
 }
-Note ("vimp.asi " + (Get-FileHash $inst).Hash.Substring(0, 12))
+Note ("vidino.asi " + (Get-FileHash $inst).Hash.Substring(0, 12))
 
-# Our own vimp-server on $Server, unless one already answers there (stopped at the end only if we started it).
+# Our own vidino-server on $Server, unless one already answers there (stopped at the end only if we started it).
 $srvHost, $srvPort = $Server.Split(':')
 $script:ownServer = $null
 if (-not (Get-NetUDPEndpoint -LocalPort ([int]$srvPort) -ErrorAction SilentlyContinue)) {
-    $exe = "$repo\target\release\vimp-server.exe"
+    $exe = "$repo\target\release\vidino-server.exe"
     if (-not (Test-Path $exe)) { Note "No $exe (cargo build --release): no test."; Remove-Item $lock; exit 2 }
     $script:ownServer = Start-Process $exe -ArgumentList '--bind', $Server -PassThru -WindowStyle Hidden -RedirectStandardOutput "$out\server.log"
     Start-Sleep 2
-    Note "vimp-server on $Server, pid $($script:ownServer.Id)"
+    Note "vidino-server on $Server, pid $($script:ownServer.Id)"
 } else { Note "A server already listens on ${Server}, using it" }
 
-# The profile's environment, as the launcher builds it (InstanceLauncher.BuildEnv + VimpService.EnvFor).
+# The profile's environment, as the launcher builds it (InstanceLauncher.BuildEnv + VidinoService.EnvFor).
 $cfg = Get-Content "$env:LOCALAPPDATA\AmericasLauncher\instances.json" -Raw | ConvertFrom-Json
 $p = $cfg.Profiles | Where-Object Name -eq $Profile | Select-Object -First 1
 if (-not $p) { Note "No profile '$Profile'"; Remove-Item $lock; exit 2 }
@@ -97,20 +97,20 @@ if (Test-Path "$bin\fsr") { $envs.LARP_FSR_PATH = "$bin\fsr" }
 if (Test-Path "$bin\shader-replace") { $envs.LARP_SHADER_REPLACE = "$bin\shader-replace" }
 if ($p.Controls -eq 'mnk' -and (Test-Path "$runner\controls.ini")) { $envs.LARP_CONTROLS_INI = "$runner\controls.ini" }
 foreach ($line in ("$($p.ExtraEnv)" -split "`n")) { $t = $line.Trim(); $i = $t.IndexOf('='); if ($i -gt 0 -and -not $t.StartsWith('#')) { $envs[$t.Substring(0, $i).Trim()] = $t.Substring($i + 1).Trim() } }
-$vlog = "vimp-autotest-$stamp.log"
-$envs.VIMP_SERVER = $Server; $envs.VIMP_NAME = $Profile; $envs.VIMP_LOG = $vlog
-$envs.VIMP_DEV = '1'; $envs.VIMP_AUTOTEST = '1'; $envs.VIMP_MOVE = $Move; $envs.VIMP_JUMP_MODE = $JumpMode; $envs.VIMP_MIRROR = '1'
+$vlog = "vidino-autotest-$stamp.log"
+$envs.VIDINO_SERVER = $Server; $envs.VIDINO_NAME = $Profile; $envs.VIDINO_LOG = $vlog
+$envs.VIDINO_DEV = '1'; $envs.VIDINO_AUTOTEST = '1'; $envs.VIDINO_MOVE = $Move; $envs.VIDINO_JUMP_MODE = $JumpMode; $envs.VIDINO_MIRROR = '1'
 if ($Vista) {
-    # Light, to capture fast; the top camera and the route in the 40 x 40 m square (vista=1 in vimp.asi).
-    $envs.VIMP_VISTA = '1'; $envs.LARP_RESOLUTION = '1920x1080'; $envs.LARP_FRAME_RATE = '60'; $envs.LARP_FRAME_GENERATION = 'off'
+    # Light, to capture fast; the top camera and the route in the 40 x 40 m square (vista=1 in vidino.asi).
+    $envs.VIDINO_VISTA = '1'; $envs.LARP_RESOLUTION = '1920x1080'; $envs.LARP_FRAME_RATE = '60'; $envs.LARP_FRAME_GENERATION = 'off'
 }
 foreach ($kv in ($Extra -split ';')) { $i = $kv.IndexOf('='); if ($i -gt 0) { $envs[$kv.Substring(0, $i).Trim()] = $kv.Substring($i + 1).Trim() } }
 $envs.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" } | Set-Content "$out\entorno.txt"
 
-Remove-Item (Join-Path $mods 'vimp-tramo.txt') -ErrorAction SilentlyContinue  # a stale one would caption the first frames
+Remove-Item (Join-Path $mods 'vidino-tramo.txt') -ErrorAction SilentlyContinue  # a stale one would caption the first frames
 $psi = New-Object System.Diagnostics.ProcessStartInfo 'cmd.exe', "/d /c `"`"$bin\larp.exe`" run `"$($cfg.GameExe)`" --console series-$(if ($p.Console -eq 's') { 's' } else { 'x' }) --execute > `"$out\larp.log`" 2>&1`""
 $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.WorkingDirectory = $bin
-foreach ($k in @($psi.EnvironmentVariables.Keys)) { if ($k -like 'LARP_*' -or $k -like 'VIMP_*') { $psi.EnvironmentVariables.Remove($k) } }
+foreach ($k in @($psi.EnvironmentVariables.Keys)) { if ($k -like 'LARP_*' -or $k -like 'VIDINO_*') { $psi.EnvironmentVariables.Remove($k) } }
 foreach ($e in $envs.GetEnumerator()) { $psi.EnvironmentVariables[$e.Key] = "$($e.Value)" }
 $cmd = [System.Diagnostics.Process]::Start($psi)
 Note "Larp open ($Profile, move=$Move, jump_mode=$JumpMode, server $Server). Log: $mods\$vlog"
@@ -124,7 +124,7 @@ function Shot($name) {
     $gr = [System.Drawing.Graphics]::FromImage($bmp); $gr.CopyFromScreen($r.L, $r.T, 0, 0, $bmp.Size)
     $bmp.Save("$out\$name.png", [System.Drawing.Imaging.ImageFormat]::Png); $gr.Dispose(); $bmp.Dispose()
 }
-# Top view: a small frame (1280 px) in JPEG, captioned with the time and the part (vimp.asi writes vimp-tramo.txt).
+# Top view: a small frame (1280 px) in JPEG, captioned with the time and the part (vidino.asi writes vidino-tramo.txt).
 $script:fr = 0; $script:skipped = 0
 $jpg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
 $jp = New-Object System.Drawing.Imaging.EncoderParameters 1
@@ -143,7 +143,7 @@ function ShotFast {
     $sw = 1280; $sh = [int]($h * 1280 / $w)
     $sm = New-Object System.Drawing.Bitmap $sw, $sh
     $gs = [System.Drawing.Graphics]::FromImage($sm); $gs.DrawImage($big, 0, 0, $sw, $sh)
-    $tramo = ''; try { $tramo = (Get-Content "$mods\vimp-tramo.txt" -Raw -ErrorAction Stop).Trim() } catch {}
+    $tramo = ''; try { $tramo = (Get-Content "$mods\vidino-tramo.txt" -Raw -ErrorAction Stop).Trim() } catch {}
     $txt = "{0:HH:mm:ss.f}  {1}" -f (Get-Date), $tramo
     $gs.FillRectangle([System.Drawing.Brushes]::Black, 0, $sh - 30, $sw, 30)
     $gs.DrawString($txt, $font, [System.Drawing.Brushes]::Yellow, 6, $sh - 28)
@@ -172,7 +172,7 @@ while ((Get-Date) -lt $deadline) {
     $log = "$mods\$vlog"
     $text = if (Test-Path $log) { Get-Content $log -Raw } else { '' }
     if ($text -match 'autotest: (the mirror is here|ready)' -and -not $fronted) { $fronted = Front; Note "Game in front: $fronted" }
-    # Until vimp.asi starts (in the world): the start screen wants Space (PLAYER) and maybe Enter.
+    # Until vidino.asi starts (in the world): the start screen wants Space (PLAYER) and maybe Enter.
     if (-not ($text -match 'autotest: (the mirror is here|ready)|mirror: a copy|created in') -and (Game) -and ((Get-Date) - $lastKey).TotalSeconds -ge 8) {
         if (Front) { $keys++; $k = if ($keys % 3 -eq 0) { 0x0D } else { 0x20 }; [W]::Tap($k); Note ("Key {0} on the start screen" -f $(if ($k -eq 0x0D) { 'Enter' } else { 'Space' })) }
         $lastKey = Get-Date
@@ -190,15 +190,15 @@ Note $(if ($done) { 'Test done.' } else { 'Not done in time.' })
 Get-Process larp -ErrorAction SilentlyContinue | Stop-Process -Force
 try { if (-not $cmd.HasExited) { $cmd.Kill() } } catch {}
 Start-Sleep 2
-if ((Test-Path "$out\vimp.asi.antes") -and -not (Get-Process larp -ErrorAction SilentlyContinue)) {
-    Copy-Item "$out\vimp.asi.antes" $inst -Force; Note 'the vimp.asi that was there is back in mods'
+if ((Test-Path "$out\vidino.asi.antes") -and -not (Get-Process larp -ErrorAction SilentlyContinue)) {
+    Copy-Item "$out\vidino.asi.antes" $inst -Force; Note 'the vidino.asi that was there is back in mods'
 }
 if ($script:ownServer) { Stop-Process -Id $script:ownServer.Id -Force -ErrorAction SilentlyContinue }
 Remove-Item $lock -ErrorAction SilentlyContinue
-Copy-Item "$mods\$vlog" "$out\vimp.log" -ErrorAction SilentlyContinue
+Copy-Item "$mods\$vlog" "$out\vidino.log" -ErrorAction SilentlyContinue
 $traceBase = [IO.Path]::GetFileNameWithoutExtension($vlog)
 Copy-Item "$mods\$traceBase.trace.jsonl" "$out\$traceBase.trace.jsonl" -ErrorAction SilentlyContinue
-Get-ChildItem $mods -Filter 'vimp-rec-*.csv' | Where-Object LastWriteTime -gt (Get-Date).AddMinutes(-$Minutes - 2) | Copy-Item -Destination $out
+Get-ChildItem $mods -Filter 'vidino-rec-*.csv' | Where-Object LastWriteTime -gt (Get-Date).AddMinutes(-$Minutes - 2) | Copy-Item -Destination $out
 $base = [IO.Path]::GetFileNameWithoutExtension($vlog)
 foreach ($x in 'pista.csv', 'cajanegra.log') { Copy-Item "$mods\$base-$x" "$out\$x" -ErrorAction SilentlyContinue }
 if ($Vista) { Note "Frames skipped because another window covered the game: $script:skipped" }
@@ -210,9 +210,9 @@ $sum = if (Test-Path $tracePath) {
         if ($j.type -ne 'log') { return }
         $j.msg
     } | Where-Object { $_ -match 'autotest:|population:|vehicle [0-9]|car command|tags: calibrated|jump test|placed|error|fail' }
-} elseif (Test-Path "$out\vimp.log") {
-    Select-String -Path "$out\vimp.log" -Pattern 'autotest:|population:|vehicle [0-9]|car command|tags: calibrated|jump test|placed|error|fail' | ForEach-Object Line
-} else { @('no vimp log or trace') }
+} elseif (Test-Path "$out\vidino.log") {
+    Select-String -Path "$out\vidino.log" -Pattern 'autotest:|population:|vehicle [0-9]|car command|tags: calibrated|jump test|placed|error|fail' | ForEach-Object Line
+} else { @('no vidino log or trace') }
 $sum | Set-Content "$out\resumen.txt"
 Note "Results in $out"
 $sum | Select-String 'autotest:'

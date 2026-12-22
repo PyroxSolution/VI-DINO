@@ -1,10 +1,10 @@
-# In-game test of the VI:MP interface: opens a Larp profile (RT, no DLSS, no frame generation) against a server of its
+# In-game test of the VI-DINO interface: opens a Larp profile (RT, no DLSS, no frame generation) against a server of its
 # own on port 7799 with three showcase bots (health, weapon, aiming and chat lines), brings the camera behind the player,
 # types a chat line with T and takes screenshots with the ViceHook overlay. Honours the JUEGO-EN-USO.txt lock and puts
-# back the vimp.asi that was in mods.
+# back the vidino.asi that was in mods.
 #
-# -Scene settings instead opens the settings menu (F2), changes the debug panel there, then changes vimp.ini through the
-# launcher's Settings while the game runs. mods\vimp.ini is put back afterwards too.
+# -Scene settings instead opens the settings menu (F2), changes the debug panel there, then changes vidino.ini through the
+# launcher's Settings while the game runs. mods\vidino.ini is put back afterwards too.
 #
 # -Scene voice: the game talks a test tone 3 s of every 5 (dev=1, voice_test_tone=1) and a voice_test player talks to
 # everyone, so the voice chip (TALKING, HEARD BY), the talking players and the tags show without a person; then the
@@ -62,7 +62,7 @@ public static class U {
 [U]::SetProcessDPIAware() | Out-Null
 
 $root = Split-Path $PSScriptRoot -Parent
-$lock = if ($env:VIMP_LOCK) { $env:VIMP_LOCK } else { "$root\runs\JUEGO-EN-USO.txt" }
+$lock = if ($env:VIDINO_LOCK) { $env:VIDINO_LOCK } else { "$root\runs\JUEGO-EN-USO.txt" }
 $stamp = Get-Date -Format yyyyMMdd-HHmmss
 $out = "$root\runs\ui\$stamp"
 New-Item -ItemType Directory -Force $out | Out-Null
@@ -75,22 +75,22 @@ while ((Test-Path $lock) -or (Test-Path ($lock -replace '\.txt$', '2.txt')) -or 
     Start-Sleep 15; $waited += 15
     if ($waited -ge 2400) { Note 'Still busy after 40 min: not testing.'; exit 2 }
 }
-"VI:MP UI test ($Scene, $Who) - started $(Get-Date -Format s), up to ~15 min" | Set-Content $lock
+"VI-DINO UI test ($Scene, $Who) - started $(Get-Date -Format s), up to ~15 min" | Set-Content $lock
 Note 'Lock taken.'
 
 $cfg = Get-Content "$env:LOCALAPPDATA\AmericasLauncher\instances.json" -Raw | ConvertFrom-Json
 $p = $cfg.Profiles | Where-Object Name -eq $Profile | Select-Object -First 1
 $runner = $p.RunnerFolder; $bin = Join-Path $runner 'bin'; $mods = Join-Path $runner 'mods'
-$inst = "$mods\vimp.asi"; $mine = "$root\build\client\Release\vimp.asi"
-Copy-Item $inst "$out\vimp.asi.before" -Force
-$ini = "$mods\vimp.ini"; $hadIni = Test-Path $ini
-if ($hadIni) { Copy-Item $ini "$out\vimp.ini.before" -Force }
+$inst = "$mods\vidino.asi"; $mine = "$root\build\client\Release\vidino.asi"
+Copy-Item $inst "$out\vidino.asi.before" -Force
+$ini = "$mods\vidino.ini"; $hadIni = Test-Path $ini
+if ($hadIni) { Copy-Item $ini "$out\vidino.ini.before" -Force }
 Copy-Item $mine $inst -Force
-Note ("Test vimp.asi installed (" + (Get-FileHash $inst).Hash.Substring(0, 12) + "); the previous one is in $out\vimp.asi.before")
+Note ("Test vidino.asi installed (" + (Get-FileHash $inst).Hash.Substring(0, 12) + "); the previous one is in $out\vidino.asi.before")
 
 $procs = @()
 try {
-    $srv = Start-Process "$root\target\release\vimp-server.exe" -ArgumentList '--bind', '127.0.0.1:7799' -PassThru -WindowStyle Hidden `
+    $srv = Start-Process "$root\target\release\vidino-server.exe" -ArgumentList '--bind', '127.0.0.1:7799' -PassThru -WindowStyle Hidden `
         -RedirectStandardOutput "$out\server.txt" -RedirectStandardError "$out\server-err.txt"
     $procs += $srv
     function StartBots($center) {
@@ -98,7 +98,7 @@ try {
         $i = [char]0xED
         $a = @('--server', '127.0.0.1:7799', '--count', '3', '--names', "Luc${i}a,Mateo,Sof${i}a",'--showcase', '--wander', '--radius', '2.5')
         if ($center) { $a += @('--center', $center) }
-        $script:procs += Start-Process "$root\target\release\vimp-bot.exe" -ArgumentList $a `
+        $script:procs += Start-Process "$root\target\release\vidino-bot.exe" -ArgumentList $a `
             -PassThru -WindowStyle Hidden -RedirectStandardOutput "$out\bots.txt" -RedirectStandardError "$out\bots-err.txt"
         Note "Bots started (center: $(if ($center) { $center } else { 'next to the player' }))"
     }
@@ -112,14 +112,14 @@ try {
     }
     if (Test-Path "$bin\shader-replace") { $envs.LARP_SHADER_REPLACE = "$bin\shader-replace" }
     if ($p.Controls -eq 'mnk' -and (Test-Path "$runner\controls.ini")) { $envs.LARP_CONTROLS_INI = "$runner\controls.ini" }
-    $vlog = "vimp-ui-$stamp.log"
-    $envs.VIMP_SERVER = '127.0.0.1:7799'; $envs.VIMP_NAME = $Name; $envs.VIMP_LOG = $vlog; $envs.VIMP_DEBUG = '0'
+    $vlog = "vidino-ui-$stamp.log"
+    $envs.VIDINO_SERVER = '127.0.0.1:7799'; $envs.VIDINO_NAME = $Name; $envs.VIDINO_LOG = $vlog; $envs.VIDINO_DEBUG = '0'
     foreach ($kv in ($Extra -split ';')) { $i = $kv.IndexOf('='); if ($i -gt 0) { $envs[$kv.Substring(0, $i).Trim()] = $kv.Substring($i + 1).Trim() } }
     $envs.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" } | Set-Content "$out\env.txt"
 
     $psi = New-Object System.Diagnostics.ProcessStartInfo 'cmd.exe', "/d /c `"`"$bin\larp.exe`" run `"$($cfg.GameExe)`" --console series-x --execute > `"$out\larp.log`" 2>&1`""
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.WorkingDirectory = $bin
-    foreach ($k in @($psi.EnvironmentVariables.Keys)) { if ($k -like 'LARP_*' -or $k -like 'VIMP_*') { $psi.EnvironmentVariables.Remove($k) } }
+    foreach ($k in @($psi.EnvironmentVariables.Keys)) { if ($k -like 'LARP_*' -or $k -like 'VIDINO_*') { $psi.EnvironmentVariables.Remove($k) } }
     foreach ($e in $envs.GetEnumerator()) { $psi.EnvironmentVariables[$e.Key] = "$($e.Value)" }
     $cmd = [System.Diagnostics.Process]::Start($psi)
     Note "Larp started ($Profile, no DLSS/FG, $($p.Resolution))."
@@ -157,7 +157,7 @@ try {
         }
     }
 
-    # Into the world: Space and sometimes Enter on the title screen, until ViMP logs the camera.
+    # Into the world: Space and sometimes Enter on the title screen, until VI-DINO logs the camera.
     $deadline = (Get-Date).AddMinutes(8); $keys = 0; $lastKey = Get-Date; $inWorld = $false; $n = 0
     while ((Get-Date) -lt $deadline) {
         Start-Sleep 2
@@ -210,12 +210,12 @@ try {
             [U]::TapVk(0x1B); Start-Sleep 2; Shot 'voice-menu-06-closed'
             # The launcher's microphone test (its own config, pointing at this larp); nothing is saved.
             $cfgDir = "$out\launcher"; New-Item -ItemType Directory -Force $cfgDir | Out-Null
-            "[vimp]`r`nlarp=$runner`r`nname=$Name`r`n" | Set-Content "$cfgDir\config.ini" -Encoding ASCII
+            "[vidino]`r`nlarp=$runner`r`nname=$Name`r`n" | Set-Content "$cfgDir\config.ini" -Encoding ASCII
             $eval = "setTimeout(function(){document.querySelector('[data-view=settings]').click();setTimeout(function(){" +
                 "document.querySelector('#a-meter').scrollIntoView({block:'center'});document.querySelector('#a-mic').click();" +
                 "document.querySelector('#a-play').click();},1500);},500)"
-            $li = New-Object System.Diagnostics.ProcessStartInfo "$root\target\release\vimp.exe"
-            $li.UseShellExecute = $false; $li.EnvironmentVariables['VIMP_CONFIG'] = "$cfgDir\config.ini"; $li.EnvironmentVariables['VIMP_UI_EVAL'] = $eval
+            $li = New-Object System.Diagnostics.ProcessStartInfo "$root\target\release\vidino.exe"
+            $li.UseShellExecute = $false; $li.EnvironmentVariables['VIDINO_CONFIG'] = "$cfgDir\config.ini"; $li.EnvironmentVariables['VIDINO_UI_EVAL'] = $eval
             $launcher = [System.Diagnostics.Process]::Start($li); $procs += $launcher
             Start-Sleep 6
             $lw = $null; for ($k = 0; $k -lt 10 -and -not $lw; $k++) { $launcher.Refresh(); if ($launcher.MainWindowHandle -ne 0) { $lw = $launcher.MainWindowHandle } else { Start-Sleep 1 } }
@@ -243,18 +243,18 @@ try {
             Shot 'settings-03-tag-distance'
             [U]::TapVk(0x1B); Start-Sleep 2
             Shot 'settings-04-closed'
-            Note ("vimp.ini after the menu: " + ((Select-String $ini -Pattern '^(debug|tags|ui_scale)=' | ForEach-Object Line) -join ', '))
+            Note ("vidino.ini after the menu: " + ((Select-String $ini -Pattern '^(debug|tags|ui_scale)=' | ForEach-Object Line) -join ', '))
 
             # The launcher, on a config of its own that points at this larp: its Settings page turns the name tags
             # off and makes the interface bigger, and saves. The running game should follow within a second.
             $cfgDir = "$out\launcher"; New-Item -ItemType Directory -Force $cfgDir | Out-Null
-            "[vimp]`r`nlarp=$runner`r`nname=$Name`r`n" | Set-Content "$cfgDir\config.ini" -Encoding ASCII
+            "[vidino]`r`nlarp=$runner`r`nname=$Name`r`n" | Set-Content "$cfgDir\config.ini" -Encoding ASCII
             $eval = "setTimeout(function(){document.querySelector('[data-view=settings]').click();setTimeout(function(){" +
                 "document.querySelector('#g-tags').value='0';document.querySelector('#g-ui_scale').value='1.25';" +
                 "document.querySelector('#g-tags').scrollIntoView();" +
                 "setTimeout(function(){document.querySelector('#s-save').click();},2500);},800);},500)"
-            $li = New-Object System.Diagnostics.ProcessStartInfo "$root\target\release\vimp.exe"
-            $li.UseShellExecute = $false; $li.EnvironmentVariables['VIMP_CONFIG'] = "$cfgDir\config.ini"; $li.EnvironmentVariables['VIMP_UI_EVAL'] = $eval
+            $li = New-Object System.Diagnostics.ProcessStartInfo "$root\target\release\vidino.exe"
+            $li.UseShellExecute = $false; $li.EnvironmentVariables['VIDINO_CONFIG'] = "$cfgDir\config.ini"; $li.EnvironmentVariables['VIDINO_UI_EVAL'] = $eval
             $launcher = [System.Diagnostics.Process]::Start($li); $procs += $launcher
             Start-Sleep 4
             $lw = $null; for ($k = 0; $k -lt 10 -and -not $lw; $k++) { $launcher.Refresh(); if ($launcher.MainWindowHandle -ne 0) { $lw = $launcher.MainWindowHandle } else { Start-Sleep 1 } }
@@ -267,7 +267,7 @@ try {
                 Note 'Screenshot settings-05-launcher'
             } else { Note 'The launcher window did not show.' }
             Start-Sleep 3
-            Note ("vimp.ini after the launcher: " + ((Select-String $ini -Pattern '^(debug|tags|ui_scale)=' | ForEach-Object Line) -join ', '))
+            Note ("vidino.ini after the launcher: " + ((Select-String $ini -Pattern '^(debug|tags|ui_scale)=' | ForEach-Object Line) -join ', '))
             try { $launcher.Kill() } catch {}
             Front | Out-Null; [U]::Turn(2, 1); Start-Sleep 2
             Shot 'settings-06-after-launcher'
@@ -302,10 +302,10 @@ try {
     Get-Process larp -ErrorAction SilentlyContinue | Stop-Process -Force
     foreach ($pr in $procs) { try { if (-not $pr.HasExited) { $pr.Kill() } } catch {} }
     Start-Sleep 3
-    Copy-Item "$out\vimp.asi.before" $inst -Force
-    if ($hadIni) { Copy-Item "$out\vimp.ini.before" $ini -Force } else { Remove-Item $ini -ErrorAction SilentlyContinue }
-    Note ("Previous vimp.asi restored (" + (Get-FileHash $inst).Hash.Substring(0, 12) + ")")
-    Copy-Item "$mods\$vlog" "$out\vimp.log" -ErrorAction SilentlyContinue
+    Copy-Item "$out\vidino.asi.before" $inst -Force
+    if ($hadIni) { Copy-Item "$out\vidino.ini.before" $ini -Force } else { Remove-Item $ini -ErrorAction SilentlyContinue }
+    Note ("Previous vidino.asi restored (" + (Get-FileHash $inst).Hash.Substring(0, 12) + ")")
+    Copy-Item "$mods\$vlog" "$out\vidino.log" -ErrorAction SilentlyContinue
     Remove-Item $lock -ErrorAction SilentlyContinue
     Note "Lock released. Results in $out"
 }

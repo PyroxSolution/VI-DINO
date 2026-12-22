@@ -1,6 +1,6 @@
 'use strict';
 
-function vimpJs(env) {
+function vidinoJs(env) {
 	const SERVER = env.side === 'server';
 	const EMPTY = new Uint8Array(0);
 	const errorText = (e) => (e && e.stack ? String(e.stack) : String(e));
@@ -393,7 +393,7 @@ function vimpJs(env) {
 	}
 
 	function once(fn) {
-		Object.defineProperty(fn, '__vimp_once', { value: true });
+		Object.defineProperty(fn, '__vidino_once', { value: true });
 		return fn;
 	}
 
@@ -471,7 +471,7 @@ function vimpJs(env) {
 	]);
 
 	function nativeFn(res, n) {
-		if (!SERVER && n === 'TakeVimpScreenshot') {
+		if (!SERVER && n === 'TakeVidinoScreenshot') {
 			// A fresh reference per request lets two captures share a callback without retaining it after delivery.
 			return (options, cb) => {
 				if (typeof options === 'function') {
@@ -662,7 +662,7 @@ function vimpJs(env) {
 			makeRefFunction: (fn) => refOf(res, fn),
 			invokeFunctionReference: (ref, args) => env.host('ref', name, ref, '', asBytes(args)),
 			invokeNative: (hash, ...args) => {
-				const out = call('__vimp_rt_invoke', [hash, ...args]);
+				const out = call('__vidino_rt_invoke', [hash, ...args]);
 				return out.length > 1 ? out : out[0];
 			},
 		};
@@ -693,7 +693,7 @@ function vimpJs(env) {
 		const res = resource(name);
 		const fn = res.refs.get(Number(id));
 		if (!fn) throw new Error(`no such function reference ${name}:js${id}`);
-		if (fn.__vimp_once) {
+		if (fn.__vidino_once) {
 			res.refs.delete(Number(id));
 			res.refIds.delete(fn);
 		}

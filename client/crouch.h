@@ -1,5 +1,5 @@
 // Crouching told by the crouch button (Toggle) and checked by how far the head is below where it stands (Head), with no
-// game: the game side (the button's taps, reading the head bone) is vimp.cpp's duckWatch; crouch_test.exe checks this.
+// game: the game side (the button's taps, reading the head bone) is vidino.cpp's duckWatch; crouch_test.exe checks this.
 //
 // Why: the two natives ViceHook's table names for it do not tell it in this build, and rage.tools names both
 // otherwise. Read from the exe (2026-12-16, again 2026-12-18): GET_PED_CROUCH_MOVEMENT (0x294D59B6750719B8) takes the

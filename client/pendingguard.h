@@ -1,12 +1,12 @@
 // The pending vehicle guard in the game (pending.h has the tables): no new car is asked for while the game's table
 // of unfinished vehicles is nearly full, and a car of ours that is still listed 3 s after it appeared, or that we are
 // about to delete, is taken off with the game's own remove. Also reads how full the script reference pool is.
-// vimp.ini: pending_guard=1 (default), 0 off, watch (look and log, the remove is never called).
-// Included by vimp.cpp inside its namespace, after animsync.h; log lines start "pending guard:" and "ref pool:".
+// vidino.ini: pending_guard=1 (default), 0 off, watch (look and log, the remove is never called).
+// Included by vidino.cpp inside its namespace, after animsync.h; log lines start "pending guard:" and "ref pool:".
 //
 // Ported from gecko-vimp (https://github.com/Geckomacabre/vimp, commit c4a47fe), crates/vimp-asi/src/pending.rs and
 // its uses in game.rs, GPL-3.0-or-later, Copyright (c) the vimp contributors; both tables were found by ReVIved-MP
-// (DerpyLeader). Changed: written in C++ for VI:MP's client; the object comes from the handle as ped guard gets it.
+// (DerpyLeader). Changed: written in C++ for VI-DINO's client; the object comes from the handle as ped guard gets it.
 #pragma once
 
 bool readBytes(uintptr_t a, void* out, size_t n) {

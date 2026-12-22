@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and run selected portable VI:MP checks. Never assert in-game parity."""
+"""Build and run selected portable VI-DINO checks. Never assert in-game parity."""
 import argparse
 import hashlib
 import json
@@ -49,7 +49,7 @@ def main():
         parser.error(f"Compiler not found: {args.cxx}")
     paths = [repo / "client" / f"{name}_test.cpp" for name in tests]
     if any(not p.is_file() for p in paths):
-        parser.error("Missing test sources: --repo must point to the VI:MP core checkout")
+        parser.error("Missing test sources: --repo must point to the VI-DINO core checkout")
     try:
         args.out.mkdir(parents=True, exist_ok=False)
     except FileExistsError:
@@ -70,7 +70,7 @@ def main():
     _, status = capture(["git", "status", "--porcelain"])
     _, compiler_version = capture([compiler, "--version"])
     rows = []
-    with tempfile.TemporaryDirectory(prefix="vimp-offline-") as temp:
+    with tempfile.TemporaryDirectory(prefix="vidino-offline-") as temp:
         for (name, ids), source in zip(tests.items(), paths):
             exe = Path(temp) / (name + ".exe")
             build_exit, build_log = capture([compiler, "-std=c++17", "-O2", "-Wall", "-Wextra",

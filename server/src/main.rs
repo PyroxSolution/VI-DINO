@@ -1,4 +1,4 @@
-//! vimp-server: the dedicated VI:MP server (protocol 2).
+//! vidino-server: the dedicated VI-DINO server (protocol 2).
 //!
 //! The logic is in lib.rs (no socket, so the tests can drive it over a simulated network);
 //! this is the UDP socket, the clock and the console around it.
@@ -12,13 +12,13 @@ use std::collections::HashSet;
 use std::net::UdpSocket;
 use std::time::{Duration, Instant};
 
-use vimp_proto::{DEFAULT_PORT, MAX_RANGE, MAX_TICK_HZ, MIN_RANGE, MIN_TICK_HZ, VERSION};
-use vimp_server::resources::{self, ServerCfg};
-use vimp_proto::blob;
-use vimp_server::manager::Manager;
-use vimp_server::script::{Out, Runtime};
-use vimp_server::bans::Bans;
-use vimp_server::{admin, entities, features, Config, Core, ScriptIn};
+use vidino_proto::{DEFAULT_PORT, MAX_RANGE, MAX_TICK_HZ, MIN_RANGE, MIN_TICK_HZ, VERSION};
+use vidino_server::resources::{self, ServerCfg};
+use vidino_proto::blob;
+use vidino_server::manager::Manager;
+use vidino_server::script::{Out, Runtime};
+use vidino_server::bans::Bans;
+use vidino_server::{admin, entities, features, Config, Core, ScriptIn};
 
 /// The resources' server side: the Lua runtime, and what starts and stops resources in it.
 struct Scripts {
@@ -32,24 +32,24 @@ const TEMP_BAN_MINUTES: u64 = 10;
 
 fn usage() -> ! {
     eprintln!(
-        "vimp-server check [--json] [--resource-doctor] [same server flags]: check local configuration, resources and UDP/TCP, then exit.
-         vimp-server [--bind 127.0.0.1:{DEFAULT_PORT}] [--max 32] [--range 300] [--hz 20] [--name VI:MP] [--spawn x,y,z[,heading]]
-                     [--password P] [--cfg server.cfg] [--resources dir] [--health-port PORT]
-         --range: metres within which players see each other ({MIN_RANGE} to {MAX_RANGE}; cfg: vimp_range).
-         --hz: snapshots a second ({MIN_TICK_HZ} to {MAX_TICK_HZ}; cfg: vimp_tick_hz). Clients send 30 poses a second (fixed since 0.3.3; older clients follow setr vimp_pose_hz).
+        "vidino-server check [--json] [--resource-doctor] [same server flags]: check local configuration, resources and UDP/TCP, then exit.
+         vidino-server [--bind 127.0.0.1:{DEFAULT_PORT}] [--max 32] [--range 300] [--hz 20] [--name VI-DINO] [--spawn x,y,z[,heading]]
+                       [--password P] [--cfg server.cfg] [--resources dir] [--health-port PORT]
+         --range: metres within which players see each other ({MIN_RANGE} to {MAX_RANGE}; cfg: vidino_range).
+         --hz: snapshots a second ({MIN_TICK_HZ} to {MAX_TICK_HZ}; cfg: vidino_tick_hz). Clients send 30 poses a second (fixed since 0.3.3; older clients follow setr vidino_pose_hz).
          --bind 0.0.0.0:{DEFAULT_PORT} accepts players from other PCs (open the UDP port in the firewall).
          --health-port: optional read-only HTTP health endpoint on 127.0.0.1 only (off by default).
          --name: what the server list shows. --spawn: where freeroam players start.
          --password: players must give it to join (the server list shows the server as locked).
          --cfg: a FiveM-style server.cfg (ensure/start, set/setr/sets, exec, sv_hostname, sv_maxclients,
-         sv_password, endpoint_add_udp, and VI:MP's vimp_spawn, vimp_pvp, vimp_jacking, vimp_weapon_drops, vimp_relay_batch_ms, vimp_recv_batch, vimp_min_client_version, vimp_allowed_files, vimp_blocked_files, vimp_client_logs, vimp_server_log, vimp_vehicle_keep, vimp_world, vimp_move_max_speed, vimp_time, vimp_time_scale, vimp_time_utc_offset, vimp_weather, vimp_weather_cycle, vimp_weather_random, vimp_weather_blend, vimp_db, vimp_db_strict, vimp_server_keys, vimp_js, vimp_js_node, vimp_csharp, vimp_dotnet, vimp_csharp_host and vimp_resources); resources come from
-         --resources, else vimp_resources, else the resources folder next to it. Flags win over the cfg.
+         sv_password, endpoint_add_udp, and VI-DINO's vidino_spawn, vidino_pvp, vidino_jacking, vidino_weapon_drops, vidino_relay_batch_ms, vidino_recv_batch, vidino_min_client_version, vidino_allowed_files, vidino_blocked_files, vidino_client_logs, vidino_server_log, vidino_vehicle_keep, vidino_world, vidino_move_max_speed, vidino_time, vidino_time_scale, vidino_time_utc_offset, vidino_weather, vidino_weather_cycle, vidino_weather_random, vidino_weather_blend, vidino_db, vidino_db_strict, vidino_server_keys, vidino_js, vidino_js_node, vidino_csharp, vidino_dotnet, vidino_csharp_host and vidino_resources); resources come from
+         --resources, else vidino_resources, else the resources folder next to it. Flags win over the cfg.
          Public list: off by default; set sv_master 1 in the cfg to send a heartbeat to the masterlist
          (sv_masterUrl changes where to).
-         Console: start/stop/restart/ensure <resource>, refresh (set vimp_autoreload 1 in the cfg to
+         Console: start/stop/restart/ensure <resource>, refresh (set vidino_autoreload 1 in the cfg to
          restart a resource when its files change), say <text>, kick <id> [reason], ban <id|identifier>
          [minutes] [reason], unban <identifier|#n>, banlist (bans.json beside the cfg), record <id> [file] | record stop
-         (what a player's game sends into recordings/, for vimp-bot --replay), the ACE commands and
+         (what a player's game sends into recordings/, for vidino-bot --replay), the ACE commands and
          RegisterCommand's."
     );
     std::process::exit(2)
@@ -78,7 +78,7 @@ fn movement_config(c: &mut Config, max_speed: Option<&str>, log: &dyn Fn(&str)) 
     if let Some(v) = max_speed.filter(|s| !s.trim().is_empty()) {
         match v.trim().parse::<f32>() {
             Ok(n) if n.is_finite() && n > 0.0 => c.move_max_speed = n,
-            _ => log(&format!("server.cfg: vimp_move_max_speed {v} is not a finite number above 0: keeping {}", c.move_max_speed)),
+            _ => log(&format!("server.cfg: vidino_move_max_speed {v} is not a finite number above 0: keeping {}", c.move_max_speed)),
         }
     }
 }
@@ -87,7 +87,7 @@ fn config(mut a: impl Iterator<Item = String>, check: bool, log: &dyn Fn(&str)) 
     let mut o = Opts { json: false, resource_doctor: false, cfg_path: None, cfg: None, resources: None, health_port: None, master: None };
     let mut bind: Option<String> = None;
     let mut c = Config::default();
-    c.min_client = Some(env!("CARGO_PKG_VERSION").to_string());  // vimp_min_client_version server (see below)
+    c.min_client = Some(env!("CARGO_PKG_VERSION").to_string());  // vidino_min_client_version server (see below)
     let (mut name, mut max, mut spawn, mut password) = (None, None, None, None);
     let (mut range, mut hz): (Option<f32>, Option<u16>) = (None, None);
     while let Some(k) = a.next() {
@@ -114,7 +114,7 @@ fn config(mut a: impl Iterator<Item = String>, check: bool, log: &dyn Fn(&str)) 
         if found {
             log("server.cfg found here but not used: start with --cfg server.cfg to load it");
         } else {
-            log("no --cfg and no server.cfg: running with defaults. Copy server.cfg.example (next to vimp-server) to server.cfg, edit it and start with --cfg server.cfg");
+            log("no --cfg and no server.cfg: running with defaults. Copy server.cfg.example (next to vidino-server) to server.cfg, edit it and start with --cfg server.cfg");
         }
     }
     // server.cfg first, then the flags over it.
@@ -133,87 +133,87 @@ fn config(mut a: impl Iterator<Item = String>, check: bool, log: &dyn Fn(&str)) 
                 if let Some(pw) = cfg.var("sv_password").filter(|p| !p.is_empty()) {
                     c.password = Some(pw.to_string());
                 }
-                if let Some(r) = cfg.var("vimp_pvp").filter(|s| !s.trim().is_empty()) {
-                    match vimp_server::pvp::Rule::parse(r) {
+                if let Some(r) = cfg.var("vidino_pvp").filter(|s| !s.trim().is_empty()) {
+                    match vidino_server::pvp::Rule::parse(r) {
                         Some(rule) => c.pvp = rule,
-                        None => log(&format!("server.cfg: vimp_pvp {r} is not off, opt-in, on or teams: keeping {}", c.pvp.name())),
+                        None => log(&format!("server.cfg: vidino_pvp {r} is not off, opt-in, on or teams: keeping {}", c.pvp.name())),
                     }
                 }
-                // Poses and events always go on as they come; relaying them with the tick (vimp_relay tick, as before
+                // Poses and events always go on as they come; relaying them with the tick (vidino_relay tick, as before
                 // 0.2.7) was the old way and its setting is gone.
-                if cfg.var("vimp_relay").is_some_and(|s| !s.trim().is_empty()) {
-                    log("server.cfg: vimp_relay is ignored: poses and events always go on as they come");
+                if cfg.var("vidino_relay").is_some_and(|s| !s.trim().is_empty()) {
+                    log("server.cfg: vidino_relay is ignored: poses and events always go on as they come");
                 }
-                if let Some(b) = cfg.var("vimp_relay_batch_ms").filter(|s| !s.trim().is_empty()) {
+                if let Some(b) = cfg.var("vidino_relay_batch_ms").filter(|s| !s.trim().is_empty()) {
                     match b.trim().parse::<u64>() {
                         Ok(ms) if ms <= 50 => c.relay_batch_ms = ms,
-                        _ => log(&format!("server.cfg: vimp_relay_batch_ms {b} is not 0 to 50: keeping {}", c.relay_batch_ms)),
+                        _ => log(&format!("server.cfg: vidino_relay_batch_ms {b} is not 0 to 50: keeping {}", c.relay_batch_ms)),
                     }
                 }
-                if let Some(j) = cfg.var("vimp_jacking").filter(|s| !s.trim().is_empty()) {
+                if let Some(j) = cfg.var("vidino_jacking").filter(|s| !s.trim().is_empty()) {
                     match j.trim().to_ascii_lowercase().as_str() {
                         "on" | "1" | "true" | "yes" => c.jacking = true,
                         "off" | "0" | "false" | "no" => c.jacking = false,
-                        _ => log(&format!("server.cfg: vimp_jacking {j} is not on or off: keeping {}", if c.jacking { "on" } else { "off" })),
+                        _ => log(&format!("server.cfg: vidino_jacking {j} is not on or off: keeping {}", if c.jacking { "on" } else { "off" })),
                     }
                 }
-                if let Some(d) = cfg.var("vimp_client_logs").filter(|s| !s.trim().is_empty()) {
+                if let Some(d) = cfg.var("vidino_client_logs").filter(|s| !s.trim().is_empty()) {
                     match d.trim().to_ascii_lowercase().as_str() {
                         "on" | "1" | "true" | "yes" => c.client_logs = true,
                         "off" | "0" | "false" | "no" => c.client_logs = false,
-                        _ => log(&format!("server.cfg: vimp_client_logs {d} is not on or off: keeping {}", if c.client_logs { "on" } else { "off" })),
+                        _ => log(&format!("server.cfg: vidino_client_logs {d} is not on or off: keeping {}", if c.client_logs { "on" } else { "off" })),
                     }
                 }
                 // The game's own people, traffic and parked cars are not shared for now; there is no switch.
-                for gone in ["vimp_npc_sync", "vimp_traffic_sync", "vimp_parked_sync"] {
+                for gone in ["vidino_npc_sync", "vidino_traffic_sync", "vidino_parked_sync"] {
                     if cfg.var(gone).is_some_and(|s| !s.trim().is_empty()) {
                         log(&format!("server.cfg: {gone} is ignored: the game's own people, traffic and parked cars are not shared in this version"));
                     }
                 }
                 // Handing people and cars over is not available for now. These settings do nothing.
-                for gone in ["vimp_npc_handover", "vimp_npc_in_vehicles", "vimp_traffic_handover"] {
+                for gone in ["vidino_npc_handover", "vidino_npc_in_vehicles", "vidino_traffic_handover"] {
                     if cfg.var(gone).is_some_and(|s| !s.trim().is_empty()) {
                         log(&format!("server.cfg: {gone} is ignored: it is not available in this version"));
                     }
                 }
-                if cfg.var("vimp_global_blips").is_some_and(|s| !s.trim().is_empty()) {
-                    log("server.cfg: vimp_global_blips is ignored: it is Config.Global in resources/playerblips/config.lua now");
+                if cfg.var("vidino_global_blips").is_some_and(|s| !s.trim().is_empty()) {
+                    log("server.cfg: vidino_global_blips is ignored: it is Config.Global in resources/playerblips/config.lua now");
                 }
-                if let Some(d) = cfg.var("vimp_npc_damage").filter(|s| !s.trim().is_empty()) {
+                if let Some(d) = cfg.var("vidino_npc_damage").filter(|s| !s.trim().is_empty()) {
                     match d.trim().to_ascii_lowercase().as_str() {
                         "on" | "1" | "true" | "yes" => c.npc_damage = true,
                         "off" | "0" | "false" | "no" => c.npc_damage = false,
-                        _ => log(&format!("server.cfg: vimp_npc_damage {d} is not on or off: keeping {}", if c.npc_damage { "on" } else { "off" })),
+                        _ => log(&format!("server.cfg: vidino_npc_damage {d} is not on or off: keeping {}", if c.npc_damage { "on" } else { "off" })),
                     }
                 }
-                if let Some(v) = cfg.var("vimp_vehicle_keep").filter(|s| !s.trim().is_empty()) {
+                if let Some(v) = cfg.var("vidino_vehicle_keep").filter(|s| !s.trim().is_empty()) {
                     match v.trim().parse::<u64>() {
                         Ok(m) if m <= 7 * 24 * 60 => c.vehicle_keep_ms = m * 60_000,
-                        _ => log(&format!("server.cfg: vimp_vehicle_keep {v} is not a number of minutes (0: until the server stops): keeping {}", c.vehicle_keep_ms / 60_000)),
+                        _ => log(&format!("server.cfg: vidino_vehicle_keep {v} is not a number of minutes (0: until the server stops): keeping {}", c.vehicle_keep_ms / 60_000)),
                     }
                 }
-                if let Some(d) = cfg.var("vimp_world").filter(|s| !s.trim().is_empty()) {
+                if let Some(d) = cfg.var("vidino_world").filter(|s| !s.trim().is_empty()) {
                     match d.trim().to_ascii_lowercase().as_str() {
                         "on" | "1" | "true" | "yes" => c.world = true,
                         "off" | "0" | "false" | "no" => c.world = false,
-                        _ => log(&format!("server.cfg: vimp_world {d} is not on or off: keeping {}", if c.world { "on" } else { "off" })),
+                        _ => log(&format!("server.cfg: vidino_world {d} is not on or off: keeping {}", if c.world { "on" } else { "off" })),
                     }
                 }
-                movement_config(&mut c, cfg.var("vimp_move_max_speed"), log);
-                for name in vimp_server::world::CONVARS {
+                movement_config(&mut c, cfg.var("vidino_move_max_speed"), log);
+                for name in vidino_server::world::CONVARS {
                     if let Some(v) = cfg.var(name).filter(|s| !s.trim().is_empty()) {
                         c.world_settings.push((name.to_string(), v.trim().to_string()));
                     }
                 }
-                if let Some(v) = cfg.var("vimp_npc_max").filter(|s| !s.trim().is_empty()) {
+                if let Some(v) = cfg.var("vidino_npc_max").filter(|s| !s.trim().is_empty()) {
                     match v.trim().parse::<usize>() {
-                        Ok(n) if (1..=vimp_server::MAX_NPC_CLAIMS).contains(&n) => c.npc_max = n,
-                        _ => log(&format!("server.cfg: vimp_npc_max {v} is not 1 to {}: keeping {}", vimp_server::MAX_NPC_CLAIMS, c.npc_max)),
+                        Ok(n) if (1..=vidino_server::MAX_NPC_CLAIMS).contains(&n) => c.npc_max = n,
+                        _ => log(&format!("server.cfg: vidino_npc_max {v} is not 1 to {}: keeping {}", vidino_server::MAX_NPC_CLAIMS, c.npc_max)),
                     }
                 }
                 for (key, slot) in [
-                    ("vimp_stream_max_file_mb", &mut c.stream_limits.max_file),
-                    ("vimp_stream_max_total_mb", &mut c.stream_limits.max_total),
+                    ("vidino_stream_max_file_mb", &mut c.stream_limits.max_file),
+                    ("vidino_stream_max_total_mb", &mut c.stream_limits.max_total),
                 ] {
                     if let Some(v) = cfg.var(key).filter(|s| !s.trim().is_empty()) {
                         match v.trim().parse::<u64>() {
@@ -223,12 +223,12 @@ fn config(mut a: impl Iterator<Item = String>, check: bool, log: &dyn Fn(&str)) 
                     }
                 }
                 for (key, slot) in [
-                    ("vimp_flood_move", &mut c.flood.move_rate),
-                    ("vimp_flood_move_entity", &mut c.flood.move_entity_rate),
-                    ("vimp_flood_node", &mut c.flood.node_rate),
-                    ("vimp_flood_node_key", &mut c.flood.node_key_rate),
-                    ("vimp_unauth_reply_bps", &mut c.flood.unauth_ip_bps),
-                    ("vimp_unauth_reply_total_bps", &mut c.flood.unauth_total_bps),
+                    ("vidino_flood_move", &mut c.flood.move_rate),
+                    ("vidino_flood_move_entity", &mut c.flood.move_entity_rate),
+                    ("vidino_flood_node", &mut c.flood.node_rate),
+                    ("vidino_flood_node_key", &mut c.flood.node_key_rate),
+                    ("vidino_unauth_reply_bps", &mut c.flood.unauth_ip_bps),
+                    ("vidino_unauth_reply_total_bps", &mut c.flood.unauth_total_bps),
                 ] {
                     if let Some(v) = cfg.var(key).filter(|s| !s.trim().is_empty()) {
                         match v.trim().parse::<f64>() {
@@ -237,58 +237,58 @@ fn config(mut a: impl Iterator<Item = String>, check: bool, log: &dyn Fn(&str)) 
                         }
                     }
                 }
-                if let Some(v) = cfg.var("vimp_bulk_kbps").filter(|s| !s.trim().is_empty()) {
+                if let Some(v) = cfg.var("vidino_bulk_kbps").filter(|s| !s.trim().is_empty()) {
                     match v.trim().parse::<u32>() {
                         Ok(n) if n <= 1_000_000 => c.bulk_kbps = n,
-                        _ => log(&format!("server.cfg: vimp_bulk_kbps {v} is not a number of kbit/s (0: no pacing): keeping {}", c.bulk_kbps)),
+                        _ => log(&format!("server.cfg: vidino_bulk_kbps {v} is not a number of kbit/s (0: no pacing): keeping {}", c.bulk_kbps)),
                     }
                 }
-                if let Some(v) = cfg.var("vimp_bulk_window").filter(|s| !s.trim().is_empty()) {
+                if let Some(v) = cfg.var("vidino_bulk_window").filter(|s| !s.trim().is_empty()) {
                     match v.trim().parse::<usize>() {
                         Ok(n) if (8..=65_536).contains(&n) => c.bulk_window = n,
-                        _ => log(&format!("server.cfg: vimp_bulk_window {v} is not 8 to 65536 pieces: keeping {}", c.bulk_window)),
+                        _ => log(&format!("server.cfg: vidino_bulk_window {v} is not 8 to 65536 pieces: keeping {}", c.bulk_window)),
                     }
                 }
-                if let Some(v) = cfg.var("vimp_net_budget_kbps").filter(|s| !s.trim().is_empty()) {
+                if let Some(v) = cfg.var("vidino_net_budget_kbps").filter(|s| !s.trim().is_empty()) {
                     if let Ok(n) = v.trim().parse::<u32>() {
                         c.net_budget_kbps = n;
                     }
                 }
-                if let Some(v) = cfg.var("vimp_max_dgram_bytes").filter(|s| !s.trim().is_empty()) {
+                if let Some(v) = cfg.var("vidino_max_dgram_bytes").filter(|s| !s.trim().is_empty()) {
                     if let Ok(n) = v.trim().parse::<usize>() {
-                        c.max_dgram_bytes = n.clamp(512, vimp_proto::SNAPSHOT_MAX_BYTES);
+                        c.max_dgram_bytes = n.clamp(512, vidino_proto::SNAPSHOT_MAX_BYTES);
                     }
                 }
-                if let Some(v) = cfg.var("vimp_traffic_max").filter(|s| !s.trim().is_empty()) {
+                if let Some(v) = cfg.var("vidino_traffic_max").filter(|s| !s.trim().is_empty()) {
                     if let Ok(n) = v.trim().parse::<usize>() {
-                        c.traffic_max = n.clamp(1, vimp_server::traffic::MAX_TRAFFIC_CLAIMS);
+                        c.traffic_max = n.clamp(1, vidino_server::traffic::MAX_TRAFFIC_CLAIMS);
                     }
                 }
-                if let Some(v) = cfg.var("vimp_parked_max").filter(|s| !s.trim().is_empty()) {
+                if let Some(v) = cfg.var("vidino_parked_max").filter(|s| !s.trim().is_empty()) {
                     if let Ok(n) = v.trim().parse::<usize>() {
-                        c.parked_max = n.clamp(1, vimp_server::traffic::MAX_TRAFFIC_CLAIMS);
+                        c.parked_max = n.clamp(1, vidino_server::traffic::MAX_TRAFFIC_CLAIMS);
                     }
                 }
-                if let Some(d) = cfg.var("vimp_server_log").filter(|s| !s.trim().is_empty()) {
+                if let Some(d) = cfg.var("vidino_server_log").filter(|s| !s.trim().is_empty()) {
                     match d.trim().to_ascii_lowercase().as_str() {
                         "on" | "1" | "true" | "yes" => c.server_log = true,
                         "off" | "0" | "false" | "no" => c.server_log = false,
-                        _ => log(&format!("server.cfg: vimp_server_log {d} is not on or off: keeping {}", if c.server_log { "on" } else { "off" })),
+                        _ => log(&format!("server.cfg: vidino_server_log {d} is not on or off: keeping {}", if c.server_log { "on" } else { "off" })),
                     }
                 }
-                if let Some(d) = cfg.var("vimp_server_log_dir").filter(|s| !s.trim().is_empty()) {
+                if let Some(d) = cfg.var("vidino_server_log_dir").filter(|s| !s.trim().is_empty()) {
                     c.server_log_dir = d.trim().to_string();
                 }
-                if let Some(v) = cfg.var("vimp_server_log_total_mb").filter(|s| !s.trim().is_empty()) {
+                if let Some(v) = cfg.var("vidino_server_log_total_mb").filter(|s| !s.trim().is_empty()) {
                     match v.trim().parse::<u64>() {
                         Ok(n) if n >= 1 => c.server_log_total_mb = n,
-                        _ => log(&format!("server.cfg: vimp_server_log_total_mb {v} is not a number of MB: keeping {}", c.server_log_total_mb)),
+                        _ => log(&format!("server.cfg: vidino_server_log_total_mb {v} is not a number of MB: keeping {}", c.server_log_total_mb)),
                     }
                 }
-                if let Some(d) = cfg.var("vimp_client_logs_dir").filter(|s| !s.trim().is_empty()) {
+                if let Some(d) = cfg.var("vidino_client_logs_dir").filter(|s| !s.trim().is_empty()) {
                     c.client_logs_dir = d.trim().to_string();
                 }
-                for (key, slot) in [("vimp_client_log_max_mb", &mut c.client_log_max_mb), ("vimp_client_logs_total_mb", &mut c.client_logs_total_mb)] {
+                for (key, slot) in [("vidino_client_log_max_mb", &mut c.client_log_max_mb), ("vidino_client_logs_total_mb", &mut c.client_logs_total_mb)] {
                     if let Some(v) = cfg.var(key).filter(|s| !s.trim().is_empty()) {
                         match v.trim().parse::<u64>() {
                             Ok(n) if n >= 1 => *slot = n,
@@ -296,67 +296,67 @@ fn config(mut a: impl Iterator<Item = String>, check: bool, log: &dyn Fn(&str)) 
                         }
                     }
                 }
-                // vimp_allowed_files / vimp_blocked_files: game files by SHA-256 or name (integrity.rs).
-                for (key, slot) in [("vimp_allowed_files", &mut c.integrity.allowed), ("vimp_blocked_files", &mut c.integrity.blocked)] {
+                // vidino_allowed_files / vidino_blocked_files: game files by SHA-256 or name (integrity.rs).
+                for (key, slot) in [("vidino_allowed_files", &mut c.integrity.allowed), ("vidino_blocked_files", &mut c.integrity.blocked)] {
                     if let Some(v) = cfg.var(key) {
-                        let (rules, bad) = vimp_server::integrity::parse_rules(&v);
+                        let (rules, bad) = vidino_server::integrity::parse_rules(&v);
                         if !bad.is_empty() {
                             log(&format!("server.cfg: {key}: not a SHA-256 or a file name, ignored: {}", bad.join(" ")));
                         }
                         *slot = rules;
                     }
                 }
-                // vimp_min_client_version: "server" (default, this server's own version), "off", or a version.
-                if let Some(v) = cfg.var("vimp_min_client_version").filter(|s| !s.trim().is_empty()) {
+                // vidino_min_client_version: "server" (default, this server's own version), "off", or a version.
+                if let Some(v) = cfg.var("vidino_min_client_version").filter(|s| !s.trim().is_empty()) {
                     let v = v.trim();
                     match v.to_ascii_lowercase().as_str() {
                         "off" | "0" | "no" | "false" | "any" => c.min_client = None,
                         "server" | "on" => {}
-                        _ if vimp_proto::version_cmp(v, "0.0.0").is_some() => c.min_client = Some(v.trim_start_matches('v').to_string()),
-                        _ => log(&format!("server.cfg: vimp_min_client_version {v} is not server, off or a version like 0.2.9-beta.2: keeping server")),
+                        _ if vidino_proto::version_cmp(v, "0.0.0").is_some() => c.min_client = Some(v.trim_start_matches('v').to_string()),
+                        _ => log(&format!("server.cfg: vidino_min_client_version {v} is not server, off or a version like 0.2.9-beta.2: keeping server")),
                     }
                 }
-                // vimp_server_keys: on unless 0/off (keys.rs, docs/SERVER-KEYS.md).
-                if let Some(v) = cfg.var("vimp_server_keys").filter(|s| !s.trim().is_empty()) {
+                // vidino_server_keys: on unless 0/off (keys.rs, docs/SERVER-KEYS.md).
+                if let Some(v) = cfg.var("vidino_server_keys").filter(|s| !s.trim().is_empty()) {
                     c.server_keys = !matches!(v.trim().to_ascii_lowercase().as_str(), "0" | "off" | "false" | "no");
                     if !c.server_keys {
-                        log("server keys: vimp_server_keys off: a license comes in with its install's key alone, even one linked to a server key");
+                        log("server keys: vidino_server_keys off: a license comes in with its install's key alone, even one linked to a server key");
                     }
                 }
-                if let Some(v) = cfg.var("vimp_recv_batch").filter(|s| !s.trim().is_empty()) {
+                if let Some(v) = cfg.var("vidino_recv_batch").filter(|s| !s.trim().is_empty()) {
                     match v.trim().parse::<usize>() {
                         Ok(n) if (1..=1024).contains(&n) => c.recv_batch = n,
-                        _ => log(&format!("server.cfg: vimp_recv_batch {v} is not 1 to 1024: keeping {}", c.recv_batch)),
+                        _ => log(&format!("server.cfg: vidino_recv_batch {v} is not 1 to 1024: keeping {}", c.recv_batch)),
                     }
                 }
-                if let Some(d) = cfg.var("vimp_weapon_drops").filter(|s| !s.trim().is_empty()) {
+                if let Some(d) = cfg.var("vidino_weapon_drops").filter(|s| !s.trim().is_empty()) {
                     match d.trim().to_ascii_lowercase().as_str() {
                         "on" | "1" | "true" | "yes" => c.weapon_drops = true,
                         "off" | "0" | "false" | "no" => c.weapon_drops = false,
                         _ => log(&format!(
-                            "server.cfg: vimp_weapon_drops {d} is not on or off: keeping {}",
+                            "server.cfg: vidino_weapon_drops {d} is not on or off: keeping {}",
                             if c.weapon_drops { "on" } else { "off" }
                         )),
                     }
                 }
-                if let Some(s) = cfg.var("vimp_spawn").filter(|s| !s.trim().is_empty()) {
+                if let Some(s) = cfg.var("vidino_spawn").filter(|s| !s.trim().is_empty()) {
                     match parse_spawn(s) {
                         Some(sp) => c.spawn = Some(sp),
-                        None => log(&format!("server.cfg: vimp_spawn {s} is not x,y,z[,heading]")),
+                        None => log(&format!("server.cfg: vidino_spawn {s} is not x,y,z[,heading]")),
                     }
                 }
-                if let Some(r) = cfg.var("vimp_range").filter(|s| !s.trim().is_empty()) {
+                if let Some(r) = cfg.var("vidino_range").filter(|s| !s.trim().is_empty()) {
                     match r.trim().parse::<f32>() {
                         Ok(r) if range.is_none() => range = Some(r),
                         Ok(_) => {}
-                        Err(_) => log(&format!("server.cfg: vimp_range {r} is not a number of metres")),
+                        Err(_) => log(&format!("server.cfg: vidino_range {r} is not a number of metres")),
                     }
                 }
-                if let Some(h) = cfg.var("vimp_tick_hz").filter(|s| !s.trim().is_empty()) {
+                if let Some(h) = cfg.var("vidino_tick_hz").filter(|s| !s.trim().is_empty()) {
                     match h.trim().parse::<u16>() {
                         Ok(h) if hz.is_none() => hz = Some(h),
                         Ok(_) => {}
-                        Err(_) => log(&format!("server.cfg: vimp_tick_hz {h} is not a whole number")),
+                        Err(_) => log(&format!("server.cfg: vidino_tick_hz {h} is not a whole number")),
                     }
                 }
                 if bind.is_none() {
@@ -368,17 +368,17 @@ fn config(mut a: impl Iterator<Item = String>, check: bool, log: &dyn Fn(&str)) 
                     Some("1") | Some("true") => {
                         let url = cfg.var("sv_masterUrl").map(str::trim).filter(|u| !u.is_empty());
                         match url {
-                            Some(u) if !vimp_server::master::valid_url(u) => {
+                            Some(u) if !vidino_server::master::valid_url(u) => {
                                 log(&format!("server.cfg: sv_masterUrl {u} is not an http(s) URL: not publishing"))
                             }
-                            u => o.master = Some(u.unwrap_or(vimp_server::master::DEFAULT_URL).to_string()),
+                            u => o.master = Some(u.unwrap_or(vidino_server::master::DEFAULT_URL).to_string()),
                         }
                     }
                     None | Some("") | Some("0") | Some("false") => {}
                     Some(v) => log(&format!("server.cfg: sv_master {v} is not 0 or 1: not publishing")),
                 }
                 if o.resources.is_none() {
-                    o.resources = cfg.var("vimp_resources").filter(|r| !r.trim().is_empty()).map(str::to_string);
+                    o.resources = cfg.var("vidino_resources").filter(|r| !r.trim().is_empty()).map(str::to_string);
                 }
                 o.cfg = Some(cfg);
             }
@@ -422,7 +422,7 @@ fn load_resources(o: &Opts, core: &mut Core, public: &mut Vec<(String, String)>,
     let (Some(cfg_path), Some(cfg)) = (&o.cfg_path, &o.cfg) else { return None };
     let cfg_path = std::path::Path::new(cfg_path);
     // The access lists' lines (add_ace, add_principal...) run as console commands once the runtime is up.
-    let is_ace = |l: &str| l.split_whitespace().next().is_some_and(vimp_server::ace::Acl::is_command);
+    let is_ace = |l: &str| l.split_whitespace().next().is_some_and(vidino_server::ace::Acl::is_command);
     for l in cfg.ignored.iter().filter(|l| !is_ace(l)) {
         log(&format!("server.cfg: ignored: {l}"));
     }
@@ -436,12 +436,12 @@ fn load_resources(o: &Opts, core: &mut Core, public: &mut Vec<(String, String)>,
     for (name, value) in &loaded.convars {
         core.limits.set_convar(name, &value.0);
     }
-    // vimp_deferral_timeout: the seconds playerConnecting has to decide.
-    if let Some(s) = loaded.convars.get("vimp_deferral_timeout").and_then(|v| v.0.trim().parse::<u64>().ok()) {
+    // vidino_deferral_timeout: the seconds playerConnecting has to decide.
+    if let Some(s) = loaded.convars.get("vidino_deferral_timeout").and_then(|v| v.0.trim().parse::<u64>().ok()) {
         core.deferral_timeout_ms = s.max(1).saturating_mul(1000);
     }
-    // vimp_world_mode: empty (default) or local — drives replicated players_only and empty_world on clients.
-    if let Some(mode) = loaded.convars.get("vimp_world_mode") {
+    // vidino_world_mode: empty (default) or local — drives replicated players_only and empty_world on clients.
+    if let Some(mode) = loaded.convars.get("vidino_world_mode") {
         let (po, ew) = entities::world_mode_convars(&mode.0);
         loaded.convars.insert("players_only".into(), (po.into(), true));
         loaded.convars.insert("empty_world".into(), (ew.into(), true));
@@ -452,32 +452,32 @@ fn load_resources(o: &Opts, core: &mut Core, public: &mut Vec<(String, String)>,
     core.script_chat = true;
     let mut rt = Runtime::new(loaded.convars.clone());
     rt.share_clock(clock);
-    // What the resources keep (server KVP, VimpDbQuery, oxmysql): vimp.db beside server.cfg, or vimp_db's file;
+    // What the resources keep (server KVP, VidinoDbQuery, oxmysql): vidino.db beside server.cfg, or vidino_db's file;
     // "off": in memory, nothing kept past this run.
-    let want = loaded.convars.get("vimp_db").map(|c| c.0.trim().to_string()).unwrap_or_default();
+    let want = loaded.convars.get("vidino_db").map(|c| c.0.trim().to_string()).unwrap_or_default();
     if matches!(want.to_ascii_lowercase().as_str(), "off" | "0" | "memory" | "none") {
-        log("database: in memory (vimp_db off): what resources save is gone when the server stops");
+        log("database: in memory (vidino_db off): what resources save is gone when the server stops");
     } else {
         let base = cfg_path.parent().unwrap_or(std::path::Path::new("."));
-        let file = if want.is_empty() { base.join("vimp.db") } else { base.join(&want) };
-        match vimp_server::db::Db::open(Some(&file)) {
+        let file = if want.is_empty() { base.join("vidino.db") } else { base.join(&want) };
+        match vidino_server::db::Db::open(Some(&file)) {
             Ok(db) => {
-                log(&format!("database: {} (SQLite; server KVP, VimpDbQuery and the oxmysql resource)", file.display()));
+                log(&format!("database: {} (SQLite; server KVP, VidinoDbQuery and the oxmysql resource)", file.display()));
                 rt.set_db(db);
             }
             Err(e) => {
                 // Starting with a database in memory would let players play and lose everything they did.
-                log(&format!("database: {e}: stopping. Fix it, or set vimp_db off in server.cfg to keep nothing"));
+                log(&format!("database: {e}: stopping. Fix it, or set vidino_db off in server.cfg to keep nothing"));
                 std::process::exit(1);
             }
         }
     }
     // What a resource's SQL may not do (ATTACH, VACUUM, load_extension, other resources' KVP): refused
-    // unless vimp_db_strict is off (db.rs).
-    let strict = loaded.convars.get("vimp_db_strict").map(|c| c.0.trim().to_ascii_lowercase()).unwrap_or_default();
+    // unless vidino_db_strict is off (db.rs).
+    let strict = loaded.convars.get("vidino_db_strict").map(|c| c.0.trim().to_ascii_lowercase()).unwrap_or_default();
     if matches!(strict.as_str(), "0" | "off" | "false" | "no") {
         rt.set_db_strict(false);
-        log("database: vimp_db_strict off: a resource's SQL may ATTACH other files, VACUUM, load extensions and read every resource's KVP (vimp_kvp)");
+        log("database: vidino_db_strict off: a resource's SQL may ATTACH other files, VACUUM, load extensions and read every resource's KVP (vimp_kvp)");
     }
     let mut s = Scripts { rt, mgr: Manager::new(root, Vec::new()) };
     s.mgr.publish_catalog(&mut s.rt);
@@ -511,7 +511,7 @@ fn load_resources(o: &Opts, core: &mut Core, public: &mut Vec<(String, String)>,
 }
 
 /// The optional parts (chat, player list, name tags, player blips) follow the started resources: the core is
-/// told, and the players in the replicated convar vimp_features (features.rs). `first`: also when nothing changed.
+/// told, and the players in the replicated convar vidino_features (features.rs). `first`: also when nothing changed.
 fn sync_features(s: &mut Scripts, core: &mut Core, first: bool) {
     let f = s.mgr.features();
     if !core.set_features(f) && !first {
@@ -621,7 +621,7 @@ fn handle_out_with_dropped(s: &mut Scripts, core: &mut Core, dropped: &HashSet<u
                 }
                 Out::AllowTeleport { id, ms } => {
                     if dropped.contains(&id) || !core.allow_player_teleport(id, ms) {
-                        log(&format!("VimpAllowTeleport: player {id} disconnected before the request was applied"));
+                        log(&format!("VidinoAllowTeleport: player {id} disconnected before the request was applied"));
                     }
                 }
                 Out::Resource { verb, name } => manage.push((verb, name)),
@@ -721,7 +721,7 @@ fn handle_in_batch(scripts: Option<&mut Scripts>, core: &mut Core, ins: Vec<Scri
                 rt.command(&line, from);
             }
             ScriptIn::Devtools { from } => {
-                let may = rt.player_may(from, "vimp.nui_devtools");
+                let may = rt.player_may(from, "vidino.nui_devtools");
                 core.send_blob(from as i32, blob::KIND_DEVTOOLS, &[may as u8]);
             }
             ScriptIn::Resmon { from } => {
@@ -759,7 +759,7 @@ fn handle_in_batch(scripts: Option<&mut Scripts>, core: &mut Core, ins: Vec<Scri
             ScriptIn::PlayerWeapon { id, weapon } => rt.player_weapon(id, weapon),
             ScriptIn::Model { net, owner, kind, model, was } => rt.entity_model(net, owner, kind, model, was),
             ScriptIn::EntityCreated { net, owner, kind, generation } => {
-                if kind == vimp_proto::ENTITY_VEHICLE {
+                if kind == vidino_proto::ENTITY_VEHICLE {
                     if let Some(vehicle) = core.entity_view(net).filter(|e| e.generation == generation) {
                         rt.sync_new_vehicle(vehicle);
                     }
@@ -779,7 +779,7 @@ fn handle_in_batch(scripts: Option<&mut Scripts>, core: &mut Core, ins: Vec<Scri
     }
 }
 
-/// vimp_client_logs: appends the players' logs to their files, within the size limits.
+/// vidino_client_logs: appends the players' logs to their files, within the size limits.
 struct ClientLogs {
     dir: std::path::PathBuf,
     max_file: u64,
@@ -814,7 +814,7 @@ impl ClientLogs {
         if self.total + text.len() as u64 > self.max_total {
             if !self.full_said {
                 self.full_said = true;
-                return Some(format!("client logs: {} holds {} MB, vimp_client_logs_total_mb: no more is written", self.dir.display(), self.total >> 20));
+                return Some(format!("client logs: {} holds {} MB, vidino_client_logs_total_mb: no more is written", self.dir.display(), self.total >> 20));
             }
             return None;
         }
@@ -834,7 +834,7 @@ impl ClientLogs {
         };
         let mut out = text.to_vec();
         if *size + out.len() as u64 >= self.max_file {
-            out.extend_from_slice(b"\n# server: this file reached vimp_client_log_max_mb; the rest of this visit is not kept\n");
+            out.extend_from_slice(b"\n# server: this file reached vidino_client_log_max_mb; the rest of this visit is not kept\n");
         }
         if let Err(e) = f.write_all(&out) {
             return Some(format!("client logs: cannot write {}: {e}", path.display()));
@@ -855,13 +855,13 @@ fn log(s: &str) {
     }
 }
 
-/// vimp_server_log: the console also goes to a file, one per start. Lines logged before the cfg was read wait in
+/// vidino_server_log: the console also goes to a file, one per start. Lines logged before the cfg was read wait in
 /// `early` (up to EARLY_LINES) and go first, so the file has the whole start.
 struct ConsoleFile {
     early: Vec<String>,
     decided: bool,
     file: Option<std::fs::File>,
-    /// Bytes that may still be written before the folder holds vimp_server_log_total_mb.
+    /// Bytes that may still be written before the folder holds vidino_server_log_total_mb.
     left: u64,
 }
 
@@ -884,7 +884,7 @@ impl ConsoleFile {
         let n = line.len() as u64 + 1;
         if n > self.left {
             self.file = None;
-            return Some("server log: the folder reached vimp_server_log_total_mb: the rest of this run is not written".into());
+            return Some("server log: the folder reached vidino_server_log_total_mb: the rest of this run is not written".into());
         }
         if let Err(e) = writeln!(f, "{line}") {
             self.file = None;
@@ -894,7 +894,7 @@ impl ConsoleFile {
         None
     }
 
-    /// After the cfg: the file of this start (when vimp_server_log is on) with the lines kept so far, or none.
+    /// After the cfg: the file of this start (when vidino_server_log is on) with the lines kept so far, or none.
     /// Returns what to say on the console.
     fn open(&mut self, dir: Option<(&std::path::Path, u64, u64)>) -> Option<String> {
         use std::io::Write;
@@ -904,13 +904,13 @@ impl ConsoleFile {
         let held = dir_size(dir);
         if held >= max_total {
             return Some(format!(
-                "server log: {} holds {} MB, vimp_server_log_total_mb {}: this run is not written",
+                "server log: {} holds {} MB, vidino_server_log_total_mb {}: this run is not written",
                 dir.display(),
                 held >> 20,
                 max_total >> 20
             ));
         }
-        let (y, mo, d, h, mi, s) = vimp_server::utc(unix);
+        let (y, mo, d, h, mi, s) = vidino_server::utc(unix);
         let path = dir.join(format!("{y:04}-{mo:02}-{d:02}_{h:02}-{mi:02}-{s:02}.log"));
         let file = std::fs::create_dir_all(dir).and_then(|_| std::fs::OpenOptions::new().create(true).append(true).open(&path));
         match file {
@@ -926,7 +926,7 @@ impl ConsoleFile {
                 self.file = Some(f);
                 self.left = left;
                 Some(format!(
-                    "server log: on: this console also goes to {} (UTC name; {} MB there of {}, vimp_server_log_total_mb)",
+                    "server log: on: this console also goes to {} (UTC name; {} MB there of {}, vidino_server_log_total_mb)",
                     path.display(),
                     held >> 20,
                     max_total >> 20
@@ -955,11 +955,11 @@ fn dir_size(d: &std::path::Path) -> u64 {
 /// The key in `path` (64 hex digits), or a new one written there; `true` with a new one.
 fn resource_key(path: &std::path::Path) -> Result<([u8; 32], bool), String> {
     if let Ok(t) = std::fs::read_to_string(path) {
-        let k = vimp_proto::sha256::from_hex(t.trim()).ok_or_else(|| format!("{} is not a key (64 hex digits)", path.display()))?;
+        let k = vidino_proto::sha256::from_hex(t.trim()).ok_or_else(|| format!("{} is not a key (64 hex digits)", path.display()))?;
         return Ok((k, false));
     }
-    let k = vimp_server::os_random().ok_or("no random source for a key")?;
-    std::fs::write(path, vimp_proto::sha256::hex(&k) + "\n").map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+    let k = vidino_server::os_random().ok_or("no random source for a key")?;
+    std::fs::write(path, vidino_proto::sha256::hex(&k) + "\n").map_err(|e| format!("cannot write {}: {e}", path.display()))?;
     Ok((k, true))
 }
 
@@ -992,7 +992,7 @@ fn main() {
     });
     sock.set_read_timeout(Some(Duration::from_millis(5))).expect("read timeout");
     log(&format!(
-        "VI:MP server \"{}\" v{} on {bind} (protocol {VERSION}, {} Hz, range {} m, max {}{})",
+        "VI-DINO server \"{}\" v{} on {bind} (protocol {VERSION}, {} Hz, range {} m, max {}{})",
         cfg.name,
         env!("CARGO_PKG_VERSION"),
         cfg.tick_hz,
@@ -1001,12 +1001,12 @@ fn main() {
         if cfg.password.is_some() { ", password" } else { "" }
     ));
     log(&format!(
-        "pvp: rule {} (vimp_pvp); hits capped at {} damage, {}/s, {} m; /passive, /pvp, /pvp status{}",
+        "pvp: rule {} (vidino_pvp); hits capped at {} damage, {}/s, {} m; /passive, /pvp, /pvp status{}",
         cfg.pvp.name(),
-        vimp_server::combat::DAMAGE_CAP,
-        vimp_server::combat::HIT_RATE,
-        vimp_server::combat::HIT_RANGE_M,
-        if cfg.pvp == vimp_server::pvp::Rule::Teams { ", /team N" } else { "" }
+        vidino_server::combat::DAMAGE_CAP,
+        vidino_server::combat::HIT_RATE,
+        vidino_server::combat::HIT_RANGE_M,
+        if cfg.pvp == vidino_server::pvp::Rule::Teams { ", /team N" } else { "" }
     ));
     let start = Instant::now();
     let ms = || start.elapsed().as_millis() as u64;
@@ -1017,10 +1017,10 @@ fn main() {
     let tick_hz = cfg.tick_hz;
     let recv_batch_cfg = cfg.recv_batch;
     log(&match &cfg.min_client {
-        Some(v) => format!("clients: VI:MP {v} or newer (vimp_min_client_version; off lets in any)"),
-        None => "clients: any version (vimp_min_client_version off)".to_string(),
+        Some(v) => format!("clients: VI-DINO {v} or newer (vidino_min_client_version; off lets in any)"),
+        None => "clients: any version (vidino_min_client_version off)".to_string(),
     });
-    // vimp_server_log: this console to a file too, beside server.cfg unless the path is absolute.
+    // vidino_server_log: this console to a file too, beside server.cfg unless the path is absolute.
     {
         let base = opts.cfg_path.as_ref().and_then(|p| std::path::Path::new(p).parent().map(|d| d.to_path_buf())).unwrap_or_default();
         let dir = base.join(&cfg.server_log_dir);
@@ -1034,14 +1034,14 @@ fn main() {
     // Game files (integrity.rs): the releases clients say they are, looked up beside server.cfg or on GitHub.
     let mut lookups = {
         let base = opts.cfg_path.as_ref().and_then(|p| std::path::Path::new(p).parent().map(|d| d.to_path_buf())).unwrap_or_default();
-        vimp_server::integrity::Lookups::new(&base)
+        vidino_server::integrity::Lookups::new(&base)
     };
     log(&format!(
-        "integrity: players' games report their program files; only VI:MP's own in mods, nothing unsigned from outside the game's folder ({} allowed, {} blocked by server.cfg)",
+        "integrity: players' games report their program files; only VI-DINO's own in mods, nothing unsigned from outside the game's folder ({} allowed, {} blocked by server.cfg)",
         cfg.integrity.allowed.len(),
         cfg.integrity.blocked.len()
     ));
-    // vimp_client_logs: the players' log files, beside server.cfg unless the path is absolute.
+    // vidino_client_logs: the players' log files, beside server.cfg unless the path is absolute.
     let mut client_logs = cfg.client_logs.then(|| {
         let base = opts.cfg_path.as_ref().and_then(|p| std::path::Path::new(p).parent().map(|d| d.to_path_buf())).unwrap_or_default();
         let w = ClientLogs::new(base.join(&cfg.client_logs_dir), cfg.client_log_max_mb << 20, cfg.client_logs_total_mb << 20);
@@ -1087,8 +1087,8 @@ fn main() {
     // player-ids.txt beside server.cfg (the number each license keeps here, uids.rs). As with bans, one that cannot be
     // read stops the server: numbers given again from 1 would name other players.
     if let Some(p) = &opts.cfg_path {
-        let path = std::path::Path::new(p).parent().unwrap_or(std::path::Path::new(".")).join(vimp_server::uids::FILE);
-        match vimp_server::uids::Uids::load(&path) {
+        let path = std::path::Path::new(p).parent().unwrap_or(std::path::Path::new(".")).join(vidino_server::uids::FILE);
+        match vidino_server::uids::Uids::load(&path) {
             Ok(u) => {
                 if !u.is_empty() {
                     log(&format!("player ids: {} player(s) have a number here ({})", u.len(), path.display()));
@@ -1104,8 +1104,8 @@ fn main() {
     // server-keys.txt beside server.cfg (per-server keys, keys.rs). As with bans, one that cannot be read stops the
     // server: an empty list written over it would free every linked license.
     if let Some(p) = &opts.cfg_path {
-        let path = std::path::Path::new(p).parent().unwrap_or(std::path::Path::new(".")).join(vimp_server::keys::FILE);
-        match vimp_server::keys::Links::load(&path) {
+        let path = std::path::Path::new(p).parent().unwrap_or(std::path::Path::new(".")).join(vidino_server::keys::FILE);
+        match vidino_server::keys::Links::load(&path) {
             Ok(l) => {
                 if !l.is_empty() {
                     log(&format!("server keys: {} license(s) linked to a per-server key ({})", l.len(), path.display()));
@@ -1124,7 +1124,7 @@ fn main() {
     // load_server_icon: the picture the server lists show beside the name.
     // load_server_banner: the wide one a list shows over the server's details.
     let picture = |what: &str, path: Option<&std::path::PathBuf>, max: usize, check: fn(&[u8]) -> Result<(), String>| {
-        path.and_then(|p| match vimp_server::http::Picture::load(p, max, check) {
+        path.and_then(|p| match vidino_server::http::Picture::load(p, max, check) {
             Ok(pic) => {
                 log(&format!("server.cfg: load_server_{what} {}: {} bytes, version {}", p.display(), pic.png.len(), pic.version));
                 Some(std::sync::Arc::new(pic))
@@ -1136,17 +1136,17 @@ fn main() {
         })
     };
     let cfg = opts.cfg.as_ref();
-    let icon = picture("icon", cfg.and_then(|c| c.icon.as_ref()), vimp_server::http::ICON_MAX_BYTES, vimp_server::http::check_icon);
-    let banner = picture("banner", cfg.and_then(|c| c.banner.as_ref()), vimp_server::http::BANNER_MAX_BYTES, vimp_server::http::check_banner);
+    let icon = picture("icon", cfg.and_then(|c| c.icon.as_ref()), vidino_server::http::ICON_MAX_BYTES, vidino_server::http::check_icon);
+    let banner = picture("banner", cfg.and_then(|c| c.banner.as_ref()), vidino_server::http::BANNER_MAX_BYTES, vidino_server::http::check_banner);
     // FXServer's info.json, players.json and dynamic.json, on the TCP port of the same number.
-    let mut http = match vimp_server::http::Http::bind(&bind) {
+    let mut http = match vidino_server::http::Http::bind(&bind) {
         Ok(h) => Some(h),
         Err(e) => {
             log(&format!("http: cannot listen on tcp {bind}: {e} (no info.json)"));
             None
         }
     };
-    let mut observer = opts.health_port.and_then(|port| match vimp_server::observability::Observer::listen(port, tick_hz) {
+    let mut observer = opts.health_port.and_then(|port| match vidino_server::observability::Observer::listen(port, tick_hz) {
         Ok(o) => {
             log(&format!("health: local read-only listener on http://{}/healthz", o.addr()));
             Some(o)
@@ -1161,8 +1161,8 @@ fn main() {
             if bind.starts_with("127.") || bind.starts_with("localhost") {
                 log(&format!("masterlist: sv_master 1, but the server listens on {bind} only: players elsewhere cannot join (bind 0.0.0.0)"));
             }
-            log(&format!("masterlist: publishing to {url} every {} s", vimp_server::master::INTERVAL.as_secs()));
-            Some(vimp_server::master::Master::new(url, Instant::now()))
+            log(&format!("masterlist: publishing to {url} every {} s", vidino_server::master::INTERVAL.as_secs()));
+            Some(vidino_server::master::Master::new(url, Instant::now()))
         }
         None => {
             log("masterlist: off (set sv_master 1 in server.cfg to be listed)");
@@ -1173,7 +1173,7 @@ fn main() {
     // by hand. Not one that listens on this PC only, and not over IPv6 (no NAT there).
     let mut port_map = match bind.parse::<std::net::SocketAddr>() {
         Ok(a) if opts.master.is_some() && a.is_ipv4() && !a.ip().is_loopback() => {
-            Some(vimp_server::upnp::PortMap::new(a, Instant::now()))
+            Some(vidino_server::upnp::PortMap::new(a, Instant::now()))
         }
         _ => None,
     };
@@ -1190,13 +1190,13 @@ fn main() {
     let mut next_stats = Instant::now() + STATS_EVERY;
     let (mut pkts_in, mut pkts_out, mut bytes_out) = (0u64, 0u64, 0u64);
     let mut buf = [0u8; 1500];
-    // vimp_recv_batch (see Config::recv_batch); and for the stats line: the longest pass (its work, not its wait),
+    // vidino_recv_batch (see Config::recv_batch); and for the stats line: the longest pass (its work, not its wait),
     // how late the latest tick ran, the most datagrams read in one pass.
     let recv_batch = recv_batch_cfg.max(1);
     let mut wait_set = Duration::from_millis(5);
     let (mut pass_max, mut tick_late_max, mut batch_max) = (Duration::ZERO, Duration::ZERO, 0usize);
     log(&format!(
-        "loop: up to {recv_batch} datagram(s) a pass (vimp_recv_batch){}",
+        "loop: up to {recv_batch} datagram(s) a pass (vidino_recv_batch){}",
         if recv_batch > 1 { ", waiting no longer than until the next tick" } else { ", 5 ms waits (as before)" }
     ));
     loop {
@@ -1239,7 +1239,7 @@ fn main() {
             }
         }
         if let Some(h) = &mut http {
-            h.poll(|| vimp_server::http::Info {
+            h.poll(|| vidino_server::http::Info {
                 version: env!("CARGO_PKG_VERSION").to_string(),
                 min_client: core.cfg.min_client.clone(),
                 max,
@@ -1301,7 +1301,7 @@ fn main() {
         }
         let now = Instant::now();
         if let Some(m) = master.as_mut() {
-            let line = m.poll(now, || vimp_server::master::Heartbeat {
+            let line = m.poll(now, || vidino_server::master::Heartbeat {
                 name: server_name.clone(),
                 port,
                 players: core.player_ids().len(),
@@ -1342,7 +1342,7 @@ fn main() {
             core.step(ms());
             if let Some(o) = observer.as_mut() {
                 let at = Instant::now();
-                o.tick(at, lateness, || vimp_server::observability::Counters {
+                o.tick(at, lateness, || vidino_server::observability::Counters {
                     players: core.player_count(),
                     capacity: max,
                     entities: core.entity_count(),
@@ -1413,7 +1413,7 @@ mod resource_lifecycle_tests {
 
     #[test]
     fn resource_starting_veto_covers_cfg_console_dependencies_and_restart() {
-        let root = std::env::temp_dir().join(format!("vimp-starting-veto-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-starting-veto-{}", std::process::id()));
         resource(&root, "guard", "", r#"
             local attempts = 0
             RegisterCommand('policy', function(_, args) SetConvar('deny', args[1]) end, false)
@@ -1442,7 +1442,7 @@ mod resource_lifecycle_tests {
         resource(&root, "child", "dependency 'target'", "SetConvar('child_ran', 'yes')");
         resource(&root, "other", "", "SetConvar('other_ran', 'yes')");
         let file = root.join("server.cfg");
-        fs::write(&file, "set vimp_db off\nensure guard\nensure child\nensure other\n").unwrap();
+        fs::write(&file, "set vidino_db off\nensure guard\nensure child\nensure other\n").unwrap();
         let opts = Opts { json: false, resource_doctor: false, cfg: Some(ServerCfg::load(&file).unwrap()), cfg_path: Some(file.to_str().unwrap().into()), resources: None, health_port: None, master: None };
         let mut core = Core::new(Config::default());
         let mut s = load_resources(&opts, &mut core, &mut Vec::new(), Instant::now()).unwrap();
@@ -1487,12 +1487,12 @@ mod resource_lifecycle_tests {
 #[cfg(test)]
 mod vehicle_plate_tests {
     use super::*;
-    use vimp_proto::{Item, Msg, ENTITY_VEHICLE};
-    use vimp_server::resources::Resource;
+    use vidino_proto::{Item, Msg, ENTITY_VEHICLE};
+    use vidino_server::resources::Resource;
 
     #[test]
     fn vehicle_plate_can_be_pinned_on_creation_but_not_by_a_stale_write() {
-        let root = std::env::temp_dir().join(format!("vimp-plate-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-plate-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let manifest = root.join("fxmanifest.lua");
         let script = root.join("server.lua");
@@ -1515,7 +1515,7 @@ mod vehicle_plate_tests {
         core.on_datagram(addr, &Msg::Rel { seq: 1, item: Item::Claim { local: 1, kind: ENTITY_VEHICLE } }.encode(), 1);
         handle_in(Some(&mut scripts), &mut core);
         let mut car = core.entity_views().into_iter().find(|e| e.kind == ENTITY_VEHICLE).unwrap();
-        assert_eq!(car.plate, vimp_proto::Plate::pinned("A1"));
+        assert_eq!(car.plate, vidino_proto::Plate::pinned("A1"));
 
         // Simulate the script mirror from an earlier lifetime of this ID with the same model and owner.
         car.generation = car.generation.wrapping_sub(1);
@@ -1533,12 +1533,12 @@ mod vehicle_plate_tests {
 #[cfg(test)]
 mod chat_moderation_tests {
     use super::*;
-    use vimp_proto::{Item, Msg};
-    use vimp_server::resources::Resource;
+    use vidino_proto::{Item, Msg};
+    use vidino_server::resources::Resource;
 
     #[test]
     fn operator_can_recover_unmute_after_a_later_command_conflict() {
-        let root = std::env::temp_dir().join(format!("vimp-chat-command-recovery-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-chat-command-recovery-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let manifest = root.join("fxmanifest.lua");
         let script = root.join("server.lua");
@@ -1586,7 +1586,7 @@ mod chat_moderation_tests {
 
     #[test]
     fn unknown_player_commands_fall_back_without_bypassing_chat_or_ace() {
-        let root = std::env::temp_dir().join(format!("vimp-command-fallback-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-command-fallback-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let manifest = root.join("fxmanifest.lua");
         let script = root.join("server.lua");
@@ -1675,7 +1675,7 @@ mod chat_moderation_tests {
 
     #[test]
     fn queued_chat_is_not_attributed_to_a_replacement_connection() {
-        let root = std::env::temp_dir().join(format!("vimp-chat-reused-id-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-chat-reused-id-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let manifest = root.join("fxmanifest.lua");
         let script = root.join("server.lua");
@@ -1702,7 +1702,7 @@ mod chat_moderation_tests {
         assert!(batch.iter().any(|i| matches!(i, ScriptIn::Dropped { id: 1, .. })));
 
         // Force the normal allocator to wrap while retaining the original pending events.
-        for id in 2..vimp_server::deferral::TEMP_IDS {
+        for id in 2..vidino_server::deferral::TEMP_IDS {
             core.on_datagram(addr, &hello("Transient"), 2);
             assert_eq!(core.player_name(id), Some("Transient"));
             core.drop_player(id, "left");
@@ -1728,7 +1728,7 @@ mod chat_moderation_tests {
 
     #[test]
     fn chat_mute_stops_chat_already_queued_behind_the_command() {
-        let root = std::env::temp_dir().join(format!("vimp-moderation-race-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-moderation-race-{}", std::process::id()));
         std::fs::create_dir_all(&root).unwrap();
         let manifest = root.join("fxmanifest.lua");
         let script = root.join("server.lua");
@@ -1803,7 +1803,7 @@ mod client_logs_tests {
 
     #[test]
     fn appends_per_file_and_keeps_to_the_limits() {
-        let dir = std::env::temp_dir().join(format!("vimp-client-logs-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-client-logs-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let mut w = ClientLogs::new(dir.clone(), 100, 250);
         assert_eq!(w.total, 0);
@@ -1821,7 +1821,7 @@ mod client_logs_tests {
         let w2 = ClientLogs::new(dir.clone(), 100, 250);
         assert_eq!(w2.total, w.total);
         let said = w.append("2026-12-12/10-00-05-Bruno-id2.log", &[b'y'; 90]);
-        assert!(said.is_some_and(|l| l.contains("vimp_client_logs_total_mb")));
+        assert!(said.is_some_and(|l| l.contains("vidino_client_logs_total_mb")));
         assert!(w.append("2026-12-12/10-00-05-Bruno-id2.log", &[b'y'; 90]).is_none());
         assert_eq!(std::fs::read_to_string(dir.join("2026-12-12/10-00-05-Bruno-id2.log")).unwrap(), "two\n");
         let _ = std::fs::remove_dir_all(&dir);
@@ -1838,23 +1838,23 @@ mod server_log_tests {
 
     #[test]
     fn the_start_waits_then_goes_first_and_the_folder_has_a_limit() {
-        let dir = std::env::temp_dir().join(format!("vimp-server-log-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-server-log-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         // 2026-12-12 15:30:00 UTC.
         let unix = 1_797_089_400;
         let mut c = fresh();
         assert!(c.line("[15:30:00] server.cfg: something early").is_none());
-        assert!(c.line("[15:30:00] VI:MP server up").is_none());
+        assert!(c.line("[15:30:00] VI-DINO server up").is_none());
         let said = c.open(Some((dir.as_path(), 200, unix))).unwrap();
         assert!(said.starts_with("server log: on:"), "{said}");
         assert!(c.line("[15:30:01] Ana joined").is_none());
         let path = dir.join("2026-12-12_15-30-00.log");
         let text = std::fs::read_to_string(&path).unwrap();
-        assert_eq!(text, "[15:30:00] server.cfg: something early\n[15:30:00] VI:MP server up\n[15:30:01] Ana joined\n");
+        assert_eq!(text, "[15:30:00] server.cfg: something early\n[15:30:00] VI-DINO server up\n[15:30:01] Ana joined\n");
         // Past the folder's limit: said once, then nothing more.
         let long = "x".repeat(150);
         let said = c.line(&long);
-        assert!(said.is_some_and(|m| m.contains("vimp_server_log_total_mb")));
+        assert!(said.is_some_and(|m| m.contains("vidino_server_log_total_mb")));
         assert!(c.line("[15:30:02] after").is_none());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
         // A new start with the folder full: not written, and said.
@@ -1878,7 +1878,7 @@ mod resource_key_tests {
 
     #[test]
     fn made_once_then_loaded_and_the_console_says_which() {
-        let dir = std::env::temp_dir().join(format!("vimp-resource-key-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-resource-key-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("resources.key");

@@ -300,7 +300,7 @@ bool init(const std::string& dir, const Env& env, std::string& why) {
             const DWORD e = GetLastError();
             why = std::string(dll) + " did not load from " + dir + " (error " + std::to_string(e) + ")";
             if (GetFileAttributesW(wide(dir).c_str()) == INVALID_FILE_ATTRIBUTES)
-                why += ": no v8 folder; extract the release's VI-MP-runtimes zip into VI:MP's folder";
+                why += ": no v8 folder; extract the release's VI-DINO-runtimes zip into VI-DINO's folder";
             if (e == ERROR_MOD_NOT_FOUND)
                 why += ": the v8 folder needs all its files, and Windows the Visual C++ 2015-2022 x64 runtime";
             return false;
@@ -328,23 +328,23 @@ bool init(const std::string& dir, const Env& env, std::string& why) {
 
     Enter in;
     v8::Local<v8::ObjectTemplate> global = v8::ObjectTemplate::New(g_iso);
-    global->Set(g_iso, "__vimp_host", v8::FunctionTemplate::New(g_iso, hostCall));
-    global->Set(g_iso, "__vimp_utf8", v8::FunctionTemplate::New(g_iso, utf8));
-    global->Set(g_iso, "__vimp_text", v8::FunctionTemplate::New(g_iso, text));
-    global->Set(g_iso, "__vimp_now", v8::FunctionTemplate::New(g_iso, now));
+    global->Set(g_iso, "__vidino_host", v8::FunctionTemplate::New(g_iso, hostCall));
+    global->Set(g_iso, "__vidino_utf8", v8::FunctionTemplate::New(g_iso, utf8));
+    global->Set(g_iso, "__vidino_text", v8::FunctionTemplate::New(g_iso, text));
+    global->Set(g_iso, "__vidino_now", v8::FunctionTemplate::New(g_iso, now));
     v8::Local<v8::Context> host = v8::Context::New(g_iso, nullptr, global);
     g_host.Reset(g_iso, host);
     v8::Local<v8::Value> api;
-    if (runScript(host, "vimp/js_api.js", kJsApi, why).IsEmpty() ||
-        !runScript(host, "vimp/js_client.js", kJsClient, why).ToLocal(&api) || !api->IsObject()) {
-        if (why.empty()) why = "vimp/js_client.js gave no API";
+    if (runScript(host, "vidino/js_api.js", kJsApi, why).IsEmpty() ||
+        !runScript(host, "vidino/js_client.js", kJsClient, why).ToLocal(&api) || !api->IsObject()) {
+        if (why.empty()) why = "vidino/js_client.js gave no API";
         return false;
     }
     g_api.Reset(g_iso, api.As<v8::Object>());
     for (const char* f : {"start", "stop", "ref", "tick", "native"}) {
         v8::Local<v8::Value> fn;
         if (!api.As<v8::Object>()->Get(host, newStr(f)).ToLocal(&fn) || !fn->IsFunction()) {
-            why = std::string("vimp/js_client.js has no ") + f;
+            why = std::string("vidino/js_client.js has no ") + f;
             return false;
         }
         g_fns[f].Reset(g_iso, fn.As<v8::Function>());

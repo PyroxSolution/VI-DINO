@@ -2,7 +2,7 @@
 //
 // menu_key (F2 by default; Esc is the game's own menu) opens it: up and down choose a row, left and right
 // (or Enter) change it, Esc or menu_key close it. A pad works too: the D-pad, A and B. A change shows at
-// once and is written to vimp.ini.
+// once and is written to vidino.ini.
 //
 // The voice rows pick the microphone and the speakers (Windows' list, read again each time the menu opens),
 // show the microphone's level live, let you hear yourself and play a test chime: no server needed.
@@ -11,13 +11,13 @@
 // the menu opens there by itself once the world is up.
 //
 // A second page (Tab, Page Up/Down, or the pad's shoulder buttons) holds the test and debug switches: the sync,
-// combat, weapon, vehicle, outfit and connection keys of vimp.ini that take effect while playing. A few that only
-// count when the game starts are there too, marked "restart": changing one only writes vimp.ini.
+// combat, weapon, vehicle, outfit and connection keys of vidino.ini that take effect while playing. A few that only
+// count when the game starts are there too, marked "restart": changing one only writes vidino.ini.
 //
-// vimp.ini is also watched: when another program changes it (the launcher's Settings, or an editor), the
+// vidino.ini is also watched: when another program changes it (the launcher's Settings, or an editor), the
 // rows' keys that changed are applied while playing.
 //
-// Included by vimp.cpp inside its anonymous namespace, after ui.h (it uses g_cfg, g_voice, voiceStart, ui::).
+// Included by vidino.cpp inside its anonymous namespace, after ui.h (it uses g_cfg, g_voice, voiceStart, ui::).
 #pragma once
 
 namespace population { void emptyWorld(); }  // population.h, included later
@@ -35,9 +35,9 @@ struct Opt {
     bool level = false;   // choices are numbers in order: drawn with a bar
     std::function<std::string()> get;
     std::function<void(const std::string&)> set;
-    bool transient = false;                // not kept in vimp.ini (a test)
+    bool transient = false;                // not kept in vidino.ini (a test)
     bool button = false;                   // choices[0].label on a button; Enter or a side presses it
-    bool emptyIsValue = false;             // "" is a value ("Windows default"), not "not in vimp.ini"
+    bool emptyIsValue = false;             // "" is a value ("Windows default"), not "not in vidino.ini"
     std::function<float()> meter, mark;    // a live meter instead of the value, and its tick
     std::function<void(Opt&)> refresh;     // fills `choices` again when the menu opens
     int page = 0;                          // 0 settings, 1 debug and tests
@@ -103,7 +103,7 @@ Opt dtoggle(const char* key, const char* group, const char* label, const char* h
     return o;
 }
 
-// A key only read when the game starts: its value is what vimp.ini says (or `def`), and a change only writes the file.
+// A key only read when the game starts: its value is what vidino.ini says (or `def`), and a change only writes the file.
 Opt restartRow(const char* key, const char* group, const char* label, const char* hint, const char* def, std::vector<Choice> choices,
                bool toggle = false);
 
@@ -201,7 +201,7 @@ std::string keyLabel(const std::string& n) {
     return n;
 }
 
-// A key on the settings page (group Keys), applied at once: `names` are its choices as vimp.ini writes them; one the
+// A key on the settings page (group Keys), applied at once: `names` are its choices as vidino.ini writes them; one the
 // player set by hand stays a choice. `none` among them lets it be turned off; else a key that is not one is ignored.
 Opt keyOpt(const char* key, const char* label, const char* hint, int* vk, std::vector<std::string> names) {
     std::vector<Choice> ch;
@@ -246,7 +246,7 @@ void keyRows(std::vector<Opt>& o) {
     o.push_back(m);
 }
 
-// The debug and tests page. Each row's key is read by vimp.cpp once at start into g_cfg, and used where it counts:
+// The debug and tests page. Each row's key is read by vidino.cpp once at start into g_cfg, and used where it counts:
 // changing g_cfg here is enough, unless `apply` says what else to do.
 void debugRows(std::vector<Opt>& o) {
     const char* P = "Players and world";
@@ -318,9 +318,9 @@ void debugRows(std::vector<Opt>& o) {
     }
 
     const char* L = "Logs";
-    o.push_back(restartRow("prompt_debug", L, "Prompt log", "In vimp.log, why each resource prompt is drawn or not.", "0",
+    o.push_back(restartRow("prompt_debug", L, "Prompt log", "In vidino.log, why each resource prompt is drawn or not.", "0",
                            {{"1", "On"}, {"0", "Off"}}, true));
-    o.push_back(restartRow("freeroam", L, "Freeroam", "No police, the server's spawn point (vimp play sets it).", "0",
+    o.push_back(restartRow("freeroam", L, "Freeroam", "No police, the server's spawn point (vidino play sets it).", "0",
                            {{"1", "On"}, {"0", "Off"}}, true));
 }
 
@@ -334,7 +334,7 @@ std::vector<Opt>& opts() {
     o.push_back(toggle("disable_phone", "Interface", "Game phone off",
                        "On: the game's phone does not open (INPUT_PHONE disabled, and the T key kept from the game).",
                        &g_phoneOff));
-    o.push_back(number("ui_scale", "Interface", "Interface size", "Everything VI:MP draws, bigger or smaller.", &ui::s.scale,
+    o.push_back(number("ui_scale", "Interface", "Interface size", "Everything VI-DINO draws, bigger or smaller.", &ui::s.scale,
                        numbers({0.75f, 0.9f, 1, 1.1f, 1.25f, 1.5f}, percent)));
     {
         // The player's own switch; voiceFollowResources opens the microphone within a second, if a resource uses voice.
@@ -395,10 +395,10 @@ int indexOf(const Opt& o, const std::string& v) {
     return at;
 }
 
-// ---- vimp.ini ------------------------------------------------------------------------------------------
-std::string iniPath() { return g_dir + "vimp.ini"; }
+// ---- vidino.ini ------------------------------------------------------------------------------------------
+std::string iniPath() { return g_dir + "vidino.ini"; }
 FILETIME g_seen{};                       // the file's time when we last read or wrote it
-std::map<std::string, std::string> g_ini;  // what vimp.ini said for each row's key then
+std::map<std::string, std::string> g_ini;  // what vidino.ini said for each row's key then
 uint64_t g_lastCheck = 0;
 
 bool fileTime(FILETIME& t) {
@@ -408,10 +408,10 @@ bool fileTime(FILETIME& t) {
     return true;
 }
 
-// The file's own value (no VIMP_* here: this is what someone wrote in it); "" when the key is not there.
+// The file's own value (no VIDINO_* here: this is what someone wrote in it); "" when the key is not there.
 std::string fromFile(const char* key) {
     char buf[256];
-    GetPrivateProfileStringA("vimp", key, "", buf, sizeof buf, iniPath().c_str());
+    GetPrivateProfileStringA("vidino", key, "", buf, sizeof buf, iniPath().c_str());
     return buf;
 }
 
@@ -435,7 +435,7 @@ Opt restartRow(const char* key, const char* group, const char* label, const char
     return o;
 }
 
-// Sets key=value in the [vimp] section, keeping every other line (comments, order, and UTF-8 names as they are:
+// Sets key=value in the [vidino] section, keeping every other line (comments, order, and UTF-8 names as they are:
 // WritePrivateProfileString would rewrite the file in the ANSI code page).
 bool setKey(const std::string& path, const char* key, const std::string& value) {
     std::string text;
@@ -469,12 +469,12 @@ bool setKey(const std::string& path, const char* key, const std::string& value) 
         std::string t = trim(lines[i]);
         if (t.size() > 1 && t.front() == '[' && t.back() == ']') {
             if (start >= 0) { end = i; break; }
-            if (lower(trim(t.substr(1, t.size() - 2))) == "vimp") start = i + 1;
+            if (lower(trim(t.substr(1, t.size() - 2))) == "vidino") start = i + 1;
         }
     }
     if (start < 0) {
         if (!lines.empty()) lines.push_back("");
-        lines.push_back("[vimp]");
+        lines.push_back("[vidino]");
         lines.push_back(line);
     } else {
         int found = -1;
@@ -509,7 +509,7 @@ void write(const Opt& o, const std::string& v) {
 std::string g_status;
 uint64_t g_statusAt = 0;
 
-// Once a second: if someone else changed vimp.ini, apply the keys that changed.
+// Once a second: if someone else changed vidino.ini, apply the keys that changed.
 void watch(uint64_t now) {
     if (now - g_lastCheck < 1000) return;
     g_lastCheck = now;
@@ -528,8 +528,8 @@ void watch(uint64_t now) {
         changed += std::string(changed.empty() ? "" : ", ") + o.key + "=" + v;
     }
     if (changed.empty()) return;
-    logf("settings: vimp.ini changed: %s", changed.c_str());
-    g_status = "Updated from vimp.ini";
+    logf("settings: vidino.ini changed: %s", changed.c_str());
+    g_status = "Updated from vidino.ini";
     g_statusAt = now;
     ui::notice("Settings", "updated from the launcher", kit::kAqua);
 }

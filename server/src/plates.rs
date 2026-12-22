@@ -3,7 +3,7 @@
 
 use super::{Core, Entity, Player};
 use std::collections::BTreeMap;
-use vimp_proto::{blob, read_plate, Item, Plate, ENTITY_VEHICLE, NODE_PLATE};
+use vidino_proto::{blob, read_plate, Item, Plate, ENTITY_VEHICLE, NODE_PLATE};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum PlateSync {
@@ -108,7 +108,7 @@ impl Core {
 mod tests {
     use super::*;
     use crate::Config;
-    use vimp_proto::{Msg, VERSION};
+    use vidino_proto::{Msg, VERSION};
 
     fn setup() -> (Core, u16, u16, u16) {
         let mut core = Core::new(Config::default());
@@ -210,7 +210,7 @@ mod tests {
         let (mut core, a, b, car) = setup();
         core.on_item(b, hello());
         core.on_item(b, Item::Blob { kind: blob::KIND_HELLO_VEHICLES, more: false, data: vec![] });
-        core.entities.get_mut(&car).unwrap().pose = Some((1, vimp_proto::Pose::default()));
+        core.entities.get_mut(&car).unwrap().pose = Some((1, vidino_proto::Pose::default()));
         core.step(50);
         assert!(core.players[&b].sees.contains(&car));
         core.set_player_routing_bucket(b, 5);

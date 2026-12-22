@@ -1,6 +1,6 @@
 -- From testdata/status-suite: lua5.4 tests/synctest_suite.lua
 -- Runs the actual resource scripts through the registered console/event/timer entry points.
--- VI:MP's native calls/transport are mocked; this does not claim an in-game result.
+-- VI-DINO's native calls/transport are mocked; this does not claim an in-game result.
 local root = 'resources/synctest/'
 local function runCase(suite)
     local cmd, hooks, cevents, threads, timers = {}, {}, {}, {}, {}
@@ -28,7 +28,7 @@ local function runCase(suite)
     host.GetCurrentResourceName = function() return 'synctest' end
     host.SetConvar = function(k, v) writes[#writes + 1] = {k, v} end
     host.GetConvar = function(k, default)
-        assert(k == 'vimp_world' and default == 'on')
+        assert(k == 'vidino_world' and default == 'on')
         return worldEnabled
     end
     fake.GetHashKey = function(name) return assert(({am_sunny = 321, am_rain = -2})[name]) end
@@ -212,7 +212,7 @@ local function runCase(suite)
     -- First observed state disagrees with target: expected world values do not leak into the getter.
     liveWorld.hour, liveWorld.minute, liveWorld.weather = 19, 59, 111
     tick(1500)
-    assert(#writes == 4 and writes[1][1] == 'vimp_time_scale' and writes[2][2] == '10:12')
+    assert(#writes == 4 and writes[1][1] == 'vidino_time_scale' and writes[2][2] == '10:12')
     local phase = last('world_target', 'server')
     local sample = last('world_sample', 'client')
     assert(phase.phase == 'day' and phase.expected_weather_hash == 321)

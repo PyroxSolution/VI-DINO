@@ -47,7 +47,7 @@ int main() {
         check(hex(sha256(seal(k, "print(1)"))) == "a1d7b0195eae3ae0978968309ca22da50dcf4ccf71f1b4a32ebbb6cfaaf71713", "sealed: the same bytes as the server");
     }
 
-    fs::path dir = fs::temp_directory_path() / "vimp-filecache-test";
+    fs::path dir = fs::temp_directory_path() / "vidino-filecache-test";
     std::error_code ec;
     fs::remove_all(dir, ec);
     const std::string body = "print('hi')";

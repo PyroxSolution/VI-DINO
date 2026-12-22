@@ -1,17 +1,17 @@
-// vimp-nui-host: draws VI:MP's resource pages (NUI) on a Mac.
+// vidino-nui-host: draws VI-DINO's resource pages (NUI) on a Mac.
 //
-// On Windows vimp.asi starts "the page window", vimp.exe with WebView2. That does not run under Wine, so on
+// On Windows vidino.asi starts "the page window", vidino.exe with WebView2. That does not run under Wine, so on
 // a Mac the game shows no page at all. This program is the page window for a Mac: one WKWebView per
 // resource, in a transparent window that lies over the game and lets the mouse through.
 //
-//   game (Wine)  --starts-->  vimp-nui-mac.exe (Wine)  --local socket-->  this program
+//   game (Wine)  --starts-->  vidino-nui-mac.exe (Wine)  --local socket-->  this program
 //   game (Wine)  <------------- the page protocol, local socket ------------------+
 //
-// vimp-nui-mac.exe (../win) tells us the game's port, where the game's client area is, whether the game is
-// in front, and the keys and the mouse the game took out of its own queue for the page (VI:MP's "in-game"
+// vidino-nui-mac.exe (../win) tells us the game's port, where the game's client area is, whether the game is
+// in front, and the keys and the mouse the game took out of its own queue for the page (VI-DINO's "in-game"
 // mode: the game keeps the keyboard, so this window never has to become the active one).
 //
-// The page protocol is the one of VI:MP's client/nui.cpp and cli/src/nui.rs: frames of
+// The page protocol is the one of VI-DINO's client/nui.cpp and cli/src/nui.rs: frames of
 // `u32 length, u8 kind, fields (u32 length + bytes)`.
 //
 // Started by the launcher. It prints `PORT <n>` once it listens, and ends when its standard input closes.
@@ -99,12 +99,12 @@ func fields(of body: Data) -> [Data] {
     return out
 }
 
-/// One page window: the connection of vimp-nui-mac.exe and ours to the game.
+/// One page window: the connection of vidino-nui-mac.exe and ours to the game.
 final class Session {
     let shim: Int32, game: Int32
     let gamePid: UInt32
     let surface: Bool
-    private let out = DispatchQueue(label: "vimp.nui.game.out")
+    private let out = DispatchQueue(label: "vidino.nui.game.out")
     private let lock = NSLock()
     private var over = false
 
@@ -293,7 +293,7 @@ final class Page: NSObject, WKNavigationDelegate, WKUIDelegate {
         cfg.mediaTypesRequiringUserActionForPlayback = []
         let relay = Relay()
         if !personal {
-            cfg.userContentController.add(relay, name: "vimp")
+            cfg.userContentController.add(relay, name: "vidino")
             let source = host.pageScript.replacingOccurrences(of: "__RES__", with: js(name))
             cfg.userContentController.addUserScript(WKUserScript(source: source, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
@@ -331,7 +331,7 @@ final class Page: NSObject, WKNavigationDelegate, WKUIDelegate {
             layer.isHidden = json.contains("\"paused\":true")
             if ready { run("window.postMessage(\(json),'*')") } else { waiting = [json] }
         } else if ready {
-            run("__vimpNui.message(\(json))")
+            run("__vidinoNui.message(\(json))")
         } else {
             if waiting.count >= 256 { waiting.removeFirst() }
             waiting.append(json)
@@ -475,10 +475,10 @@ final class Host: NSObject {
     let token: String
     let pageScript: String
     let store = WKWebsiteDataStore.nonPersistent()
-    let testing = ProcessInfo.processInfo.environment["VIMP_NUI_MAC_TEST"] == "1"
-    let debugDir = ProcessInfo.processInfo.environment["VIMP_NUI_MAC_DEBUG_DIR"]
+    let testing = ProcessInfo.processInfo.environment["VIDINO_NUI_MAC_TEST"] == "1"
+    let debugDir = ProcessInfo.processInfo.environment["VIDINO_NUI_MAC_DEBUG_DIR"]
     /// Not tried in the game yet, so off unless asked for: see `refresh`.
-    let keepUnderArrow = ProcessInfo.processInfo.environment["VIMP_NUI_MAC_UNDER_ARROW"] == "1"
+    let keepUnderArrow = ProcessInfo.processInfo.environment["VIDINO_NUI_MAC_UNDER_ARROW"] == "1"
     lazy var scheme = Scheme(host: self)
     var session: Session?
     var files: [String: [String: Data]] = [:], personalFiles: [String: [String: Data]] = [:]
@@ -491,7 +491,7 @@ final class Host: NSObject {
     var focus = (res: "", kb: false, cursor: false, keep: false)
     var frontIsWine = true
     var winePid: pid_t = 0   // the Wine program last seen in front: the game
-    var arrow: (number: Int, level: Int)?  // VI:MP's own arrow cursor, a small window of the game, while it shows
+    var arrow: (number: Int, level: Int)?  // VI-DINO's own arrow cursor, a small window of the game, while it shows
     var underArrow = false
     var gameLayer = 0
     var shownWhy = ""
@@ -520,7 +520,7 @@ final class Host: NSObject {
         panel.isMovable = false
         panel.level = NSWindow.Level(rawValue: 1)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.title = "VI:MP pages"
+        panel.title = "VI-DINO pages"
         stack.frame = panel.contentLayoutRect
         stack.autoresizingMask = [.width, .height]
         panel.contentView = stack
@@ -528,7 +528,7 @@ final class Host: NSObject {
         center.addObserver(self, selector: #selector(frontChanged), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         frontChanged()
         // The game's window can change its level without moving (windowed to borderless): look once a second,
-        // and four times a second while a page has the mouse (VI:MP's arrow comes and goes).
+        // and four times a second while a page has the mouse (VI-DINO's arrow comes and goes).
         var tick = 0
         Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             guard let self = self, self.session != nil else { return }
@@ -610,7 +610,7 @@ final class Host: NSObject {
         case Kind.reply:
             guard let id = UInt32(text(0)), let waiting = calls.removeValue(forKey: id) else { return }
             let answer = text(1)
-            waiting.page.run("__vimpNui.reply(\(waiting.localId),\(js(answer.isEmpty ? "{}" : answer)))")
+            waiting.page.run("__vidinoNui.reply(\(waiting.localId),\(js(answer.isEmpty ? "{}" : answer)))")
         case Kind.devtools:
             if #available(macOS 13.3, *) {
                 for page in pages.values { page.web.isInspectable = true }
@@ -621,7 +621,7 @@ final class Host: NSObject {
         case Kind.surfaceOff:
             if ingame {
                 ingame = false
-                say("the game cannot use the in-game mode (its vimp log says why): a page that asks for the keyboard now takes the front itself")
+                say("the game cannot use the in-game mode (its vidino log says why): a page that asks for the keyboard now takes the front itself")
                 applyFocus()
             }
         default: break
@@ -696,7 +696,7 @@ final class Host: NSObject {
             panel.pretendKey = page != nil
             return
         }
-        // Window mode (no in-game sections, or the game gave them up): as vimp.exe does on Windows, the page's
+        // Window mode (no in-game sections, or the game gave them up): as vidino.exe does on Windows, the page's
         // window takes the front while a page wants the keyboard, or the mouse without keeping the game's input.
         panel.pretendKey = false
         if page != nil && (focus.kb || (focus.cursor && !focus.keep)) {
@@ -798,9 +798,9 @@ final class Host: NSObject {
                 lastLayerLook = now
                 lookForGameLayer(rect)
             }
-            // One level above the game's window. VI:MP's arrow should stay above the pages: in a window it is far
+            // One level above the game's window. VI-DINO's arrow should stay above the pages: in a window it is far
             // above (level 21 against 0). When the game fills the screen (level 27) the arrow may be on the game's
-            // own level, and so under the pages. VIMP_NUI_MAC_UNDER_ARROW=1 then puts the pages on the arrow's
+            // own level, and so under the pages. VIDINO_NUI_MAC_UNDER_ARROW=1 then puts the pages on the arrow's
             // level, right under it. That has not been tried in the game, so it is off unless asked for.
             var wanted = gameLayer <= 0 ? 1 : gameLayer + 1
             var under: Int?
@@ -819,7 +819,7 @@ final class Host: NSObject {
             }
             if !wasShown || underArrow != (under != nil) {
                 say(String(format: "the pages are shown over the game at %.0f,%.0f %.0fx%.0f (window level %d%@)", rect.minX, rect.minY, rect.width, rect.height,
-                           level.rawValue, under != nil ? ", right under VI:MP's arrow" : ""))
+                           level.rawValue, under != nil ? ", right under VI-DINO's arrow" : ""))
             }
             underArrow = under != nil
         } else if panel.isVisible || shownWhy != why {
@@ -830,7 +830,7 @@ final class Host: NSObject {
         writeStatus()
     }
 
-    // MARK: from vimp-nui-mac.exe
+    // MARK: from vidino-nui-mac.exe
 
     func fromShim(_ s: Session, _ lines: [Substring]) {
         guard session === s else { return }
@@ -855,7 +855,7 @@ final class Host: NSObject {
                 let n = p.dropFirst().compactMap { Int64($0) }
                 if n.count == 6 { events.append(InputEvent(kind: Int(n[0]), flags: Int(n[1]), mods: Int(n[2]), a: UInt32(truncatingIfNeeded: n[3]), x: Int(n[4]), y: Int(n[5]))) }
             case "W":
-                say("vimp-nui-mac.exe: \(line.dropFirst(2))")
+                say("vidino-nui-mac.exe: \(line.dropFirst(2))")
             default: break
             }
         }
@@ -896,7 +896,7 @@ final class Host: NSObject {
             case 1, 2:
                 let vk = Int(e.a & 0xFF), scan = Int((e.a >> 8) & 0xFF)
                 let code = keyCode(scan: scan, extended: (e.a >> 16) & 1 != 0)
-                page.run("__vimpNui.key(\(e.kind == 1),\(vk),\(e.x),\(mods),\((e.a >> 17) & 1 != 0),\(js(code)))")
+                page.run("__vidinoNui.key(\(e.kind == 1),\(vk),\(e.x),\(mods),\((e.a >> 17) & 1 != 0),\(js(code)))")
             case 3:
                 let unit = UInt16(e.a & 0xFFFF)
                 var text: String
@@ -913,7 +913,7 @@ final class Host: NSObject {
                     if (unit < 0x20 && unit != 0x0D) || unit == 0x7F { continue }
                     text = String(decoding: [unit], as: UTF16.self)
                 }
-                page.run("__vimpNui.text(\(js(text)),\(mods))")
+                page.run("__vidinoNui.text(\(js(text)),\(mods))")
             case 4:
                 if i + 1 < events.count && events[i + 1].kind == 4 { continue }  // only the last of a run of moves
                 mouse(page, leftDown ? .leftMouseDragged : .mouseMoved, x, y, mods, clicks: leftDown ? clicks.count : 0)
@@ -930,13 +930,13 @@ final class Host: NSObject {
                     mouse(page, down ? .leftMouseDown : .leftMouseUp, x, y, mods, clicks: clicks.count)
                 } else {
                     let dom = [0, 2, 1, 3, 4][button]
-                    page.run("__vimpNui.button(\(down),\(x),\(y),\(dom),\(buttons),\(mods))")
+                    page.run("__vidinoNui.button(\(down),\(x),\(y),\(dom),\(buttons),\(mods))")
                 }
             case 7:
                 // 120 a notch; a browser scrolls 100 page pixels a notch. Away from the player scrolls up.
                 let notches = Double(Int32(bitPattern: e.a)) / 120
                 let dx = e.flags & 1 != 0 ? notches * 100 : 0, dy = e.flags & 1 != 0 ? 0 : -notches * 100
-                page.run("__vimpNui.wheel(\(x),\(y),\(dx),\(dy),\(mods))")
+                page.run("__vidinoNui.wheel(\(x),\(y),\(dx),\(dy),\(mods))")
             default: break
             }
         }
@@ -987,7 +987,7 @@ func sameBytes(_ a: String, _ b: String) -> Bool {
     return diff == 0
 }
 
-/// vimp-nui-mac.exe has connected: its first line, our connection to the game, then both streams.
+/// vidino-nui-mac.exe has connected: its first line, our connection to the game, then both streams.
 func serve(_ shim: Int32, host: Host) {
     noSigPipe(shim)
     var wait = timeval(tv_sec: 5, tv_usec: 0)
@@ -1017,7 +1017,7 @@ func serve(_ shim: Int32, host: Host) {
     guard writeAll(shim, Data("K".utf8)) else {
         session.closeGame()
         session.closeShim()
-        DispatchQueue.main.async { host.end(session, "vimp-nui-mac.exe went away") }
+        DispatchQueue.main.async { host.end(session, "vidino-nui-mac.exe went away") }
         return
     }
 
@@ -1051,7 +1051,7 @@ func serve(_ shim: Int32, host: Host) {
         DispatchQueue.main.async { host.end(session, why) }
     }
 
-    // vimp-nui-mac.exe's lines.
+    // vidino-nui-mac.exe's lines.
     var pending = ""
     var buffer = [UInt8](repeating: 0, count: 1 << 14)
     while true {
@@ -1068,7 +1068,7 @@ func serve(_ shim: Int32, host: Host) {
         DispatchQueue.main.async { host.fromShim(session, whole.split(separator: "\n")) }
     }
     session.closeShim()
-    DispatchQueue.main.async { host.end(session, "vimp-nui-mac.exe went away (the game ended, or closed its page window)") }
+    DispatchQueue.main.async { host.end(session, "vidino-nui-mac.exe went away (the game ended, or closed its page window)") }
 }
 
 // MARK: - start
@@ -1076,14 +1076,14 @@ func serve(_ shim: Int32, host: Host) {
 signal(SIGPIPE, SIG_IGN)
 setvbuf(stdout, nil, _IOLBF, 0)
 let environment = ProcessInfo.processInfo.environment
-guard let token = environment["VIMP_NUI_MAC_TOKEN"], token.utf8.count == 64, token.utf8.allSatisfy({ ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102) }) else {
-    FileHandle.standardError.write(Data("vimp-nui-host: VIMP_NUI_MAC_TOKEN must be 64 hex characters. The VI:MP launcher starts this program.\n".utf8))
+guard let token = environment["VIDINO_NUI_MAC_TOKEN"], token.utf8.count == 64, token.utf8.allSatisfy({ ($0 >= 48 && $0 <= 57) || ($0 >= 97 && $0 <= 102) }) else {
+    FileHandle.standardError.write(Data("vidino-nui-host: VIDINO_NUI_MAC_TOKEN must be 64 hex characters. The VI-DINO launcher starts this program.\n".utf8))
     exit(2)
 }
 // page.js lies beside the program.
 let beside = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath().deletingLastPathComponent()
 guard let script = [beside.appendingPathComponent("page.js"), beside.appendingPathComponent("../host/page.js")].compactMap({ try? String(contentsOf: $0, encoding: .utf8) }).first else {
-    FileHandle.standardError.write(Data("vimp-nui-host: page.js is missing beside the program. Run launcher/macos/nui/build.sh.\n".utf8))
+    FileHandle.standardError.write(Data("vidino-nui-host: page.js is missing beside the program. Run launcher/macos/nui/build.sh.\n".utf8))
     exit(2)
 }
 
@@ -1092,7 +1092,7 @@ var bound = loopback(port: 0)
 var boundLength = socklen_t(MemoryLayout<sockaddr_in>.size)
 guard listener >= 0, withSockaddr(&bound, { bind(listener, $0, $1) }) == 0, listen(listener, 4) == 0,
       withUnsafeMutablePointer(to: &bound, { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(listener, $0, &boundLength) } }) == 0 else {
-    FileHandle.standardError.write(Data("vimp-nui-host: cannot listen on a local port.\n".utf8))
+    FileHandle.standardError.write(Data("vidino-nui-host: cannot listen on a local port.\n".utf8))
     exit(3)
 }
 
@@ -1100,7 +1100,7 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)  // no Dock icon, no menu bar
 let host = Host(token: token, pageScript: script)
 // Timers in the pages keep their pace while this program is never the active one.
-let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "VI:MP resource pages")
+let awake = ProcessInfo.processInfo.beginActivity(options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical], reason: "VI-DINO resource pages")
 
 Thread.detachNewThread {
     while true {

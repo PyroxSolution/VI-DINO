@@ -1,9 +1,9 @@
-# Top-view test (autotest.ps1 -Vista): from a run's vista-NNNN.jpg frames, pista.csv and vimp.log, makes
+# Top-view test (autotest.ps1 -Vista): from a run's vista-NNNN.jpg frames, pista.csv and vidino.log, makes
 #   vista.gif          the run animated: the game's frame on the left, on the right a map drawn from the
 #                      positions (player yellow, copy cyan, red line from the copy to where it should be)
 #   trayectorias.png   whole paths on the map, one panel per part: player yellow, copy cyan, where the copy should
 #                      be white, red lines from the copy to that spot every 1 s
-#   tramos.txt         per part: error, lag, speed and gait (from the "autotest: part" lines of vimp.log)
+#   tramos.txt         per part: error, lag, speed and gait (from the "autotest: part" lines of vidino.log)
 # Usage: python tools\vista.py runs\autotest\<run>
 import sys, os, glob, csv, re, json
 from PIL import Image, ImageDraw
@@ -45,7 +45,7 @@ frames = {int(re.search(r'vista-(\d+)', os.path.basename(x)).group(1)) - 1: x fo
 rows = load_pista_rows(d)
 fcsv = os.path.join(d, 'vista-cuadros.csv')
 fparts = []
-ftimes = []   # game time of the track row shown in the caption (vimp-tramo.txt "... @t_ms"), when there
+ftimes = []   # game time of the track row shown in the caption (vidino-tramo.txt "... @t_ms"), when there
 fwin = []     # window size per frame
 if os.path.exists(fcsv):
     for line in open(fcsv, encoding='utf-8', errors='replace'):
@@ -57,7 +57,7 @@ if os.path.exists(fcsv):
         fwin.append((int(c[4]), int(c[5])) if len(c) > 5 else None)
 names = {}
 partlines = []
-log = os.path.join(d, 'vimp.log')
+log = os.path.join(d, 'vidino.log')
 if os.path.exists(log):
     for line in open(log, encoding='utf-8', errors='replace'):
         if 'autotest: part' in line:

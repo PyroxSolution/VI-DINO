@@ -122,7 +122,7 @@ static void slewTests() {
 
 // The network: `oneWayMs` each way plus up to `jitterMs`, the server's 20 Hz tick in between (it forwards each pose
 // at its next tick), `lossPct` lost. Frames at 60 fps; the share of frames past the newest pose.
-// instant: the server sends each pose on as it comes (vimp_relay instant), not at its next tick. minMs: delay_ms.
+// instant: the server sends each pose on as it comes (vidino_relay instant), not at its next tick. minMs: delay_ms.
 static double starvedShare(bool adaptive, int oneWayMs, int jitterMs, int lossPct, unsigned seed, float* meanDelay = nullptr,
                            bool instant = false, int minMs = 120) {
     std::mt19937 rng(seed);
@@ -190,7 +190,7 @@ static void networkTests() {
     CHECK(netFixed > 0.30);
     CHECK(netAdaptive < 0.05);
     CHECK(netDelay < 300.f);
-    // vimp_relay instant (no wait for the server's tick) and delay_ms=70 (the new default): the copy is drawn closer to
+    // vidino_relay instant (no wait for the server's tick) and delay_ms=70 (the new default): the copy is drawn closer to
     // now, and adaptive_delay still keeps it fed.
     struct Net { const char* name; int oneWay, jitter, loss; unsigned seed; } nets[] = {
         {"lan", 5, 5, 0, 1}, {"near", 25, 20, 1, 3}, {"internet", 45, 30, 3, 2}};
@@ -244,7 +244,7 @@ void intervalTests() {
     for (uint32_t i = 0; i < 30; ++i) t.push_back(1000 + (i * 1000) / 128);  // 128 Hz: 7 and 8 ms
     CHECK(jitter::senderInterval(t.data(), t.size()) == 8);
     t.clear();
-    for (uint32_t i = 0; i < 30; ++i) t.push_back(1000 + i * 2);  // faster than any vimp_pose_hz: the floor
+    for (uint32_t i = 0; i < 30; ++i) t.push_back(1000 + i * 2);  // faster than any vidino_pose_hz: the floor
     CHECK(jitter::senderInterval(t.data(), t.size()) == 5);
     t.clear();
     for (uint32_t i = 0; i < 20; ++i) t.push_back(5000 + i * 50 + (i >= 10 ? 2000 : 0));  // a 2 s pause in the middle

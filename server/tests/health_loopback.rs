@@ -54,7 +54,7 @@ fn real_server_observer_is_read_only_and_aggregates_the_running_runtime() {
     let game_port = game_tcp.local_addr().unwrap().port();
     let health_port = health_tcp.local_addr().unwrap().port();
     let unique = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
-    let root = std::env::temp_dir().join(format!("vimp-health-{}-{unique}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("vidino-health-{}-{unique}", std::process::id()));
     let name = "observer-private-resource-sentinel";
     let res = root.join("resources").join(name);
     fs::create_dir_all(&res).unwrap();
@@ -62,7 +62,7 @@ fn real_server_observer_is_read_only_and_aggregates_the_running_runtime() {
     fs::write(res.join("main.lua"), "CreateThread(function() while true do Wait(0) end end)").unwrap();
     fs::write(root.join("server.cfg"), format!("sv_master 0\nset sv_password observer-password-sentinel\nsets sv_hostname observer-hostname-sentinel\nensure {name}\n")).unwrap();
     drop((udp, game_tcp, health_tcp));
-    let process = Command::new(env!("CARGO_BIN_EXE_vimp-server"))
+    let process = Command::new(env!("CARGO_BIN_EXE_vidino-server"))
         .current_dir(&root)
         .args(["--bind", &format!("127.0.0.1:{game_port}"), "--health-port", &health_port.to_string(), "--cfg", "server.cfg"])
         .stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();

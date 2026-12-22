@@ -1,6 +1,6 @@
 // roster_test: roster.h (the server's list of every player, and the player list made of it and the players in
 // range), no game.
-#include <windows.h>  // first, as in vimp.cpp: its empty near and far macros must not touch roster.h
+#include <windows.h>  // first, as in vidino.cpp: its empty near and far macros must not touch roster.h
 
 #include "roster.h"
 

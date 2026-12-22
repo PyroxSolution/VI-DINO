@@ -22,15 +22,15 @@ fn seq_len(t: &Table) -> Option<usize> {
 }
 
 /// The numbers of a CfxLua vector (a type mlua does not know: `Value::Other`), asked of the prelude
-/// (`__vimp_vecparts`): (2, 3 or 4, or 5 for a quaternion; x, y, z, w). None: not a vector.
+/// (`__vidino_vecparts`): (2, 3 or 4, or 5 for a quaternion; x, y, z, w). None: not a vector.
 fn native_vec(lua: &Lua, v: &Value) -> Option<(usize, [f64; 4])> {
-    let f: mlua::Function = lua.globals().get("__vimp_vecparts").ok()?;
+    let f: mlua::Function = lua.globals().get("__vidino_vecparts").ok()?;
     let (n, x, y, z, w): (usize, Option<f64>, Option<f64>, Option<f64>, Option<f64>) = f.call(v.clone()).ok()?;
     (2..=5).contains(&n).then(|| (n, [x.unwrap_or(0.0), y.unwrap_or(0.0), z.unwrap_or(0.0), w.unwrap_or(0.0)]))
 }
 
 fn vec_size(t: &Table) -> Option<i64> {
-    t.metatable()?.raw_get::<Option<i64>>("__vimp_vec").ok().flatten()
+    t.metatable()?.raw_get::<Option<i64>>("__vidino_vec").ok().flatten()
 }
 
 fn put_len(out: &mut Vec<u8>, n: usize, fix: u8, fix_max: usize, b16: u8, b32: u8) {
@@ -120,7 +120,7 @@ pub fn pack_value(lua: &Lua, v: &Value, out: &mut Vec<u8>, depth: u32) -> Result
             put_bin_like(out, &b, true);
         }
         Value::Function(f) => {
-            let reffunc: mlua::Function = lua.globals().get("__vimp_reffunc")?;
+            let reffunc: mlua::Function = lua.globals().get("__vidino_reffunc")?;
             let id: String = reffunc.call(f.clone())?;
             put_ext(out, EXT_FUNCREF, id.as_bytes());
         }
@@ -224,7 +224,7 @@ fn read_value(lua: &Lua, r: &mut Rd, depth: u32) -> Result<Value> {
         let ty = r.u8()? as i8;
         let data = r.take(n)?;
         if ty == EXT_FUNCREF {
-            let make: mlua::Function = lua.globals().get("__vimp_makeref")?;
+            let make: mlua::Function = lua.globals().get("__vidino_makeref")?;
             return make.call(lua.create_string(data)?);
         }
         if (EXT_VEC2..=EXT_VEC2 + 3).contains(&ty) {

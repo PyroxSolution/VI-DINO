@@ -1,8 +1,8 @@
-// ui_kit.h: how VI:MP's in-game interface looks (the identity in docs/IDENTITY.md, design/brand.html).
+// ui_kit.h: how VI-DINO's in-game interface looks (the identity in docs/IDENTITY.md, design/brand.html).
 //
 // ViceHook's overlay draws rectangles, Segoe UI text and PNG images, nothing else. The identity needs its own
 // typeface (Barlow Condensed) and slanted shapes, so this file renders each string and each shape once with
-// GDI+ into a small PNG in %TEMP%\vimp-ui and hands it to ViceHook as a texture (createTexture / drawImage).
+// GDI+ into a small PNG in %TEMP%\vidino-ui and hands it to ViceHook as a texture (createTexture / drawImage).
 // A string is rendered the first time it is drawn; until its texture exists (a few per frame at most) it is
 // drawn with ViceHook's own text. The fonts are inside the module (ui_fonts.rc), nothing to install.
 //
@@ -31,7 +31,7 @@ namespace Gdiplus { using std::max; using std::min; }
 
 namespace kit {
 
-// ---- the palette (design/vimp.css), 0xRRGGBB ---------------------------------------------------------
+// ---- the palette (design/vidino.css), 0xRRGGBB ---------------------------------------------------------
 // The player's theme (a `theme` from resources.vimp.app, personal.h) may change them once, before anything is drawn
 // (setColour); without one they are these.
 inline uint32_t kNight0 = 0x0B0914, kNight2 = 0x1C1730, kFlamingo = 0xFF4F8B, kSunset = 0xFF9A4D,
@@ -150,12 +150,12 @@ inline bool init() {
     // running (two instances) keeps its folders.
     wchar_t tmp[MAX_PATH] = {};
     GetTempPathW(MAX_PATH, tmp);
-    g_tmp = std::wstring(tmp) + L"vimp-ui";
+    g_tmp = std::wstring(tmp) + L"vidino-ui";
     CreateDirectoryW(g_tmp.c_str(), nullptr);
     const DWORD pid = GetCurrentProcessId();
     g_tmp += L"\\" + std::to_wstring(pid) + L"-" + std::to_wstring(GetTickCount64());
     WIN32_FIND_DATAW fd;
-    std::wstring root = std::wstring(tmp) + L"vimp-ui\\";
+    std::wstring root = std::wstring(tmp) + L"vidino-ui\\";
     HANDLE h = FindFirstFileW((root + L"*").c_str(), &fd);
     if (h != INVALID_HANDLE_VALUE) {
         do {
@@ -368,22 +368,36 @@ inline void dot(float cx, float cy, float d, uint32_t rgb, float a = 1.0f) {
     slant(cx - d / 2 - lean(d) / 2, cy - d / 2, d + lean(d), d, rgb, a);
 }
 
-// ---- the wordmark: VI:MP ----------------------------------------------------------------------------------
+// ---- the wordmark: VI-DINO --------------------------------------------------------------------------------
 inline std::map<uint64_t, Tex> g_logos;
 
-// `size` is the type size; returns the width drawn. The colon is flamingo over aqua unless `mono`.
+// The hyphen: a bar slanted like the letters, wider and thicker than the type's own so it reads at 20 pixels. In
+// pixels, for a type size of `px`; `room` is all it takes between the two words.
+struct Hyphen { float w, h, slant, left, room; };
+inline Hyphen hyphen(int px) {
+    const float w = std::max(4.0f, std::round(px * 0.26f)), h = std::max(2.0f, std::round(px * 0.15f)), s = lean(h);
+    return {w, h, s, px * 0.055f, px * 0.055f + w + s + px * 0.05f};
+}
+
+inline float logoWidth(float size) {
+    int px = std::max(8, static_cast<int>(size + 0.5f));
+    if (!init()) return measure("VI-DINO", size, BLACK_IT);
+    return std::ceil(measure("VI", static_cast<float>(px), BLACK_IT) + measure("DINO", static_cast<float>(px), BLACK_IT) + hyphen(px).room);
+}
+
+// `size` is the type size; returns the width drawn. The hyphen is half flamingo, half aqua unless `mono`.
 inline float logo(float x, float y, float size, uint32_t rgb, bool mono, float a = 1.0f) {
     int px = std::max(8, static_cast<int>(size + 0.5f));
-    if (!init()) return text("VI:MP", x, y, size, BLACK_IT, rgb, a, 0, false);
+    if (!init()) return text("VI-DINO", x, y, size, BLACK_IT, rgb, a, 0, false);
     uint64_t k = (static_cast<uint64_t>(px) << 32) | (rgb << 1) | (mono ? 1 : 0);
     auto it = g_logos.find(k);
     if (it == g_logos.end()) {
-        if (!mayRender()) return px * 1.9f;
-        float vi = layout(L"VI", BLACK_IT, px, 0, nullptr), mp = layout(L"MP", BLACK_IT, px, 0, nullptr);
-        float d = std::round(px * 0.17f), gapL = px * 0.07f, gapR = px * 0.09f, sk = lean(d);
+        if (!mayRender()) return logoWidth(size);
+        const float vi = layout(L"VI", BLACK_IT, px, 0, nullptr);
+        const Hyphen hy = hyphen(px);
         Tex t;
         t.pad = px / 4 + 2;
-        t.adv = std::ceil(vi + gapL + d + sk + gapR + mp);
+        t.adv = logoWidth(size);
         t.w = static_cast<int>(t.adv) + 2 * t.pad;
         t.h = static_cast<int>(std::ceil(px * 1.2f)) + 2;
         Gdiplus::Bitmap bmp(t.w, t.h, PixelFormat32bppARGB);
@@ -395,30 +409,28 @@ inline float logo(float x, float y, float size, uint32_t rgb, bool mono, float a
         auto em = static_cast<Gdiplus::REAL>(px);
         float ox = static_cast<float>(t.pad);
         path.AddString(L"VI", 2, g_family[BLACK_IT], g_style[BLACK_IT], em, Gdiplus::PointF(ox, 0), &fmt);
-        float dx = ox + vi + gapL;
-        path.AddString(L"MP", 2, g_family[BLACK_IT], g_style[BLACK_IT], em, Gdiplus::PointF(dx + d + sk + gapR, 0), &fmt);
+        path.AddString(L"DINO", 4, g_family[BLACK_IT], g_style[BLACK_IT], em, Gdiplus::PointF(ox + vi + hy.room, 0), &fmt);
         auto col = [](uint32_t c) { return Gdiplus::Color(255, (c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF); };
-        Gdiplus::SolidBrush ink(col(rgb)), top(col(mono ? rgb : kFlamingo)), low(col(mono ? rgb : kAqua));
+        Gdiplus::SolidBrush ink(col(rgb)), first(col(kFlamingo)), second(col(kAqua));
         g.FillPath(&ink, &path);
-        // The capitals sit between about 0.26 and 0.96 of the size; the two squares are centred there.
-        float mid = px * 0.61f, gap = px * 0.15f;
-        float y1 = std::round(mid - gap / 2 - d), y2 = std::round(mid + gap / 2);
-        Gdiplus::PointF a1[4] = {{dx + sk + sk * 0.6f, y1}, {dx + sk + sk * 0.6f + d, y1}, {dx + sk * 0.6f + d, y1 + d}, {dx + sk * 0.6f, y1 + d}};
-        Gdiplus::PointF a2[4] = {{dx + sk, y2}, {dx + sk + d, y2}, {dx + d, y2 + d}, {dx, y2 + d}};
-        g.FillPolygon(&top, a1, 4);
-        g.FillPolygon(&low, a2, 4);
+        // The capitals sit between about 0.26 and 0.96 of the size; the hyphen is centred there.
+        const float hx = ox + vi + hy.left, top = std::round(px * 0.61f - hy.h / 2), low = top + hy.h;
+        auto bar = [&](Gdiplus::SolidBrush& brush, float from, float to) {
+            Gdiplus::PointF p[4] = {{from + hy.slant, top}, {to + hy.slant, top}, {to, low}, {from, low}};
+            g.FillPolygon(&brush, p, 4);
+        };
+        if (mono) {
+            bar(ink, hx, hx + hy.w);
+        } else {
+            bar(first, hx, hx + hy.w / 2);
+            bar(second, hx + hy.w / 2, hx + hy.w);
+        }
         t.id = publish(bmp);
         it = g_logos.emplace(k, t).first;
     }
     const Tex& t = it->second;
     if (t.id >= 0) drawImage(t.id, (std::round(x) - t.pad) / W, std::round(y) / H, static_cast<float>(t.w) / W, static_cast<float>(t.h) / H, a);
     return t.adv;
-}
-
-inline float logoWidth(float size) {
-    int px = std::max(8, static_cast<int>(size + 0.5f));
-    if (!init()) return measure("VI:MP", size, BLACK_IT);
-    return std::ceil(measure("VI", static_cast<float>(px), BLACK_IT) + measure("MP", static_cast<float>(px), BLACK_IT) + px * 0.37f);
 }
 
 // ---- what the interface shows -------------------------------------------------------------------------------

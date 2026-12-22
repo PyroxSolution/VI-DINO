@@ -112,16 +112,16 @@ impl Bridge {
             return Ok(String::new());
         }
         self.not_gone("JS")?;
-        let file = std::env::temp_dir().join(format!("vimp-js-host-{}-{}.js", std::process::id(), HOST_FILES.fetch_add(1, Ordering::Relaxed)));
+        let file = std::env::temp_dir().join(format!("vidino-js-host-{}-{}.js", std::process::id(), HOST_FILES.fetch_add(1, Ordering::Relaxed)));
         std::fs::write(&file, HOST_JS).map_err(|e| format!("cannot write {}: {e}", file.display()))?;
         let mut cmd = Command::new(node);
         cmd.arg(&file);
-        let r = self.launch(cmd, format!("Node.js not found ({node}): extract the release's VI-MP-runtimes zip into VI:MP's folder (its node folder goes beside vimp-server), install Node.js {MIN_NODE} or newer, or set vimp_js_node"));
+        let r = self.launch(cmd, format!("Node.js not found ({node}): extract the release's VI-DINO-runtimes zip into VI-DINO's folder (its node folder goes beside vidino-server), install Node.js {MIN_NODE} or newer, or set vidino_js_node"));
         let _ = std::fs::remove_file(&file);
         let r = r.and_then(|version| {
             let major: u32 = version.trim_start_matches('v').split('.').next().and_then(|m| m.parse().ok()).unwrap_or(0);
             if major < MIN_NODE {
-                return Err(format!("Node.js {version} is too old: VI:MP needs {MIN_NODE} or newer"));
+                return Err(format!("Node.js {version} is too old: VI-DINO needs {MIN_NODE} or newer"));
             }
             Ok(version)
         });
@@ -135,13 +135,13 @@ impl Bridge {
         self.not_gone("C#")?;
         if !host.is_file() {
             return Err(format!(
-                "the C# host is not there ({}): put VI:MP's cs folder beside vimp-server, build it with `dotnet build dotnet\\CitizenFX.Core.Server -c Release -o <the server's folder>\\cs`, or set vimp_csharp_host",
+                "the C# host is not there ({}): put VI-DINO's cs folder beside vidino-server, build it with `dotnet build dotnet\\CitizenFX.Core.Server -c Release -o <the server's folder>\\cs`, or set vidino_csharp_host",
                 host.display()
             ));
         }
         let mut cmd = Command::new(dotnet);
         cmd.arg(host);
-        let not_found = format!(".NET not found ({dotnet}): extract the release's VI-MP-runtimes zip into VI:MP's folder (its dotnet folder goes beside vimp-server), install the .NET {MIN_DOTNET} runtime or newer, or set vimp_dotnet");
+        let not_found = format!(".NET not found ({dotnet}): extract the release's VI-DINO-runtimes zip into VI-DINO's folder (its dotnet folder goes beside vidino-server), install the .NET {MIN_DOTNET} runtime or newer, or set vidino_dotnet");
         let r = self.launch(cmd, not_found);
         self.started(r)
     }

@@ -1,13 +1,13 @@
-# The VI:MP identity
+# The VI-DINO identity
 
-The multiplayer is called **VI:MP**. This document defines how it looks. The in-game overlay already uses it; the
-window is written in HTML, ready for `vimp.exe` to host.
+The multiplayer is called **VI-DINO**. This document defines how it looks. The in-game overlay already uses it; the
+window is written in HTML, ready for `vidino.exe` to host.
 
 | What | Where |
 |---|---|
 | Brand sheet, banner and icon | `design/brand.html`, `design/banner.html`, `design/icon.html` (images in `design/screenshots`) |
-| `vimp.exe`'s icon (file, window, taskbar) | `cli/vimp.ico`: `icon.png` for 48 px and up, `icon-small.html` (only "VI:") for 16 to 40 px |
-| Colours and type for HTML | `design/vimp.css` |
+| `vidino.exe`'s icon (file, window, taskbar) | `cli/vidino.ico`: `icon.png` for 48 px and up, `icon-small.html` (only "VI:") for 16 to 40 px |
+| Colours and type for HTML | `design/vidino.css` |
 | The same colours, and the overlay drawing code | `client/ui_kit.h` |
 | The window, with data and keyboard | `launcher/index.html`, `launcher.css`, `app.js` |
 | Fonts and their licences | `assets/fonts`, `assets/fonts/LICENSES.md` |
@@ -16,7 +16,7 @@ To redo an image: `sh design/shot.sh banner.html 1280 720`.
 
 ## Brand
 
-- **Name:** VI:MP, always in capitals and with the colon. In file names and commands it stays `vimp`.
+- **Name:** VI-DINO, always in capitals and with the colon. In file names and commands it stays `vidino`.
 - **Logo:** Barlow Condensed Black Italic. The colon is two slanted squares, flamingo on top and aqua below. On a
   coloured background it goes in a single ink. The "VI" with sunset bands is for covers only.
 - **The stripe:** three slanted bands (flamingo, sunset, aqua, in a 5 : 2 : 1 ratio). It crowns the panels.
@@ -50,8 +50,8 @@ All three are under the SIL Open Font License 1.1.
 ## The overlay
 
 ViceHook only draws rectangles, text in Segoe UI, and images. To use our own typeface and the slanted shapes,
-`ui_kit.h` draws each string and each shape once with GDI+ into a small PNG (`%TEMP%\vimp-ui\<pid>`) and hands it to
-ViceHook as a texture. The fonts are embedded in `vimp.asi` (`ui_fonts.rc`), so installing it does not change.
+`ui_kit.h` draws each string and each shape once with GDI+ into a small PNG (`%TEMP%\vidino-ui\<pid>`) and hands it to
+ViceHook as a texture. The fonts are embedded in `vidino.asi` (`ui_fonts.rc`), so installing it does not change.
 
 - A new string is drawn the first time it appears (up to 24 per frame); for that frame it shows in Segoe UI.
 - ViceHook never frees textures. There is a cap of 6000 per session; past it, new strings show in Segoe UI. A long
@@ -67,8 +67,8 @@ ViceHook as a texture. The fonts are embedded in `vimp.asi` (`ui_fonts.rc`), so 
 `launcher/` is the whole window: a list with search, filters, favorites, server detail, direct connect, and keyboard
 control (arrows, Enter, Ctrl K). It does nothing on its own: it talks to the program that shows it.
 
-- The program calls `window.vimp.state({ profile, game, client, vicehook, servers })`, `window.vimp.server({ id, ... })`
-  when one changes, and `window.vimp.notice({ kind: 'ok'|'bad'|'info', text })` for a short notice. A server has:
+- The program calls `window.vidino.state({ profile, game, client, vicehook, servers })`, `window.vidino.server({ id, ... })`
+  when one changes, and `window.vidino.notice({ kind: 'ok'|'bad'|'info', text })` for a short notice. A server has:
   `id, name, addr, sub, mode, language, players, slots, ping (null: no answer), fav, recent, local, locked, photo,
   description, resources[], who[]`.
 - The window sends `{cmd:'play', id}`, `{cmd:'direct', addr}`, `{cmd:'fav', id, on, name}`, `{cmd:'copy', text}`,
@@ -79,29 +79,29 @@ control (arrows, Enter, Ctrl K). It does nothing on its own: it talks to the pro
   `window.ipc.postMessage(JSON)` when there is one (wry), else `chrome.webview.postMessage`.
 - Opened in a browser, it uses sample data.
 
-`vimp.exe` with no command shows it (`cli/src/window.rs`: wry and tao, a frameless WebView2 with the page and the fonts
+`vidino.exe` with no command shows it (`cli/src/window.rs`: wry and tao, a frameless WebView2 with the page and the fonts
 inside the exe). It lists the saved servers (favorites), the ones on this PC (ports 7700 to 7999 and 17900 to 17999),
-the ones on the local network that answer a broadcast on 7788, and recent ones. Connect runs `vimp play <addr> --name
+the ones on the local network that answer a broadcast on 7788, and recent ones. Connect runs `vidino play <addr> --name
 <profile>` (with `--password` for a locked server). "Host server" opens a screen that edits a FiveM-style
-`server.cfg` beside config.ini (`server\server.cfg`, resources in `server\resources`) and runs `vimp-server --cfg` with
-it until the window closes; `state.host` is that file, `state.hosting` the running server with the end of its log. `VIMP_UI_DIR=<repo>` serves the page
-from disk while working on it, `VIMP_UI_DEVTOOLS=1` opens the inspector (debug builds), and `VIMP_UI_EVAL=<js>` runs a script once
+`server.cfg` beside config.ini (`server\server.cfg`, resources in `server\resources`) and runs `vidino-server --cfg` with
+it until the window closes; `state.host` is that file, `state.hosting` the running server with the end of its log. `VIDINO_UI_DIR=<repo>` serves the page
+from disk while working on it, `VIDINO_UI_DEVTOOLS=1` opens the inspector (debug builds), and `VIDINO_UI_EVAL=<js>` runs a script once
 after the first list (for tests).
 
-Settings edits the `[vimp]` keys of config.ini: `language`, `name`, `larp`, `runtime`, `game` (Browse opens Windows'
+Settings edits the `[vidino]` keys of config.ini: `language`, `name`, `larp`, `runtime`, `game` (Browse opens Windows'
 file picker), `auto_update` and `update_channel`. Graphics, controls and intro movies are not there: the game takes them
 from the layer's own settings (larp's F10 menu, settings.ini). Older launchers' `resolution`, `upscaler`, `quality`,
 `fg`, `controls` and `skip_intro` keys are ignored and dropped on the next save. The profile menu (top right) keeps the names in `[profiles]`: picking one sets `name`, typing a new one adds
 it. The page sends `{cmd:'settings', language, name, larp, runtime, game, auto_update, update_channel, <in-game keys>}`,
-`{cmd:'profile', name, remove}` and `{cmd:'browse', what}`; the host answers a pick with `window.vimp.picked({ what,
+`{cmd:'profile', name, remove}` and `{cmd:'browse', what}`; the host answers a pick with `window.vidino.picked({ what,
 path })`.
 
 Quick setup: on the first run (`state.setup` is true while config.ini has no `setup` key and no game layer works) the
 window covers itself with a wizard of five steps: the build (larp, VIctory, Darner or "not sure"), its folder, the game,
 the name, and a summary. Each step gets a tick when the host finds what it needs: the page sends `{cmd:'setup_check',
-seq, larp, game, runtime, name}` a moment after each change and the host answers `window.vimp.setupCheck({ seq, layer,
+seq, larp, game, runtime, name}` a moment after each change and the host answers `window.vidino.setupCheck({ seq, layer,
 game, client, name })`, each `{ ok, text, ... }`, without saving anything. `{cmd:'setup_scan'}` looks for builds in
 folders named like one (on local disks, their Games folder, the desktop, Downloads, Documents) and answers
-`window.vimp.setupFound([{ family, label, root, exe }])`; `{cmd:'browse', what, runtime}` narrows the picker to that
+`window.vidino.setupFound([{ family, label, root, exe }])`; `{cmd:'browse', what, runtime}` narrows the picker to that
 build's program. Save sends `settings` with `setup:'done'`; Skip sends `{cmd:'setup_done'}`. Settings has "Run quick
 setup" to open it again.

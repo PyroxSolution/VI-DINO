@@ -9,14 +9,14 @@ $ErrorActionPreference = 'Stop'
 $at = Join-Path $PSScriptRoot 'autotest.ps1'
 $runs = @()
 foreach ($on in '0', '1') {
-    & powershell -ExecutionPolicy Bypass -File $at -Move lead -Minutes $Minutes -Label "population-$on" -Extra "VIMP_PLAYERS_ONLY=$on" |
+    & powershell -ExecutionPolicy Bypass -File $at -Move lead -Minutes $Minutes -Label "population-$on" -Extra "VIDINO_PLAYERS_ONLY=$on" |
         Select-String 'Results in|not done|closed by itself' | ForEach-Object { $_.Line }
     $runs += Get-ChildItem (Join-Path (Split-Path $PSScriptRoot -Parent) 'runs\autotest') -Directory | Sort-Object Name | Select-Object -Last 1
 }
 foreach ($i in 0, 1) {
     "== players_only=$i ($($runs[$i].Name))"
-    $log = Join-Path $runs[$i].FullName 'vimp.log'
-    if (Test-Path $log) { Select-String -Path $log -Pattern 'population: ' | ForEach-Object { $_.Line } } else { '  no vimp.log' }
+    $log = Join-Path $runs[$i].FullName 'vidino.log'
+    if (Test-Path $log) { Select-String -Path $log -Pattern 'population: ' | ForEach-Object { $_.Line } } else { '  no vidino.log' }
 }
 'Pass: with players_only=1, 10 s after clearing, people and vehicles are down to the players and their copies'
 '(a handful), against tens or hundreds with players_only=0.'

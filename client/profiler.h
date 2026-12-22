@@ -86,10 +86,10 @@ public:
 
     // Chrome's trace format, with every '<' escaped so that it can stand inside a page's <script>.
     std::string json(const char* side) const {
-        std::string out = "{\"displayTimeUnit\":\"ms\",\"otherData\":{\"app\":\"VI:MP\",\"side\":\"";
+        std::string out = "{\"displayTimeUnit\":\"ms\",\"otherData\":{\"app\":\"VI-DINO\",\"side\":\"";
         out += side;
         out += "\",\"frames\":" + std::to_string(frames_) + "},\"traceEvents\":[";
-        out += "{\"name\":\"process_name\",\"ph\":\"M\",\"pid\":1,\"tid\":1,\"args\":{\"name\":\"VI:MP ";
+        out += "{\"name\":\"process_name\",\"ph\":\"M\",\"pid\":1,\"tid\":1,\"args\":{\"name\":\"VI-DINO ";
         out += side;
         out += "\"}},{\"name\":\"thread_name\",\"ph\":\"M\",\"pid\":1,\"tid\":1,\"args\":{\"name\":\"Frames\"}}"
                ",{\"name\":\"thread_name\",\"ph\":\"M\",\"pid\":1,\"tid\":2,\"args\":{\"name\":\"Resources\"}}";

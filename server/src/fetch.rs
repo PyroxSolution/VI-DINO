@@ -89,7 +89,7 @@ impl Fetcher {
         if workers < MAX_WORKERS && workers < self.waiting.load(Ordering::SeqCst) {
             self.workers.fetch_add(1, Ordering::SeqCst);
             let (queue, done, waiting) = (self.queue.clone(), self.done_tx.clone(), self.waiting.clone());
-            let spawned = std::thread::Builder::new().name("vimp-http".into()).spawn(move || work(queue, done, waiting));
+            let spawned = std::thread::Builder::new().name("vidino-http".into()).spawn(move || work(queue, done, waiting));
             if spawned.is_err() {
                 self.workers.fetch_sub(1, Ordering::SeqCst);
             }

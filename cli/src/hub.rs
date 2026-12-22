@@ -42,7 +42,7 @@ const PAGE_OK: [&str; 21] = [
 ];
 const THEME_OK: [&str; 12] = ["json", "png", "jpg", "jpeg", "webp", "svg", "ttf", "otf", "woff", "woff2", "txt", "md"];
 
-/// The hub's address: `resources_hub` in config.ini's [vimp] (a test hub), else URL. No trailing slash.
+/// The hub's address: `resources_hub` in config.ini's [vidino] (a test hub), else URL. No trailing slash.
 pub fn base(configured: Option<String>) -> String {
     configured.map(|u| u.trim().trim_end_matches('/').to_string()).filter(|u| !u.is_empty()).unwrap_or_else(|| URL.to_string())
 }
@@ -67,7 +67,7 @@ pub fn page_url(base: &str, name: Option<&str>) -> Option<String> {
 fn curl(base: &str, url: &str) -> std::process::Command {
     let proto = if local(base) { "=http,https" } else { "=https" };
     let mut c = update::tool("curl");
-    c.args(["-fsSL", "--proto", proto, "--proto-redir", proto, "-A"]).arg(format!("VI-MP-launcher/{}", update::current())).arg(url);
+    c.args(["-fsSL", "--proto", proto, "--proto-redir", proto, "-A"]).arg(format!("VI-DINO-launcher/{}", update::current())).arg(url);
     c
 }
 
@@ -87,8 +87,8 @@ pub struct Entry {
     pub version: String,
     pub sha256: String,
     pub size: u64,
-    /// The oldest VI:MP it runs on ("" when it does not say).
-    pub min_vimp: String,
+    /// The oldest VI-DINO it runs on ("" when it does not say).
+    pub min_vidino: String,
     pub dependencies: Vec<String>,
     /// Its main picture, a path on the hub (`picture_path`), or "".
     pub cover: String,
@@ -215,7 +215,7 @@ fn entry(e: &Json) -> Option<Entry> {
         return None;
     }
     let size = e.num("size").filter(|n| n.is_finite() && *n >= 0.0).unwrap_or(0.0) as u64;
-    let min_vimp = text(e, "minVimp", 24);
+    let min_vidino = text(e, "minVimp", 24);
     let title = text(e, "title", 64);
     let cover = e.str("cover").and_then(|p| picture_path(p, &name, false)).unwrap_or_default();
     Some(Entry {
@@ -226,7 +226,7 @@ fn entry(e: &Json) -> Option<Entry> {
         downloads: e.num("downloads").filter(|n| n.is_finite() && *n >= 0.0).unwrap_or(0.0) as u64,
         tags: texts(e, "tags", |t| !t.is_empty() && t.len() <= 24 && t.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')),
         dependencies: texts(e, "dependencies", valid_name),
-        min_vimp: if valid_version(&min_vimp) { min_vimp } else { String::new() },
+        min_vidino: if valid_version(&min_vidino) { min_vidino } else { String::new() },
         name,
         kind,
         version,
@@ -458,7 +458,7 @@ fn back_up(dir: &Path, name: &str, version: &str, backups: &Path) -> Result<Path
 }
 
 fn work_dir(e: &Entry) -> PathBuf {
-    std::env::temp_dir().join("vimp-hub").join(format!("{}-{}", e.name, e.version))
+    std::env::temp_dir().join("vidino-hub").join(format!("{}-{}", e.name, e.version))
 }
 
 /// Downloads the zip into `dir` and checks its size and SHA-256 against the catalog's. A file that does not
@@ -518,8 +518,8 @@ pub struct Done {
 
 /// Downloads, checks and puts one resource in its place (`Places::dir_for`). Its dependencies are the caller's.
 pub fn install(base: &str, e: &Entry, places: &Places) -> Result<Done, String> {
-    if !e.min_vimp.is_empty() && update::compare(&update::current(), &e.min_vimp) == std::cmp::Ordering::Less {
-        return Err(format!("{} {} needs VI:MP {} or newer (this is {})", e.name, e.version, e.min_vimp, update::current()));
+    if !e.min_vidino.is_empty() && update::compare(&update::current(), &e.min_vidino) == std::cmp::Ordering::Less {
+        return Err(format!("{} {} needs VI-DINO {} or newer (this is {})", e.name, e.version, e.min_vidino, update::current()));
     }
     let target = places.dir_for(e).join(&e.name);
     let old = if target.exists() {
@@ -611,7 +611,7 @@ mod tests {
         for bad in ["a", "-x", "Speedo", "a/b", "..", "a b", &"x".repeat(49)] {
             assert!(!valid_name(bad), "{bad}");
         }
-        for ok in ["1.0.0", "0.10.3", "2.0.0-vimp", "1.2.0-beta.3"] {
+        for ok in ["1.0.0", "0.10.3", "2.0.0-vidino", "1.2.0-beta.3"] {
             assert!(valid_version(ok), "{ok}");
         }
         for bad in ["1.0", "01.0.0", "1.0.0-", "1.0.0-Beta", "1.0.0-beta.x", "1.0.0/../x", "1.0.0-beta.01"] {
@@ -643,7 +643,7 @@ mod tests {
         assert_eq!(s.dependencies, ["oxmysql"]);
         assert!(!s.personal() && list[1].personal());
         assert_eq!(list[1].title, "neon");
-        assert_eq!(list[1].min_vimp, "", "not a version");
+        assert_eq!(list[1].min_vidino, "", "not a version");
         assert_eq!(s.cover, "/media/vimp-speedometer/1.0.3/cover.webp");
         assert_eq!(list[1].cover, "", "only the hub's own pictures");
         assert!(parse("{}").is_err() && parse("nope").is_err());
@@ -764,14 +764,14 @@ mod tests {
         assert_eq!(base(None), URL);
     }
 
-    /// Against a live hub (VI-MP/resources' tools/dev.mjs): VIMP_HUB_TEST=http://127.0.0.1:8787
-    /// cargo test -p vimp hub::tests::live -- --ignored
+    /// Against a live hub (VI-MP/resources' tools/dev.mjs): VIDINO_HUB_TEST=http://127.0.0.1:8787
+    /// cargo test -p vidino hub::tests::live -- --ignored
     #[test]
     #[ignore]
     fn live() {
-        let base = base(std::env::var("VIMP_HUB_TEST").ok());
+        let base = base(std::env::var("VIDINO_HUB_TEST").ok());
         let list = fetch(&base).unwrap();
-        let root = std::env::temp_dir().join(format!("vimp-hub-live-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-hub-live-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let places = Places { resources: root.join("resources"), personal: root.join("personal"), backups: root.join("backups") };
         let speedo = list.iter().find(|e| e.name == "vimp-speedometer").expect("the hub lists vimp-speedometer");
@@ -794,16 +794,16 @@ mod tests {
 
     #[test]
     fn installs_and_keeps_what_it_replaces() {
-        let root = std::env::temp_dir().join(format!("vimp-hub-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-hub-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let places = Places { resources: root.join("resources"), personal: root.join("personal"), backups: root.join("backups") };
         // The user's own folder of that name is never replaced.
         let own = places.resources.join("speedo");
         std::fs::create_dir_all(&own).unwrap();
         let mut e = entry("speedo", "server");
-        e.min_vimp = "999.0.0".into();
-        assert!(install(URL, &e, &places).unwrap_err().contains("needs VI:MP"));
-        e.min_vimp.clear();
+        e.min_vidino = "999.0.0".into();
+        assert!(install(URL, &e, &places).unwrap_err().contains("needs VI-DINO"));
+        e.min_vidino.clear();
         assert!(install(URL, &e, &places).unwrap_err().contains("did not put it there"));
         assert!(remove(&own, &places).unwrap_err().contains("left as it is"));
         assert!(own.is_dir());

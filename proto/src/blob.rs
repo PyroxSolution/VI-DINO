@@ -2,7 +2,7 @@
 //! of at most `MAX_DATA` bytes. The reliable lane hands items over in order, so a receiver just
 //! appends pieces until one says there are no more.
 //!
-//! A client that has not sent a blob is never sent one: an older vimp.asi does not know the item,
+//! A client that has not sent a blob is never sent one: an older vidino.asi does not know the item,
 //! and an item it cannot read would hold its lane. A client that runs scripts says so with HELLO_SCRIPTS.
 
 use crate::{Item, MAX_DATA};
@@ -70,8 +70,8 @@ pub const KIND_PICKUP: u8 = 23;
 /// Server to client: that weapon is gone from the ground, taken by a player (0: it lay too long, or the server
 /// took it) (see `picked`). The taker's game gives the weapon to its own player.
 pub const KIND_PICKED: u8 = 24;
-/// Both ways (empty). Client to server: we can send our log (vimp.ini log_upload=1). Server to client, the answer
-/// of a server that keeps its players' logs (vimp_client_logs on): send it, from its first line, as KIND_LOG.
+/// Both ways (empty). Client to server: we can send our log (vidino.ini log_upload=1). Server to client, the answer
+/// of a server that keeps its players' logs (vidino_client_logs on): send it, from its first line, as KIND_LOG.
 pub const KIND_HELLO_LOGS: u8 = 25;
 /// Client to server, after the server's KIND_HELLO_LOGS: the next whole lines of the client's log (UTF-8, `\n` after
 /// each), at most LOG_CHUNK bytes, in order. The server appends them to that player's file.
@@ -79,11 +79,11 @@ pub const KIND_LOG: u8 = 26;
 /// The most a KIND_LOG carries: small, so that a lost piece holds back little of the reliable channel behind it.
 pub const LOG_CHUNK: usize = 1024;
 /// Both ways. Client to server (empty): we share the game's own people near us as ENTITY_PED entities (CLAIM, MOVE,
-/// APPEARANCE, HEALTH) and show the others'. Server to client, the answer of a server with vimp_npc_sync on: u8 the
+/// APPEARANCE, HEALTH) and show the others'. Server to client, the answer of a server with vidino_npc_sync on: u8 the
 /// most people one player may share at once. Without it the client keeps its people to itself, as before.
 pub const KIND_HELLO_NPCS: u8 = 27;
 /// HELLO_NPCS answer flag (its second byte):
-/// bit 0: hits on shared people go to their owner (vimp_npc_damage on).
+/// bit 0: hits on shared people go to their owner (vidino_npc_damage on).
 /// bit 1: server hands over NPCs when owner leaves or releases them (S10; always set by newer servers).
 pub const NPCS_DAMAGE: u8 = 1;
 pub const NPCS_HANDOVER: u8 = 1 << 1;
@@ -128,7 +128,7 @@ pub const KIND_FILE_KEY: u8 = 35;
 /// stands, so it stays in everyone's game; an older client sends GONE and it went from the others' games.
 pub const KIND_PARK: u8 = 38;
 /// Client to server, after WELCOME: "I take the server's clock and weather" (body: nothing). A server with
-/// vimp_world on answers with a KIND_WORLD at once and again every WORLD_EVERY_MS and on each change.
+/// vidino_world on answers with a KIND_WORLD at once and again every WORLD_EVERY_MS and on each change.
 pub const KIND_HELLO_WORLD: u8 = 39;
 /// Server to client: the world's clock and weather (see `world`).
 pub const KIND_WORLD: u8 = 40;
@@ -206,7 +206,7 @@ pub const KIND_HELLO_KEYS: u8 = 49;
 pub const KIND_HELLO_JS: u8 = 50;
 pub const KIND_HELLO_CS: u8 = 51;
 /// Client to server, after WELCOME (empty): I can show server-wide player map blips. The server answers only when
-/// `vimp_global_blips` is on; only then does it send `GLOBAL_BLIPS` datagrams.
+/// `vidino_global_blips` is on; only then does it send `GLOBAL_BLIPS` datagrams.
 pub const KIND_HELLO_GLOBAL_BLIPS: u8 = 52;
 /// Client to server, after WELCOME: the revision of the streamed files the game started with (32 bytes, the
 /// `revision` of the server's `/vimp/stream.json`), or empty when it started with none. A server streaming files
@@ -240,7 +240,7 @@ pub fn read_hello_integrity(body: &[u8]) -> u8 {
 pub const KIND_INTEGRITY: u8 = 54;
 
 /// Where a file of a KIND_INTEGRITY report is.
-pub const PLACE_MODS: u8 = 1; // the mods folder (where vimp.asi is), loaded or not
+pub const PLACE_MODS: u8 = 1; // the mods folder (where vidino.asi is), loaded or not
 pub const PLACE_GAME: u8 = 2; // loaded, from the game layer's own folders (INTEGRITY_LAYER; 0.3.3: only the folder of its exe)
 pub const PLACE_OTHER: u8 = 3; // loaded, from anywhere else but Windows' own folder
 /// Flags of a file of a KIND_INTEGRITY report.
@@ -579,7 +579,7 @@ pub const OWNER_DRIVER: u8 = 1;
 pub const OWNER_NEAREST: u8 = 2;
 /// Its owner left the server.
 pub const OWNER_LEFT: u8 = 3;
-/// The player it was handed to sent no pose of it within `vimp_server::HANDOVER_MS`.
+/// The player it was handed to sent no pose of it within `vidino_server::HANDOVER_MS`.
 pub const OWNER_SILENT: u8 = 4;
 /// Its owner left it behind (KIND_PARK) and no one near could take it: the server keeps it where it stands.
 pub const OWNER_PARKED: u8 = 5;
@@ -598,7 +598,7 @@ pub const SEAT_NO_VEHICLE: u8 = 3;
 pub const SEAT_JACKED: u8 = 4;
 
 /// KIND_SEAT_REQUEST's last byte: leave the seat, take it if free, or take it from the player in it (a jack: the
-/// server gives it when its `vimp_jacking` is on). An older server reads any byte but 0 as a take: it refuses a
+/// server gives it when its `vidino_jacking` is on). An older server reads any byte but 0 as a take: it refuses a
 /// jack with SEAT_TAKEN, as before.
 pub const SEAT_REQUEST_LEAVE: u8 = 0;
 pub const SEAT_REQUEST_TAKE: u8 = 1;
@@ -1182,7 +1182,7 @@ mod tests {
     fn integrity_round_trip() {
         use super::*;
         let files = vec![
-            IntegrityFile { place: PLACE_MODS, flags: FILE_LOADED, sha256: [7; 32], name: "vimp.asi".into() },
+            IntegrityFile { place: PLACE_MODS, flags: FILE_LOADED, sha256: [7; 32], name: "vidino.asi".into() },
             IntegrityFile { place: PLACE_OTHER, flags: FILE_LOADED | FILE_SIGNED, sha256: [9; 32], name: "overlay64.dll".into() },
         ];
         let b = integrity(&files);
@@ -1192,7 +1192,7 @@ mod tests {
         more.push(0);
         assert_eq!(read_integrity(&more), None, "bytes after the last file");
         let mut path = files.clone();
-        path[0].name = "..\\vimp.asi".into();
+        path[0].name = "..\\vidino.asi".into();
         assert_eq!(read_integrity(&integrity(&path)), None, "a path is not a file name");
         let mut place = b.clone();
         place[3] = 9;

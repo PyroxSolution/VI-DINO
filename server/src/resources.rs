@@ -624,46 +624,46 @@ pub struct Loaded {
 
 /// Convars in `server.cfg` that configure client-side sync and transport behavior.
 /// Replicated automatically to every connecting client even when written with `set` instead of `setr`,
-/// so server owners only need to edit `server.cfg` (no per-player `vimp.ini` edits required).
+/// so server owners only need to edit `server.cfg` (no per-player `vidino.ini` edits required).
 pub const CLIENT_SYNC_CONVARS: &[&str] = &[
     // Existing client sync tuning
-    "vimp_pose_hz",
+    "vidino_pose_hz",
     // A late pose's step eased out over this, and how long a person is carried past its newest pose (client/blend.h)
-    "vimp_error_blend_ms",
-    "vimp_ped_run_on_ms",
-    // How far past its newest pose a remote car is drawn, to show it in the present (client vimp.cpp carTime)
-    "vimp_car_predict_ms",
+    "vidino_error_blend_ms",
+    "vidino_ped_run_on_ms",
+    // How far past its newest pose a remote car is drawn, to show it in the present (client vidino.cpp carTime)
+    "vidino_car_predict_ms",
     // How many times a second each kind of sync data goes (client/syncrates.h)
-    "vimp_sync_hz",
-    "vimp_npc_rate",
-    "vimp_traffic_hz",
-    "vimp_aim_hz",
-    "vimp_controls_hz",
-    "vimp_motion_hz",
-    "vimp_delay_ms",
-    "vimp_delay_max_ms",
-    "vimp_trim_max_m",
-    "vimp_ahead_cap",
+    "vidino_sync_hz",
+    "vidino_npc_rate",
+    "vidino_traffic_hz",
+    "vidino_aim_hz",
+    "vidino_controls_hz",
+    "vidino_motion_hz",
+    "vidino_delay_ms",
+    "vidino_delay_max_ms",
+    "vidino_trim_max_m",
+    "vidino_ahead_cap",
     // How a remote player's jump is played (0-25, jump_mode's ways): the jumptest resource's A/B
-    "vimp_jump_style",
+    "vidino_jump_style",
     "players_only",
     "empty_world",
     // Phase 0 (client-side transport tuning)
-    "vimp_max_dgram_bytes",
+    "vidino_max_dgram_bytes",
     // Phase 1 (cheap & visible)
-    "vimp_npc_outfit_ref",
-    "vimp_player_outfit_ref",
+    "vidino_npc_outfit_ref",
+    "vidino_player_outfit_ref",
     // Phase 3 (traffic)
-    "vimp_traffic_radius",
+    "vidino_traffic_radius",
     // Phase 5 (player & vehicle polish)
-    "vimp_melee_guarded",
-    "vimp_look_sync",
-    "vimp_ladder_sync",
+    "vidino_melee_guarded",
+    "vidino_look_sync",
+    "vidino_ladder_sync",
     // The game's full map for everyone: the key that opens it, and the fog lifted (client/mapreveal.h)
-    "vimp_big_map_key",
-    "vimp_map_reveal",
+    "vidino_big_map_key",
+    "vidino_map_reveal",
     // Phase 6 (diagnostics)
-    "vimp_sync_scoreboard",
+    "vidino_sync_scoreboard",
 ];
 
 /// Whether `name` is a server-driven client sync convar that should always replicate to clients.
@@ -910,7 +910,7 @@ while true do end"), "fxmanifest.lua:2: the manifest runs for too long");
 
     #[test]
     fn a_manifest_with_an_error_is_read_as_text_and_says_so() {
-        let root = std::env::temp_dir().join(format!("vimp-manifest-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-manifest-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         let load = |src: &[u8]| {
@@ -942,13 +942,13 @@ while true do end"), "fxmanifest.lua:2: the manifest runs for too long");
 
     #[test]
     fn cfg_words_and_commands() {
-        assert_eq!(words(r#"set sv_hostname "My VIMP server""#), vec!["set", "sv_hostname", "My VIMP server"]);
+        assert_eq!(words(r#"set sv_hostname "My VI-DINO server""#), vec!["set", "sv_hostname", "My VI-DINO server"]);
         assert_eq!(words("setr voice_useNativeAudio false"), vec!["setr", "voice_useNativeAudio", "false"]);
     }
 
     #[test]
     fn loads_resources_from_a_folder() {
-        let root = std::env::temp_dir().join(format!("vimp-res-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-res-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let w = |p: &str, s: &str| {
             let f = root.join(p);
@@ -961,13 +961,13 @@ while true do end"), "fxmanifest.lua:2: the manifest runs for too long");
         w("resources/[voice]/voice/client/b.lua", "");
         w("resources/[voice]/voice/server/main.lua", "");
         w("resources/base/fxmanifest.lua", "fx_version 'cerulean'\nserver_script 'missing.lua'\n");
-        w("server.cfg", "# comment\nsetr voice_enableUi 0\nset sv_hostname \"VI:MP test\"\nsv_maxclients 12\nendpoint_add_tcp \"0.0.0.0:7790\"\nendpoint_add_udp \"0.0.0.0:7790\"\nensure voice\nexec extra.cfg\nfoo bar\n");
+        w("server.cfg", "# comment\nsetr voice_enableUi 0\nset sv_hostname \"VI-DINO test\"\nsv_maxclients 12\nendpoint_add_tcp \"0.0.0.0:7790\"\nendpoint_add_udp \"0.0.0.0:7790\"\nensure voice\nexec extra.cfg\nfoo bar\n");
         w("extra.cfg", "ensure nope\n");
         let cfg = ServerCfg::load(&root.join("server.cfg")).unwrap();
         assert_eq!(cfg.start, vec!["voice", "nope"]);
         assert_eq!(cfg.convars["voice_enableUi"], ("0".into(), true));
         assert_eq!(cfg.ignored, vec!["foo bar"]);
-        assert_eq!(cfg.var("sv_hostname"), Some("VI:MP test"));
+        assert_eq!(cfg.var("sv_hostname"), Some("VI-DINO test"));
         assert_eq!(cfg.var("SV_MAXCLIENTS"), Some("12"));
         assert_eq!(cfg.endpoints, vec!["0.0.0.0:7790"]);
         let l = load(&cfg, &root.join("resources"));
@@ -983,21 +983,21 @@ while true do end"), "fxmanifest.lua:2: the manifest runs for too long");
 
     #[test]
     fn client_sync_convars_auto_replicate_from_set() {
-        let root = std::env::temp_dir().join(format!("vimp-sync-cfg-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-sync-cfg-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(
             root.join("server.cfg"),
-            "set vimp_traffic_radius 120\nset VIMP_SYNC_SCOREBOARD 1\nset vimp_delay_max_ms 700\nset vimp_big_map_key M\nset vimp_map_reveal 1\nset sv_hostname \"Private\"\n",
+            "set vidino_traffic_radius 120\nset VIDINO_SYNC_SCOREBOARD 1\nset vidino_delay_max_ms 700\nset vidino_big_map_key M\nset vidino_map_reveal 1\nset sv_hostname \"Private\"\n",
         )
         .unwrap();
         let cfg = ServerCfg::load(&root.join("server.cfg")).unwrap();
         let l = load(&cfg, &root.join("resources"));
-        assert_eq!(l.convars.get("vimp_traffic_radius"), Some(&("120".to_string(), true)));
-        assert_eq!(l.convars.get("vimp_sync_scoreboard"), Some(&("1".to_string(), true)));
-        assert_eq!(l.convars.get("vimp_delay_max_ms"), Some(&("700".to_string(), true)));
-        assert_eq!(l.convars.get("vimp_big_map_key"), Some(&("M".to_string(), true)));
-        assert_eq!(l.convars.get("vimp_map_reveal"), Some(&("1".to_string(), true)));
+        assert_eq!(l.convars.get("vidino_traffic_radius"), Some(&("120".to_string(), true)));
+        assert_eq!(l.convars.get("vidino_sync_scoreboard"), Some(&("1".to_string(), true)));
+        assert_eq!(l.convars.get("vidino_delay_max_ms"), Some(&("700".to_string(), true)));
+        assert_eq!(l.convars.get("vidino_big_map_key"), Some(&("M".to_string(), true)));
+        assert_eq!(l.convars.get("vidino_map_reveal"), Some(&("1".to_string(), true)));
         assert_eq!(l.convars.get("sv_hostname"), Some(&("Private".to_string(), false)));
         let _ = std::fs::remove_dir_all(&root);
     }

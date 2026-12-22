@@ -79,7 +79,7 @@ async function loopback() {
         stage = 'texture';
         const other = document.createElement('canvas').getContext('webgl2');
         other.bindFramebuffer(other.FRAMEBUFFER, other.createFramebuffer());
-        current = Vimp.createGameTexture(other, {onError, onFrame(t) {
+        current = Vidino.createGameTexture(other, {onError, onFrame(t) {
             other.framebufferTexture2D(other.FRAMEBUFFER, other.COLOR_ATTACHMENT0, other.TEXTURE_2D, t.texture, 0);
             inspect(other, t);
         }});
@@ -97,7 +97,7 @@ function changing(green) {
 // capture. Queue one last copy for the old view, then wait for the new pull
 // before resuming presentation. Ignore late replies to the destroyed view.
 window.chrome.webview.addEventListener('message', e => {
-    const token = e.data?.vimpView;
+    const token = e.data?.vidinoView;
     if (!token || e.data.error) return;
     if (stage === 'pending') {
         oldToken = token;
@@ -172,7 +172,7 @@ function inspect(gl, view) {
 window.addEventListener('pagehide', closeView);
 window.addEventListener('error', e => onError(e.message));
 function openView() {
-    current = Vimp.createGameView(canvas, {onError, onFrame: view => inspect(canvas.getContext('webgl2'), view)});
+    current = Vidino.createGameView(canvas, {onError, onFrame: view => inspect(canvas.getContext('webgl2'), view)});
 }
 try { openView(); } catch (e) { onError(e); }
 </script></body></html>)html";
@@ -311,14 +311,14 @@ void run(HWND window, const std::string& helper) {
 
 int main(int argc, char** argv) {
     if (argc != 2 || !std::filesystem::is_regular_file(argv[1])) {
-        std::puts("Usage: game_view_test.exe <path to vimp.exe>");
+        std::puts("Usage: game_view_test.exe <path to vidino.exe>");
         return 1;
     }
     // The test ends before the 600 frames that normally remove the trial marker.
     wchar_t exe[MAX_PATH]{};
     const DWORD len = GetModuleFileNameW(nullptr, exe, MAX_PATH);
     if (!len || len >= MAX_PATH) return 1;
-    const auto marker = std::filesystem::path(exe).parent_path() / "vimp-nui-frame-trial.txt";
+    const auto marker = std::filesystem::path(exe).parent_path() / "vidino-nui-frame-trial.txt";
     if (std::filesystem::exists(marker)) {
         std::puts("A previous frame trial marker exists next to the test executable.");
         return 1;

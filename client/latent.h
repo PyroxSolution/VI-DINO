@@ -6,7 +6,7 @@
 // order. Pieces go only to a server that answered KIND_HELLO_LATENT.
 //
 // The behaviour (a rate per event, 25 000 bytes a second when none is given) is that of FiveM's
-// TriggerLatentClientEvent / TriggerLatentServerEvent; the code is VI:MP's own.
+// TriggerLatentClientEvent / TriggerLatentServerEvent; the code is VI-DINO's own.
 #pragma once
 #include <algorithm>
 #include <cstdint>

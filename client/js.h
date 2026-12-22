@@ -11,7 +11,7 @@ struct Env {
     void (*log)(const std::string& line) = nullptr;
 };
 
-#ifdef VIMP_JS
+#ifdef VIDINO_JS
 
 bool init(const std::string& dir, const Env& env, std::string& why);
 bool ready();
@@ -26,16 +26,16 @@ void tick(const std::string& res);
 #else
 
 inline bool init(const std::string&, const Env&, std::string& why) {
-    why = "this vimp.asi was built without it (VIMP_JS)";
+    why = "this vidino.asi was built without it (VIDINO_JS)";
     return false;
 }
 inline bool ready() { return false; }
 inline std::string version() { return {}; }
-inline std::string start(const std::string&) { return "JavaScript is not in this vimp.asi"; }
-inline std::string run(const std::string&, const std::string&, const std::string&) { return "JavaScript is not in this vimp.asi"; }
+inline std::string start(const std::string&) { return "JavaScript is not in this vidino.asi"; }
+inline std::string run(const std::string&, const std::string&, const std::string&) { return "JavaScript is not in this vidino.asi"; }
 inline void stop(const std::string&) {}
 inline bool ref(const std::string&, const std::string&, const std::string&, const std::string&, std::string& out) {
-    out = "JavaScript is not in this vimp.asi";
+    out = "JavaScript is not in this vidino.asi";
     return false;
 }
 inline void tick(const std::string&) {}

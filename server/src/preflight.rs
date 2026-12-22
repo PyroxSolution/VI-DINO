@@ -2,7 +2,7 @@
 use super::{resource_root, Config, Opts};
 use std::net::{SocketAddr, TcpListener, UdpSocket};
 use std::path::Path;
-use vimp_server::{http::esc, observability, resources};
+use vidino_server::{http::esc, observability, resources};
 
 struct Probe {
     address: Option<SocketAddr>,

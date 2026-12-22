@@ -1,18 +1,18 @@
 [package]
-name = "vimp"
+name = "vidino"
 version = "0.3.7-beta.1"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "VI:MP: install the client, list servers, host, and start the game connected (std only)."
+description = "VI-DINO: install the client, list servers, host, and start the game connected (std only)."
 
 [[bin]]
-name = "vimp"
+name = "vidino"
 path = "src/main.rs"
 
 [dependencies]
-vimp-proto = { path = "../proto" }
+vidino-proto = { path = "../proto" }
 
-# The window (`vimp` with no command): the launcher/ page in a WebView2.
+# The window (`vidino` with no command): the launcher/ page in a WebView2.
 [target.'cfg(windows)'.dependencies]
 wry = "0.58"
 tao = "0.38"
@@ -21,7 +21,7 @@ tao = "0.38"
 webview2-com = "0.39"
 windows-core = "0.62"
 # In-game pages (cli/src/nui_surface.rs): the page window captured with Windows.Graphics.Capture into shared
-# memory that vimp.asi draws in the game, and the game's input read back from shared memory. Same crate, more features.
+# memory that vidino.asi draws in the game, and the game's input read back from shared memory. Same crate, more features.
 windows = { version = "0.62", features = [
     "Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell",
     "Foundation", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11",

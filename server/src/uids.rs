@@ -98,7 +98,7 @@ impl Uids {
         let mut rows: Vec<(&String, &(u32, u64))> = self.by_license.iter().collect();
         rows.sort_by_key(|(_, (n, _))| *n);
         let mut text = String::from(
-            "# VI:MP player numbers (server/src/uids.rs): <number> <license> <unix seconds first seen>.\n\
+            "# VI-DINO player numbers (server/src/uids.rs): <number> <license> <unix seconds first seen>.\n\
              # A number is never given twice. Scripts see it as the uid:<number> identifier.\n",
         );
         for (l, (n, since)) in rows {
@@ -124,7 +124,7 @@ mod tests {
     }
 
     fn dir() -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-uids-{}-{}", std::process::id(), std::thread::current().name().unwrap_or("t").replace("::", "-")));
+        let d = std::env::temp_dir().join(format!("vidino-uids-{}-{}", std::process::id(), std::thread::current().name().unwrap_or("t").replace("::", "-")));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d

@@ -1,18 +1,18 @@
-//! The client in the game layer's mods only while a game started by VI:MP runs.
+//! The client in the game layer's mods only while a game started by VI-DINO runs.
 //!
-//! larp and VODKA load everything in their `mods` folder, so a vimp.asi left there would start VI:MP in a game
-//! the player opened on their own. `vimp play` therefore puts the client in (prepare + install), hands the
-//! session to a small detached `vimp mods-guard` that follows the game (the layer's process and the ones it
-//! starts), and when the last game of VI:MP is gone the files come out again and whatever was there before
+//! larp and VODKA load everything in their `mods` folder, so a vidino.asi left there would start VI-DINO in a game
+//! the player opened on their own. `vidino play` therefore puts the client in (prepare + install), hands the
+//! session to a small detached `vidino mods-guard` that follows the game (the layer's process and the ones it
+//! starts), and when the last game of VI-DINO is gone the files come out again and whatever was there before
 //! under the same name (another mod's ViceHook.dll) comes back.
 //!
 //! What is in, and for whom, is a manifest beside config.ini (`mods-installed.txt`): one `file` line per file we
-//! put in (with the copy of a file it replaced, if any) and one `session` line per live owner (the vimp.exe
+//! put in (with the copy of a file it replaced, if any) and one `session` line per live owner (the vidino.exe
 //! preparing a start, then the guard), each a pid and its creation time so a reused pid is not mistaken for it.
-//! A session whose process is gone (a crash, a closed console) no longer counts: the next `vimp play`, the
+//! A session whose process is gone (a crash, a closed console) no longer counts: the next `vidino play`, the
 //! window, or the guard of another game then takes the files out (`cleanup`).
 //!
-//! vimp.ini is not one of these files: it holds the player's in-game settings and loads nothing by itself.
+//! vidino.ini is not one of these files: it holds the player's in-game settings and loads nothing by itself.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -75,7 +75,7 @@ impl Manifest {
     }
 
     fn text(&self) -> String {
-        let mut s = String::from("# VI:MP: the client files `vimp play` put in a game's mods, and who uses them. Not for editing.\n");
+        let mut s = String::from("# VI-DINO: the client files `vidino play` put in a game's mods, and who uses them. Not for editing.\n");
         for e in &self.files {
             let b = e.backup.as_ref().map(|b| b.display().to_string()).unwrap_or_default();
             s.push_str(&format!("file\t{}\t{b}\n", e.dst.display()));
@@ -96,8 +96,8 @@ fn same_path(a: &Path, b: &Path) -> bool {
 }
 
 /// Other multiplayer clients a game layer loads from the same mods folder. Two of them cannot run in one game,
-/// and a server's game files check refuses any program in mods that is not VI:MP's, so one that is there is set
-/// aside while a game of VI:MP runs and put back when it closes ([`aside_wants`]). Lower case.
+/// and a server's game files check refuses any program in mods that is not VI-DINO's, so one that is there is set
+/// aside while a game of VI-DINO runs and put back when it closes ([`aside_wants`]). Lower case.
 pub const OTHER_CLIENTS: &[&str] = &["americasm.asi"];
 
 /// The other multiplayer clients that are in `mods` now ([`OTHER_CLIENTS`]): each is set aside like a file under
@@ -113,7 +113,7 @@ pub fn aside_wants(mods: &Path) -> Vec<Want> {
     found.into_iter().map(|dst| Want { dst, existing_is_ours: false }).collect()
 }
 
-/// A file to put in, and whether whatever is already there under its name is ours (another VI:MP install,
+/// A file to put in, and whether whatever is already there under its name is ours (another VI-DINO install,
 /// to replace and later take out) or someone else's (to keep aside and put back).
 pub struct Want {
     pub dst: PathBuf,
@@ -182,7 +182,7 @@ impl Guard {
                     if stale {
                         let _ = std::fs::remove_file(&path);
                     } else if start.elapsed() > Duration::from_secs(15) {
-                        return Err(format!("{} is busy (another vimp?)", path.display()));
+                        return Err(format!("{} is busy (another vidino?)", path.display()));
                     } else {
                         std::thread::sleep(Duration::from_millis(50));
                     }
@@ -209,7 +209,7 @@ impl Guard {
         std::fs::write(&self.manifest, m.text()).map_err(|e| format!("cannot write {}: {e}", self.manifest.display()))
     }
 
-    /// Whether a live session holds the client: a game VI:MP started still runs. Reads only, no lock.
+    /// Whether a live session holds the client: a game VI-DINO started still runs. Reads only, no lock.
     pub fn in_use(&self, alive: &dyn Fn(&Session) -> bool) -> bool {
         self.load().sessions.iter().any(alive)
     }
@@ -245,7 +245,7 @@ impl Guard {
         Ok(cleaned)
     }
 
-    /// `to` takes over from `from` (vimp play hands the game to its guard).
+    /// `to` takes over from `from` (vidino play hands the game to its guard).
     pub fn hand_over(&self, from: Session, to: Session) -> Result<(), String> {
         let _l = self.lock()?;
         let mut m = self.load();
@@ -266,7 +266,7 @@ impl Guard {
         Ok(r)
     }
 
-    /// Takes out what sessions that are gone left behind (vimp.exe crashed, the PC restarted...).
+    /// Takes out what sessions that are gone left behind (vidino.exe crashed, the PC restarted...).
     pub fn cleanup(&self, alive: &dyn Fn(&Session) -> bool) -> Result<Removed, String> {
         let _l = self.lock()?;
         let mut m = self.load();
@@ -278,7 +278,7 @@ impl Guard {
         Ok(r)
     }
 
-    /// Takes everything out now, sessions or not (`vimp remove`).
+    /// Takes everything out now, sessions or not (`vidino remove`).
     pub fn take_out_all(&self) -> Result<Removed, String> {
         let _l = self.lock()?;
         let mut m = self.load();
@@ -289,11 +289,11 @@ impl Guard {
     }
 }
 
-/// `<file>.vimp-saved`, or `.vimp-saved2`... if that is taken (never a name a layer loads: not .dll or .asi).
+/// `<file>.vidino-saved`, or `.vidino-saved2`... if that is taken (never a name a layer loads: not .dll or .asi).
 fn free_backup_name(dst: &Path) -> PathBuf {
     let base = dst.display().to_string();
     (1..)
-        .map(|n| PathBuf::from(if n == 1 { format!("{base}.vimp-saved") } else { format!("{base}.vimp-saved{n}") }))
+        .map(|n| PathBuf::from(if n == 1 { format!("{base}.vidino-saved") } else { format!("{base}.vidino-saved{n}") }))
         .find(|p| !p.exists())
         .unwrap()
 }
@@ -343,7 +343,7 @@ fn take_out(m: &mut Manifest) -> Removed {
 // ---- following the game -------------------------------------------------------------------------
 
 /// Programs a game's process tree may start that are not the game: they do not keep the client in.
-const NOT_THE_GAME: &[&str] = &["vimp.exe", "conhost.exe", "werfault.exe", "werfaultsecure.exe"];
+const NOT_THE_GAME: &[&str] = &["vidino.exe", "conhost.exe", "werfault.exe", "werfaultsecure.exe"];
 
 /// Waits until the process `root` and everything it started (a larp that hands the game on, VODKA's
 /// injector...) are gone. `game_name` (game_scarlett_master.exe) is looked for too once they are, in case the
@@ -505,7 +505,7 @@ mod tests {
     use super::*;
 
     fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-modguard-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-modguard-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("mods")).unwrap();
         d
@@ -522,18 +522,18 @@ mod tests {
     fn manifest_round_trips() {
         let m = Manifest {
             files: vec![
-                Entry { dst: "C:\\L\\mods\\vimp.asi".into(), backup: None },
-                Entry { dst: "C:\\L\\mods\\ViceHook.dll".into(), backup: Some("C:\\L\\mods\\ViceHook.dll.vimp-saved".into()) },
+                Entry { dst: "C:\\L\\mods\\vidino.asi".into(), backup: None },
+                Entry { dst: "C:\\L\\mods\\ViceHook.dll".into(), backup: Some("C:\\L\\mods\\ViceHook.dll.vidino-saved".into()) },
             ],
             sessions: vec![A, B],
         };
         assert_eq!(Manifest::parse(&m.text()), m);
     }
 
-    /// A larp folder AmericasM installed its client in: americasm.asi is out of the way while VI:MP plays (a
+    /// A larp folder AmericasM installed its client in: americasm.asi is out of the way while VI-DINO plays (a
     /// server's game files check refuses it, and two multiplayer clients cannot share a game) and back afterwards.
     #[test]
-    fn another_multiplayer_client_is_set_aside_while_vimp_plays() {
+    fn another_multiplayer_client_is_set_aside_while_vidino_plays() {
         let d = tmp("aside");
         let mods = d.join("mods");
         let g = Guard::new(d.join("mods-installed.txt"));
@@ -542,20 +542,20 @@ mod tests {
         copy_in(&mods.join("mymenu.asi"), b"a mod the server may allow");
         let aside = aside_wants(&mods);
         assert_eq!(aside.len(), 1, "only the other client, whatever its letters' case");
-        let mut wants = vec![Want { dst: mods.join("vimp.asi"), existing_is_ours: true }];
+        let mut wants = vec![Want { dst: mods.join("vidino.asi"), existing_is_ours: true }];
         wants.extend(aside);
         g.prepare(&wants, A, &|_| true).unwrap();
-        copy_in(&mods.join("vimp.asi"), b"vimp");
+        copy_in(&mods.join("vidino.asi"), b"vidino");
         assert!(!mods.join("AmericasM.asi").exists(), "not where the layer loads it from");
-        assert!(mods.join("AmericasM.asi.vimp-saved").is_file());
+        assert!(mods.join("AmericasM.asi.vidino-saved").is_file());
         assert!(mods.join("mymenu.asi").is_file() && mods.join("americasm.asi.sig.json").is_file(), "nothing else is touched");
-        // A second game of VI:MP while the first runs finds nothing more to set aside.
+        // A second game of VI-DINO while the first runs finds nothing more to set aside.
         assert!(aside_wants(&mods).is_empty());
 
         let r = g.release(A, &|_| true).unwrap();
         assert_eq!(r.restored, vec![mods.join("AmericasM.asi")]);
         assert_eq!(std::fs::read(mods.join("AmericasM.asi")).unwrap(), b"americasm");
-        assert!(!mods.join("vimp.asi").exists() && !mods.join("AmericasM.asi.vimp-saved").exists());
+        assert!(!mods.join("vidino.asi").exists() && !mods.join("AmericasM.asi.vidino-saved").exists());
         assert!(!g.manifest.exists());
         assert!(aside_wants(&d.join("no-such-folder")).is_empty());
         let _ = std::fs::remove_dir_all(&d);
@@ -566,47 +566,47 @@ mod tests {
         let d = tmp("cycle");
         let mods = d.join("mods");
         let g = Guard::new(d.join("mods-installed.txt"));
-        // Someone else's ViceHook.dll is there already; vimp.ini (the player's settings) too.
+        // Someone else's ViceHook.dll is there already; vidino.ini (the player's settings) too.
         copy_in(&mods.join("ViceHook.dll"), b"another mod's vicehook");
-        copy_in(&mods.join("vimp.ini"), b"[vimp]\nchat=1\n");
+        copy_in(&mods.join("vidino.ini"), b"[vidino]\nchat=1\n");
         let wants = [
             Want { dst: mods.join("ViceHook.dll"), existing_is_ours: false },
-            Want { dst: mods.join("vimp.asi"), existing_is_ours: true },
+            Want { dst: mods.join("vidino.asi"), existing_is_ours: true },
         ];
         g.prepare(&wants, A, &|_| true).unwrap();
         assert!(!mods.join("ViceHook.dll").exists(), "set aside");
-        assert!(mods.join("ViceHook.dll.vimp-saved").is_file());
+        assert!(mods.join("ViceHook.dll.vidino-saved").is_file());
         copy_in(&mods.join("ViceHook.dll"), b"ours");
-        copy_in(&mods.join("vimp.asi"), b"vimp");
-        assert!(g.records(&mods.join("vimp.asi")));
+        copy_in(&mods.join("vidino.asi"), b"vidino");
+        assert!(g.records(&mods.join("vidino.asi")));
 
         // The game ends: ours out, theirs back, the settings stay, the manifest goes.
         let r = g.release(A, &|_| true).unwrap();
         assert_eq!(r.removed.len(), 2);
         assert_eq!(r.restored, vec![mods.join("ViceHook.dll")]);
         assert_eq!(std::fs::read(mods.join("ViceHook.dll")).unwrap(), b"another mod's vicehook");
-        assert!(!mods.join("vimp.asi").exists());
-        assert!(!mods.join("ViceHook.dll.vimp-saved").exists());
-        assert!(mods.join("vimp.ini").is_file());
+        assert!(!mods.join("vidino.asi").exists());
+        assert!(!mods.join("ViceHook.dll.vidino-saved").exists());
+        assert!(mods.join("vidino.ini").is_file());
         assert!(!g.manifest.exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]
-    fn stays_while_another_game_of_vimp_runs() {
+    fn stays_while_another_game_of_vidino_runs() {
         let d = tmp("two");
         let mods = d.join("mods");
         let g = Guard::new(d.join("mods-installed.txt"));
-        let wants = [Want { dst: mods.join("vimp.asi"), existing_is_ours: true }];
+        let wants = [Want { dst: mods.join("vidino.asi"), existing_is_ours: true }];
         g.prepare(&wants, A, &|_| true).unwrap();
-        copy_in(&mods.join("vimp.asi"), b"vimp");
+        copy_in(&mods.join("vidino.asi"), b"vidino");
         g.prepare(&wants, B, &|_| true).unwrap();
         // The first ends while the second plays: nothing comes out.
         assert!(g.release(A, &|_| true).unwrap().is_empty());
-        assert!(mods.join("vimp.asi").is_file());
+        assert!(mods.join("vidino.asi").is_file());
         // The second ends.
-        assert_eq!(g.release(B, &|_| true).unwrap().removed, vec![mods.join("vimp.asi")]);
-        assert!(!mods.join("vimp.asi").exists());
+        assert_eq!(g.release(B, &|_| true).unwrap().removed, vec![mods.join("vidino.asi")]);
+        assert!(!mods.join("vidino.asi").exists());
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -616,7 +616,7 @@ mod tests {
         let mods = d.join("mods");
         let g = Guard::new(d.join("mods-installed.txt"));
         assert!(!g.in_use(&|_| true), "no manifest: no game");
-        g.prepare(&[Want { dst: mods.join("vimp.asi"), existing_is_ours: true }], A, &|_| true).unwrap();
+        g.prepare(&[Want { dst: mods.join("vidino.asi"), existing_is_ours: true }], A, &|_| true).unwrap();
         assert!(g.in_use(&|_| true));
         assert!(!g.in_use(&|s| *s != A), "its process is gone");
         g.release(A, &|_| true).unwrap();
@@ -632,25 +632,25 @@ mod tests {
         copy_in(&mods.join("ViceHook.dll"), b"theirs");
         let wants = [
             Want { dst: mods.join("ViceHook.dll"), existing_is_ours: false },
-            Want { dst: mods.join("vimp.asi"), existing_is_ours: true },
+            Want { dst: mods.join("vidino.asi"), existing_is_ours: true },
         ];
         g.prepare(&wants, A, &|_| true).unwrap();
         copy_in(&mods.join("ViceHook.dll"), b"ours");
-        copy_in(&mods.join("vimp.asi"), b"vimp");
+        copy_in(&mods.join("vidino.asi"), b"vidino");
         // While A lives, cleanup leaves it all.
         assert!(g.cleanup(&|_| true).unwrap().is_empty());
-        assert!(mods.join("vimp.asi").is_file());
-        // vimp.exe crashed: A is gone.
+        assert!(mods.join("vidino.asi").is_file());
+        // vidino.exe crashed: A is gone.
         let r = g.cleanup(&|_| false).unwrap();
         assert_eq!(r.restored, vec![mods.join("ViceHook.dll")]);
-        assert!(!mods.join("vimp.asi").exists());
+        assert!(!mods.join("vidino.asi").exists());
         assert_eq!(std::fs::read(mods.join("ViceHook.dll")).unwrap(), b"theirs");
         // And a next start cleans too before it puts in again.
         g.prepare(&wants[1..], A, &|_| true).unwrap();
-        copy_in(&mods.join("vimp.asi"), b"vimp");
+        copy_in(&mods.join("vidino.asi"), b"vidino");
         let r = g.prepare(&wants[1..], B, &|s| *s == B).unwrap();
-        assert_eq!(r.removed, vec![mods.join("vimp.asi")], "A's leftover goes first");
-        assert!(g.records(&mods.join("vimp.asi")), "then it is listed again for B");
+        assert_eq!(r.removed, vec![mods.join("vidino.asi")], "A's leftover goes first");
+        assert!(g.records(&mods.join("vidino.asi")), "then it is listed again for B");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -659,13 +659,13 @@ mod tests {
         let d = tmp("hand");
         let mods = d.join("mods");
         let g = Guard::new(d.join("mods-installed.txt"));
-        g.prepare(&[Want { dst: mods.join("vimp.asi"), existing_is_ours: true }], A, &|_| true).unwrap();
-        copy_in(&mods.join("vimp.asi"), b"vimp");
+        g.prepare(&[Want { dst: mods.join("vidino.asi"), existing_is_ours: true }], A, &|_| true).unwrap();
+        copy_in(&mods.join("vidino.asi"), b"vidino");
         g.hand_over(A, B).unwrap();
-        // vimp play (A) has ended; the guard (B) lives.
+        // vidino play (A) has ended; the guard (B) lives.
         assert!(g.cleanup(&|s| *s == B).unwrap().is_empty());
-        assert!(mods.join("vimp.asi").is_file());
-        assert_eq!(g.release(B, &|_| false).unwrap().removed, vec![mods.join("vimp.asi")]);
+        assert!(mods.join("vidino.asi").is_file());
+        assert_eq!(g.release(B, &|_| false).unwrap().removed, vec![mods.join("vidino.asi")]);
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -674,17 +674,17 @@ mod tests {
         let d = tmp("legacy");
         let mods = d.join("mods");
         let g = Guard::new(d.join("mods-installed.txt"));
-        copy_in(&mods.join("vimp.asi"), b"old vimp");
+        copy_in(&mods.join("vidino.asi"), b"old vidino");
         copy_in(&mods.join("ViceHook.dll"), b"old vicehook");
         let wants = [
             Want { dst: mods.join("ViceHook.dll"), existing_is_ours: true },
-            Want { dst: mods.join("vimp.asi"), existing_is_ours: true },
+            Want { dst: mods.join("vidino.asi"), existing_is_ours: true },
         ];
         g.prepare(&wants, A, &|_| true).unwrap();
         let r = g.release(A, &|_| true).unwrap();
         assert_eq!(r.removed.len(), 2);
         assert!(r.restored.is_empty());
-        assert!(std::fs::read_dir(&mods).unwrap().next().is_none(), "nothing of VI:MP is left");
+        assert!(std::fs::read_dir(&mods).unwrap().next().is_none(), "nothing of VI-DINO is left");
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -692,8 +692,8 @@ mod tests {
     fn a_backup_name_already_taken_gets_another() {
         let d = tmp("names");
         let mods = d.join("mods");
-        copy_in(&mods.join("ViceHook.dll.vimp-saved"), b"someone's");
-        assert_eq!(free_backup_name(&mods.join("ViceHook.dll")), mods.join("ViceHook.dll.vimp-saved2"));
+        copy_in(&mods.join("ViceHook.dll.vidino-saved"), b"someone's");
+        assert_eq!(free_backup_name(&mods.join("ViceHook.dll")), mods.join("ViceHook.dll.vidino-saved2"));
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -704,15 +704,15 @@ mod tests {
         let d = tmp("held");
         let mods = d.join("mods");
         let g = Guard::new(d.join("mods-installed.txt"));
-        g.prepare(&[Want { dst: mods.join("vimp.asi"), existing_is_ours: true }], A, &|_| true).unwrap();
-        copy_in(&mods.join("vimp.asi"), b"vimp");
+        g.prepare(&[Want { dst: mods.join("vidino.asi"), existing_is_ours: true }], A, &|_| true).unwrap();
+        copy_in(&mods.join("vidino.asi"), b"vidino");
         // Like a game that loaded it: open without FILE_SHARE_DELETE.
-        let f = std::fs::OpenOptions::new().read(true).share_mode(1).open(mods.join("vimp.asi")).unwrap();
+        let f = std::fs::OpenOptions::new().read(true).share_mode(1).open(mods.join("vidino.asi")).unwrap();
         let r = g.release(A, &|_| true).unwrap();
-        assert_eq!(r.held, vec![mods.join("vimp.asi")]);
-        assert!(g.records(&mods.join("vimp.asi")));
+        assert_eq!(r.held, vec![mods.join("vidino.asi")]);
+        assert!(g.records(&mods.join("vidino.asi")));
         drop(f);
-        assert_eq!(g.cleanup(&|_| false).unwrap().removed, vec![mods.join("vimp.asi")]);
+        assert_eq!(g.cleanup(&|_| false).unwrap().removed, vec![mods.join("vidino.asi")]);
         assert!(!g.manifest.exists());
         let _ = std::fs::remove_dir_all(&d);
     }

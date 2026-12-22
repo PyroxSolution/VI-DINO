@@ -122,7 +122,7 @@ std::string json(const Trace& t, uint64_t hz) {
         const auto p = [&](size_t n) { return std::to_string(v[((v.size() * n + 99) / 100) - 1]); };
         return "{\"samples\":" + std::to_string(v.size()) + ",\"p50\":" + p(50) + ",\"p95\":" + p(95) + ",\"p99\":" + p(99) + "}";
     };
-    std::string out = "{\"displayTimeUnit\":\"ms\",\"otherData\":{\"app\":\"VI:MP\",\"side\":\"client\",\"nui\":{";
+    std::string out = "{\"displayTimeUnit\":\"ms\",\"otherData\":{\"app\":\"VI-DINO\",\"side\":\"client\",\"nui\":{";
     out += "\"duration_us\":" + std::to_string(elapsed(t.first, t.last, hz)) + ",\"samples\":" + std::to_string(t.samples.size());
     out += ",\"overwritten\":" + std::to_string(t.overwritten) + ",\"page_bytes\":" + std::to_string(bytes);
     out += ",\"coalesced\":" + std::to_string(coalescedCount) + ",\"replaced_before_draw\":" + std::to_string(replaced) +

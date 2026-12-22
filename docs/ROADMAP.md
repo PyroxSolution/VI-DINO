@@ -1,6 +1,6 @@
 # Roadmap
 
-What the VI:MP team plans to work on, in three columns: **Now** (being worked on), **Next** (after that) and
+What the VI-DINO team plans to work on, in three columns: **Now** (being worked on), **Next** (after that) and
 **Later** (wanted, not scheduled). It is a plan, not a promise: items move, and some are dropped.
 
 The `#roadmap` channel of the [Discord](https://discord.gg/PAAVfqVw6M) shows this file: the bot reads it from

@@ -1,6 +1,6 @@
 using System;
 using System.Collections.Generic;
-using Vimp.Runtime;
+using Vidino.Runtime;
 
 namespace CitizenFX.Core
 {

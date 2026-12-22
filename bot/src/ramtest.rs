@@ -10,8 +10,8 @@ use std::collections::VecDeque;
 use std::net::{SocketAddr, UdpSocket};
 use std::time::{Duration, Instant};
 
-use vimp_proto::client::Client;
-use vimp_proto::{appearance, blob, vehicle, Pose, ENTITY_VEHICLE, F_VEHICLE, NODE_APPEARANCE, NODE_VEHICLE};
+use vidino_proto::client::Client;
+use vidino_proto::{appearance, blob, vehicle, Pose, ENTITY_VEHICLE, F_VEHICLE, NODE_APPEARANCE, NODE_VEHICLE};
 
 /// From middle to middle when two cars touch, end to end (client/pushask.h: ramGapM).
 const TOUCH_M: f32 = 4.5;

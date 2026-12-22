@@ -1,26 +1,26 @@
 #!/bin/bash
-# vimp-autoupdate: restarts this Wings node's VI:MP servers when what they follow (the egg's Update from:
+# vidino-autoupdate: restarts this Wings node's VI-DINO servers when what they follow (the egg's Update from:
 # a branch, the newest stable release or the newest beta) has a commit they do not run yet. The restart
 # is the update: the egg's start.sh fetches and builds at every start.
 #
-# For every server of the VI:MP egg on this node with Auto update = 1, running, whose built commit
-# (.vimp-built) differs from the target: with players on it, it says so in the chat and waits
-# VIMP_WARN_SECS; then it restarts the server through Wings. A target whose restart did not end in that
+# For every server of the VI-DINO egg on this node with Auto update = 1, running, whose built commit
+# (.vidino-built) differs from the target: with players on it, it says so in the chat and waits
+# VIDINO_WARN_SECS; then it restarts the server through Wings. A target whose restart did not end in that
 # commit (a failed build) is not tried again until there is a newer one.
 #
-# Runs as root from vimp-autoupdate.timer (install-autoupdate.sh). It never runs the servers' own files:
-# the target comes from its own copy of start.sh. Settings in /etc/default/vimp-autoupdate.
+# Runs as root from vidino-autoupdate.timer (install-autoupdate.sh). It never runs the servers' own files:
+# the target comes from its own copy of start.sh. Settings in /etc/default/vidino-autoupdate.
 set -u
 
-EGG_NAME=${VIMP_EGG_NAME:-VI:MP}
-PANEL_DB=${VIMP_PANEL_DB:-panel}
-WARN_SECS=${VIMP_WARN_SECS:-120}
-SAY_SOON=${VIMP_SAY_SOON:-[VI:MP] The server updates to %s in %d seconds.}
-SAY_NOW=${VIMP_SAY_NOW:-[VI:MP] The server is updating now: join again in a minute.}
-WINGS_CONFIG=${VIMP_WINGS_CONFIG:-/etc/pterodactyl/config.yml}
-START_SH=${VIMP_START_SH:-/usr/local/lib/vimp-autoupdate/start.sh}
-STATE=${VIMP_STATE_DIR:-/var/lib/vimp-autoupdate}
-DRY_RUN=${VIMP_DRY_RUN:-0}
+EGG_NAME=${VIDINO_EGG_NAME:-VI-DINO}
+PANEL_DB=${VIDINO_PANEL_DB:-panel}
+WARN_SECS=${VIDINO_WARN_SECS:-120}
+SAY_SOON=${VIDINO_SAY_SOON:-[VI-DINO] The server updates to %s in %d seconds.}
+SAY_NOW=${VIDINO_SAY_NOW:-[VI-DINO] The server is updating now: join again in a minute.}
+WINGS_CONFIG=${VIDINO_WINGS_CONFIG:-/etc/pterodactyl/config.yml}
+START_SH=${VIDINO_START_SH:-/usr/local/lib/vidino-autoupdate/start.sh}
+STATE=${VIDINO_STATE_DIR:-/var/lib/vidino-autoupdate}
+DRY_RUN=${VIDINO_DRY_RUN:-0}
 
 mkdir -p "$STATE"
 
@@ -75,7 +75,7 @@ for uuid in "${order[@]}"; do
         echo "$tag: cannot read ${v[UPDATE_FROM]:-branch} from ${v[GIT_REPO]:-?}; skipped"
         continue
     fi
-    have=$(head -c 64 "$DATA/$uuid/.vimp-built" 2> /dev/null | tr -cd '0-9a-f')
+    have=$(head -c 64 "$DATA/$uuid/.vidino-built" 2> /dev/null | tr -cd '0-9a-f')
     [ "$want" = "$have" ] && continue
     if [ "$(cat "$STATE/$uuid" 2> /dev/null)" = "$want" ]; then
         if [ -n "$(find "$STATE/$uuid" -mmin -10 2> /dev/null)" ]; then

@@ -15,13 +15,13 @@ python3 -B test_frame_geometry.py
 python3 -B test_window_pilot.py
 python3 -B -m unittest -q test_nui_status.py test_launch_diagnostics.py
 swiftc -typecheck NuiPilot.swift
-scratch="$(mktemp -d /tmp/vimp-nui-logic.XXXXXX)"
+scratch="$(mktemp -d /tmp/vidino-nui-logic.XXXXXX)"
 trap 'rm -rf -- "$scratch"' EXIT
 if [[ "$1" == --compile-and-policy ]]; then
     # Hosted CI never starts a window or requires recording permissions.
     cp Host.swift "$scratch/main.swift"
     swiftc "$scratch/main.swift" GameWindowFollower.swift -o "$scratch/HostWK" -framework AppKit -framework WebKit
-    swiftc -D VIMP_NUI_SWIFTUI_WEBPAGE "$scratch/main.swift" GameWindowFollower.swift -o "$scratch/HostSwiftUI" -framework AppKit -framework WebKit -framework SwiftUI
+    swiftc -D VIDINO_NUI_SWIFTUI_WEBPAGE "$scratch/main.swift" GameWindowFollower.swift -o "$scratch/HostSwiftUI" -framework AppKit -framework WebKit -framework SwiftUI
     swiftc -parse-as-library WebPageProbe.swift -o "$scratch/WebPageProbe" -framework AppKit -framework SwiftUI -framework WebKit
 fi
 clang -Wall -Wextra -Werror -c VIProcessIdentity.c -o "$scratch/identity.o"

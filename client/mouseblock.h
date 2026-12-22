@@ -9,7 +9,7 @@
 // and the layer's modules points at mouseblock.cpp (found by name: another mod may have pointed it at its own hook
 // first, which the hook then calls), which takes a mouse report's motion, buttons and wheel out while
 // the mouse is the page's; the buttons' GetAsyncKeyState goes through phone.h's keyfilter, which already owns that
-// import. VI:MP never registers raw input itself: VODKA's thread hands the mouse back to the game window if another
+// import. VI-DINO never registers raw input itself: VODKA's thread hands the mouse back to the game window if another
 // component registers it.
 //
 // This header is the part without Windows calls of its own (tested by mouseblock_test.cpp).
@@ -154,7 +154,7 @@ inline std::string reason(bool pageHasCursor, const std::string& blockedBy) {
 }
 
 // What a hook calls in place of an import entry of GetRawInputData or GetRawInputBuffer that holds `held`: user32's
-// own function `real` when the entry holds it, or holds an older vimp.asi's hook (`olderClient`, importhook.h: its
+// own function `real` when the entry holds it, or holds an older vidino.asi's hook (`olderClient`, importhook.h: its
 // state is nobody's now); else what another mod put there before us (Kerosene points VODKA's GetRawInputData at a stub
 // of its own), so that mod goes on seeing the reads. 0: the entry is left alone (empty, or ours already).
 inline uintptr_t nextFor(uintptr_t held, uintptr_t real, uintptr_t hook, bool olderClient) {
@@ -178,7 +178,7 @@ inline uintptr_t nextOf(const Chain* chains, int n, uintptr_t caller, uintptr_t 
 // ---- mouseblock.cpp: the hooks ---------------------------------------------------------------------------------
 // True only while the game's raw mouse reader is filtered.
 bool filteringMouse();
-// The log (vimp.cpp's), once at start.
+// The log (vidino.cpp's), once at start.
 void init(void (*log)(const char*));
 // Every frame, on the game's thread: whether the mouse is the page's now (`pageHasCursor`: a page holds the cursor
 // without keepInput; `blockedBy`: a resource with SetGameMouseBlocked(true)). Points new modules' imports at the hooks
@@ -187,7 +187,7 @@ void step(bool pageHasCursor, const std::string& blockedBy, uint64_t now);
 // GetAsyncKeyState for the game, from keyfilter::hook (phone.h): whether a mouse button the game asked about must read
 // "up". `caller` is the game's return address, for the log's first line about this route.
 bool hideButton(int vk, SHORT real, void* caller);
-// vimp.asi unloads while the game goes on: every import pointed at the hooks goes back to what it held (user32's, or
+// vidino.asi unloads while the game goes on: every import pointed at the hooks goes back to what it held (user32's, or
 // another mod's hook).
 void restore();
 

@@ -9,10 +9,10 @@
 //! [`PICKUP_REACH_M`] (both skipped while the position is not known); weapon 0 is no weapon; at most [`MAX_DROPS`]
 //! on the ground (the oldest goes first) and [`MAX_PER_PLAYER`] of one player's.
 //!
-//! No game here: the clients make what the players see (`client/drops.h`). VI:MP's own design.
+//! No game here: the clients make what the players see (`client/drops.h`). VI-DINO's own design.
 
 use crate::combat::{dist, Bucket};
-use vimp_proto::blob::Dropped;
+use vidino_proto::blob::Dropped;
 use std::collections::BTreeMap;
 
 /// A weapon lies this long (milliseconds) before it goes by itself.

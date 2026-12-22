@@ -1,11 +1,11 @@
 //! Game files: which program files a player's game has loaded, and whether this server takes them.
 //!
-//! A client that says HELLO_INTEGRITY reports the files of its game process (KIND_INTEGRITY, `vimp_proto::blob`):
+//! A client that says HELLO_INTEGRITY reports the files of its game process (KIND_INTEGRITY, `vidino_proto::blob`):
 //! every .asi / .dll / .exe in the mods folder, and every module loaded from outside Windows' own folder, each with
-//! its SHA-256. The server compares the client's own files (vimp.asi, ViceHook.dll, the loader) with the hashes of
+//! its SHA-256. The server compares the client's own files (vidino.asi, ViceHook.dll, the loader) with the hashes of
 //! the release the client says it is (SHA256SUMS.txt of that release on GitHub, or a file the owner put beside
 //! server.cfg), and refuses anything else in mods and any unsigned module loaded from elsewhere, unless server.cfg
-//! allows it (`vimp_allowed_files`). `vimp_blocked_files` refuses a file wherever it is.
+//! allows it (`vidino_allowed_files`). `vidino_blocked_files` refuses a file wherever it is.
 //!
 //! "Elsewhere" is outside the game layer's own folders, and only a client that says INTEGRITY_LAYER can tell: larp
 //! and its forks load the game images they prepare as unsigned DLLs from their cache, and their own DLLs from
@@ -13,17 +13,17 @@
 //! elsewhere are logged and not refused (0.3.3 put every player of every layer out for them).
 //!
 //! What this is not: proof. The report is made by the client, and a client changed on purpose can send the report
-//! of a clean game. It stops the common case (a trainer .asi dropped in mods, a patched vimp.asi, an injected DLL
+//! of a clean game. It stops the common case (a trainer .asi dropped in mods, a patched vidino.asi, an injected DLL
 //! with an unchanged client) and nothing more; what players may do is still decided by the server's own checks
 //! (docs/SECURITY.md, "Modified clients").
 //!
 //! For now the server only writes what it would refuse to its log and puts nobody out (`PUTS_OUT`).
 //!
-//! This file has no clock and no network of its own but `fetch`, which `vimp-server` runs on a thread.
+//! This file has no clock and no network of its own but `fetch`, which `vidino-server` runs on a thread.
 
 use std::collections::HashMap;
 
-use vimp_proto::blob::{IntegrityFile, FILE_LOADED, FILE_SIGNED, FILE_UNREAD, PLACE_GAME, PLACE_MODS, PLACE_OTHER};
+use vidino_proto::blob::{IntegrityFile, FILE_LOADED, FILE_SIGNED, FILE_UNREAD, PLACE_GAME, PLACE_MODS, PLACE_OTHER};
 
 /// Whether a player whose game is not taken is put out. Not for now: the check of 0.3.3 put out players whose game
 /// was clean (a layer's own files, another multiplayer's client beside ours), so until the game of every build is
@@ -31,7 +31,7 @@ use vimp_proto::blob::{IntegrityFile, FILE_LOADED, FILE_SIGNED, FILE_UNREAD, PLA
 pub const PUTS_OUT: bool = false;
 
 /// The client's own files, by the name they have in the game (lower case).
-pub const CLIENT_FILES: [&str; 3] = ["vimp.asi", "vicehook.dll", "xinput1_4.dll"];
+pub const CLIENT_FILES: [&str; 3] = ["vidino.asi", "vicehook.dll", "xinput1_4.dll"];
 /// A client of this server's version or newer has this long after it joined to send its first report.
 pub const REPORT_MS: u64 = 120_000;
 /// How long an answer about a release is used before it is asked again (a release's files can be replaced).
@@ -41,7 +41,7 @@ pub const UNKNOWN_MS: u64 = 2 * 60_000;
 /// The most releases remembered: a client names its version, and each new one costs a request.
 pub const MAX_VERSIONS: usize = 64;
 
-/// One entry of vimp_allowed_files / vimp_blocked_files: a file by its SHA-256 or by its name.
+/// One entry of vidino_allowed_files / vidino_blocked_files: a file by its SHA-256 or by its name.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Rule {
     Hash([u8; 32]),
@@ -86,7 +86,7 @@ pub fn parse_rules(text: &str) -> (Vec<Rule>, Vec<String>) {
     for e in text.split(|c: char| c.is_whitespace() || c == ',' || c == ';').filter(|e| !e.is_empty()) {
         if let Some(h) = hex32(e) {
             rules.push(Rule::Hash(h));
-        } else if e.len() <= vimp_proto::blob::MAX_INTEGRITY_NAME && !e.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':')) {
+        } else if e.len() <= vidino_proto::blob::MAX_INTEGRITY_NAME && !e.chars().any(|c| c.is_control() || matches!(c, '/' | '\\' | ':')) {
             rules.push(Rule::Name(e.to_lowercase()));
         } else {
             bad.push(e.to_string());
@@ -114,9 +114,9 @@ pub fn parse_sums(text: &str) -> Option<Official> {
         let Some((hash, path)) = line.trim().split_once(char::is_whitespace) else { continue };
         let Some(h) = hex32(&hash.to_ascii_lowercase()) else { continue };
         let path = path.trim().replace('\\', "/").to_lowercase();
-        // The release's own copies only: vimp.asi and ViceHook.dll at its root, the loader in loader/.
+        // The release's own copies only: vidino.asi and ViceHook.dll at its root, the loader in loader/.
         let name = match path.as_str() {
-            "vimp.asi" | "vicehook.dll" => path.as_str(),
+            "vidino.asi" | "vicehook.dll" => path.as_str(),
             "loader/xinput1_4.dll" => "xinput1_4.dll",
             _ => continue,
         };
@@ -133,7 +133,7 @@ pub fn valid_version(v: &str) -> bool {
     !v.is_empty()
         && v.len() <= 32
         && v.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
-        && vimp_proto::version_cmp(v, "0.0.0").is_some()
+        && vidino_proto::version_cmp(v, "0.0.0").is_some()
 }
 
 /// Where a release's hashes are.
@@ -147,7 +147,7 @@ pub fn fetch(version: &str) -> Official {
     let out = crate::master::curl()
         .args(["-sS", "-L", "--proto", "=https", "--proto-redir", "=https", "--max-time", "20", "--max-filesize", "1048576"])
         .args(["-w", "\n%{http_code}", "-A"])
-        .arg(format!("VI-MP-server/{}", env!("CARGO_PKG_VERSION")))
+        .arg(format!("VI-DINO-server/{}", env!("CARGO_PKG_VERSION")))
         .arg(&url)
         .stdin(std::process::Stdio::null())
         .output();
@@ -270,7 +270,7 @@ pub fn judge(files: &[IntegrityFile], version: &str, official: &Official, lists:
             continue;
         }
         let is_client = CLIENT_FILES.contains(&f.name.as_str()) && f.place != PLACE_OTHER;
-        if f.name == "vimp.asi" && f.place == PLACE_MODS && f.flags & FILE_LOADED != 0 {
+        if f.name == "vidino.asi" && f.place == PLACE_MODS && f.flags & FILE_LOADED != 0 {
             has_client = true;
         }
         if lists.allowed.iter().any(|r| r.fits(f)) {
@@ -284,18 +284,18 @@ pub fn judge(files: &[IntegrityFile], version: &str, official: &Official, lists:
                     if fits {
                         own += 1;
                     } else {
-                        v.problems.push(format!("{} ({}) is not the file of VI:MP {version}", f.name, short_hash(f)));
+                        v.problems.push(format!("{} ({}) is not the file of VI-DINO {version}", f.name, short_hash(f)));
                     }
                 }
                 Official::NotARelease => {
-                    v.problems.push(format!("{} ({}): VI:MP {version} is not a published release", f.name, short_hash(f)))
+                    v.problems.push(format!("{} ({}): VI-DINO {version} is not a published release", f.name, short_hash(f)))
                 }
                 Official::Unknown(_) => own += 1,
             }
             continue;
         }
         match f.place {
-            PLACE_MODS => v.problems.push(format!("mods\\{} ({}) is not part of VI:MP", f.name, short_hash(f))),
+            PLACE_MODS => v.problems.push(format!("mods\\{} ({}) is not part of VI-DINO", f.name, short_hash(f))),
             PLACE_GAME => game += 1,
             _ if f.flags & FILE_SIGNED != 0 => signed += 1,
             _ if !layer => unplaced.push(format!("{} ({})", f.name, short_hash(f))),
@@ -303,10 +303,10 @@ pub fn judge(files: &[IntegrityFile], version: &str, official: &Official, lists:
         }
     }
     if !has_client {
-        v.problems.push("the report does not name a loaded mods\\vimp.asi".to_string());
+        v.problems.push("the report does not name a loaded mods\\vidino.asi".to_string());
     }
     if let Official::Unknown(why) = official {
-        v.notes.push(format!("the files of VI:MP {version} could not be looked up ({why}): the client's own files went unchecked"));
+        v.notes.push(format!("the files of VI-DINO {version} could not be looked up ({why}): the client's own files went unchecked"));
     }
     if !unplaced.is_empty() {
         const SHOWN: usize = 12;
@@ -331,7 +331,7 @@ pub fn refusal(problems: &[String]) -> String {
     if problems.len() > SHOWN {
         s.push_str(&format!("; and {} more", problems.len() - SHOWN));
     }
-    s.push_str(". Remove other mods from the game's mods folder, close programs that add themselves to the game, and start it from the VI:MP launcher (Update first if it offers one).");
+    s.push_str(". Remove other mods from the game's mods folder, close programs that add themselves to the game, and start it from the VI-DINO launcher (Update first if it offers one).");
     s
 }
 
@@ -345,7 +345,7 @@ mod tests {
 
     fn release() -> Official {
         let sums = format!(
-            "{}  VI-MP-v1.0.0-windows-x64.zip\n\nFiles in the zip (VI-MP-v1.0.0/):\n\n{}  ViceHook.dll\n{}  loader/xinput1_4.dll\n{}  server/vimp-server.exe\n{}  vimp.asi\n{}  mods/vimp.asi\n",
+            "{}  VI-DINO-v1.0.0-windows-x64.zip\n\nFiles in the zip (VI-DINO-v1.0.0/):\n\n{}  ViceHook.dll\n{}  loader/xinput1_4.dll\n{}  server/vidino-server.exe\n{}  vidino.asi\n{}  mods/vidino.asi\n",
             hex(&[9; 32]),
             hex(&[2; 32]),
             hex(&[3; 32]),
@@ -358,7 +358,7 @@ mod tests {
 
     fn clean() -> Vec<IntegrityFile> {
         vec![
-            file(PLACE_MODS, FILE_LOADED, 1, "vimp.asi"),
+            file(PLACE_MODS, FILE_LOADED, 1, "vidino.asi"),
             file(PLACE_MODS, FILE_LOADED, 2, "vicehook.dll"),
             file(PLACE_GAME, FILE_LOADED, 3, "xinput1_4.dll"),
             file(PLACE_GAME, FILE_LOADED, 40, "vodka.exe"),
@@ -370,11 +370,11 @@ mod tests {
     fn sums_keep_only_the_release_s_own_client_files() {
         let Official::Known(m) = release() else { panic!() };
         assert_eq!(m.len(), 3);
-        assert_eq!(m["vimp.asi"], vec![[1; 32]], "a vimp.asi in another folder of the zip is not the client's");
+        assert_eq!(m["vidino.asi"], vec![[1; 32]], "a vidino.asi in another folder of the zip is not the client's");
         assert_eq!(m["xinput1_4.dll"], vec![[3; 32]]);
         assert_eq!(parse_sums("# nothing\n"), None);
-        let digest = format!("# VI:MP\n{}\tvimp.asi\n", hex(&[5; 32]));
-        assert_eq!(parse_sums(&digest), Some(Official::Known(HashMap::from([("vimp.asi".to_string(), vec![[5; 32]])]))));
+        let digest = format!("# VI-DINO\n{}\tvidino.asi\n", hex(&[5; 32]));
+        assert_eq!(parse_sums(&digest), Some(Official::Known(HashMap::from([("vidino.asi".to_string(), vec![[5; 32]])]))));
     }
 
     #[test]
@@ -389,7 +389,7 @@ mod tests {
         f[0].sha256 = [99; 32];
         let v = judge(&f, "1.0.0", &release(), &Lists::default(), true);
         assert_eq!(v.problems.len(), 1);
-        assert!(v.problems[0].starts_with("vimp.asi (636363636363) is not the file of VI:MP 1.0.0"), "{:?}", v.problems);
+        assert!(v.problems[0].starts_with("vidino.asi (636363636363) is not the file of VI-DINO 1.0.0"), "{:?}", v.problems);
 
         let mut f = clean();
         f.push(file(PLACE_MODS, 0, 50, "trainer.asi"));
@@ -404,12 +404,12 @@ mod tests {
         f[1].sha256 = [0; 32];
         assert!(!judge(&f, "1.0.0", &release(), &Lists::default(), true).ok());
 
-        // No vimp.asi in the report: not a report of our client.
+        // No vidino.asi in the report: not a report of our client.
         let f: Vec<_> = clean().into_iter().skip(1).collect();
         assert!(!judge(&f, "1.0.0", &release(), &Lists::default(), true).ok());
     }
 
-    /// One game layer as it is on a player's PC: the modules a game of VI:MP loads there besides the client's own
+    /// One game layer as it is on a player's PC: the modules a game of VI-DINO loads there besides the client's own
     /// three files, by where they are. `0.3.3`: how the client of 0.3.3 placed them (it only knew the folder of
     /// the layer's program); `now`: how a client that says INTEGRITY_LAYER does (client/integrity_test.cpp has the
     /// same builds, by their paths). A new build is one row.
@@ -466,7 +466,7 @@ mod tests {
     /// The report of a clean game of `b`: `now` false as 0.3.3 sends it. What every player has loaded from outside
     /// the layer is there too: a signed overlay.
     fn report(b: &Build, now: bool) -> Vec<IntegrityFile> {
-        let mut f = vec![file(PLACE_MODS, FILE_LOADED, 1, "vimp.asi"), file(PLACE_MODS, FILE_LOADED, 2, "vicehook.dll")];
+        let mut f = vec![file(PLACE_MODS, FILE_LOADED, 1, "vidino.asi"), file(PLACE_MODS, FILE_LOADED, 2, "vicehook.dll")];
         if b.loader {
             f.push(file(PLACE_GAME, FILE_LOADED, 3, "xinput1_4.dll"));
         }
@@ -503,7 +503,7 @@ mod tests {
                 f[0].sha256 = [99; 32];
                 let v = judge(&f, "1.0.0", &release(), &Lists::default(), now);
                 assert_eq!(v.problems.len(), 2, "{} (now {now}): {:?}", b.name, v.problems);
-                assert!(v.problems.iter().any(|p| p.contains("mods\\americasm.asi")) && v.problems.iter().any(|p| p.starts_with("vimp.asi")));
+                assert!(v.problems.iter().any(|p| p.contains("mods\\americasm.asi")) && v.problems.iter().any(|p| p.starts_with("vidino.asi")));
             }
             // An unsigned DLL from outside the layer: refused when the client can tell it is outside.
             let mut f = report(b, true);
@@ -541,7 +541,7 @@ mod tests {
     fn an_unpublished_version_is_refused_and_an_unreachable_one_is_not() {
         let v = judge(&clean(), "9.9.9", &Official::NotARelease, &Lists::default(), true);
         assert_eq!(v.problems.len(), 3, "its three client files: {:?}", v.problems);
-        let (allowed, _) = parse_rules("vimp.asi vicehook.dll xinput1_4.dll");
+        let (allowed, _) = parse_rules("vidino.asi vicehook.dll xinput1_4.dll");
         assert!(judge(&clean(), "9.9.9", &Official::NotARelease, &Lists { allowed, blocked: Vec::new() }, true).ok(), "a build of one's own, allowed by name");
 
         let mut f = clean();
@@ -553,14 +553,14 @@ mod tests {
 
     #[test]
     fn hashes_put_beside_server_cfg_answer_without_the_network() {
-        let d = std::env::temp_dir().join(format!("vimp-integrity-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-integrity-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join(HASHES_DIR)).unwrap();
-        std::fs::write(d.join(HASHES_DIR).join("7.7.7.txt"), format!("{}  vimp.asi\n", hex(&[4; 32]))).unwrap();
+        std::fs::write(d.join(HASHES_DIR).join("7.7.7.txt"), format!("{}  vidino.asi\n", hex(&[4; 32]))).unwrap();
         let mut l = Lookups::new(&d);
         let got = l.poll(vec!["7.7.7".into()]);
         assert_eq!(got.len(), 1);
-        assert!(matches!(&got[0].1, Official::Known(m) if m["vimp.asi"] == vec![[4; 32]]));
+        assert!(matches!(&got[0].1, Official::Known(m) if m["vidino.asi"] == vec![[4; 32]]));
         assert!(l.local("../7.7.7").is_none());
         let _ = std::fs::remove_dir_all(&d);
     }

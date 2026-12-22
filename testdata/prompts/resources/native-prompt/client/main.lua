@@ -1,5 +1,5 @@
 -- native-prompt: one of the game's own prompts, made with GTA VI's natives as the game's scripts call them.
--- E (INPUT_ENTER on larp's keyboard) uses it. VI:MP puts it in its prompt group every frame, which makes the
+-- E (INPUT_ENTER on larp's keyboard) uses it. VI-DINO puts it in its prompt group every frame, which makes the
 -- game draw it (client/native_prompts.h); the script does nothing for that.
 
 local prompt
@@ -11,7 +11,7 @@ local function make()
     if label ~= 0 then
         UiPromptSetText(prompt, label)  -- a game label's hash, as the native takes it
     else
-        UiPromptSetText(prompt, GetConvar('prompt_text', 'Examinar'))  -- VI:MP's extension: a text of our own
+        UiPromptSetText(prompt, GetConvar('prompt_text', 'Examinar'))  -- VI-DINO's extension: a text of our own
     end
     UiPromptSetStandardMode(prompt, 1)
     local radius = tonumber(GetConvar('prompt_radius', '0')) or 0
@@ -32,7 +32,7 @@ CreateThread(function()
     end
 end)
 
--- VI:MP deletes a stopping resource's prompts itself; deleting it here too is harmless.
+-- VI-DINO deletes a stopping resource's prompts itself; deleting it here too is harmless.
 AddEventHandler('onClientResourceStop', function(res)
     if res == GetCurrentResourceName() and prompt then UiPromptDelete(prompt) end
 end)

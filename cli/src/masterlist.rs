@@ -42,7 +42,7 @@ pub struct Public {
     pub error: Option<String>,
 }
 
-/// The masterlist's address: `masterlist` in config.ini's [vimp] (a test list, or a file:// one), else URL.
+/// The masterlist's address: `masterlist` in config.ini's [vidino] (a test list, or a file:// one), else URL.
 pub fn url(configured: Option<String>) -> String {
     configured.map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).unwrap_or_else(|| URL.to_string())
 }
@@ -51,7 +51,7 @@ pub fn url(configured: Option<String>) -> String {
 pub fn fetch(url: &str) -> Result<Vec<Listed>, String> {
     let out = update::tool("curl")
         .args(["-fsSL", "--proto", "=https,file", "--max-time", "6", "-A"])
-        .arg(format!("VI-MP-launcher/{}", update::current()))
+        .arg(format!("VI-DINO-launcher/{}", update::current()))
         .arg(url)
         .output()
         .map_err(|e| format!("cannot run curl.exe ({e})"))?;

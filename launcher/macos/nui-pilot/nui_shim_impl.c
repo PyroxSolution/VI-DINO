@@ -27,8 +27,8 @@ int main(int argc, char **argv) {
         !number(argv[3],65535,&game) || !game ||
         !number(argv[5],~0ULL,&hwnd) || !number(argv[7],0xffffffffULL,&pid) || !pid) return 2;
     char token[65], control[6];
-    DWORD port_len=GetEnvironmentVariableA("VIMP_NUI_MAC_BROKER_PORT",control,sizeof control);
-    if (GetEnvironmentVariableA("VIMP_NUI_MAC_BROKER_TOKEN",token,sizeof token)!=64 ||
+    DWORD port_len=GetEnvironmentVariableA("VIDINO_NUI_MAC_BROKER_PORT",control,sizeof control);
+    if (GetEnvironmentVariableA("VIDINO_NUI_MAC_BROKER_TOKEN",token,sizeof token)!=64 ||
         strspn(token,"0123456789abcdef")!=64 ||
         (!port_len || port_len>=sizeof control) ||
         !number(control,65535,&port) || !port) return 3;
@@ -42,7 +42,7 @@ int main(int argc, char **argv) {
         char req[144], opt[3];
         VIClientCrop crop;
         int len=snprintf(req,sizeof req,"%s %u\n",token,(unsigned)game);
-        if (GetEnvironmentVariableA("VIMP_NUI_MAC_GEOMETRY_V1",opt,sizeof opt)==1 && opt[0]=='1' &&
+        if (GetEnvironmentVariableA("VIDINO_NUI_MAC_GEOMETRY_V1",opt,sizeof opt)==1 && opt[0]=='1' &&
             vi_measure((HWND)(uintptr_t)hwnd,(DWORD)pid,&crop))
             len=snprintf(req,sizeof req,"%s %u G1 %d %d %d %d %d %d\n",token,(unsigned)game,
                          crop.width,crop.height,crop.left,crop.top,crop.right,crop.bottom);

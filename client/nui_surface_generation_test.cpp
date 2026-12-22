@@ -28,7 +28,7 @@ int main() {
 #ifdef _WIN32
     // Real Windows kernel objects, no game/window/GPU. A named mapping disappears once its owner
     // closes the last handle, even when an announcement naming it was already queued.
-    const auto prefix = L"Local\\vimp-nui-resize-test-" + std::to_wstring(GetCurrentProcessId()) + L"-";
+    const auto prefix = L"Local\\vidino-nui-resize-test-" + std::to_wstring(GetCurrentProcessId()) + L"-";
     const auto oldName = prefix + L"2", newName = prefix + L"3";
     HANDLE oldWriter = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, oldName.c_str());
     check(oldWriter != nullptr, "old writer created a mapping before its announcement");

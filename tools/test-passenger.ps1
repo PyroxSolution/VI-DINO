@@ -1,22 +1,22 @@
-# Game test of getting in as a passenger (G), with ONE game and a bot at the wheel. The game runs with VIMP_DEV=1 and
+# Game test of getting in as a passenger (G), with ONE game and a bot at the wheel. The game runs with VIDINO_DEV=1 and
 # the passenger bench (client\paxtest.h): each variant is N tries of G's way into the bot's car, without a key, and
 # the game's log says OK / CANCEL / WHEEL / EJECT / TIMEOUT per try. The script:
 #
 #   1. takes the shared lock (C:\Projects\VIctory-runs\JUEGO-EN-USO.txt); stops if it is someone else's or a game
 #      is open;
-#   2. backs up larp-runtime\mods\vimp.asi, vimp.ini and ViceHook.dll and puts the kit's there;
-#   3. starts its own vimp-server on a free port (7811-7830) and one game, Jugador1, with the player's own graphics
+#   2. backs up larp-runtime\mods\vidino.asi, vidino.ini and ViceHook.dll and puts the kit's there;
+#   3. starts its own vidino-server on a free port (7811-7830) and one game, Jugador1, with the player's own graphics
 #      profile (only the streaming budget is set: 3072 MB);
 #   4. presses A through larp's scripted pad until the welcome (nobody plays the start screen), then 20 s for the world;
 #   5. per bot path (park: standing with its engine on; line: back and forth at -Speed m/s), starts the bot
-#      (vimp-bot --scenario car --path ...) and writes one "paxtest ..." line per variant to mods\vimp-paxtest-<player>.txt,
+#      (vidino-bot --scenario car --path ...) and writes one "paxtest ..." line per variant to mods\vidino-paxtest-<player>.txt,
 #      waiting for each "paxtest: <variant> done k/N";
 #   6. writes results.md (variant -> OK/N per path) and the logs to -Out; closes ITS game, bot and server by their
 #      PIDs, puts the mods back and lets the lock go.
 #
 #   powershell -ExecutionPolicy Bypass -File tools\test-passenger.ps1 -Kit <folder> [-N 10] [-Paths park,line] [-Only base,warp]
 #
-# -Kit: a folder with vimp.exe, vimp-server.exe, vimp-bot.exe, vimp.asi, ViceHook.dll, vimp.ini.example, config.ini.
+# -Kit: a folder with vidino.exe, vidino-server.exe, vidino-bot.exe, vidino.asi, ViceHook.dll, vidino.ini.example, config.ini.
 param(
     [Parameter(Mandatory = $true)][string]$Kit,
     [string]$Out = '',
@@ -31,7 +31,7 @@ param(
     [ValidateSet('larp', 'vodka')][string]$Runtime = 'larp',  # vodka: C:\Vodka\vodka-win64 (its mods backed up and put back)
     [int]$Rounds = 0,
     [string]$Goto = '',  # 'x y z': the player moved there before the bot starts (an open place: the line runs 20 m east)   # >0: each variant one try per line (n=1), up to -Rounds lines, stopping at its first failure
-    [string]$Env = ''   # more VIMP_ settings for the game, 'VIMP_FREEROAM_KILL=CBC14F15;VIMP_X=1'
+    [string]$Env = ''   # more VIDINO_ settings for the game, 'VIDINO_FREEROAM_KILL=CBC14F15;VIDINO_X=1'
 )
 $ErrorActionPreference = 'Stop'
 [Threading.Thread]::CurrentThread.CurrentCulture = [Globalization.CultureInfo]::InvariantCulture
@@ -44,7 +44,7 @@ $Stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 if (-not $Out) { $Out = "$Runs\pasajero\$Stamp" }
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Resp = "$Out\respaldo-mods"
-$Files = 'vimp.asi', 'vimp.ini', 'ViceHook.dll'
+$Files = 'vidino.asi', 'vidino.ini', 'ViceHook.dll'
 $Tag = "hilo pasajero $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
 
 # The variants: name -> the options of the paxtest line (client\paxtest.h).
@@ -115,13 +115,13 @@ function Say($m) {
 function Games { @(Get-Process larp, vodka, victory, game_scarlett_master -ErrorAction SilentlyContinue) }
 function FreePort { $p = 7811; while ((Get-NetUDPEndpoint -LocalPort $p -ErrorAction SilentlyContinue) -and $p -lt 7830) { $p++ }; $p }
 
-foreach ($f in 'vimp.exe', 'vimp-server.exe', 'vimp-bot.exe', 'vimp.asi', 'ViceHook.dll', 'vimp.ini.example') {
+foreach ($f in 'vidino.exe', 'vidino-server.exe', 'vidino-bot.exe', 'vidino.asi', 'ViceHook.dll', 'vidino.ini.example') {
     if (-not (Test-Path "$Kit\$f")) { throw "the kit has no $f ($Kit)" }
 }
 $server = $null; $gamePid = $null; $bot = $null; $tookLock = $false; $modsSwapped = $false
-$logFile = "$Mods\vimp-$Player.log"
+$logFile = "$Mods\vidino-$Player.log"
 $logFrom = 0
-$benchFile = "$Mods\vimp-paxtest-$Player.txt"
+$benchFile = "$Mods\vidino-paxtest-$Player.txt"
 function GameLog {
     if (-not (Test-Path $logFile)) { return @() }
     $fs = [IO.File]::Open($logFile, 'Open', 'Read', 'ReadWrite')
@@ -157,27 +157,27 @@ try {
         if (Test-Path "$Mods\$f") { Copy-Item "$Mods\$f" "$Resp\$f" } else { New-Item -ItemType File "$Resp\$f.no-habia" | Out-Null }
     }
     $modsSwapped = $true
-    Copy-Item -Force "$Kit\vimp.asi" "$Mods\vimp.asi"
+    Copy-Item -Force "$Kit\vidino.asi" "$Mods\vidino.asi"
     Copy-Item -Force "$Kit\ViceHook.dll" "$Mods\ViceHook.dll"
-    Copy-Item -Force "$Kit\vimp.ini.example" "$Mods\vimp.ini"
+    Copy-Item -Force "$Kit\vidino.ini.example" "$Mods\vidino.ini"
     if (Test-Path $benchFile) { Remove-Item -Force $benchFile }
-    Say "mods: the kit's vimp.asi ($((Get-FileHash "$Kit\vimp.asi").Hash.Substring(0, 12))); backup in $Resp"
+    Say "mods: the kit's vidino.asi ($((Get-FileHash "$Kit\vidino.asi").Hash.Substring(0, 12))); backup in $Resp"
     # 3. Server and game.
     $port = FreePort
-    $server = Start-Process "$Kit\vimp-server.exe" -ArgumentList "--bind 127.0.0.1:$port --name test-passenger" -WorkingDirectory $Kit `
+    $server = Start-Process "$Kit\vidino-server.exe" -ArgumentList "--bind 127.0.0.1:$port --name test-passenger" -WorkingDirectory $Kit `
         -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Out\server.log" -RedirectStandardError "$Out\server-err.log"
     Start-Sleep 1
     if ($server.HasExited) { throw "the server did not start (see $Out\server-err.log)" }
     Say "server: pid $($server.Id), 127.0.0.1:$port"
     if (Test-Path $logFile) { $logFrom = (Get-Item $logFile).Length }
-    $env:VIMP_DEV = '1'
+    $env:VIDINO_DEV = '1'
     $pad = "$Out\pad.txt"
     if ($Runtime -eq 'vodka') {
         # VODKA reads its input script once (no LARP_INPUT_LIVE): A every 5 s for the first 150 s, past the start screen.
-        "[vimp]`r`nlarp=$Rt\vodka.exe`r`ngame=$Game`r`nauto_update=off" | Set-Content -Encoding ascii "$Out\config.ini"
-        $env:VIMP_CONFIG = "$Out\config.ini"
+        "[vidino]`r`nlarp=$Rt\vodka.exe`r`ngame=$Game`r`nauto_update=off" | Set-Content -Encoding ascii "$Out\config.ini"
+        $env:VIDINO_CONFIG = "$Out\config.ini"
         # The test player's picture settings: no upscaler, no frame generation, 60 fps (ray tracing comes from VODKA's launcher).
-        $st = "$Rt\vimp\$Player\data\7952987A"
+        $st = "$Rt\vidino\$Player\data\7952987A"
         if (-not (Test-Path "$st\settings.ini")) {
             New-Item -ItemType Directory -Force $st | Out-Null
             "[picture]`r`nframe_rate = 60`r`nframe_generation = off`r`nupscaler = off`r`n" | Set-Content -Encoding ascii "$st\settings.ini"
@@ -185,20 +185,20 @@ try {
         }
         @('# test-passenger: A every 5 s for 150 s') + @(1..30 | ForEach-Object { '+5s press A' }) | Set-Content -Encoding ascii $pad
         $a = @('play', "127.0.0.1:$port", '--name', $Player, '--no-install', '--game', $Game, '--log', "$Out\vodka.log",
-            '--set', 'VIMP_DEV=1', '--set', "LARP_INPUT_SCRIPT=$pad",
+            '--set', 'VIDINO_DEV=1', '--set', "LARP_INPUT_SCRIPT=$pad",
             '--', '--stream-budget', "$StreamMB")
     } else {
-        if (Test-Path "$Kit\config.ini") { $env:VIMP_CONFIG = "$Kit\config.ini" }
+        if (Test-Path "$Kit\config.ini") { $env:VIDINO_CONFIG = "$Kit\config.ini" }
         "# test-passenger: A every 5 s until the welcome" | Set-Content -Encoding ascii $pad
         $a = @('play', "127.0.0.1:$port", '--name', $Player, '--no-install', '--game', $Game, '--cache', "$Rt\cache", '--log', "$Out\larp.log",
-            '--console', 's', '--controls', 'mnk', '--set', 'VIMP_DEV=1', '--set', "LARP_INPUT_SCRIPT=$pad", '--set', 'LARP_INPUT_LIVE=1',
+            '--console', 's', '--controls', 'mnk', '--set', 'VIDINO_DEV=1', '--set', "LARP_INPUT_SCRIPT=$pad", '--set', 'LARP_INPUT_LIVE=1',
             '--', '--stream-budget', "$StreamMB")
     }
     $launchedAt = Get-Date
     foreach ($kv in ($Env -split ';' | Where-Object { $_ })) { $a = @($a[0..($a.IndexOf('--') - 1)]) + @('--set', $kv) + @($a[$a.IndexOf('--')..($a.Count - 1)]); Say "env: $kv" }
     $before = @(Games | ForEach-Object Id)
-    & "$Kit\vimp.exe" @a
-    if ($LASTEXITCODE -ne 0) { throw "vimp play failed ($LASTEXITCODE)" }
+    & "$Kit\vidino.exe" @a
+    if ($LASTEXITCODE -ne 0) { throw "vidino play failed ($LASTEXITCODE)" }
     for ($i = 0; $i -lt 60 -and -not $gamePid; $i++) {
         Start-Sleep 1
         $gamePid = (Games | Where-Object { $before -notcontains $_.Id } | Select-Object -First 1).Id
@@ -223,7 +223,7 @@ try {
     foreach ($path in $Paths) {
         if ($Goto) { Add-Content -Encoding ascii $benchFile "paxgoto $Goto"; Say "goto: $Goto"; Start-Sleep 15 }
         $botOut = "$Out\bot-$path.log"
-        $bot = Start-Process "$Kit\vimp-bot.exe" -ArgumentList "--server 127.0.0.1:$port --scenario car --for $Player --path $path --speed $Speed --drive 7200 --wait 120" `
+        $bot = Start-Process "$Kit\vidino-bot.exe" -ArgumentList "--server 127.0.0.1:$port --scenario car --for $Player --path $path --speed $Speed --drive 7200 --wait 120" `
             -PassThru -WindowStyle Hidden -RedirectStandardOutput $botOut -RedirectStandardError "$Out\bot-$path-err.log"
         Say "bot: pid $($bot.Id), path $path"
         Start-Sleep 12  # the car, its copy here and the driver's
@@ -267,7 +267,7 @@ try {
         "| variant | $($Paths -join ' | ') |", "|---|$(($Paths | ForEach-Object { '---' }) -join '|')|")
     foreach ($name in $table.Keys) { $md += "| $name | $(($Paths | ForEach-Object { if ($table[$name].Contains($_)) { $table[$name][$_] } else { '-' } }) -join ' | ') |" }
     $md | Set-Content -Encoding utf8 "$Out\results.md"
-    (GameLog) | Set-Content -Encoding utf8 "$Out\vimp-$Player.log"
+    (GameLog) | Set-Content -Encoding utf8 "$Out\vidino-$Player.log"
     (GameLog) | Select-String 'paxtest:|passenger:|seat:' | ForEach-Object Line | Set-Content -Encoding utf8 "$Out\paxtest-lines.log"
     if ($bot -and -not $bot.HasExited) { Stop-Process -Id $bot.Id -Force }
     if (Alive) { Stop-Process -Id $gamePid -Force; Say "game $gamePid closed"; Start-Sleep 5 }
@@ -280,7 +280,7 @@ try {
         Say 'mods: put back'
     }
     if (Test-Path $benchFile) { Remove-Item -Force $benchFile }
-    Remove-Item Env:VIMP_DEV -ErrorAction SilentlyContinue
+    Remove-Item Env:VIDINO_DEV -ErrorAction SilentlyContinue
     if ($tookLock) { Remove-Item -Force $Lock -ErrorAction SilentlyContinue; Say 'lock let go' }
     Say "results: $Out\results.md"
 }

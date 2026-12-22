@@ -52,11 +52,11 @@ What to look for in the logs:
 | Log | Line | Means |
 |---|---|---|
 | Server | `stream: 4 files (1.5 MB) from the started resources` | the `stream/` folder was found |
-| `vimp_stream.log` (in `%LOCALAPPDATA%\ViMP\cache\stream`) | `hooked strPackfileManager::RegisterStreamingFile` | the game took the hook |
-| `vimp_stream.log` | `bound ...ztyp` and `intercepted_at_mount` | a file that replaces one of the game's |
-| `vimp_stream.log` | `registered add-on` | a new file (a model of its own) |
-| `vimp_stream.log` | `sync: X bound, Y added, ... 0 failed` | the summary: nothing failed |
-| The client's log (`mods\vimp-<name>.log`) | `maps: my_map/maps/mapping.rmp: 6 props, 0 hides` | the map was read |
+| `vidino_stream.log` (in `%LOCALAPPDATA%\VI-DINO\cache\stream`) | `hooked strPackfileManager::RegisterStreamingFile` | the game took the hook |
+| `vidino_stream.log` | `bound ...ztyp` and `intercepted_at_mount` | a file that replaces one of the game's |
+| `vidino_stream.log` | `registered add-on` | a new file (a model of its own) |
+| `vidino_stream.log` | `sync: X bound, Y added, ... 0 failed` | the summary: nothing failed |
+| The client's log (`mods\vidino-<name>.log`) | `maps: my_map/maps/mapping.rmp: 6 props, 0 hides` | the map was read |
 | The client's log | `maps: 1 maps, 6 props, 4 made now; ... N refused` | props made; a refused one is asked for again later |
 
 Tested in game (December 2026): an export of 4 props of the game and 2 of its own models. The 4 props of the game
@@ -100,25 +100,25 @@ while props change, how many it has made.
 
 ### Check an authored RMP before installing the resource
 
-The offline inspector uses the same placement parser as the VI:MP client. It shows line numbers
+The offline inspector uses the same placement parser as the VI-DINO client. It shows line numbers
 for rejected records, retained prop/hide counts, ignored vehicles and XY/Z bounds. This checks a local
 **placement text file** and its map budget, not the contents of `stream/`, the resource wrapper,
 whether a game model exists, or whether GTA will mount and spawn it.
 
 ```sh
-# Linux / macOS, from the VI:MP checkout (a C++17 compiler is sufficient).
-c++ -std=c++17 tools/map_preview.cpp -o vimp-map-preview
-./vimp-map-preview --json my_map/maps/plaza.rmp
-./vimp-map-preview --svg my_map/maps/plaza.rmp > plaza.svg
+# Linux / macOS, from the VI-DINO checkout (a C++17 compiler is sufficient).
+c++ -std=c++17 tools/map_preview.cpp -o vidino-map-preview
+./vidino-map-preview --json my_map/maps/plaza.rmp
+./vidino-map-preview --svg my_map/maps/plaza.rmp > plaza.svg
 ```
 
 On Windows use the Visual Studio Developer Command Prompt: `cl /std:c++17 /EHsc /utf-8
-tools\map_preview.cpp /Fe:vimp-map-preview.exe`, or build `map_preview` in the existing client CMake
+tools\map_preview.cpp /Fe:vidino-map-preview.exe`, or build `map_preview` in the existing client CMake
 project. Open the generated SVG in a browser; it is an offline top-down marker plan, with teal props
 and amber hide markers, not a 3D render of game assets. The CLI exits 0 for a readable valid RMP, 1 for
 a malformed or over-budget map, and 2 for an invalid invocation or a file it could not open/read.
 For an invalid map, JSON can still report the parsable part; SVG is refused to avoid previewing an
-incomplete placement plan by mistake. Use `vimp-server check --json` separately for the resource
+incomplete placement plan by mistake. Use `vidino-server check --json` separately for the resource
 manifest and files, then verify mounting and spawning on a test server.
 
 ### Props from scripts
@@ -155,8 +155,8 @@ FiveM's `data_file`) are not streamed yet.
 Nothing turns streaming on: a started resource with a `stream/` folder streams. The limits can be set in `server.cfg`:
 
 ```
-set vimp_stream_max_file_mb 64      # default
-set vimp_stream_max_total_mb 2048   # default
+set vidino_stream_max_file_mb 64      # default
+set vidino_stream_max_total_mb 2048   # default
 ensure my_map
 ```
 
@@ -164,14 +164,14 @@ New models are only read while the game starts, so the files go before it opens:
 
 1. The server lists the files of its started resources at `/vimp/stream.json` (TCP, the game's port) and serves
    each by its SHA-256 at `/vimp/stream/<sha256>`. Files that are not models (`.md`, `.txt`, `.ini`) are left out.
-2. The launcher downloads what it does not have into `%LOCALAPPDATA%\ViMP\cache\stream`, checks every hash, lays out
-   the server's set flat (one folder, each file under its own name), and starts the game with `VIMP_STREAM_DIR` (that set) and `VIMP_STREAM_REV` (its revision).
-3. `vimp_stream.dll`, which the launcher puts in the game layer's `mods` folder, hooks the game's streaming file
+2. The launcher downloads what it does not have into `%LOCALAPPDATA%\VI-DINO\cache\stream`, checks every hash, lays out
+   the server's set flat (one folder, each file under its own name), and starts the game with `VIDINO_STREAM_DIR` (that set) and `VIDINO_STREAM_REV` (its revision).
+3. `vidino_stream.dll`, which the launcher puts in the game layer's `mods` folder, hooks the game's streaming file
    registration (game build 1.0.2.1 only; it checks the code before it changes it) and adds the files. Its log is
-   `vimp_stream.log` in the cache folder.
+   `vidino_stream.log` in the cache folder.
 4. The game tells the server which revision it has (`HELLO_STREAM`). A game without the server's revision is
    refused with a message to join again from the launcher: its world would be missing the server's models. So is a
-   game whose `vimp_stream.dll` could not hook (another game build, or a game layer that loads no DLL from `mods`).
+   game whose `vidino_stream.dll` could not hook (another game build, or a game layer that loads no DLL from `mods`).
 
 The launcher refuses to join, saying why, when the list holds a file it will not take (a type it does not know, a
 name that is not allowed, two files of one name): it never starts a game with part of a server's files.
@@ -182,7 +182,7 @@ Starting, stopping or restarting a resource with a `stream/` folder (`ensure`, `
 a new one) changes the revision, and the players already in get it without leaving (`STREAM_CHANGED`, docs/PROTOCOL.md):
 
 1. The server tells every game that can take it the new revision.
-2. The game asks its launcher to download what is new (`vimp stream-fetch`, into the same cache as before a join),
+2. The game asks its launcher to download what is new (`vidino stream-fetch`, into the same cache as before a join),
    keeping the folders it already reads from.
 3. Files of a name the game did not have go in at once, as the ones found late at start do: new models (`zdr`,
    `zft`...) are registered as add-ons and the map's props that use them are made at their next try. A file that

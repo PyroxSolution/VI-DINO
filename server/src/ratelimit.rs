@@ -9,7 +9,7 @@
 //! Public License, version 2; they are taken here, as its section 3 allows, under the GNU General
 //! Public License, version 3 or later.
 //!
-//! Modified for VI:MP: written in Rust; the token bucket (folly::TokenBucket there) is VI:MP's own;
+//! Modified for VI-DINO: written in Rust; the token bucket (folly::TokenBucket there) is VI-DINO's own;
 //! the cooldown mode, the key mangling of addresses and the LRU of 4000 keys are left out (a key is
 //! a player here, forgotten when it leaves).
 
@@ -155,7 +155,7 @@ impl EventLimits {
     }
 }
 
-/// What the flood limits let through (server.cfg: `vimp_flood_*`, `vimp_unauth_reply_*`). A rate of 0 is no limit.
+/// What the flood limits let through (server.cfg: `vidino_flood_*`, `vidino_unauth_reply_*`). A rate of 0 is no limit.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FloodConfig {
     /// MOVE datagrams a second from one player, over all it owns (its own entity, its vehicle, the people it shares).

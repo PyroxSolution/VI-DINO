@@ -1,11 +1,11 @@
-//! The server the window hosts: its settings as a FiveM-style server.cfg, which vimp-server reads with
+//! The server the window hosts: its settings as a FiveM-style server.cfg, which vidino-server reads with
 //! `--cfg`. The window's Host server screen edits it; the file can also be edited by hand (lines this
 //! does not know, such as `add_ace` or `setr`, are kept as they are).
 
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use vimp_proto::{DEFAULT_PORT, DEFAULT_RANGE, DEFAULT_TICK_HZ, MAX_RANGE, MAX_TICK_HZ, MIN_RANGE, MIN_TICK_HZ};
+use vidino_proto::{DEFAULT_PORT, DEFAULT_RANGE, DEFAULT_TICK_HZ, MAX_RANGE, MAX_TICK_HZ, MIN_RANGE, MIN_TICK_HZ};
 
 /// Where a hosted server puts freeroam players unless told otherwise: a beach in Vice City.
 pub const DEFAULT_SPAWN: &str = "-2283.9,-5936.5,2.9,0";
@@ -22,9 +22,9 @@ pub struct HostCfg {
     pub password: String,
     /// x,y,z[,heading]
     pub spawn: String,
-    /// vimp_tick_hz: snapshots a second (Advanced).
+    /// vidino_tick_hz: snapshots a second (Advanced).
     pub tick_hz: u16,
-    /// vimp_range: metres within which players see each other (Advanced).
+    /// vidino_range: metres within which players see each other (Advanced).
     pub range: u32,
     /// The resources folder; empty: `resources` beside server.cfg.
     pub resources: String,
@@ -74,10 +74,10 @@ impl HostCfg {
                 (_, "sv_hostname") => c.name = val,
                 (_, "sv_maxclients") => c.max = val.trim().parse().unwrap_or(c.max),
                 (_, "sv_password") => c.password = val,
-                (_, "vimp_spawn") => c.spawn = val,
-                (_, "vimp_resources") => c.resources = val,
-                (_, "vimp_tick_hz") => c.tick_hz = val.trim().parse().unwrap_or(c.tick_hz),
-                (_, "vimp_range") => c.range = val.trim().parse::<f32>().map(|r| r.round() as u32).unwrap_or(c.range),
+                (_, "vidino_spawn") => c.spawn = val,
+                (_, "vidino_resources") => c.resources = val,
+                (_, "vidino_tick_hz") => c.tick_hz = val.trim().parse().unwrap_or(c.tick_hz),
+                (_, "vidino_range") => c.range = val.trim().parse::<f32>().map(|r| r.round() as u32).unwrap_or(c.range),
                 ("set", _) => c.convars.push((w[1].clone(), val)),
                 ("ensure" | "start", _) if w.len() >= 2 => {
                     if !c.ensure.contains(&w[1]) {
@@ -112,8 +112,8 @@ impl HostCfg {
         if self.max == 0 || self.max > MAX_PLAYERS {
             bad.push(format!("Max players: 1 to {MAX_PLAYERS}"));
         }
-        if self.password.len() > vimp_proto::MAX_PASSWORD {
-            bad.push(format!("Password: {} bytes at most", vimp_proto::MAX_PASSWORD));
+        if self.password.len() > vidino_proto::MAX_PASSWORD {
+            bad.push(format!("Password: {} bytes at most", vidino_proto::MAX_PASSWORD));
         }
         if spawn(&self.spawn).is_none() {
             bad.push("Spawn: x, y, z and an optional heading, as numbers".to_string());
@@ -144,23 +144,23 @@ impl HostCfg {
         let ip = if self.lan { "0.0.0.0" } else { "127.0.0.1" };
         let q = |s: &str| format!("\"{}\"", s.replace('"', "'").replace(['\r', '\n'], " "));
         let mut o = String::new();
-        o.push_str("# VI:MP server, written by the window's Host server screen (it keeps lines it does not know).\n");
-        o.push_str("# Start it with: vimp host --cfg <this file>, or vimp-server --cfg <this file>\n\n");
+        o.push_str("# VI-DINO server, written by the window's Host server screen (it keeps lines it does not know).\n");
+        o.push_str("# Start it with: vidino host --cfg <this file>, or vidino-server --cfg <this file>\n\n");
         o.push_str(&format!("endpoint_add_tcp \"{ip}:{}\"\nendpoint_add_udp \"{ip}:{}\"\n\n", self.port, self.port));
         o.push_str(&format!("sv_hostname {}\nsv_maxclients {}\n", q(self.name.trim()), self.max));
         if !self.password.is_empty() {
             o.push_str(&format!("set sv_password {}\n", q(&self.password)));
         }
-        o.push_str(&format!("set vimp_spawn {}\n", q(self.spawn.trim())));
+        o.push_str(&format!("set vidino_spawn {}\n", q(self.spawn.trim())));
         // Advanced: only when not the default, so a server.cfg follows a newer default.
         if self.tick_hz != DEFAULT_TICK_HZ {
-            o.push_str(&format!("set vimp_tick_hz {}\n", self.tick_hz));
+            o.push_str(&format!("set vidino_tick_hz {}\n", self.tick_hz));
         }
         if self.range != DEFAULT_RANGE as u32 {
-            o.push_str(&format!("set vimp_range {}\n", self.range));
+            o.push_str(&format!("set vidino_range {}\n", self.range));
         }
         if !self.resources.trim().is_empty() {
-            o.push_str(&format!("set vimp_resources {}\n", q(self.resources.trim())));
+            o.push_str(&format!("set vidino_resources {}\n", q(self.resources.trim())));
         }
         if !self.convars.is_empty() {
             o.push('\n');
@@ -206,7 +206,7 @@ pub fn spawn(s: &str) -> Option<[f32; 4]> {
     Some([n[0], n[1], n[2], n.get(3).copied().unwrap_or(0.0)])
 }
 
-/// A cfg line's words; quotes group words (as vimp-server reads them).
+/// A cfg line's words; quotes group words (as vidino-server reads them).
 pub fn words(line: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
@@ -235,7 +235,7 @@ pub fn words(line: &str) -> Vec<String> {
     out
 }
 
-/// Parts of VI:MP that moved out of the core into a resource of the example server: (resource, the release that
+/// Parts of VI-DINO that moved out of the core into a resource of the example server: (resource, the release that
 /// moved it, other resources that do the same job). A server.cfg from before has no `ensure` for it, so the
 /// part would go off after an update; [`add_moved`] adds the line once (main.rs, migrate_server_cfg).
 pub const MOVED_TO_RESOURCES: &[(&str, &str, &[&str])] =
@@ -294,7 +294,7 @@ pub fn add_moved(path: &Path, text: &str, moved: &[(&str, &str, &[&str])]) -> io
             out.push('\n');
         }
         out.push_str(&format!(
-            "\n# Added by VI:MP: {what} is the {name} resource now (docs/RESOURCES.md). Put a # before the next line\n\
+            "\n# Added by VI-DINO: {what} is the {name} resource now (docs/RESOURCES.md). Put a # before the next line\n\
              # to turn it off for every player.\nensure {name}\n"
         ));
         added = true;
@@ -338,7 +338,7 @@ mod tests {
         let migrate = |text| add_moved(Path::new("server.cfg"), text, MOVED_TO_RESOURCES).unwrap();
         let old = "sv_hostname \"Mine\"\nensure chat\nensure pvp";
         let new = migrate(old).unwrap();
-        assert!(new.starts_with("sv_hostname \"Mine\"\nensure chat\nensure pvp\n\n# Added by VI:MP"), "{new}");
+        assert!(new.starts_with("sv_hostname \"Mine\"\nensure chat\nensure pvp\n\n# Added by VI-DINO"), "{new}");
         assert!(new.ends_with("ensure voice\n"), "{new}");
         assert_eq!(HostCfg::parse(&new, HostCfg::new("x")).ensure, vec!["chat", "pvp", "voice"]);
         // Once: it is there now.
@@ -367,8 +367,8 @@ mod tests {
         let text = c.to_cfg();
         assert!(text.contains("endpoint_add_udp \"0.0.0.0:7790\""), "{text}");
         assert!(text.contains("sv_maxclients 12"));
-        assert!(text.contains("set vimp_tick_hz 30") && text.contains("set vimp_range 500"), "{text}");
-        assert!(!HostCfg::new("x").to_cfg().contains("vimp_tick_hz"), "defaults are not written");
+        assert!(text.contains("set vidino_tick_hz 30") && text.contains("set vidino_range 500"), "{text}");
+        assert!(!HostCfg::new("x").to_cfg().contains("vidino_tick_hz"), "defaults are not written");
         let back = HostCfg::parse(&text, HostCfg::new("x"));
         assert_eq!(back, HostCfg { password: "hunter '2'".into(), ..c });
     }
@@ -402,7 +402,7 @@ mod tests {
 
     #[test]
     fn finds_resources_in_categories() {
-        let root = std::env::temp_dir().join(format!("vimp-hostcfg-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-hostcfg-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         for (p, f) in [("chat", "fxmanifest.lua"), ("[voice]/pma-voice", "fxmanifest.lua"), ("old", "__resource.lua"), ("notone", "readme.txt")] {
             std::fs::create_dir_all(root.join(p)).unwrap();

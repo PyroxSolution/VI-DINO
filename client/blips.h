@@ -1,5 +1,5 @@
-// While the server runs its playerblips resource (serverui.h: vimp_features), every other player whose copy is
-// here has a blip attached to that copy. When the server also opts into vimp_global_blips, far players get
+// While the server runs its playerblips resource (serverui.h: vidino_features), every other player whose copy is
+// here has a blip attached to that copy. When the server also opts into vidino_global_blips, far players get
 // coordinate blips from the negotiated position stream. A coordinate blip is removed as soon as the nearby copy
 // exists, so the two paths never draw duplicate markers.
 //
@@ -9,9 +9,9 @@
 // Taken from vimp (gecko-vimp), https://github.com/Geckomacabre/vimp, commit c4a47fe,
 // crates/vimp-asi/src/game.rs (`blip_entity`, `remove_blip`: BLIP_ADD_FOR_ENTITY with the style and arguments the
 // game's scripts give an entity blip, REMOVE_BLIP by address), GPL-3.0-or-later, Copyright (c) the vimp contributors.
-// Changed: written in C++ for VI:MP's client, run in the client itself instead of a resource, every call guarded.
+// Changed: written in C++ for VI-DINO's client, run in the client itself instead of a resource, every call guarded.
 //
-// Included by vimp.cpp inside its namespace, after combatsync.h. Log lines start "blips:".
+// Included by vidino.cpp inside its namespace, after combatsync.h. Log lines start "blips:".
 #pragma once
 
 namespace pblips {
@@ -148,7 +148,7 @@ void globalStep(uint64_t now) {
     }
 }
 
-// The server's word (its playerblips resource, or setr vimp_ui_blips off), checked at every step: it may start or
+// The server's word (its playerblips resource, or setr vidino_ui_blips off), checked at every step: it may start or
 // stop the resource while we play. With it off every blip goes.
 bool on() {
     const bool want = !g_srvUi.part[serverui::kBlips] && nativeExists(kAddForEntity);

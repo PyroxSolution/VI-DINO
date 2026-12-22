@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CitizenFX.Core;
-using Vimp.Runtime;
+using Vidino.Runtime;
 
 namespace CitizenFX.Core.Native
 {
@@ -23,7 +23,7 @@ namespace CitizenFX.Core.Native
 #if !CLIENT
             if (n > 0 && n < (ulong)HashNames.Names.Length) return Resource.Current.Call(HashNames.Names[n], args);
 #endif
-            return Resource.Current.Call("__vimp_rt_invoke", BaseScript.With(unchecked((long)n), args));
+            return Resource.Current.Call("__vidino_rt_invoke", BaseScript.With(unchecked((long)n), args));
         }
     }
 

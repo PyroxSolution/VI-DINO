@@ -1026,7 +1026,7 @@ StreamSyncSummary sync_stream_entries(StreamIndex& stream_index, RegisterStreami
                                     "exception during SetObjectHandle/SetResourceFlag");
                 }
             } else if (plan.action == StreamSyncAction::SkipLoaded) {
-                // VI:MP: the entry stays BoundToRaw, so a later sync replaces it late once the game has unloaded the
+                // VI-DINO: the entry stays BoundToRaw, so a later sync replaces it late once the game has unloaded the
                 // asset (the player went away); it was marked SkippedLoaded and never looked at again. Logged once.
                 ++summary.skipped_loaded;
                 static std::unordered_set<std::string> told;

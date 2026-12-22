@@ -289,7 +289,7 @@
       "title": "Aiming (weapon up, where to)",
       "published_status": "done",
       "published_pct": 80,
-      "notes": "Sent 10 times a second (`vimp_aim_hz`, 5 before #320) and drawn 80 ms ahead along the sweep; a fast sweep is no longer seen in 200 ms steps, not yet checked in the game"
+      "notes": "Sent 10 times a second (`vidino_aim_hz`, 5 before #320) and drawn 80 ms ahead along the sweep; a fast sweep is no longer seen in 200 ms steps, not yet checked in the game"
     },
     {
       "id": "C2",

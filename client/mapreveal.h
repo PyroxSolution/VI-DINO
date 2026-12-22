@@ -21,13 +21,13 @@
 //    given to 0xD914996C71387FF6(id, map), map 0x36548962. 512 entries a frame (no hitch), 2 s after the screen
 //    is up, and again every 5 minutes for volumes loaded since.
 //
-// A server switches both on for everyone, with nothing to change in vimp.ini: vimp_big_map_key (a key) and
-// vimp_map_reveal (1 or 0) in its server.cfg. A key the player chose in vimp.ini stays theirs. Read once a second, so a
-// change reaches the players already in; leaving the server goes back to vimp.ini.
+// A server switches both on for everyone, with nothing to change in vidino.ini: vidino_big_map_key (a key) and
+// vidino_map_reveal (1 or 0) in its server.cfg. A key the player chose in vidino.ini stays theirs. Read once a second, so a
+// change reaches the players already in; leaving the server goes back to vidino.ini.
 //
 // Every read and every call is guarded: a fault turns that part off for the session ("map:" lines in the log).
 //
-// Included inside vimp.cpp's namespace, after clearworld.h (it uses logf, iniString, keyByName, gameInFront).
+// Included inside vidino.cpp's namespace, after clearworld.h (it uses logf, iniString, keyByName, gameInFront).
 #pragma once
 
 namespace mapreveal {
@@ -74,8 +74,8 @@ struct State {
     bool checked = false, buildOk = false;  // the game's build, looked at once something is asked for
     int iniKey = 0;           // big_map_key (0: off)
     bool iniReveal = false;   // map_reveal
-    int key = 0;              // in force: big_map_key, else the server's vimp_big_map_key
-    bool reveal = false;      // in force: the server's vimp_map_reveal, else map_reveal
+    int key = 0;              // in force: big_map_key, else the server's vidino_big_map_key
+    bool reveal = false;      // in force: the server's vidino_map_reveal, else map_reveal
     uint64_t askedAt = 0;     // when the server's two were last read
     bool keyBroken = false, revealBroken = false;
     bool hotkeyDown = false;
@@ -116,7 +116,7 @@ void checkBuild() {
     }
 }
 
-// What is in force: vimp.ini's two, and the server's.
+// What is in force: vidino.ini's two, and the server's.
 void settings(uint64_t now) {
     bool first = !g.loaded;
     if (first) {
@@ -127,8 +127,8 @@ void settings(uint64_t now) {
         return;
     }
     g.askedAt = now;
-    int srvKey = keyByName(scripts::serverConvar("vimp_big_map_key"));
-    int srvReveal = parseConvarBool(scripts::serverConvar("vimp_map_reveal"));
+    int srvKey = keyByName(scripts::serverConvar("vidino_big_map_key"));
+    int srvReveal = parseConvarBool(scripts::serverConvar("vidino_map_reveal"));
     int key = g.iniKey ? g.iniKey : srvKey;
     bool reveal = srvReveal >= 0 ? srvReveal != 0 : g.iniReveal;
     if (!first && key == g.key && reveal == g.reveal) return;
@@ -136,8 +136,8 @@ void settings(uint64_t now) {
     g.reveal = reveal;
     if (key || reveal) checkBuild();
     logf("map: big map key %s, fog reveal %s",
-         !key ? "off" : g.iniKey ? "on (vimp.ini's big_map_key)" : "on (the server's vimp_big_map_key)",
-         !reveal ? "off" : srvReveal >= 0 ? "on (the server's vimp_map_reveal)" : "on (vimp.ini's map_reveal)");
+         !key ? "off" : g.iniKey ? "on (vidino.ini's big_map_key)" : "on (the server's vidino_big_map_key)",
+         !reveal ? "off" : srvReveal >= 0 ? "on (the server's vidino_map_reveal)" : "on (vidino.ini's map_reveal)");
 }
 
 // ---- part 1 ---------------------------------------------------------------------------------------------------

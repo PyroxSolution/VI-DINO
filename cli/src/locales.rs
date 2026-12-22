@@ -1,4 +1,4 @@
-//! The launcher's languages: launcher/locales/*.json, put into vimp.exe by cli/build.rs (every file in that
+//! The launcher's languages: launcher/locales/*.json, put into vidino.exe by cli/build.rs (every file in that
 //! folder, so a new language needs no Rust). en.json is the source; the page (launcher/app.js, t()) shows a
 //! text in English when a language does not have it yet. How to add or fix one: docs/TRANSLATING.md.
 

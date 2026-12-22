@@ -1,4 +1,4 @@
-// ui_preview: draws VI:MP's in-game interface (ui_kit.h) on a picture, without the game.
+// ui_preview: draws VI-DINO's in-game interface (ui_kit.h) on a picture, without the game.
 //
 //   ui_preview <background.jpg> <out.png> [width height] [scene]
 //
@@ -10,7 +10,7 @@
 // (counting down), 16 the same once disconnected, 17 the F8 console, 18 the same with a filter, 19 with a line picked,
 // 20 with an object open, 21 downloading, 22 refused, 23 refused with a long reason and session history.
 //
-// VIMP_PREVIEW_THEME=<theme.json> draws it in a player's theme (personal.h), as the game would.
+// VIDINO_PREVIEW_THEME=<theme.json> draws it in a player's theme (personal.h), as the game would.
 #include <windows.h>
 
 #include <algorithm>
@@ -70,7 +70,7 @@ int wmain(int argc, wchar_t** argv) {
     int scene = argc >= 6 ? _wtoi(argv[5]) : 0;
     kit::g_log = [](const char* s) { fprintf(stderr, "%s\n", s); };
     // A theme's colours, set before anything is drawn, as the game sets them.
-    if (const char* theme = std::getenv("VIMP_PREVIEW_THEME"); theme && *theme) {
+    if (const char* theme = std::getenv("VIDINO_PREVIEW_THEME"); theme && *theme) {
         std::ifstream in(theme, std::ios::binary);
         std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         std::vector<std::string> problems;
@@ -293,7 +293,7 @@ int wmain(int argc, wchar_t** argv) {
             static concore::Log log;
             static concore::View view;
             if (pass == 0) {
-                log.push("VI:MP console. help: the commands. resmon: what each resource takes.", concore::REPLY, true);
+                log.push("VI-DINO console. help: the commands. resmon: what each resource takes.", concore::REPLY, true);
                 for (const char* s : {"scripts: started chat (1 scripts)", "scripts: started shop (3 scripts)"}) log.push(s);
                 auto said = [](const char* res, const std::string& s) { log.push("[" + std::string(res) + "] " + s, concore::saidLevel(s)); };
                 said("shop", "opened by Alex, no error here");
@@ -302,7 +302,7 @@ int wmain(int argc, wchar_t** argv) {
                             "license: 'driver', plate: 'VI 1234', vehicle: { model: 'adder', fuel: 62.5, doors: 4 }, partner: null }");
                 if (scene != 20) {
                     log.push("script error: [shop] shop/client/main.lua:42: attempt to index a nil value (field 'price')\nstack traceback:\n\tshop/client/main.lua:42: in "
-                             "function 'pay'\n\tshop/client/main.lua:87: in field 'fn'\n\tvimp/prelude.lua:274: in function <vimp/prelude.lua:274>");
+                             "function 'pay'\n\tshop/client/main.lua:87: in field 'fn'\n\tvidino/prelude.lua:274: in function <vidino/prelude.lua:274>");
                     said("garage", "^3 12 cars in the garage");
                     log.push("nui: [hud] Uncaught TypeError: a is not a function @ https://cfx-nui-hud/html/app.js:14");
                     log.push("> resmon", concore::TYPED, true);

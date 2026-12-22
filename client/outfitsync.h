@@ -2,11 +2,11 @@
 // second and send the list when it changes (NODE_OUTFIT, outfit.h); a copy of another player is dressed in theirs,
 // one copy at a time, with the game's outfit commands and its own outfit request, then read back and dressed again
 // while items are missing (outfit.h decides). A copy whose model is not its player's is not dressed.
-// vimp.ini: outfit_sync=1 (default); 0: nothing read, sent or put on. outfit_body=1 (default): the copy's own body goes
+// vidino.ini: outfit_sync=1 (default); 0: nothing read, sent or put on. outfit_body=1 (default): the copy's own body goes
 // into the outfit first and only items that have a slot are put in (2: also only those the game says fit the body).
 // outfit_allow=1 (default): before a copy is dressed, the body key of each of its items is added to the game's list of
 // allowed bodies, which the title fills only for its two lead characters (ReVIved's A115: without it the game drops
-// those items, and a copy wore 13 to 17 of its player's 33). Included by vimp.cpp inside its namespace, after
+// those items, and a copy wore 13 to 17 of its player's 33). Included by vidino.cpp inside its namespace, after
 // weaponsync.h; log lines start "outfit:".
 //
 // Ported from ReVIved-MP (https://github.com/ReVIvedMP/ReVIved-MP, commit 60ea182), client/src/game/dedicated.rs
@@ -14,7 +14,7 @@
 // GPL-3.0-or-later, Copyright (c) the ReVIvedMP contributors; and from viper (https://github.com/viper-community/viper,
 // commit e13baa4), crates/viper-rt/src/engine.rs (`outfit_items`, `outfit_request`) with the addresses, offsets and
 // native hashes of crates/viper-layout/src/game.rs, GPL-3.0-or-later, Copyright (c) the viper contributors.
-// Changed: written in C++ for VI:MP's client; natives are called by hash through ViceHook, the game's functions only
+// Changed: written in C++ for VI-DINO's client; natives are called by hash through ViceHook, the game's functions only
 // after their first bytes match the dump, every call and read guarded; the list is not written into the outfit
 // directly and the outfit's asset references are not used (see outfit.h); the copy must pass the ped guard and have
 // its clothes part before it is captured or dressed (ReVIved's A126 crash). `outfit_allow` from the same file (A115),
@@ -23,7 +23,7 @@
 // crates/vimp-asi/src/look.rs (`Dresser`, Step::Create), GPL-3.0-or-later, Copyright (c) the vimp contributors.
 // Changed: the fit test that gecko took out (it answers only for items already loaded) is kept as outfit_body=2 and is
 // skipped when it would leave nothing.
-// outfit_mode (vimp.ini): 0 pool (default), 1 metaped inventory dress (Kerosene), 2 auto — pool then metaped if partial.
+// outfit_mode (vidino.ini): 0 pool (default), 1 metaped inventory dress (Kerosene), 2 auto — pool then metaped if partial.
 // Shared people (npcsync.h, npc_outfit=1): their owner reads what each wears (`wears`) and sends it on the person's
 // entity in the same nodes; their copies are dressed here the same way, after every player's copy that needs it.
 // Their owner also sends the outfit assets the game dressed each from (`wearsRefs`, NODE_OUTFIT_REF, outfit.h); with
@@ -34,7 +34,7 @@
 // contributors), with OutfitRef_Stream's address and first bytes from viper (crates/viper-layout/src/game.rs, commit
 // 0983f67, GPL-3.0-or-later, Copyright (c) the viper contributors). Not done (ReVIved found it crashed the game):
 // writing references into an outfit.
-// Players (outfit_ref, the server's vimp_player_outfit_ref; 1 by default, 0 turns it off): we send the outfit assets our own ped was
+// Players (outfit_ref, the server's vidino_player_outfit_ref; 1 by default, 0 turns it off): we send the outfit assets our own ped was
 // dressed from in the same node (one empty reference when it has none), and a player's copy is dressed from the first
 // of them the same way before any item is put on. For players on people's models (SetPlayerModel), whose copies the
 // item dressing leaves short of a third of their list. When that player's item list changes afterwards (they changed

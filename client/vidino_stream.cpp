@@ -1,13 +1,13 @@
-// vimp_stream.dll: a server's streamed files (the stream/ folders of its resources) given to the game as if they were
+// vidino_stream.dll: a server's streamed files (the stream/ folders of its resources) given to the game as if they were
 // in its own archives, as FiveM's stream/ does. The launcher downloads them before the game starts and says where they
-// are (VIMP_STREAM_DIR, cli/src/streamcache.rs); new models (.ztyp) are only read while the game starts, so this is a
+// are (VIDINO_STREAM_DIR, cli/src/streamcache.rs); new models (.ztyp) are only read while the game starts, so this is a
 // DLL of the game layer's mods folder (larp and its forks load those before the game's first file), not part of
-// vimp.asi, which ViceHook loads later.
+// vidino.asi, which ViceHook loads later.
 //
 // The work is VISE's vise-vfs Layer 2 (third_party/vise_vfs, MIT, letilav0/VISE): an inline hook on
 // strPackfileManager::RegisterStreamingFile of game build 1.0.2.1, checked byte for byte before it is written. Any
-// other build, or no VIMP_STREAM_DIR, and nothing is hooked. Files found before the hook binds go in at the next
-// mount; what loads later is bound from vimp.asi's script fiber, which calls vimp_stream_sync every frame.
+// other build, or no VIDINO_STREAM_DIR, and nothing is hooked. Files found before the hook binds go in at the next
+// mount; what loads later is bound from vidino.asi's script fiber, which calls vidino_stream_sync every frame.
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -99,14 +99,14 @@ void watcher() {
 }
 
 void start() {
-    const std::wstring dir = envW(L"VIMP_STREAM_DIR");
+    const std::wstring dir = envW(L"VIDINO_STREAM_DIR");
     if (dir.empty()) return;
     const std::filesystem::path root(dir);
     std::error_code ec;
     // ...\cache\stream\servers\<server>\<revision>: the log goes beside `servers`.
-    g_logPath = (root.parent_path().parent_path().parent_path() / L"vimp_stream.log").wstring();
+    g_logPath = (root.parent_path().parent_path().parent_path() / L"vidino_stream.log").wstring();
     if (!std::filesystem::is_directory(root, ec)) {
-        logLine("stream: VIMP_STREAM_DIR is not a folder");
+        logLine("stream: VIDINO_STREAM_DIR is not a folder");
         return;
     }
     g_index = new vise_vfs::StreamIndex();
@@ -123,8 +123,8 @@ void start() {
 
 }  // namespace
 
-// From vimp.asi's script fiber, every frame. 0 nothing to do, 1 waiting for the game, 2 hooked, -1 off.
-extern "C" __declspec(dllexport) int vimp_stream_sync() {
+// From vidino.asi's script fiber, every frame. 0 nothing to do, 1 waiting for the game, 2 hooked, -1 off.
+extern "C" __declspec(dllexport) int vidino_stream_sync() {
     const int s = g_state.load();
     if (s != 2) return s;
     const uint64_t f = g_frames.fetch_add(1) + 1;
@@ -178,14 +178,14 @@ void addTo(std::string& list, const std::string& name) {
 }
 }  // namespace
 
-// The server's streamed files changed while the game runs (vimp.asi: KIND_STREAM_CHANGED, then `vimp stream-fetch`
+// The server's streamed files changed while the game runs (vidino.asi: KIND_STREAM_CHANGED, then `vidino stream-fetch`
 // laid out the new revision in `dir`, UTF-8). Files of a name the game does not have yet go in as new entries, bound
-// and registered by vimp_stream_sync on the game's thread, as the ones found late at start are; a model of one is
+// and registered by vidino_stream_sync on the game's thread, as the ones found late at start are; a model of one is
 // made once its archetype is known. A file of a name already given with other bytes, and one the server no longer
 // streams, cannot be swapped under the game: they wait for the next join. Only with the hook on (2).
 // Writes "added<TAB>changed<TAB>removed<TAB>names of the new ones<TAB>names to join again for" into `out`.
 // Returns the number added, or -1 (no hook: the game started without streamed files or could not take them).
-extern "C" __declspec(dllexport) int vimp_stream_add(const char* dir, char* out, int outLen) {
+extern "C" __declspec(dllexport) int vidino_stream_add(const char* dir, char* out, int outLen) {
     if (out && outLen > 0) out[0] = 0;
     if (g_state.load() != 2 || !g_index || !dir) return -1;
     try {
@@ -240,11 +240,11 @@ extern "C" __declspec(dllexport) int vimp_stream_add(const char* dir, char* out,
     }
 }
 
-// The same four states and nothing else: safe from any thread (vimp.asi asks as it says HELLO_STREAM).
-extern "C" __declspec(dllexport) int vimp_stream_state() { return g_state.load(); }
+// The same four states and nothing else: safe from any thread (vidino.asi asks as it says HELLO_STREAM).
+extern "C" __declspec(dllexport) int vidino_stream_state() { return g_state.load(); }
 
-// The last line this DLL logged, for vimp.log.
-extern "C" __declspec(dllexport) const char* vimp_stream_status() { return g_last; }
+// The last line this DLL logged, for vidino.log.
+extern "C" __declspec(dllexport) const char* vidino_stream_status() { return g_last; }
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {

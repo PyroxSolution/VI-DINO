@@ -1,10 +1,10 @@
 //! The resource cache: a server's client files, downloaded by the launcher before the game starts, so the player
 //! enters with them in place instead of waiting on the in-game load screen.
 //!
-//! A VI:MP server lists its client files with their SHA-256 at `/vimp/files.json` and sends each at
+//! A VI-DINO server lists its client files with their SHA-256 at `/vimp/files.json` and sends each at
 //! `/vimp/file/<sha256>`, over HTTP on the game's port (server/src/http.rs). Files are kept by their hash in
-//! `%LOCALAPPDATA%\ViMP\cache\files\<first two hex digits>\<sha256>`: the same file of two servers is kept once, and
-//! a file is taken only when its bytes give its name back. The game (vimp.asi, client/filecache.h) reads the same
+//! `%LOCALAPPDATA%\VI-DINO\cache\files\<first two hex digits>\<sha256>`: the same file of two servers is kept once, and
+//! a file is taken only when its bytes give its name back. The game (vidino.asi, client/filecache.h) reads the same
 //! folder: the server sends it the hashes (blob::KIND_FILE_REF) and it asks only for the files it does not find.
 //!
 //! The files come over up to CONNECTIONS connections at once. A server that keeps its connections
@@ -23,7 +23,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Mutex};
 use std::time::Duration;
 
-use vimp_proto::sha256;
+use vidino_proto::sha256;
 
 use crate::update::Json;
 
@@ -69,13 +69,13 @@ pub struct Done {
     pub unsupported: bool,
 }
 
-/// The cache folder: VIMP_CACHE_DIR, else `%LOCALAPPDATA%\ViMP\cache\files` (beside the temp folder elsewhere).
+/// The cache folder: VIDINO_CACHE_DIR, else `%LOCALAPPDATA%\VI-DINO\cache\files` (beside the temp folder elsewhere).
 pub fn dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("VIMP_CACHE_DIR").filter(|d| !d.is_empty()) {
+    if let Some(d) = std::env::var_os("VIDINO_CACHE_DIR").filter(|d| !d.is_empty()) {
         return PathBuf::from(d);
     }
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    base.join("ViMP").join("cache").join("files")
+    base.join("VI-DINO").join("cache").join("files")
 }
 
 /// Where a file of hash `sha` is kept.
@@ -156,7 +156,7 @@ pub(crate) fn get(a: &SocketAddr, path: &str, password: Option<&str>, max: u64) 
     let mut s = TcpStream::connect_timeout(a, CONNECT_WAIT).map_err(|e| format!("cannot reach {a}: {e}"))?;
     let _ = s.set_read_timeout(Some(READ_WAIT));
     let _ = s.set_write_timeout(Some(CONNECT_WAIT));
-    s.write_all(format!("GET {path} HTTP/1.0\r\nHost: vimp\r\n{pw}Connection: close\r\n\r\n").as_bytes())
+    s.write_all(format!("GET {path} HTTP/1.0\r\nHost: vidino\r\n{pw}Connection: close\r\n\r\n").as_bytes())
         .map_err(|e| format!("{a}: {e}"))?;
     let mut buf = Vec::new();
     s.take(max + 4096).read_to_end(&mut buf).map_err(|e| format!("{a}{path}: {e}"))?;
@@ -399,7 +399,7 @@ impl Conn {
             Some(p) => format!("X-VIMP-Password: {p}\r\n"),
             None => String::new(),
         };
-        self.s.write_all(format!("GET {path} HTTP/1.1\r\nHost: vimp\r\n{pw}Connection: keep-alive\r\n\r\n").as_bytes())
+        self.s.write_all(format!("GET {path} HTTP/1.1\r\nHost: vidino\r\n{pw}Connection: keep-alive\r\n\r\n").as_bytes())
     }
 
     /// The next answer: its status, whether the server keeps the connection after it, and its body (at most `max`).
@@ -485,7 +485,7 @@ mod tests {
     use std::net::TcpListener;
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-rescache-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-rescache-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }

@@ -13,9 +13,9 @@
 //! Ported from ReVIved-MP (https://github.com/ReVIvedMP/ReVIved-MP, commit 60ea182), server/src/combat.rs
 //! (B98) and the `shot` and `hit` paths of server/src/lib.rs, GPL-3.0-or-later, Copyright (c) the ReVIvedMP
 //! contributors.
-//! Changed for VI:MP: times in the server's milliseconds; a SHOOT carries where the shot went (not an origin and
+//! Changed for VI-DINO: times in the server's milliseconds; a SHOOT carries where the shot went (not an origin and
 //! a direction), so its target is checked against the shooter instead of its origin; the ambient, wanted and
-//! object limits are left out (VI:MP has none of those messages).
+//! object limits are left out (VI-DINO has none of those messages).
 
 /// Shots per second a player may fire on average (fast automatic weapons ~15/s; a client sends at most 8/s).
 pub const SHOT_RATE: f64 = 20.0;

@@ -8,7 +8,7 @@ namespace gamehud {
 enum class Pack : uint8_t { Hud, Navigation, Notifications, Progress, Controls };
 constexpr int kPackCount = 5;
 constexpr const char* kPackConvar[kPackCount] = {
-    "vimp_game_hud", "vimp_game_navigation", "vimp_game_notifications", "vimp_game_progress", "vimp_game_controls",
+    "vidino_game_hud", "vidino_game_navigation", "vidino_game_notifications", "vidino_game_progress", "vidino_game_controls",
 };
 
 constexpr uint32_t kBuild = 1794606036u;

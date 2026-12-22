@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Dynamic;
 using System.Globalization;
 using System.Linq;
-using Vimp.Runtime;
+using Vidino.Runtime;
 
 namespace CitizenFX.Core
 {

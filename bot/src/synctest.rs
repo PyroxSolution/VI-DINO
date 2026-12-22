@@ -52,8 +52,8 @@
 //! EVENT_ENTER_VEHICLE / EVENT_LEAVE_VEHICLE, the VEHICLE node, the car's CONTROLS and its VEHSTATE (lights, siren,
 //! horn, indicators, engine).
 
-use vimp_proto::client::Client;
-use vimp_proto::{
+use vidino_proto::client::Client;
+use vidino_proto::{
     appearance, controls, health, melee, motion, shot, shot_group, vehicle, weapon, Pose, ENTITY_VEHICLE, EVENT_ENTER_VEHICLE,
     EVENT_JUMP, EVENT_LEAVE_VEHICLE, EVENT_MELEE, EVENT_RELOAD, EVENT_SHOOT, EVENT_TELEPORT, F_DUCK, F_JUMP, F_VEHICLE,
     MB_DUCK, MB_ENTERING, MB_INJURED, MB_LEAVING, MOTION_IDLE, MOTION_JUMP, MOTION_RUN, MOTION_SPRINT, MOTION_VEHICLE, MOTION_WALK,
@@ -1319,7 +1319,7 @@ impl Lane {
                             // server_now is the exact timestamp Client::event stamps on this C2 shot.
                             if let Some(t) = cl.server_now(now).filter(|_| cl.id.is_some()) {
                                 cl.event(id, EVENT_SHOOT, shot(target), now);
-                                if let Some(line) = vimp_proto::action_trace::record("emit", id, t, 0) {
+                                if let Some(line) = vidino_proto::action_trace::record("emit", id, t, 0) {
                                     if !self.quiet { println!("{line}"); }
                                 }
                                 self.say(&format!("stimulus: shot {slot}"));
@@ -1836,7 +1836,7 @@ mod tests {
 
     #[test]
     fn parked_dirt_lane_emits_vehstate_over_existing_transport() {
-        use vimp_proto::{Item, Msg};
+        use vidino_proto::{Item, Msg};
 
         let f = field();
         let mut cl = Client::new("t");
@@ -2072,13 +2072,13 @@ mod tests {
         let target = [1.0, 2.0, 3.0];
         let payload = shot_group(target, RIFLE_GROUP_COUNT);
         assert_eq!(payload.len(), 13);
-        assert_eq!(vimp_proto::read_shot(&payload), Some(target));
+        assert_eq!(vidino_proto::read_shot(&payload), Some(target));
         assert_eq!(payload[12], 3);
     }
 
     #[test]
     fn rifle_transmits_counted_groups_and_does_not_replay_missed_slots() {
-        use vimp_proto::{Item, Msg};
+        use vidino_proto::{Item, Msg};
 
         let mut cl = Client::new("rifle-test");
         cl.on_datagram(&Msg::Welcome { id: 1, tick_hz: 20, server_ms: 500 }.encode(), 0);
@@ -2093,7 +2093,7 @@ mod tests {
                 if let Some(Msg::Rel { seq, item }) = Msg::decode(&dgram) {
                     if let Item::Event { net: 1, event: EVENT_SHOOT, data, .. } = item {
                         assert_eq!(data.len(), 13);
-                        assert!(vimp_proto::read_shot(&data).unwrap().iter().all(|p| p.is_finite()));
+                        assert!(vidino_proto::read_shot(&data).unwrap().iter().all(|p| p.is_finite()));
                         counts.push(data[12]);
                     }
                     cl.on_datagram(&Msg::Ack { upto: seq, mask: u32::MAX }.encode(), now);
@@ -2183,7 +2183,7 @@ mod tests {
         let car = LANES.iter().position(|k| *k == Kind::Car).unwrap();
         let lane = Lane::new(car, 1);
         assert_eq!(lane.plate_text(), format!("SYNC {:02}", car + 1));
-        assert!(lane.plate_text().len() <= 8 && vimp_proto::Plate::pinned(&lane.plate_text()).is_some());
+        assert!(lane.plate_text().len() <= 8 && vidino_proto::Plate::pinned(&lane.plate_text()).is_some());
         assert!(lane.takes_dents());
         assert!(!Lane::new(car + 1, 1).takes_dents());
     }

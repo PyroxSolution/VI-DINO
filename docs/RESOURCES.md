@@ -2,12 +2,12 @@
 
 For editor completion and client/server API checks, set up the [LuaLS SDK](LUA-SDK.md).
 
-VI:MP runs resources shaped like FiveM's: a folder with an `fxmanifest.lua` and Lua 5.4 scripts for the server, the
+VI-DINO runs resources shaped like FiveM's: a folder with an `fxmanifest.lua` and Lua 5.4 scripts for the server, the
 client, or both, started from `server.cfg`. The goal is to copy a FiveM resource into `resources\` and have it work
 unchanged (the test case is pma-voice). `docs/FIVEM-COMPAT.md` has the full picture. Maps (`map` files, `stream/` folders): `docs/MAPS.md`.
 
 ```
-vimp-server --cfg server.cfg [--resources folder]
+vidino-server --cfg server.cfg [--resources folder]
 ```
 
 `server.cfg`: `ensure`/`start`/`stop`, `set`/`setr`/`sets` (convars; `setr` also reaches the clients), `exec`.
@@ -19,12 +19,12 @@ resources there, then move the submodule to the new commit.
 
 ## Lua, JavaScript and C#
 
-Lua is the language every VI:MP server runs. A resource may also have JavaScript and C#, as in FiveM, with FiveM's
+Lua is the language every VI-DINO server runs. A resource may also have JavaScript and C#, as in FiveM, with FiveM's
 APIs; both are **off by default** on servers and in games until they have been tried with real resources.
 
 | | Lua | JavaScript | C# |
 |---|---|---|---|
-| Server | always | `set vimp_js 1` (Node.js) | `set vimp_csharp 1` (.NET 10) |
+| Server | always | `set vidino_js 1` (Node.js) | `set vidino_csharp 1` (.NET 10) |
 | Players' games | always | the player's `js=1` (V8) | only for the servers the player names in `cs=` |
 | Needs | nothing | the release's runtimes zip, on the server and for client JS on each player's PC | the same zip |
 
@@ -41,7 +41,7 @@ client_scripts { 'client.lua', 'client.js', 'MyResource.Client.net.dll' }
 - **One resource, one state.** JavaScript and C# run on top of the resource's Lua: the same events, exports,
   commands, state bags and KVP. A JS `on('x')` sees a Lua `TriggerEvent('x')`, and a C# export is called from Lua
   like any other (`exports.myres:triple(5)`).
-- **Where it is off, it is skipped, not broken.** A server with `vimp_js 0` starts the resource's Lua and says in the
+- **Where it is off, it is skipped, not broken.** A server with `vidino_js 0` starts the resource's Lua and says in the
   console that its JavaScript was left out; the same in a game with `js=0`. So keep what a server cannot do without
   (checks, saving, permissions) in Lua or on the server side, and let JS or C# add to it.
 - **Client C# is not sandboxed**: a `.net.dll` in the game can read the player's files. That is why it runs only for
@@ -88,29 +88,29 @@ counts, the voice devices and volumes, and `ui_scale`.
 | `chat` | The text chat; the server relays chat lines. Without it only commands get through (the F8 console sends them) | Says who joins, who leaves and who dies ("Ana killed Beto", "Ana ran over Beto", "Beto died") |
 | `playerlist` | The player list (`players_key`, F3) | nothing: a manifest only |
 | `playernames` | Name tags over the other players | nothing: a manifest only |
-| `playerblips` | A blip on every other player in range (`vimp_range`, 300 m by default), minimap and map; with `Config.Global = true`, blips for all live players on the whole map | `config.lua` (`Config.Global`), `server.lua` hands it to VI:MP (`VimpSetGlobalBlips`) |
-| `voice` | Voice chat ([VOICE.md](VOICE.md)): proximity voice and its HUD. VI:MP only carries voice; without a voice resource (this one, pma-voice...) no microphone opens | Sets the distance (`voice_range`) through the Mumble natives and draws the HUD |
-| `pvp` | The commands `/passive`, `/pvp` and `/team` (the rule itself is `vimp_pvp`) | Registers them and hands them to the server (`VimpPvpCommand`) |
+| `playerblips` | A blip on every other player in range (`vidino_range`, 300 m by default), minimap and map; with `Config.Global = true`, blips for all live players on the whole map | `config.lua` (`Config.Global`), `server.lua` hands it to VI-DINO (`VidinoSetGlobalBlips`) |
+| `voice` | Voice chat ([VOICE.md](VOICE.md)): proximity voice and its HUD. VI-DINO only carries voice; without a voice resource (this one, pma-voice...) no microphone opens | Sets the distance (`voice_range`) through the Mumble natives and draws the HUD |
+| `pvp` | The commands `/passive`, `/pvp` and `/team` (the rule itself is `vidino_pvp`) | Registers them and hands them to the server (`VidinoPvpCommand`) |
 
 How it works: the server looks at the started resources, by name or by what their fxmanifest says they
-`provide`, and tells every client in the replicated convar `vimp_features` (`chat,playerblips`, or `none`), when
+`provide`, and tells every client in the replicated convar `vidino_features` (`chat,playerblips`, or `none`), when
 a player joins and again whenever a resource starts or stops. So a chat of your own takes the place of the
 default one by being named `chat` or saying `provide 'chat'` (the native chat window shows with it; add
-`setr vimp_ui_chat off` to hide the native one and draw yours). A resource with another name that draws its own
+`setr vidino_ui_chat off` to hide the native one and draw yours). A resource with another name that draws its own
 tags or blips needs nothing: leave `playernames` or `playerblips` out.
 
-`Config.Global` in `resources/playerblips/config.lua` is `false` by default (it was the `vimp_global_blips` convar
-before `VimpSetGlobalBlips`; the server now ignores that convar and says so). When `true`, clients that support the feature receive fresh
-positions for every live player once a second, even outside `vimp_range`; nearby copies keep their ordinary attached
+`Config.Global` in `resources/playerblips/config.lua` is `false` by default (it was the `vidino_global_blips` convar
+before `VidinoSetGlobalBlips`; the server now ignores that convar and says so). When `true`, clients that support the feature receive fresh
+positions for every live player once a second, even outside `vidino_range`; nearby copies keep their ordinary attached
 blips instead of getting a duplicate coordinate marker. This discloses every player's position to every participating
 client, so enable it only when that is appropriate for the server.
 
 A server started without a `server.cfg` runs no resources and says nothing: everything is on there, as on a
-server older than 0.3.1. A client older than this change does not read `vimp_features` and keeps its own
-`vimp.ini` switches; the server still relays no chat without the `chat` resource.
+server older than 0.3.1. A client older than this change does not read `vidino_features` and keeps its own
+`vidino.ini` switches; the server still relays no chat without the `chat` resource.
 
 A `server.cfg` from before voice became a resource has no `ensure voice`: see [VOICE.md](VOICE.md#updating-a-server-from-before)
-for the line to add (VI:MP's window adds it once to the server it hosts).
+for the line to add (VI-DINO's window adds it once to the server it hosts).
 
 ## Default resources
 
@@ -119,7 +119,7 @@ to do without one.
 
 | Resource | What it does |
 |---|---|
-| `chat`, `playerlist`, `playernames`, `playerblips`, `voice`, `pvp` | The optional parts of VI:MP: see "The server decides" above |
+| `chat`, `playerlist`, `playernames`, `playerblips`, `voice`, `pvp` | The optional parts of VI-DINO: see "The server decides" above |
 | `hardcap` | Refuses a player while the server holds `sv_maxclients` players, also when a script lowers it while the server runs |
 | `admin` | `/players` (ids, names, distance), `/tp <id\|name>`, `/bring <id\|name>`, `/announce <text>`. Each needs ACE `command.<name>`; `players` typed in the server window also shows licenses |
 | `sessionmanager` | `exports.sessionmanager:getSession()`, `GlobalState.sessionPlayers`, `session` in the server window, and an answer to the old `hostingSession` event |
@@ -127,18 +127,18 @@ to do without one.
 | `vimp-speedometer` | A speedometer for whoever drives, bottom right: the speed, a rev counter with shift lights and the gear (worked out from the speed and the car's top speed, like an automatic: GTA VI has no natives for either), and the engine's and body's health. `config.lua`: units, place, size, colour, passengers. A page (NUI): not in exclusive fullscreen |
 | `mysql-async` | Not ensured: only there so that `@mysql-async/lib/MySQL.lua` is found. The same as `oxmysql` |
 | `spawnmanager` | FiveM's exports (`addSpawnPoint`, `spawnPlayer`, `setAutoSpawn`...) for gamemodes that call them. It does nothing until a script uses it. A spawn point's `model` (a 64-bit key, `'0x...'`) is applied with `SetPlayerModel` |
-| `basic-gamemode` | The server's say on where players start (`Config.spawn`), which body they get (`Config.model`) and that they come back there after dying (`Config.respawn`), through `spawnmanager`. `config.lua`; with both nil that part does nothing and `vimp_spawn` alone places players. A player the game brings back on a hospital's roof after dying is put at that hospital's door (`Config.hospitals`). A server with its own spawn logic stops it |
+| `basic-gamemode` | The server's say on where players start (`Config.spawn`), which body they get (`Config.model`) and that they come back there after dying (`Config.respawn`), through `spawnmanager`. `config.lua`; with both nil that part does nothing and `vidino_spawn` alone places players. A player the game brings back on a hospital's roof after dying is put at that hospital's door (`Config.hospitals`). A server with its own spawn logic stops it |
 
 `playerblips`, `hardcap`, `sessionmanager` and `spawnmanager` are adapted from vimp (gecko-vimp), GPL-3.0-or-later
-(`THIRD_PARTY.md`). Its other resources are not included: `chat` and `playernames` are part of VI:MP itself;
+(`THIRD_PARTY.md`). Its other resources are not included: `chat` and `playernames` are part of VI-DINO itself;
 `mapmanager` still needs resource metadata on the client, and
-`basic-gamemode` needs `mapmanager`; `races` is driven by client commands, which cannot be typed in VI:MP's chat
-yet, and draws with natives VI:MP has no names for; `rconlog` logs chat lines through an event VI:MP's server does
+`basic-gamemode` needs `mapmanager`; `races` is driven by client commands, which cannot be typed in VI-DINO's chat
+yet, and draws with natives VI-DINO has no names for; `rconlog` logs chat lines through an event VI-DINO's server does
 not raise.
 
 ## From resources.vimp.app (the window's Resources tab)
 
-The VI:MP window lists the resources of [resources.vimp.app](https://github.com/VI-MP/resources): VI:MP's own
+The VI-DINO window lists the resources of [resources.vimp.app](https://github.com/VI-MP/resources): VI-DINO's own
 (marked official) and the community's, each version reviewed before it shows. **Install** puts one in place in one
 click:
 
@@ -152,11 +152,11 @@ Each download is checked before anything is unzipped: its SHA-256 must be the on
 must follow the hub's rules (one folder named as the resource, no programs or libraries, no Lua in a personal one).
 A folder the hub installed has a `.vimp-hub.json`; a folder of the same name that you put there yourself is never
 replaced. Updating or removing one moves the old folder to `hub-backups` beside config.ini instead of deleting it.
-`resources_hub` in config.ini's `[vimp]` points the tab at another hub (`http://127.0.0.1:<port>` for one on this PC).
+`resources_hub` in config.ini's `[vidino]` points the tab at another hub (`http://127.0.0.1:<port>` for one on this PC).
 
 ## Your own pages and theme (personal resources)
 
-The launcher tells the game where the `personal` folder is (`VIMP_PERSONAL_DIR`; `personal_dir` in vimp.ini for
+The launcher tells the game where the `personal` folder is (`VIDINO_PERSONAL_DIR`; `personal_dir` in vidino.ini for
 another one), and the game shows what is installed there (`client/personal.h`):
 
 - **Pages** (kind `page`) are drawn over the game like a resource's page, once you are in a server and its files
@@ -166,7 +166,7 @@ another one), and the game shows what is installed there (`client/personal.h`):
   with only what you already see on your screen, never another player:
 
   ```json
-  {"type": "vimp:state", "version": 1, "alive": true, "health": 200, "maxHealth": 200,
+  {"type": "vidino:state", "version": 1, "alive": true, "health": 200, "maxHealth": 200,
    "position": [123.45, -678.9, 21.3], "heading": 90.0, "camHeading": 75.5, "speed": 12.5, "kmh": 45, "mph": 28,
    "vehicle": {"driver": true, "engine": 1000, "body": 987}, "time": {"hour": 14, "minute": 5},
    "weather": "am_sunny", "weatherHash": 1234567, "voice": {"on": true, "talking": false, "mode": "ptt", "range": 15},
@@ -177,9 +177,9 @@ another one), and the game shows what is installed there (`client/personal.h`):
   degrees from 0 to 360, the game's way (in GTA V 90 is west; the official compass checks it against how you move).
   Clients up to 0.3.0-beta.3 sent `heading` in radians and no `camHeading`: a page can tell them apart by that.
   `vehicle` is `null` on foot; `weather` is `null` for a weather not in the trainer's list (`weatherHash` is the
-  game's). A page reads it with `addEventListener('message', e => { if (e.data.type === 'vimp:state') ... })`.
-  A server turns them off for its players with `setr vimp_personal 0`; you with `personal_pages=0` in vimp.ini.
-- **A theme** (kind `theme`) changes the colours of VI:MP's own interface (name tags, chat, player list, notices).
+  game's). A page reads it with `addEventListener('message', e => { if (e.data.type === 'vidino:state') ... })`.
+  A server turns them off for its players with `setr vidino_personal 0`; you with `personal_pages=0` in vidino.ini.
+- **A theme** (kind `theme`) changes the colours of VI-DINO's own interface (name tags, chat, player list, notices).
   `theme.json` names them, `#RRGGBB` each, any left out stay as they are:
 
   ```json
@@ -190,10 +190,10 @@ another one), and the game shows what is installed there (`client/personal.h`):
 
   night0 the darkest background, night2 panels, flamingo the main accent, sunset the second, aqua highlights, sun
   gold (the badge), sand text, mist and mist2 quieter text and lines, ok/warn/danger good, careful and bad. The one
-  installed last is used, or the one `theme=` in vimp.ini names (`theme=none`: VI:MP's own). It is read when the
+  installed last is used, or the one `theme=` in vidino.ini names (`theme=none`: VI-DINO's own). It is read when the
   game starts, and a server cannot turn it off. Fonts and pictures in a theme are for a later version.
 
-What the game did with each is in vimp.log (`personal:` and `theme:` lines).
+What the game did with each is in vidino.log (`personal:` and `theme:` lines).
 
 ## Changing resources while the server runs
 
@@ -235,12 +235,12 @@ Call `CancelEvent()` before returning or yielding. A vetoed resource never runs 
 commands/exports, or supplies client files. Its dependents cannot start. On a restart, the old versions
 have already stopped; they are not rolled back. A subsequent `ensure` can try again.
 
-**Autoreload.** With `set vimp_autoreload 1` in `server.cfg` (off by default), the server looks at the files of
+**Autoreload.** With `set vidino_autoreload 1` in `server.cfg` (off by default), the server looks at the files of
 every started resource a few times a second and restarts a resource once its files changed and then stayed unchanged
 for 300 ms (one save often writes several files). Folders starting with a dot and `node_modules` are left out. A
-script can turn it on or off with `SetConvar('vimp_autoreload', '1')`.
+script can turn it on or off with `SetConvar('vidino_autoreload', '1')`.
 
-Before an automatic restart, VI:MP checks the replacement manifests, the dependency order, and the declared
+Before an automatic restart, VI-DINO checks the replacement manifests, the dependency order, and the declared
 server/client files of the resources the restart would affect. It compiles Lua, including FiveM backtick literals,
 without running the replacement scripts. A missing file, malformed manifest, missing/cyclic dependency or Lua
 syntax error keeps the running versions and their client files in place. The console says what failed; the next
@@ -275,32 +275,32 @@ The command runs once the script that asked has returned, so a resource may rest
 | Exports between resources, function references | done |
 | Convars, commands, msgpack, json, vector2/3/4, GetHashKey | done |
 | State bags: Player(id).state, GlobalState, Entity(id).state, AddStateBagChangeHandler | done; replicated to clients |
-| Players: GetPlayers, GetPlayerName, GetPlayerPed, GetEntityCoords, DropPlayer, `vimp:<name>` identifiers | done |
+| Players: GetPlayers, GetPlayerName, GetPlayerPed, GetEntityCoords, DropPlayer, `vidino:<name>` identifiers | done |
 | Events playerJoining, playerDropped, onResourceStarting, onResourceStart, onResourceStop | done |
 | `playerConnecting` with deferrals | done (`server/src/deferral.rs`, below) |
 | Latent events: TriggerLatentClientEvent(Internal), TriggerLatentServerEvent(Internal) | done (`proto/src/latent.rs`, `client/latent.h`) |
-| `restart`, `ensure`, `start`, `stop`, `refresh` while the server runs; `vimp_autoreload` | done (`server/src/manager.rs`) |
+| `restart`, `ensure`, `start`, `stop`, `refresh` while the server runs; `vidino_autoreload` | done (`server/src/manager.rs`) |
 | ACE permissions | done (`server/src/ace.rs`) |
 | FiveM's limits on events from clients (`rateLimiter_netEvent*`) | done (`server/src/ratelimit.rs`) |
 | Kick and ban: console, chat commands with ACE, `bans.json`, TempBanPlayer (10 minutes) | done (`server/src/bans.rs`, `admin.rs`) |
-| Client scripts in vimp.asi | done (`client/scripts.cpp`) |
+| Client scripts in vidino.asi | done (`client/scripts.cpp`) |
 | JS scripts | no (skipped with a warning) |
 | Voice (Mumble* functions) | state only, no audio yet |
 | NUI (resource HTML pages) | done: a WebView2 window over the game (`docs/NUI.md`) |
 
 ## Saving data
 
-What a resource keeps goes in one SQLite file, `vimp.db` beside `server.cfg`, made on first start
-(`set vimp_db "data/game.db"` for another file; `set vimp_db off` keeps it in memory, gone when the server stops).
+What a resource keeps goes in one SQLite file, `vidino.db` beside `server.cfg`, made on first start
+(`set vidino_db "data/game.db"` for another file; `set vidino_db off` keeps it in memory, gone when the server stops).
 A server that cannot open its file stops, so that nobody plays and loses what they did. Back it up like any file;
-copy it while the server is stopped (or keep `vimp.db-wal` with it).
+copy it while the server is stopped (or keep `vidino.db-wal` with it).
 
 **Server KVP**, as in FiveM: `SetResourceKvp`, `SetResourceKvpInt`, `SetResourceKvpFloat` (and `NoSync`),
 `GetResourceKvpString/Int/Float`, `DeleteResourceKvp`, `StartFindKvp`/`FindKvp`/`EndFindKvp`. Each resource has its
 own keys. Every write is kept at once (`FlushResourceKvp` does nothing).
 
 **SQL through oxmysql.** FiveM's economy, garage and inventory resources (ESX, QBCore, ox) use MySQL through
-oxmysql. VI:MP has no MySQL of its own: its `oxmysql` resource answers the same calls from SQLite, so they run
+oxmysql. VI-DINO has no MySQL of its own: its `oxmysql` resource answers the same calls from SQLite, so they run
 unchanged (for a MariaDB or MySQL server, see below):
 
 ```lua
@@ -328,19 +328,19 @@ MySQL.update('UPDATE users SET money = ? WHERE id = ?', { money + 50, id }, func
 - A query answers at once (the file is local and SQLite answers in microseconds); a callback still runs after the
   call returns, as with oxmysql.
 
-VI:MP's own names, without oxmysql: `VimpDbQuery(sql, params)` (rows, then the column names; or
-`{ affectedRows, insertId }`; an error raises) and `VimpDbTransaction({ { sql, params }, ... })` (true, or false and
+VI-DINO's own names, without oxmysql: `VidinoDbQuery(sql, params)` (rows, then the column names; or
+`{ affectedRows, insertId }`; an error raises) and `VidinoDbTransaction({ { sql, params }, ... })` (true, or false and
 why).
 
 **MariaDB or MySQL.** To keep what resources save through oxmysql in a database server instead, run FiveM's own
-oxmysql in place of VI:MP's:
+oxmysql in place of VI-DINO's:
 
 1. Replace the folder `resources/oxmysql` with a [release of oxmysql](https://github.com/overextended/oxmysql/releases)
    (the release zip, which has `dist/build.js`, not the source code).
 2. In `server.cfg`, before the resources that use it:
 
    ```
-   set vimp_js 1
+   set vidino_js 1
    set mysql_connection_string "mysql://user:password@127.0.0.1:3306/database"
    ensure oxmysql
    ```
@@ -349,13 +349,13 @@ oxmysql in place of VI:MP's:
 
 - `set`, never `setr`: `setr` sends the value to every player. Keep `server.cfg` private, as it holds the password.
 - `[oxmysql] Database server connection established!` in the console says it works. The line
-  `database: vimp.db (SQLite; ...)` still shows: server KVP, `VimpDbQuery` and `VimpDbTransaction` stay in SQLite.
+  `database: vidino.db (SQLite; ...)` still shows: server KVP, `VidinoDbQuery` and `VidinoDbTransaction` stay in SQLite.
 - SQL reaches the database as written, so triggers, stored procedures and `FOR UPDATE` work. Nothing is copied over
-  from `vimp.db`.
+  from `vidino.db`.
 - Tried with oxmysql 2.15.0 (including `MySQL.startTransaction`) and 2.6.0 on MariaDB 11.8.
 
 **Files.** `SaveResourceFile(resource, 'data/x.json', text, length)` writes inside that resource's folder only (no
-`..`, no full paths), making the folders on the way. With `vimp_autoreload 1` a resource that saves into its own
+`..`, no full paths), making the folders on the way. With `vidino_autoreload 1` a resource that saves into its own
 folder restarts itself: save into another resource's folder, or use KVP.
 
 ## Server browser labels
@@ -373,7 +373,7 @@ limited to 128 bytes, without cutting a UTF-8 character.
 
 ## The chat
 
-VI:MP's chat is part of VI:MP, not a resource. What a server script says to it with FiveM's
+VI-DINO's chat is part of VI-DINO, not a resource. What a server script says to it with FiveM's
 `TriggerClientEvent('chat:addMessage', target, message)` is shown there: a string, or a table with `args` (the
 author first, when there is more than one). Colours and templates are not drawn, and a line is cut at 150
 characters. A client script's own `TriggerEvent('chat:addMessage', ...)` shows nothing yet.
@@ -409,71 +409,71 @@ the admin commands and registered commands) do not raise it.
 
 A resource that carries the chat itself (a page of its own) runs what a player typed there with
 `ExecutePlayerCommand(playerId, '/car sedan')`: the command of another resource runs as if that player had typed it
-in VI:MP's chat, with the player's access rights. It returns true if a command of that name ran. This one is
-VI:MP's own, not FiveM's.
+in VI-DINO's chat, with the player's access rights. It returns true if a command of that name ran. This one is
+VI-DINO's own, not FiveM's.
 
 `/passive`, `/pvp` and `/team` are the `pvp` resource's: without it the players have no PvP commands, the rule stays
-what `vimp_pvp` says, and those words are free for a resource of yours. `VimpPvpCommand(playerId, '/team 2')` is
+what `vidino_pvp` says, and those words are free for a resource of yours. `VidinoPvpCommand(playerId, '/team 2')` is
 what it calls: the server keeps the state and the cooldowns and answers in that player's chat.
 
 The commands the server answers (the admin ones and every RegisterCommand) are listed in its
-`/info.json` as `"vimpChat":{"commands":[...]}`: VI:MP clients send them to the server, list them in `/help` and
-complete them with Tab. VI:MP gives players no teleport or car of its own: a server that wants them adds a resource
+`/info.json` as `"vimpChat":{"commands":[...]}`: VI-DINO clients send them to the server, list them in `/help` and
+complete them with Tab. VI-DINO gives players no teleport or car of its own: a server that wants them adds a resource
 (the default `admin` has `/tp` and `/bring` for admins).
 
 ### A server with its own interface
 
-VI:MP draws name tags, a player list, notices, a chat and a connection badge. A server that has its
-own turns VI:MP's off for its players with replicated convars in `server.cfg`:
+VI-DINO draws name tags, a player list, notices, a chat and a connection badge. A server that has its
+own turns VI-DINO's off for its players with replicated convars in `server.cfg`:
 
 ```
-setr vimp_builtin_ui off      # all of them
-setr vimp_ui_chat off         # or one by one: vimp_ui_tags, vimp_ui_players, vimp_ui_notices,
-                              #                vimp_ui_chat, vimp_ui_badge, vimp_ui_drops,
-                              #                vimp_ui_blips
+setr vidino_builtin_ui off      # all of them
+setr vidino_ui_chat off         # or one by one: vidino_ui_tags, vidino_ui_players, vidino_ui_notices,
+                                #                vidino_ui_chat, vidino_ui_badge, vidino_ui_drops,
+                                #                vidino_ui_blips
 ```
 
-`vimp_ui_drops` is the tag over a weapon on the ground ("E: pick up"); picking it up stays. A resource that draws
+`vidino_ui_drops` is the tag over a weapon on the ground ("E: pick up"); picking it up stays. A resource that draws
 its own follows the server events `weaponDropped` (drop id, player, weapon as `"0x"` + 16 hex digits, rounds, x, y,
 z), `weaponPickedUp` (drop id, player) and `weaponDropGone` (drop id: it lay too long or made room for a newer one).
 
-A part's own convar wins over `vimp_builtin_ui`, so `setr vimp_builtin_ui off` with `setr vimp_ui_badge on` keeps
+A part's own convar wins over `vidino_builtin_ui`, so `setr vidino_builtin_ui off` with `setr vidino_ui_badge on` keeps
 only the badge. It holds while a player is on that server, and never brings back a part whose resource does not
-run ("The server decides" above). With the chat off its key does nothing and VI:MP's client
+run ("The server decides" above). With the chat off its key does nothing and VI-DINO's client
 commands (`/help`, `/tp`...) are not there: a chat resource carries the lines and the commands (above). The join
 screen, the connection-lost box and the settings menu always stay. Clients older than this ignore the convars.
 
 ### A server with a HUD of its own
 
-GTA's HUD is the game's, not VI:MP's, so `vimp_builtin_ui` leaves it. A server that draws a HUD or a minimap of its
+GTA's HUD is the game's, not VI-DINO's, so `vidino_builtin_ui` leaves it. A server that draws a HUD or a minimap of its
 own (a resource's page) can turn the game's off for its players, in five packs, one replicated convar each:
 
 | Convar | What `off` hides |
 |---|---|
-| `vimp_game_hud` | Player vitals, wanted stars, alert indicators, money, vehicle name and state, weapon preview, ammo, threat indicators, damage zone highlights |
-| `vimp_game_navigation` | Minimap, compass, GPS direction indicators, in-world markers, door and interaction indicators |
-| `vimp_game_notifications` | Area discovery, area and street names, news feed, criminal profile, relationship, help messages, tips and reminders, objective, mission updates, phone notifications |
-| `vimp_game_progress` | Progression notifications, and the activities' mini scoreboard, center messages, timer and stats |
-| `vimp_game_controls` | On-screen controls: in-game controls, mini-game interface, bottom-right interactions, persistent controls |
+| `vidino_game_hud` | Player vitals, wanted stars, alert indicators, money, vehicle name and state, weapon preview, ammo, threat indicators, damage zone highlights |
+| `vidino_game_navigation` | Minimap, compass, GPS direction indicators, in-world markers, door and interaction indicators |
+| `vidino_game_notifications` | Area discovery, area and street names, news feed, criminal profile, relationship, help messages, tips and reminders, objective, mission updates, phone notifications |
+| `vidino_game_progress` | Progression notifications, and the activities' mini scoreboard, center messages, timer and stats |
+| `vidino_game_controls` | On-screen controls: in-game controls, mini-game interface, bottom-right interactions, persistent controls |
 
 ```
-setr vimp_game_hud off
-setr vimp_game_navigation off
-setr vimp_game_notifications off
-setr vimp_game_progress off
-setr vimp_game_controls off
+setr vidino_game_hud off
+setr vidino_game_navigation off
+setr vidino_game_notifications off
+setr vidino_game_progress off
+setr vidino_game_controls off
 ```
 
 A pack set to `off` turns those options of the player's own Interface settings (Settings > UI) to Off while they
 play on that server. Not set, or `on`: the player's own choice. Their own options come back when the convar says
-`on` again, when they leave, or when VI:MP is unloaded. Only game build 1.0.2.1 is known: on another build, or when
-the game's settings are not where 1.0.2.1 keeps them, nothing is changed and `vimp.log` says why in one `gamehud:`
+`on` again, when they leave, or when VI-DINO is unloaded. Only game build 1.0.2.1 is known: on another build, or when
+the game's settings are not where 1.0.2.1 keeps them, nothing is changed and `vidino.log` says why in one `gamehud:`
 line (`docs/ENGINE-ADDRESSES.md`). Clients older than this ignore the convars.
 
 ### A server with a pause menu of its own
 
 On FiveM a resource draws its own pause menu by calling `DisableControlAction(0, 200, true)` every frame, so Escape
-does not open the game's, and opens the game's screens from its buttons with `ActivateFrontendMenu`. On VI:MP it
+does not open the game's, and opens the game's screens from its buttons with `ActivateFrontendMenu`. On VI-DINO it
 works the same way, with nothing to turn on:
 
 - `DisableControlAction(0, 200, true)` (or `199`) keeps Escape, and the pad's pause, from the game for that frame.
@@ -481,7 +481,7 @@ works the same way, with nothing to turn on:
 - `ActivateFrontendMenu(GetHashKey('FE_MENU_VERSION_LANDING_KEYMAPPING_MENU'), false, -1)` (or
   `FE_MENU_VERSION_LANDING_MENU`) opens GTA's settings screen, and any other menu, such as
   `FE_MENU_VERSION_MP_PAUSE`, GTA's pause menu. They are launched the way `big_map_key` launches the map
-  (`docs/ENGINE-ADDRESSES.md`), on game build 1.0.2.1 only; elsewhere nothing opens and `vimp.log` says why in one
+  (`docs/ENGINE-ADDRESSES.md`), on game build 1.0.2.1 only; elsewhere nothing opens and `vidino.log` says why in one
   `pause:` line.
 
 A resource that never calls them changes nothing: Escape opens the game's pause menu, as before. Clients older than
@@ -502,9 +502,9 @@ but should not pay out or punish on them alone.
 | `entityCreated` | entity, owner, kind | a player claims a vehicle or a shared person (FiveM gives only the entity) |
 | `playerDied` | player, killer (0: nobody credited), weapon hash (0: a vehicle) | a player's health says they died |
 | `playerRevived` | player | alive again after that |
-| `playerMoveSuspicious` | player, speed (m/s), from (vector3), to (vector3) | An accepted player pose exceeds `vimp_move_max_speed` (150 m/s by default), measured over at least one second of server time. Detection only: the pose is still relayed; no kick or correction is applied. |
+| `playerMoveSuspicious` | player, speed (m/s), from (vector3), to (vector3) | An accepted player pose exceeds `vidino_move_max_speed` (150 m/s by default), measured over at least one second of server time. Detection only: the pose is still relayed; no kick or correction is applied. |
 
-Movement reporting is always on. `vimp_move_max_speed` tunes its threshold; it defaults to 150 m/s. The first pose and five seconds after a revive are grace periods. Resources that teleport a player can call `VimpAllowTeleport(playerId, ms)` for a one-to-60000 ms grace period; see [Server API](SERVER-API.md). The detector only reports anomalies: it does not kick players, correct poses, or reject relays.
+Movement reporting is always on. `vidino_move_max_speed` tunes its threshold; it defaults to 150 m/s. The first pose and five seconds after a revive are grace periods. Resources that teleport a player can call `VidinoAllowTeleport(playerId, ms)` for a one-to-60000 ms grace period; see [Server API](SERVER-API.md). The detector only reports anomalies: it does not kick players, correct poses, or reject relays.
 
 Clients get `SetPlayerOutfit(items)` and `GetPlayerOutfit()` for the player's own clothes ([NUI.md](NUI.md)).
 
@@ -560,30 +560,30 @@ end)
 
 - `defer`, `update(message)`, `done()`, `done(reason)` and `CancelEvent()` with `setKickReason` work as FiveM's.
   A resource that stops while it defers a player refuses that player.
-- The player sees `update`'s text above the connection badge, and the reason when refused. A client of VI:MP 0.2
+- The player sees `update`'s text above the connection badge, and the reason when refused. A client of VI-DINO 0.2
   keeps showing "Connecting..." and reads only the first 32 bytes of a reason.
-- `presentCard`: VI:MP draws no Adaptive Cards. It shows a non-blank
+- `presentCard`: VI-DINO draws no Adaptive Cards. It shows a non-blank
   [`fallbackText`](https://learn.microsoft.com/en-us/adaptive-cards/schema-explorer/adaptive-card) as plain text,
   or the card's TextBlocks when no fallback was supplied. It logs this limitation once and never calls the
   callback: a resource that waits for a card submission keeps the player waiting until the deferral times out.
   Use fallback text to explain how to proceed; it may not depend on submitting the card.
 - `handover` does nothing (there is no loading screen that would read it).
-- `set vimp_deferral_timeout 300` in `server.cfg` gives a long queue more time (seconds; 120 by default).
+- `set vidino_deferral_timeout 300` in `server.cfg` gives a long queue more time (seconds; 120 by default).
 
 ## On the wire
 
 Client files, events, state bags and replicated convars travel as *blobs* (`docs/PROTOCOL.md`). The server only
-sends them to a vimp.asi that said HELLO_SCRIPTS.
+sends them to a vidino.asi that said HELLO_SCRIPTS.
 
-On the client, `vimp_client_player_blips` is gone (the playerblips resource has no script now): `GetConvar` gives
+On the client, `vidino_client_player_blips` is gone (the playerblips resource has no script now): `GetConvar` gives
 the default you pass.
 
 ## Testing without the game
 
-`vimp-bot --scripts` says HELLO_SCRIPTS and prints what it receives; `--event name:hex` sends an event with its
+`vidino-bot --scripts` says HELLO_SCRIPTS and prints what it receives; `--event name:hex` sends an event with its
 arguments in msgpack. An example with pma-voice (a player joins radio 5):
 
 ```
-vimp-server --cfg pma.cfg --resources C:\fivem-resources
-vimp-bot --count 1 --prefix radio --event pma-voice:setPlayerRadio:9105
+vidino-server --cfg pma.cfg --resources C:\fivem-resources
+vidino-bot --count 1 --prefix radio --event pma-voice:setPlayerRadio:9105
 ```

@@ -91,7 +91,7 @@
          self.matched += 1;
          if self.matched == 1 {
 -            self.until = now + Duration::from_secs(2);
-+            // Started with `-skipToIIS` (VI:MP does), the title asks for the
++            // Started with `-skipToIIS` (VI-DINO does), the title asks for the
 +            // picker's first icon alone: confirm after it as well. Nothing
 +            // polls while the pipelines hold the title's input, which can
 +            // last minutes on a cold cache, so the wait is a long one.

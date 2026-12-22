@@ -1,4 +1,4 @@
-// Included from vimp.cpp after the vehicle and traffic tables. All engine calls run on the game thread.
+// Included from vidino.cpp after the vehicle and traffic tables. All engine calls run on the game thread.
 #pragma once
 
 namespace platesync {

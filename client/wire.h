@@ -1,5 +1,5 @@
-// The VI:MP wire protocol, version 2, in C++ (the reference is proto/src/lib.rs; docs/PROTOCOL.md).
-// No game and no socket here: vimp.cpp uses it in the game, wire_test.cpp against a real server.
+// The VI-DINO wire protocol, version 2, in C++ (the reference is proto/src/lib.rs; docs/PROTOCOL.md).
+// No game and no socket here: vidino.cpp uses it in the game, wire_test.cpp against a real server.
 #pragma once
 #include <algorithm>
 #include <cmath>

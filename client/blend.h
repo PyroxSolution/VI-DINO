@@ -10,7 +10,7 @@
 // - The teleport mark (teleport_mark): a sender that moved more than kTeleportM between two of its poses faster than
 //   any run, fall or car (kTeleportSpeed), or after a pause of a second (a loading screen), says so with an
 //   EVENT_TELEPORT at that moment. A receiver then never draws the way between the two poses: the copy holds the
-//   pose before until that moment, then is placed at the one after (vimp.cpp poseAt and drive).
+//   pose before until that moment, then is placed at the one after (vidino.cpp poseAt and drive).
 #pragma once
 
 #include <cmath>

@@ -1,14 +1,14 @@
-//! Every game build ("port") VI:MP knows, started for real by `vimp play`: a folder laid out as that build's,
+//! Every game build ("port") VI-DINO knows, started for real by `vidino play`: a folder laid out as that build's,
 //! with a small program in the place of its own, and a connect to a server. The program writes down that it ran,
 //! with which arguments and variables, and what was in its mods folder at that moment; then it ends, as a build
 //! that handed the game on.
 //!
-//! What this shows for each build: VI:MP finds it in its folder and names it, puts the client where that build
+//! What this shows for each build: VI-DINO finds it in its folder and names it, puts the client where that build
 //! loads mods from (and ViceHook's loader beside a program that has no mods loader of its own), starts its program
 //! with the game and the server, and takes the client out again when it is gone. What it does not show: the real
 //! build, the game or the client in it (`tools/test-ports.ps1` starts the builds installed on a PC).
 //!
-//! A new build is one row in `PORTS`. Windows only, as `vimp play` is.
+//! A new build is one row in `PORTS`. Windows only, as `vidino play` is.
 #![cfg(windows)]
 
 use std::path::{Path, PathBuf};
@@ -17,13 +17,13 @@ use std::time::{Duration, Instant};
 
 /// A build as it is on a player's PC.
 struct Port {
-    /// What `vimp play` must call it ("starting <name> · <folder>").
+    /// What `vidino play` must call it ("starting <name> · <folder>").
     name: &'static str,
     /// Its folder's name.
     folder: &'static str,
     /// Its program, from its folder.
     exe: &'static str,
-    /// What its program holds that VI:MP reads: the variables it knows (how a renamed fork is told), and
+    /// What its program holds that VI-DINO reads: the variables it knows (how a renamed fork is told), and
     /// `<PREFIX>NO_MODS` when it loads its mods folder itself.
     holds: &'static str,
     /// Its mods folder, from its folder.
@@ -45,7 +45,7 @@ const PORTS: &[Port] = &[
     // VODKA: vodka.exe alone in its folder.
     Port { name: "VODKA", folder: "vodka-win64", exe: "vodka.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_" },
     Port { name: "minixs", folder: "minixs", exe: "minixs.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_" },
-    // A larp fork VI:MP has no row for: found by what its program reads.
+    // A larp fork VI-DINO has no row for: found by what its program reads.
     Port { name: "newfork (larp)", folder: "somefork", exe: r"bin\newfork.exe", holds: "LARP_DATA_DIR LARP_NO_MODS", mods: "mods", loader: false, prefix: "LARP_" },
     // VIctory and its forks: no mods loader of their own.
     Port { name: "VIctory", folder: "VIctory", exe: "victory.exe", holds: "VICTORY_DATA_DIR", mods: "mods", loader: true, prefix: "VICTORY_" },
@@ -54,7 +54,7 @@ const PORTS: &[Port] = &[
 ];
 
 /// The program in the place of a build's own. It writes `started.txt` beside itself: its arguments, the
-/// variables of VI:MP and of the layers, and the files of the mods folder the test names (PORTS_TEST_MODS) and of
+/// variables of VI-DINO and of the layers, and the files of the mods folder the test names (PORTS_TEST_MODS) and of
 /// its own folder, as they are while "the game" runs.
 const STUB: &str = r#"
 use std::io::Write;
@@ -67,7 +67,7 @@ fn main() {
         out.push_str(&format!("arg={a}\n"));
     }
     for (k, v) in std::env::vars() {
-        if ["VIMP_", "LARP_", "VICTORY_", "BOGDY_", "DARNER_"].iter().any(|p| k.starts_with(p)) {
+        if ["VIDINO_", "LARP_", "VICTORY_", "BOGDY_", "DARNER_"].iter().any(|p| k.starts_with(p)) {
             out.push_str(&format!("env={k}={v}\n"));
         }
     }
@@ -87,7 +87,7 @@ fn main() {
 "#;
 
 fn tmp() -> PathBuf {
-    let d = std::env::temp_dir().join(format!("vimp-ports-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("vidino-ports-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
@@ -122,7 +122,7 @@ fn every_port_is_found_and_started_on_connect() {
     // The client's files and the game: stand-ins, named in a config.ini of this test's own.
     let client = work.join("client");
     std::fs::create_dir_all(&client).unwrap();
-    std::fs::write(client.join("vimp.asi"), b"vimp.asi").unwrap();
+    std::fs::write(client.join("vidino.asi"), b"vidino.asi").unwrap();
     std::fs::write(client.join("ViceHook.dll"), b"ViceHook.dll").unwrap();
     std::fs::write(client.join("xinput1_4.dll"), b"ViceHookLoader").unwrap();
     let game = work.join("game").join("game_scarlett_master.exe");
@@ -137,8 +137,8 @@ fn every_port_is_found_and_started_on_connect() {
     std::fs::write(
         &config,
         format!(
-            "[vimp]\nasi={}\nvicehook={}\nloader={}\n",
-            client.join("vimp.asi").display(),
+            "[vidino]\nasi={}\nvicehook={}\nloader={}\n",
+            client.join("vidino.asi").display(),
             client.join("ViceHook.dll").display(),
             client.join("xinput1_4.dll").display()
         ),
@@ -152,11 +152,11 @@ fn every_port_is_found_and_started_on_connect() {
         let mods = root.join(p.mods);
         std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
         std::fs::copy(stub(&work, p.holds), &exe).unwrap();
-        // Another multiplayer's client the player has there: out of the way while VI:MP plays.
+        // Another multiplayer's client the player has there: out of the way while VI-DINO plays.
         std::fs::create_dir_all(&mods).unwrap();
         std::fs::write(mods.join("americasm.asi"), b"americasm").unwrap();
 
-        let out = Command::new(env!("CARGO_BIN_EXE_vimp"))
+        let out = Command::new(env!("CARGO_BIN_EXE_vidino"))
             .args(["play", "127.0.0.1:7788", "--name", "Ana", "--wait"])
             .arg("--larp")
             .arg(&root)
@@ -166,14 +166,14 @@ fn every_port_is_found_and_started_on_connect() {
             .arg(&data)
             .arg("--cache")
             .arg(work.join("layer-cache"))
-            .env("VIMP_CONFIG", &config)
+            .env("VIDINO_CONFIG", &config)
             .env("LOCALAPPDATA", work.join("local"))
             .env("APPDATA", work.join("roaming"))
             .env("PORTS_TEST_MODS", &mods)
-            .env_remove("VIMP_LARP")
-            .env_remove("VIMP_GAME")
+            .env_remove("VIDINO_LARP")
+            .env_remove("VIDINO_GAME")
             .output()
-            .expect("vimp.exe runs");
+            .expect("vidino.exe runs");
         let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
         let started = std::fs::read_to_string(exe.parent().unwrap().join("started.txt")).unwrap_or_default();
         let has = |line: &str| started.lines().any(|l| l.eq_ignore_ascii_case(line));
@@ -185,7 +185,7 @@ fn every_port_is_found_and_started_on_connect() {
             }
         };
 
-        check(out.status.success(), "vimp play ends well");
+        check(out.status.success(), "vidino play ends well");
         check(said.contains(&format!("starting {} · {}", p.name, p.folder)), "it is found and named");
         check(!started.is_empty(), "its program ran");
         // `<exe> run <game> --console series-x --execute`
@@ -193,28 +193,28 @@ fn every_port_is_found_and_started_on_connect() {
         check(args.first() == Some(&"run"), "its first argument is run");
         check(args.get(1).is_some_and(|g| Path::new(g) == game), "then the game");
         check(args.iter().any(|a| *a == "--execute") && args.windows(2).any(|w| w == ["--console", "series-x"]), "then the console and --execute");
-        check(env_is("VIMP_SERVER").as_deref() == Some("127.0.0.1:7788"), "the server to connect to");
-        check(env_is("VIMP_NAME").as_deref() == Some("Ana"), "the player's name");
-        check(env_is("VIMP_FREEROAM").as_deref() == Some("1"), "freeroam");
+        check(env_is("VIDINO_SERVER").as_deref() == Some("127.0.0.1:7788"), "the server to connect to");
+        check(env_is("VIDINO_NAME").as_deref() == Some("Ana"), "the player's name");
+        check(env_is("VIDINO_FREEROAM").as_deref() == Some("1"), "freeroam");
         check(env_is(&format!("{}DATA_DIR", p.prefix)).is_some_and(|d| Path::new(&d).join("settings.ini").is_file()), "a data folder of its own, with the layer's settings");
         check(env_is(&format!("{}CACHE_DIR", p.prefix)).is_some(), "the layer's cache, which the client's file report reads");
         // The client where this build loads it from, while the game runs.
-        check(has("mods=vimp.asi") && has("mods=vicehook.dll"), "the client is in its mods folder");
-        check(!has("mods=americasm.asi") && has("mods=americasm.asi.vimp-saved"), "another multiplayer's client is set aside");
+        check(has("mods=vidino.asi") && has("mods=vicehook.dll"), "the client is in its mods folder");
+        check(!has("mods=americasm.asi") && has("mods=americasm.asi.vidino-saved"), "another multiplayer's client is set aside");
         check(has("beside=xinput1_4.dll") == p.loader, "ViceHook's loader beside its program only when it needs one");
         if !wrong.is_empty() {
-            failures.push(format!("{} ({}): {}\n--- vimp play said:\n{said}--- its program saw:\n{started}", p.name, p.folder, wrong.join("; ")));
+            failures.push(format!("{} ({}): {}\n--- vidino play said:\n{said}--- its program saw:\n{started}", p.name, p.folder, wrong.join("; ")));
             continue;
         }
         // The game is gone: the client comes out and what was set aside goes back (the mods guard does it).
         let start = Instant::now();
-        let clean = || !mods.join("vimp.asi").exists() && !mods.join("ViceHook.dll").exists() && mods.join("americasm.asi").is_file() && !exe.with_file_name("xinput1_4.dll").exists();
+        let clean = || !mods.join("vidino.asi").exists() && !mods.join("ViceHook.dll").exists() && mods.join("americasm.asi").is_file() && !exe.with_file_name("xinput1_4.dll").exists();
         while !clean() && start.elapsed() < Duration::from_secs(30) {
             std::thread::sleep(Duration::from_millis(100));
         }
         if !clean() {
             let left: Vec<String> = std::fs::read_dir(&mods).map(|d| d.flatten().map(|e| e.file_name().to_string_lossy().to_string()).collect()).unwrap_or_default();
-            failures.push(format!("{} ({}): the client is not taken out after the game; mods holds {left:?}\n--- vimp play said:\n{said}", p.name, p.folder));
+            failures.push(format!("{} ({}): the client is not taken out after the game; mods holds {left:?}\n--- vidino play said:\n{said}", p.name, p.folder));
         }
     }
     assert!(failures.is_empty(), "{} of {} ports:\n\n{}", failures.len(), PORTS.len(), failures.join("\n\n"));
@@ -226,17 +226,17 @@ fn every_port_is_found_and_started_on_connect() {
 /// A folder with no build in it is said so, and nothing starts.
 #[test]
 fn a_folder_without_a_port_is_refused() {
-    let work = std::env::temp_dir().join(format!("vimp-ports-none-{}", std::process::id()));
+    let work = std::env::temp_dir().join(format!("vidino-ports-none-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&work);
     std::fs::create_dir_all(work.join("empty")).unwrap();
     std::fs::write(work.join("empty").join("helper.exe"), b"nothing").unwrap();
-    let out = Command::new(env!("CARGO_BIN_EXE_vimp"))
+    let out = Command::new(env!("CARGO_BIN_EXE_vidino"))
         .args(["play", "127.0.0.1:7788", "--dry-run", "--larp"])
         .arg(work.join("empty"))
-        .env("VIMP_CONFIG", work.join("config.ini"))
+        .env("VIDINO_CONFIG", work.join("config.ini"))
         .output()
-        .expect("vimp.exe runs");
+        .expect("vidino.exe runs");
     assert!(!out.status.success());
-    assert!(String::from_utf8_lossy(&out.stderr).contains("is not a game folder VI:MP knows"), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("is not a game folder VI-DINO knows"), "{}", String::from_utf8_lossy(&out.stderr));
     let _ = std::fs::remove_dir_all(&work);
 }

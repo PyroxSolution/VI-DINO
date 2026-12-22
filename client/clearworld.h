@@ -3,7 +3,7 @@
 // stay (8 to 32 people and 0 to 16 cars within 150 m, 2026-12-10); this is the hand that takes them away.
 // clear_world_every=N (seconds, 0 by default: off) runs it again every N seconds.
 //
-// Included inside vimp.cpp's namespace, after population.h (its pool walk and position reader).
+// Included inside vidino.cpp's namespace, after population.h (its pool walk and position reader).
 //
 // The handles. The pools give the game's own entity pointers, not the 16-byte references natives take. The game
 // makes a reference of a pointer with one function, 0x2A6520(entity, Entity* out, int mode), read from the dump

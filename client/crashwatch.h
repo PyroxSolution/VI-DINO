@@ -1,6 +1,6 @@
-// Crashes and hangs of the game, written into our log (vimp-<name>.log), so a game that closes or stands still
+// Crashes and hangs of the game, written into our log (vidino-<name>.log), so a game that closes or stands still
 // leaves its reason in it (the beta.8 test: inuckles's game stopped writing at 12:29:14 and the server only said
-// "lost connection"; nothing said why). Included by vimp.cpp; the part with no game in it is crashlog.h.
+// "lost connection"; nothing said why). Included by vidino.cpp; the part with no game in it is crashlog.h.
 //
 // - crash_log=1 (the default): a filter for exceptions nobody handles. It writes the code, where (module+offset),
 //   what an access violation touched, which thread, our step (g_step) and the stack, then hands the exception on to
@@ -12,7 +12,7 @@
 //   every 15 s while it stays, and "hang: over" when a pass runs again. A loading screen also stops our pass: those
 //   lines then say so (the game not in front, or a long load), nothing is done about it.
 //
-// Log lines start "crash:" and "hang:". VI:MP's own.
+// Log lines start "crash:" and "hang:". VI-DINO's own.
 #pragma once
 
 #include "crashlog.h"
@@ -103,9 +103,9 @@ void rawLine(const char* fmt, ...) {
     FlushFileBuffers(g_out);
 }
 
-// True while this thread is in onCrash. After ViceHook reloads its plugins (`reload` in its console), the old vimp.asi can stay
+// True while this thread is in onCrash. After ViceHook reloads its plugins (`reload` in its console), the old vidino.asi can stay
 // loaded next to the new one, and each copy's keepFilter puts its onCrash on top and keeps the other's as the one
-// before it: A -> B -> A -> ... until the stack runs out (0xC00000FD, blamed on vimp.asi, seen with 0.3.5-beta.8).
+// before it: A -> B -> A -> ... until the stack runs out (0xC00000FD, blamed on vidino.asi, seen with 0.3.5-beta.8).
 // A filter that comes back to itself ends the chain there.
 thread_local bool t_inCrash = false;
 

@@ -1,19 +1,19 @@
-//! `vimp://` links: a web page (the server list on vimp.app) opens VI:MP on a server with
-//! `vimp://connect/<host>:<port>`. Windows starts `vimp.exe "<link>"` (the command under
-//! HKCU\Software\Classes\vimp, put there by the installer and by every start of the window); the window opens on
+//! `vidino://` links: a web page (the server list on vimp.app) opens VI-DINO on a server with
+//! `vidino://connect/<host>:<port>`. Windows starts `vidino.exe "<link>"` (the command under
+//! HKCU\Software\Classes\vidino, put there by the installer and by every start of the window); the window opens on
 //! that server. A public server (masterlist) with no password, room and a version no newer than ours is joined at once; any other
 //! waits for the player's Connect, as any page can open a link (launcher/app.js findLink).
 //!
-//! When a window is already open (it holds the mutex `ViMP-window`, which the installer also checks before it
-//! replaces files), the new vimp.exe leaves the server in `%LOCALAPPDATA%\ViMP\link.txt` and quits; the open
+//! When a window is already open (it holds the mutex `VI-DINO-window`, which the installer also checks before it
+//! replaces files), the new vidino.exe leaves the server in `%LOCALAPPDATA%\VI-DINO\link.txt` and quits; the open
 //! window takes it from there and comes to the front.
 
 /// The server a link names, as `host:port` (port 7788 when the link has none). Accepted:
-/// `vimp://connect/1.2.3.4:7788`, `vimp://join/play.example.com`, `vimp://1.2.3.4:7788/`, `vimp:connect/...`.
+/// `vidino://connect/1.2.3.4:7788`, `vidino://join/play.example.com`, `vidino://1.2.3.4:7788/`, `vidino:connect/...`.
 /// Anything else (a path, a query, odd characters, a bad port) is refused.
 pub fn server(link: &str) -> Option<String> {
     let link = link.trim().trim_matches('"');
-    let rest = link.get(..5).filter(|s| s.eq_ignore_ascii_case("vimp:")).map(|_| &link[5..])?;
+    let rest = link.get(..7).filter(|s| s.eq_ignore_ascii_case("vidino:")).map(|_| &link[7..])?;
     let rest = rest.trim_start_matches('/');
     let rest = rest.split(['?', '#']).next().unwrap_or("");
     let mut parts = rest.split('/').filter(|p| !p.is_empty());
@@ -45,7 +45,7 @@ mod win {
 
     /// The installer's AppId (packaging/installer.iss): its entry in Settings > Apps.
     const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{0767E210-0E9A-4B74-94F6-4F7BA823E0AA}_is1";
-    const MUTEX: &str = "ViMP-window";
+    const MUTEX: &str = "VI-DINO-window";
 
     const HKEY_CURRENT_USER: isize = 0x8000_0001u32 as i32 as isize;
     const KEY_READ: u32 = 0x2_0019;
@@ -125,20 +125,20 @@ mod win {
         r == 0
     }
 
-    /// Makes `vimp://` open this vimp.exe, for this Windows user (no admin). Only writes when something differs,
+    /// Makes `vidino://` open this vidino.exe, for this Windows user (no admin). Only writes when something differs,
     /// so a copy that was moved, or a second copy started last, takes the links over. Errors are only logged:
     /// links are a nicety.
     pub fn register(exe: &Path) {
         let exe = exe.display().to_string();
         let command = format!("\"{exe}\" \"%1\"");
-        if get(r"Software\Classes\vimp\shell\open\command", "").as_deref() == Some(command.as_str()) {
+        if get(r"Software\Classes\vidino\shell\open\command", "").as_deref() == Some(command.as_str()) {
             return;
         }
-        let r = set(r"Software\Classes\vimp", &[("", "URL:VI:MP"), ("URL Protocol", "")])
-            .and_then(|()| set(r"Software\Classes\vimp\DefaultIcon", &[("", &format!("\"{exe}\",0"))]))
-            .and_then(|()| set(r"Software\Classes\vimp\shell\open\command", &[("", &command)]));
+        let r = set(r"Software\Classes\vidino", &[("", "URL:VI-DINO"), ("URL Protocol", "")])
+            .and_then(|()| set(r"Software\Classes\vidino\DefaultIcon", &[("", &format!("\"{exe}\",0"))]))
+            .and_then(|()| set(r"Software\Classes\vidino\shell\open\command", &[("", &command)]));
         if let Err(e) = r {
-            eprintln!("vimp: could not register vimp:// links: {e}");
+            eprintln!("vidino: could not register vidino:// links: {e}");
         }
     }
 
@@ -166,7 +166,7 @@ mod win {
     }
 
     fn mailbox() -> Option<PathBuf> {
-        std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("ViMP").join("link.txt"))
+        std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("VI-DINO").join("link.txt"))
     }
 
     /// Hands a server to the window that is open. True once that window took it (within 3 s).
@@ -192,7 +192,7 @@ mod win {
         false
     }
 
-    /// For the open window: a server another vimp.exe left, once.
+    /// For the open window: a server another vidino.exe left, once.
     pub fn take() -> Option<String> {
         let p = mailbox()?;
         if !p.exists() {
@@ -201,7 +201,7 @@ mod win {
         let text = std::fs::read_to_string(&p).ok();
         let _ = std::fs::remove_file(&p);
         // Checked again: anyone can write that file.
-        super::server(&format!("vimp://{}", text?.trim()))
+        super::server(&format!("vidino://{}", text?.trim()))
     }
 }
 
@@ -211,29 +211,29 @@ mod tests {
 
     #[test]
     fn links_name_one_server() {
-        assert_eq!(server("vimp://connect/201.188.198.177:7788").as_deref(), Some("201.188.198.177:7788"));
-        assert_eq!(server("VIMP://Connect/Play.Example.com:7790/").as_deref(), Some("play.example.com:7790"));
-        assert_eq!(server("vimp://join/1.2.3.4").as_deref(), Some("1.2.3.4:7788"));
-        assert_eq!(server("vimp://1.2.3.4:7799").as_deref(), Some("1.2.3.4:7799"));
-        assert_eq!(server("vimp:connect/1.2.3.4:7799?from=web").as_deref(), Some("1.2.3.4:7799"));
-        assert_eq!(server("\"vimp://connect/1.2.3.4:7788\"").as_deref(), Some("1.2.3.4:7788"));
+        assert_eq!(server("vidino://connect/201.188.198.177:7788").as_deref(), Some("201.188.198.177:7788"));
+        assert_eq!(server("VIDINO://Connect/Play.Example.com:7790/").as_deref(), Some("play.example.com:7790"));
+        assert_eq!(server("vidino://join/1.2.3.4").as_deref(), Some("1.2.3.4:7788"));
+        assert_eq!(server("vidino://1.2.3.4:7799").as_deref(), Some("1.2.3.4:7799"));
+        assert_eq!(server("vidino:connect/1.2.3.4:7799?from=web").as_deref(), Some("1.2.3.4:7799"));
+        assert_eq!(server("\"vidino://connect/1.2.3.4:7788\"").as_deref(), Some("1.2.3.4:7788"));
     }
 
     #[test]
     fn odd_links_are_refused() {
         for bad in [
-            "vimp://",
-            "vimp://connect/",
-            "vimp://connect/1.2.3.4:0",
-            "vimp://connect/1.2.3.4:70000",
-            "vimp://connect/1.2.3.4:x",
-            "vimp://connect/a b:7788",
-            "vimp://connect/1.2.3.4:7788/more",
-            "vimp://connect/..\\x:7788",
-            "vimp://connect/-x:7788",
-            "vimp://connect/\"--larp=C:\\x\":7788",
+            "vidino://",
+            "vidino://connect/",
+            "vidino://connect/1.2.3.4:0",
+            "vidino://connect/1.2.3.4:70000",
+            "vidino://connect/1.2.3.4:x",
+            "vidino://connect/a b:7788",
+            "vidino://connect/1.2.3.4:7788/more",
+            "vidino://connect/..\\x:7788",
+            "vidino://connect/-x:7788",
+            "vidino://connect/\"--larp=C:\\x\":7788",
             "http://1.2.3.4:7788",
-            "vimp",
+            "vidino",
             "",
         ] {
             assert_eq!(server(bad), None, "{bad}");

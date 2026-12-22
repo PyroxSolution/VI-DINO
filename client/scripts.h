@@ -1,8 +1,8 @@
-// VI:MP's client scripts: the client side of FiveM-style resources, run in vimp.asi.
+// VI-DINO's client scripts: the client side of FiveM-style resources, run in vidino.asi.
 // One Lua 5.4 state per resource, with the FiveM API of server/src/prelude.lua (the same file the
-// server runs), natives by FiveM name (natives_fivem.inc), and the network through vimp.cpp.
+// server runs), natives by FiveM name (natives_fivem.inc), and the network through vidino.cpp.
 //
-// Everything here runs on the game's script thread (natives need it): vimp.cpp calls in from tick().
+// Everything here runs on the game's script thread (natives need it): vidino.cpp calls in from tick().
 #pragma once
 #include <array>
 #include <cstdint>
@@ -17,7 +17,7 @@
 
 namespace scripts {
 
-// What the script host needs from vimp.cpp.
+// What the script host needs from vidino.cpp.
 struct Env {
     // The locally configured endpoint, not a name or address supplied by scripts or server replies.
     std::string serverAddress;
@@ -159,34 +159,34 @@ struct Env {
     std::vector<Networked> (*networked)() = nullptr;
     std::vector<Entity> (*pool)(int type) = nullptr;
     void (*askControl)(int net) = nullptr;
-    // The vimp.exe that shows resource pages (nui.h); empty: none.
+    // The vidino.exe that shows resource pages (nui.h); empty: none.
     std::string nuiHost;
     // In-game pages: drawn in the game's window (nui_surface.h). On; false only in tests.
     bool nuiIngame = true;
-    // The page's cursor: auto 0, windows 1, own 2 (nui_surface.h). vimp.asi uses auto.
+    // The page's cursor: auto 0, windows 1, own 2 (nui_surface.h). vidino.asi uses auto.
     int nuiCursor = 0;
     // Frame (true) or overlay: how in-game pages are drawn first (nui.h); the frame falls back to the overlay itself.
     bool nuiFrame = true;
     bool (*devtoolsOff)() = nullptr;
-    // A convar the client itself sets (vimp_client_*, what it does on its own, e.g. player blips); "": not one.
+    // A convar the client itself sets (vidino_client_*, what it does on its own, e.g. player blips); "": not one.
     // GetConvar reads it before the server's.
     std::string (*clientConvar)(const std::string& name) = nullptr;
-    // GetVimpServerTime: the server's clock now (ms, as the server counts it), as this game estimates it; false until
+    // GetVidinoServerTime: the server's clock now (ms, as the server counts it), as this game estimates it; false until
     // the first PONG. Null: never known (tests).
     bool (*serverTime)(int64_t& ms) = nullptr;
     // IsPauseMenuActive: the game's pause menu is up (pausekeep.h sees the game ask to pause); null: never.
     bool (*pauseMenu)() = nullptr;
-    // PressVimpPhoneButton: the game sees its phone button pressed for a moment (phone.h); false when it cannot.
+    // PressVidinoPhoneButton: the game sees its phone button pressed for a moment (phone.h); false when it cannot.
     bool (*pressPhone)() = nullptr;
     void (*blockPause)() = nullptr;
     void (*openFrontend)(bool settings) = nullptr;
     float (*measureResourceText)(const std::string& text, float size) = nullptr;
-    // scripts=0 in vimp.ini: onBlob takes nothing.
+    // scripts=0 in vidino.ini: onBlob takes nothing.
     bool enabled = true;
     bool js = false;
     std::string jsDir;
     bool cs = false;
-    // Whether this server's C# may run here (`cs` in vimp.ini names it, or is 1). Asked before each resource's C#
+    // Whether this server's C# may run here (`cs` in vidino.ini names it, or is 1). Asked before each resource's C#
     // is loaded, whatever the server announced: a server that sends .net.dll files without HELLO_CS still gets
     // nothing run. None: no C# runs.
     bool (*csAllowed)() = nullptr;
@@ -195,7 +195,7 @@ struct Env {
 };
 
 void init(const Env& env, const std::string& dataDir);
-// Whether we keep the server's files on disk (VIMP_CACHE_DIR): then we say KIND_HELLO_CACHE before HELLO_SCRIPTS,
+// Whether we keep the server's files on disk (VIDINO_CACHE_DIR): then we say KIND_HELLO_CACHE before HELLO_SCRIPTS,
 // and the server sends the files' hashes (KIND_FILE_REF) for us to take from the cache or ask for.
 bool caching();
 // The body of our KIND_HELLO_SEAL, said before KIND_HELLO_CACHE: the public half of a fresh key for this session
@@ -235,7 +235,7 @@ std::vector<std::string> commandNames();
 // For the debug overlay: how many resources run, and the last error.
 size_t running();
 std::string lastError();
-// A convar the server replicated (setr in its server.cfg), or empty. Read by the sync code (vimp_pose_hz, vimp_delay_ms).
+// A convar the server replicated (setr in its server.cfg), or empty. Read by the sync code (vidino_pose_hz, vidino_delay_ms).
 std::string serverConvar(const std::string& name);
 
 // Join / load screen (FiveM-style): files from the server and resources starting.
@@ -250,7 +250,7 @@ struct JoinProgress {
 JoinProgress joinProgress();
 // Still receiving or starting server resources (after WELCOME).
 bool joinBusy();
-// The server's loading screen (loadscreen.h): its page shows. vimp.cpp draws none of VI:MP's own interface over it,
+// The server's loading screen (loadscreen.h): its page shows. vidino.cpp draws none of VI-DINO's own interface over it,
 // keeps the game's keys from the game, and closes it (loadscreenClose) when loadscreen::decide says.
 bool loadscreenUp();
 bool loadscreenManual();

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Filter VI:MP client JSONL trace (docs/TRACE.md). Usage:
-  python tools/trace_tail.py mods/vimp.trace.jsonl
-  python tools/trace_tail.py run/vimp.trace.jsonl --type sample.vista --to-csv pista.csv
+"""Filter VI-DINO client JSONL trace (docs/TRACE.md). Usage:
+  python tools/trace_tail.py mods/vidino.trace.jsonl
+  python tools/trace_tail.py run/vidino.trace.jsonl --type sample.vista --to-csv pista.csv
 """
 import argparse
 import csv

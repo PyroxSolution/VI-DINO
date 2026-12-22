@@ -1,14 +1,14 @@
 //! Recordings. Two kinds:
 //!
 //! - the client's `record=1` CSV (t_ms,x,y,z,heading,vx,vy,vz,flags,model), its player's poses only (`parse`);
-//! - the server's `record` command (`vimp-rec 2`, docs/RECORDING.md): everything one player's game sent, its
-//!   player and the vehicles it drove (poses, state nodes, events), which `vimp-bot --replay` plays back
+//! - the server's `record` command (`vidino-rec 2`, docs/RECORDING.md): everything one player's game sent, its
+//!   player and the vehicles it drove (poses, state nodes, events), which `vidino-bot --replay` plays back
 //!   (`Recording`).
 
 use crate::{Pose, ENTITY_PLAYER, EVENT_ENTER_VEHICLE, EVENT_JUMP, EVENT_LEAVE_VEHICLE, F_JUMP, NODE_MOTION, NODE_VEHICLE};
 
 /// The first word of a server recording's first line.
-pub const MAGIC: &str = "vimp-rec 2";
+pub const MAGIC: &str = "vidino-rec 2";
 
 /// What a server recording holds, at `ms` from its start.
 #[derive(Debug, Clone, PartialEq)]
@@ -75,7 +75,7 @@ pub struct Recording {
 }
 
 impl Recording {
-    /// A server recording (`vimp-rec 2`), or the client's CSV made into one (its poses, and a jump where F_JUMP
+    /// A server recording (`vidino-rec 2`), or the client's CSV made into one (its poses, and a jump where F_JUMP
     /// comes on). None: neither, or nothing in it.
     pub fn parse(text: &str) -> Option<Recording> {
         let first = text.lines().next()?.trim();

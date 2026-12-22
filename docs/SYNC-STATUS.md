@@ -1,7 +1,7 @@
 # Sync status
 
 Every situation in which one game changes something the other games must show (the player, their vehicles, the
-people and traffic their game made, and the world), and how far VI:MP has got with each. vimp.app/status is built
+people and traffic their game made, and the world), and how far VI-DINO has got with each. vimp.app/status is built
 from this file every day: change a row here, in the same pull request as the code that moves it, and the page
 follows once it is in `develop`.
 
@@ -63,13 +63,13 @@ same. "Active" counts the Off rows as 0 %: what a player gets today on a server 
 
 | ID | Situation | State | Notes | % |
 |---|---|---|---|---|
-| C1 | Aiming (weapon up, where to) | Done | Sent 10 times a second (`vimp_aim_hz`, 5 before #320) and drawn 80 ms ahead along the sweep; a fast sweep is no longer seen in 200 ms steps, not yet checked in the game. A copy walking while it aims now keeps up with its player (it fell 5 m behind and was placed in the 19-12 synctest). Receipt bursts and large angle changes no longer inflate aim prediction (#336) | 80 |
+| C1 | Aiming (weapon up, where to) | Done | Sent 10 times a second (`vidino_aim_hz`, 5 before #320) and drawn 80 ms ahead along the sweep; a fast sweep is no longer seen in 200 ms steps, not yet checked in the game. A copy walking while it aims now keeps up with its player (it fell 5 m behind and was placed in the 19-12 synctest). Receipt bursts and large angle changes no longer inflate aim prediction (#336) | 80 |
 | C2 | Firing (every shot) | Done | A standing copy fires its own weapon (firing animation and muzzle flash), and its ammo no longer runs out in a long fight (#324); not yet checked in the game | 90 |
 | C3 | Automatic fire | Partial | A SHOOT goes out at most 8 times a second and now says how many shots it stands for; the copy fires the rest as bullets from its muzzle, at its player's rate, each where its player aims at that moment (#321). Not yet checked in the game | 65 |
 | C4 | A shot hits a player | Done | | 100 |
 | C5 | Hit reactions (flinch, stagger, fall) | Untested | The copy flinches and steps back from the hit | 75 |
 | C6 | Headshots, death | Done | | 100 |
-| C7 | Melee: punch, kick, knife, takedown | Partial | The phases travel, and now each move the player starts (the game's melee action hash); the copy is told it until it plays, with a move the game's fighting AI picked for itself cut first and no AI between its player's moves: in the 21-12 test with bots its copy played 72 of 72 moves, about 0.1 s after they came (24 of 72 told once, as before), and 30 of 30 of the moves of a player at the keyboard, each in a short fight of its own as a player's are (4 of 30 before). Not yet checked between two players. A copy fighting us still only faces us (`vimp_melee_guarded`). A copy fighting with fists has its fists in hand (in the 19-12 synctest it drew a pistol and shot). The fighting AI no longer takes the copy away from its player: leashed at 1.5 m, its 95th-percentile distance went from 6.1 to 1.7 m in the 21-12 synctest (#501) | 45 |
+| C7 | Melee: punch, kick, knife, takedown | Partial | The phases travel, and now each move the player starts (the game's melee action hash); the copy is told it until it plays, with a move the game's fighting AI picked for itself cut first and no AI between its player's moves: in the 21-12 test with bots its copy played 72 of 72 moves, about 0.1 s after they came (24 of 72 told once, as before), and 30 of 30 of the moves of a player at the keyboard, each in a short fight of its own as a player's are (4 of 30 before). Not yet checked between two players. A copy fighting us still only faces us (`vidino_melee_guarded`). A copy fighting with fists has its fists in hand (in the 19-12 synctest it drew a pistol and shot). The fighting AI no longer takes the copy away from its player: leashed at 1.5 m, its 95th-percentile distance went from 6.1 to 1.7 m in the 21-12 synctest (#501) | 45 |
 | C8 | Reloading | Untested | The copy reloads after the last shots it is shown firing, and a standing copy's aim orders wait while it reloads (#322); the log says whether it reloaded. Its clip is no longer emptied first (#323 froze the game: SET_AMMO_IN_CLIP takes no weapon hash), so a copy with rounds left may not show the reload | 90 |
 | C9 | Throwing a grenade, molotov or sticky bomb | Partial | The explosion is seen; the thrown object now flies on its curve and rests where it lands, not yet checked in the game; the copy does not play the throw | 30 |
 | C10 | Rockets, RPGs, missiles | Partial | As C9: the rocket flies from where it was fired, not yet checked in the game | 30 |

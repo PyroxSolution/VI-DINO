@@ -51,7 +51,7 @@ static std::vector<Row> load(const char* path) {
     return rows;
 }
 
-// ---- a car drawn in the present against one drawn behind it (vimp.cpp carTime), no game ----
+// ---- a car drawn in the present against one drawn behind it (vidino.cpp carTime), no game ----
 // A drive scripted through a straight, a long bend, hard braking, a sharp turn and a pull away. Its driver sends a pose
 // every 50 ms (its velocity and its spin, measured since its pose before); each one comes `lat` ms later plus up to
 // `jit` ms. Every 16 ms the receiver works out the point its copy follows, the old way and the new, and how far that is

@@ -1,4 +1,4 @@
-//! The optional parts of VI:MP a server turns on by running a resource (the server decides).
+//! The optional parts of VI-DINO a server turns on by running a resource (the server decides).
 //!
 //! Chat, the player list, name tags and player blips are drawn by the client itself (native, in C++), but only
 //! while the server runs a resource of that name, or one whose fxmanifest says `provide '<name>'`:
@@ -14,7 +14,7 @@
 //! sent to a player when they join and to everyone when a resource starts or stops. A server without a
 //! server.cfg (no resources at all) says nothing, and everything stays on, as before resources decided.
 
-pub const CONVAR: &str = "vimp_features";
+pub const CONVAR: &str = "vidino_features";
 pub const NAMES: [&str; 4] = ["chat", "playerlist", "playernames", "playerblips"];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

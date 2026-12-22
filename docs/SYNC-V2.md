@@ -1,4 +1,4 @@
-# VI:MP sync v2 (design, hito 3)
+# VI-DINO sync v2 (design, hito 3)
 
 ## Why not FiveM's way
 
@@ -46,13 +46,13 @@ take FiveM's *architecture* and drive it with what we can reach: natives through
   and in order, and a late joiner gets the full state.
 - **Interpolation and timeline, no game:** the C++ playback code moves to its own file. A small test
   exe feeds it a recorded CSV through the simulated network and checks the position error.
-- **In the game, one instance (dev=1 and mirror=1; every test key here needs dev=1 or VIMP_DEV=1):** a copy of you 1.5 s behind, driven through the real
+- **In the game, one instance (dev=1 and mirror=1; every test key here needs dev=1 or VIDINO_DEV=1):** a copy of you 1.5 s behind, driven through the real
   receiver. Every 10 s the log gives one number per node: position error, gait match, jumps
   reproduced N/M, vehicle and seat match, model and outfit match.
 - **Experiments that pick themselves:** where a native's arguments are unknown (TASK_JUMP...), the
   mirror tries each candidate in turn and the log says which works (`jump test:` lines).
 - **Record/replay:** the server's `record` command (or `record=1` in a development client, on foot only) writes a
-  file and `vimp-bot --replay` plays it as another player, car included, so the same route can be repeated after
+  file and `vidino-bot --replay` plays it as another player, car included, so the same route can be repeated after
   every change ([RECORDING.md](RECORDING.md)).
 
 ## Open questions, answered by probes
@@ -73,8 +73,8 @@ take FiveM's *architecture* and drive it with what we can reach: natives through
 - Protocol 2: entities with owners, versioned nodes, the reliable lane, events and the shared clock
   (docs/PROTOCOL.md).
 - A server with no socket inside (`server/src/lib.rs`).
-- The protocol client in Rust (`proto/src/client.rs`), used by vimp-bot.
-- The C++ copy (`client/wire.h`), used by vimp.asi.
+- The protocol client in Rust (`proto/src/client.rs`), used by vidino-bot.
+- The C++ copy (`client/wire.h`), used by vidino.asi.
 - Tests:
   - `cargo test`: 30+ tests.
   - Replaying a real recording through the server with 30 % loss: about 3 cm average error, 15 cm
@@ -129,11 +129,11 @@ MetaPed category per item; see [`docs/notes/KEROSENE-SYNC.md`](notes/KEROSENE-SY
 Every part is on by default since 0.3.0-beta.8 (it was off in beta.7) and can be turned off on its own (client
 and server); each logs a line a minute with its counters.
 - Parked cars stay: a car left behind is given to the server (blob PARK) instead of going from the others' games; it
-  stays where it stands for `vimp_vehicle_keep` minutes (`car_park`; `cargo test`: `a_car_left_parked_stays_in_everyones_game`).
+  stays where it stands for `vidino_vehicle_keep` minutes (`car_park`; `cargo test`: `a_car_left_parked_stays_in_everyones_game`).
 - Explosions: each game finds the explosions near it and tells them once (EVENT_EXPLOSION); the others show them
   (`explosion_sync`; `an_explosion_reaches_the_others_once`). Part of the plan's S30 (projectiles in flight: not yet).
 - Wrecks: a car that blew up says so in VEHSTATE (flags2); its copies blow up too (`veh_wreck`; wire_test).
-- The clock and weather from the server, the plan's S2 and S3 (`vimp_world`, `world_sync`; world.rs tests and
+- The clock and weather from the server, the plan's S2 and S3 (`vidino_world`, `world_sync`; world.rs tests and
   `games_are_told_the_servers_clock_and_weather`): a running, real or no clock, one weather or a weighted list that
   cycles in order or at random, a blend between weathers, and every convar live through SetConvar.
 - The siren (D7) and the horn (D6) were found in the exe later; the horn's natives with rage.tools' names (vehsync.h).

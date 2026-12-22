@@ -5,7 +5,7 @@
 // (traffic_radius + 25 m) reaches a place. Every other game there drops the cars it shares (GONE), removes them and
 // its game's own (with the people in them who are not players) and shows that player's copies instead: two games on
 // the same save make the same parked cars, and each showed its own and the other's copy on the same spot.
-// Included by vimp.cpp inside its anonymous namespace, after npcsync.h.
+// Included by vidino.cpp inside its anonymous namespace, after npcsync.h.
 // Log: "traffic:" every 60 s with driven/parked/handover/matched counters.
 #pragma once
 
@@ -401,7 +401,7 @@ inline void step(Ped me, uint64_t now) {
             g_relSend.push(c);
         }
     }
-    // Emit poses (driven at 10 Hz or the server's vimp_traffic_hz, parked at 1 Hz).
+    // Emit poses (driven at 10 Hz or the server's vidino_traffic_hz, parked at 1 Hz).
     for (auto& [local, sv] : g.mine) {
         if (!sv.net || !ENTITY::DOES_ENTITY_EXIST(sv.ref)) continue;
         if (sv.kind == TRAFFIC_PARKED && sv.metaSent) {
@@ -449,7 +449,7 @@ inline void step(Ped me, uint64_t now) {
         Pose p;
         p.pos[0] = c.x; p.pos[1] = c.y; p.pos[2] = c.z;
         p.heading = ENTITY::GET_ENTITY_HEADING(sv.ref);
-        // Its pitch, roll and velocity, as a player's car is sent (vimp.cpp): sent as 0 before, its copies were
+        // Its pitch, roll and velocity, as a player's car is sent (vidino.cpp): sent as 0 before, its copies were
         // steered to it at 0 m/s, left alone between poses and pulled after them.
         Vector3 r = vh::invoke<Vector3>(0x3CD34B701F635079ull, sv.ref, 2);  // GET_ENTITY_ROTATION
         p.rot[0] = r.x;

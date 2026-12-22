@@ -29,7 +29,7 @@ int main() {
     check(!parseMarker("../x.html", page, manual), "a marker out of the resource");
     check(!parseMarker("", page, manual), "an empty marker");
 
-    const fs::path dir = fs::temp_directory_path() / "vimp-loadscreen-test";
+    const fs::path dir = fs::temp_directory_path() / "vidino-loadscreen-test";
     fs::remove_all(dir);
     write(dir / "loadscreen.txt", "vimp-loadscreen\nhtml/index.html\nmanual\n");
     write(dir / "server.json", "{\"type\":\"vimpServer\"}");

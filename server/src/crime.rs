@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use vimp_proto::blob::{
+use vidino_proto::blob::{
     CRIME_ALARM, CRIME_REGISTER_LOOTED, CRIME_ROBBERY_END, CRIME_ROBBERY_PROGRESS, CRIME_ROBBERY_START, CRIME_SAFE_CRACKED,
 };
 

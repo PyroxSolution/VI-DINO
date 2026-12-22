@@ -1,6 +1,6 @@
 // integrity_test: integrity.h (the report of the game's program files), no game.
 #ifdef _WIN32
-#include <windows.h>  // first, as in vimp.cpp
+#include <windows.h>  // first, as in vidino.cpp
 #endif
 
 #include "integrity.h"
@@ -38,7 +38,7 @@ int main() {
         check(mods == "c:\\vodka\\vodka-win64\\mods\\" && game == "c:\\vodka\\vodka-win64\\", "folders are normalised");
         const std::vector<std::string> layer{game};
         auto place = [&](const char* p) { return placeOf(normPath(p), mods, layer, win); };
-        check(place("C:\\Vodka\\vodka-win64\\mods\\vimp.asi") == kPlaceMods, "a module of mods");
+        check(place("C:\\Vodka\\vodka-win64\\mods\\vidino.asi") == kPlaceMods, "a module of mods");
         check(place("C:\\Vodka\\vodka-win64\\mods\\more\\x.dll") == kPlaceMods, "and of a folder in mods");
         check(place("C:\\Vodka\\vodka-win64\\xinput1_4.dll") == kPlaceGame, "the loader, beside the game's exe");
         check(place("C:\\Windows\\System32\\xinput1_4.dll") == 0, "Windows' own is not reported");
@@ -48,7 +48,7 @@ int main() {
         check(place("C:\\Vodka\\vodka-win64-other\\x.dll") == kPlaceOther, "a folder that only starts like the layer's is not");
         check(place("D:\\cheats\\inject.dll") == kPlaceOther, "elsewhere");
         check(placeOf("d:\\x.dll", "", {}, "") == kPlaceOther, "no folders known: elsewhere");
-        check(program("trainer.asi") && program("a.dll") && program("x.exe") && !program("vimp.ini") && !program("vimp.log") && !program(".dll"),
+        check(program("trainer.asi") && program("a.dll") && program("x.exe") && !program("vidino.ini") && !program("vidino.log") && !program(".dll"),
               "programs by their ending");
         check(baseName("c:\\a\\b.dll") == "b.dll" && baseName("b.dll") == "b.dll", "the name without its folder");
     }
@@ -63,7 +63,7 @@ int main() {
         check(layerRoot("") == "", "nothing known stays nothing");
     }
     {
-        // Each build as it is on a player's PC: the files a game of VI:MP loads there, and where the report puts
+        // Each build as it is on a player's PC: the files a game of VI-DINO loads there, and where the report puts
         // them. What 0.3.3 got wrong: larp and its forks load the game images they prepare as DLLs from their
         // cache, and their own DLLs from folders under their own (bin\D3D12, fsr, dlss), which is not the folder of
         // the program. A build is one row here; the server's side of the same builds is in server/src/integrity.rs.
@@ -78,7 +78,7 @@ int main() {
         };
         const char* local = "C:\\Users\\ana\\AppData\\Local";
         const std::vector<Build> builds{
-            {"larp (larpCity's release: bin\\larp.exe, started by VI:MP)", "C:\\Larp\\bin", "C:\\Larp\\mods",
+            {"larp (larpCity's release: bin\\larp.exe, started by VI-DINO)", "C:\\Larp\\bin", "C:\\Larp\\mods",
              {{"LARP_CACHE_DIR", "C:\\Larp\\cache"}, {"LOCALAPPDATA", local}},
              {{"C:\\Larp\\bin\\larp.exe", kPlaceGame},
               {"C:\\Larp\\bin\\msvcp140.dll", kPlaceGame},
@@ -87,7 +87,7 @@ int main() {
               {"C:\\Larp\\bin\\dlss\\nvngx_dlss.dll", kPlaceGame},
               {"C:\\Larp\\cache\\images\\larp-image-b99f876b74d4a77f.dll", kPlaceGame},
               {"C:\\Larp\\mods\\ViceHook.dll", kPlaceMods},
-              {"C:\\Larp\\mods\\vimp.asi", kPlaceMods},
+              {"C:\\Larp\\mods\\vidino.asi", kPlaceMods},
               {"C:\\Larp\\mods\\americasm.asi", kPlaceMods},
               {"C:\\Windows\\System32\\xinput1_4.dll", 0},
               {"C:\\Program Files\\Overlay\\overlay64.dll", kPlaceOther},
@@ -98,7 +98,7 @@ int main() {
               {"C:\\Users\\ana\\AppData\\Local\\larp\\cache\\images\\larp-image-b99f876b74d4a77f.dll", kPlaceGame},
               {"C:\\Users\\ana\\AppData\\Local\\larp\\mods\\x.dll", kPlaceOther},
               {"C:\\Users\\ana\\AppData\\Local\\Temp\\inject.dll", kPlaceOther},
-              {"D:\\Games\\larp\\mods\\vimp.asi", kPlaceMods}}},
+              {"D:\\Games\\larp\\mods\\vidino.asi", kPlaceMods}}},
             {"VODKA (vodka.exe alone in its folder, the cache of its launcher)", "C:\\Vodka\\vodka-win64", "C:\\Vodka\\vodka-win64\\mods",
              {{"LARP_CACHE_DIR", "C:\\Users\\ana\\AppData\\Roaming\\app.skuza.vodka\\cache"}, {"LOCALAPPDATA", local}},
              {{"C:\\Vodka\\vodka-win64\\vodka.exe", kPlaceGame},
@@ -107,14 +107,14 @@ int main() {
               {"C:\\Vodka\\vodka-win64\\streamline\\sl.interposer.dll", kPlaceGame},
               {"C:\\Users\\ana\\AppData\\Roaming\\app.skuza.vodka\\cache\\images\\larp-image-b99f876b74d4a77f.dll", kPlaceGame},
               {"C:\\Users\\ana\\AppData\\Roaming\\app.skuza.vodka\\x.dll", kPlaceOther},
-              {"C:\\Vodka\\vodka-win64\\mods\\vimp.asi", kPlaceMods},
+              {"C:\\Vodka\\vodka-win64\\mods\\vidino.asi", kPlaceMods},
               {"C:\\Vodka\\vodka-win64\\mods\\ViceHook.dll", kPlaceMods}}},
             {"VIctory (the loader beside victory.exe, its cache under LOCALAPPDATA)", "C:\\VIctory", "C:\\VIctory\\mods",
              {{"VICTORY_CACHE_DIR", "C:\\Users\\ana\\AppData\\Local\\victory\\cache"}, {"LOCALAPPDATA", local}},
              {{"C:\\VIctory\\victory.exe", kPlaceGame},
               {"C:\\VIctory\\xinput1_4.dll", kPlaceGame},
               {"C:\\Users\\ana\\AppData\\Local\\victory\\cache\\images\\victory-image-b99f876b74d4a77f.dll", kPlaceGame},
-              {"C:\\VIctory\\mods\\vimp.asi", kPlaceMods}}},
+              {"C:\\VIctory\\mods\\vidino.asi", kPlaceMods}}},
         };
         const std::string win = normDir("C:\\Windows");
         for (const Build& b : builds) {
@@ -139,7 +139,7 @@ int main() {
         a.place = kPlaceMods;
         a.flags = kLoaded;
         a.sha.fill(7);
-        a.name = "vimp.asi";
+        a.name = "vidino.asi";
         File b;
         b.place = kPlaceOther;
         b.flags = kLoaded | kSigned;
@@ -147,13 +147,13 @@ int main() {
         b.name = "overlay64.dll";
         std::vector<File> files{b, a, a};
         tidy(files);
-        check(files.size() == 2 && files[0].name == "vimp.asi", "sorted, without doubles");
+        check(files.size() == 2 && files[0].name == "vidino.asi", "sorted, without doubles");
         std::vector<uint8_t> v = encode(files);
         // As the server reads it (proto/src/blob.rs, integrity_round_trip).
-        check(v.size() == 3 + (35 + 8) + (35 + 13), "the size");
+        check(v.size() == 3 + (35 + 10) + (35 + 13), "the size");
         check(v[0] == 1 && v[1] == 2 && v[2] == 0, "format 1, two files");
-        check(v[3] == kPlaceMods && v[4] == kLoaded && v[5] == 7 && v[36] == 7 && v[37] == 8 && v[38] == 'v', "the first file's layout");
-        check(v[46] == kPlaceOther && v[47] == (kLoaded | kSigned), "the second file follows");
+        check(v[3] == kPlaceMods && v[4] == kLoaded && v[5] == 7 && v[36] == 7 && v[37] == 10 && v[38] == 'v', "the first file's layout");
+        check(v[48] == kPlaceOther && v[49] == (kLoaded | kSigned), "the second file follows");
         File longName = a;
         longName.name = std::string(62, 'a') + "\xC3\xA9\xC3\xA9";  // 66 bytes: cut before the second accent, not inside it
         std::vector<uint8_t> l = encode({longName});

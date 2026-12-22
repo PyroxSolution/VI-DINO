@@ -14,7 +14,7 @@ namespace native_prompts {
 namespace {
 
 constexpr uint32_t kBuild = 1794606036u;
-// VI:MP's prompt group id ("VIMP"): a value the game's own groups do not use.
+// VI-DINO's prompt group id (the letters "VIMP", the project's first name): a value the game's own groups do not use.
 constexpr uint32_t kGroup = 0x56494D50u;
 
 // ---- the game's code we call, and what it must look like --------------------------------------------

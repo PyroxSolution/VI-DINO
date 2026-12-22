@@ -2,7 +2,7 @@ use std::process::Command;
 
 #[test]
 fn mixed_report_requires_all_29_bots_and_their_cars() {
-    let out = Command::new(env!("CARGO_BIN_EXE_vimp-netbench"))
+    let out = Command::new(env!("CARGO_BIN_EXE_vidino-netbench"))
         .args(["--synctest", "mixed", "--players", "29", "--secs", "1", "--profile", "lan", "--phase0", "--csv"])
         .output().unwrap();
     assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));

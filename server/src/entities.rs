@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use vimp_proto::{ENTITY_PED, ENTITY_PLAYER, ENTITY_VEHICLE};
+use vidino_proto::{ENTITY_PED, ENTITY_PLAYER, ENTITY_VEHICLE};
 
 pub const DEFAULT_BUCKET: i32 = 0;
 
@@ -120,8 +120,8 @@ pub struct EntityView {
     pub velocity: [f32; 3],
     pub ragdoll: bool,
     pub death: Option<(u16, u64)>,
-    pub state: Option<vimp_proto::VehState>,
-    pub plate: Option<vimp_proto::Plate>,
+    pub state: Option<vidino_proto::VehState>,
+    pub plate: Option<vidino_proto::Plate>,
 }
 
 /// Distance rates (always on, vehicles too): the least time between two poses of one entity that go
@@ -160,7 +160,7 @@ pub fn entity_type_label(kind: u8) -> &'static str {
     }
 }
 
-/// Maps `vimp_world_mode` to replicated client convars (`players_only`, `empty_world`).
+/// Maps `vidino_world_mode` to replicated client convars (`players_only`, `empty_world`).
 pub fn world_mode_convars(mode: &str) -> (&'static str, &'static str) {
     match mode.trim().to_ascii_lowercase().as_str() {
         "local" => ("0", "0"),
@@ -182,7 +182,7 @@ impl ScriptEntities {
         for r in rows {
             if let Some(seat) = r.vehicle {
                 let held = self.seats.entry(seat).or_insert(r.net);
-                if r.kind == vimp_proto::ENTITY_PLAYER {
+                if r.kind == vidino_proto::ENTITY_PLAYER {
                     *held = r.net;
                 }
             }
@@ -225,7 +225,7 @@ impl ScriptEntities {
     }
 
     /// Make a queued write visible to the next script read, even in the same handler.
-    pub(crate) fn set_vehicle_plate(&mut self, net: u16, plate: vimp_proto::Plate) -> Option<u64> {
+    pub(crate) fn set_vehicle_plate(&mut self, net: u16, plate: vidino_proto::Plate) -> Option<u64> {
         let vehicle = self.rows.get_mut(&net).filter(|e| e.kind == ENTITY_VEHICLE)?;
         vehicle.plate = Some(plate);
         Some(vehicle.generation)

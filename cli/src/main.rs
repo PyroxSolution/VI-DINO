@@ -1,19 +1,19 @@
-//! `vimp`: everything around the game for VI:MP, from a terminal or from a launcher.
+//! `vidino`: everything around the game for VI-DINO, from a terminal or from a launcher.
 //!
-//! - `vimp servers`: the saved servers, each asked who it is (INFO), with players and ping.
-//! - `vimp install` / `remove` / `status`: the client (ViceHook.dll, vimp.asi, vimp.ini) in the game layer's mods
+//! - `vidino servers`: the saved servers, each asked who it is (INFO), with players and ping.
+//! - `vidino install` / `remove` / `status`: the client (ViceHook.dll, vidino.asi, vidino.ini) in the game layer's mods
 //!   folder. The layer is larp (or a fork of it), VIctory (Raptor...) or Darner, found in the folder config `larp`
 //!   names, or a custom command (runtime.rs).
-//! - `vimp play [server]`: installs (for good, or only while the game runs when another mod is in the way:
+//! - `vidino play [server]`: installs (for good, or only while the game runs when another mod is in the way:
 //!   modguard.rs), then starts the layer with the server,
 //!   name and mode (freeroam by default) for the client. Graphics and controls stay the layer's own (its menu and
-//!   settings.ini; a launcher's LARP_* variables are kept); intro movies are always skipped (-skipToIIS); `vimp` adds
+//!   settings.ini; a launcher's LARP_* variables are kept); intro movies are always skipped (-skipToIIS); `vidino` adds
 //!   only the multiplayer part.
-//! - `vimp host` / `bots`: vimp-server and vimp-bot, beside vimp.exe.
-//! - `vimp update`: the latest release from GitHub, put beside vimp.exe (update.rs). The window checks on
+//! - `vidino host` / `bots`: vidino-server and vidino-bot, beside vidino.exe.
+//! - `vidino update`: the latest release from GitHub, put beside vidino.exe (update.rs). The window checks on
 //!   opening (config `auto_update`: auto, notify or off; `update_channel`: stable or beta).
 //!
-//! Settings are in config.ini (`vimp config` says where). Std only.
+//! Settings are in config.ini (`vidino config` says where). Std only.
 
 #[cfg(windows)]
 mod audio;
@@ -53,44 +53,44 @@ use std::time::{Duration, Instant};
 
 use ini::Ini;
 use runtime::{Family, Runtime};
-use vimp_proto::{info_request, ServerInfo, DEFAULT_PORT, VERSION};
+use vidino_proto::{info_request, ServerInfo, DEFAULT_PORT, VERSION};
 
 const USAGE: &str = "\
-vimp: VI:MP for larp, its forks, VIctory and Darner (GTA VI multiplayer)
+vidino: VI-DINO for larp, its forks, VIctory and Darner (GTA VI multiplayer)
 
-  vimp                                   the window: servers on this PC, the network and saved ones
-  vimp vimp://connect/<host[:port]>      the window, on that server (how a vimp:// link opens VI:MP)
-  vimp servers [--json] [--timeout ms]   saved servers, with name, players and ping
-  vimp servers [--public] --tsv          the same (and the public list) as the in-game list (F2) reads it
-  vimp servers add <name> <host[:port]>
-  vimp servers remove <name>
-  vimp info <host[:port]> [--json]       ask one server
-  vimp install [--larp DIR]              copy ViceHook.dll, vimp.asi (and vimp.ini once) into the layer's mods,
-                                         where they stay until `vimp remove`: the game opened from the layer's
-                                         own launcher loads VI:MP offline, and F2 picks a server
-  vimp remove  [--larp DIR]              take them out (and put back what `vimp play` set aside)
-  vimp status  [--larp DIR] [--json]     is VI:MP installed there, and up to date?
+  vidino                                 the window: servers on this PC, the network and saved ones
+  vidino vidino://connect/<host[:port]>  the window, on that server (how a vidino:// link opens VI-DINO)
+  vidino servers [--json] [--timeout ms] saved servers, with name, players and ping
+  vidino servers [--public] --tsv        the same (and the public list) as the in-game list (F2) reads it
+  vidino servers add <name> <host[:port]>
+  vidino servers remove <name>
+  vidino info <host[:port]> [--json]     ask one server
+  vidino install [--larp DIR]            copy ViceHook.dll, vidino.asi (and vidino.ini once) into the layer's mods,
+                                         where they stay until `vidino remove`: the game opened from the layer's
+                                         own launcher loads VI-DINO offline, and F2 picks a server
+  vidino remove  [--larp DIR]              take them out (and put back what `vidino play` set aside)
+  vidino status  [--larp DIR] [--json]     is VI-DINO installed there, and up to date?
   (--larp DIR: the game layer's folder or program: larp, a larp fork, VIctory or Darner; --runtime
-   auto|larp|victory|darner|custom picks one: `vimp config runtime ...`; custom also needs runtime_command,
+   auto|larp|victory|darner|custom picks one: `vidino config runtime ...`; custom also needs runtime_command,
    with {game} for the game exe, and runtime_mods)
-  vimp play [server] [options]           install, then start the game connected. The client stays in the
+  vidino play [server] [options]         install, then start the game connected. The client stays in the
                                          layer's mods after (offline until F2 picks a server), unless another
                                          mod's files had to be set aside for it: then it comes out again
-  vimp host [--lan] [--port 7788] [--name N] [--spawn x,y,z[,h]] [--max 32] [--password P] [--cfg FILE]
-                                         run vimp-server here (--cfg: a server.cfg, e.g. the window's Host server one)
-  vimp bots [vimp-bot options]           run vimp-bot here (test players)
-  vimp config [key [value]]              show or change config.ini ([vimp] section)
-  vimp update [--check] [--force] [--beta|--stable]
+  vidino host [--lan] [--port 7788] [--name N] [--spawn x,y,z[,h]] [--max 32] [--password P] [--cfg FILE]
+                                         run vidino-server here (--cfg: a server.cfg, e.g. the window's Host server one)
+  vidino bots [vidino-bot options]       run vidino-bot here (test players)
+  vidino config [key [value]]            show or change config.ini ([vidino] section)
+  vidino update [--check] [--force] [--beta|--stable]
                                          install the latest release from GitHub over this one (--check: only
                                          say if there is one; --beta: pre-releases too, for this run). The
-                                         window checks when it opens: `vimp config auto_update auto|notify|off`
-                                         (default auto), `vimp config update_channel stable|beta` (default stable)
-  vimp update --to stable|staging|VERSION [--check]
+                                         window checks when it opens: `vidino config auto_update auto|notify|off`
+                                         (default auto), `vidino config update_channel stable|beta` (default stable)
+  vidino update --to stable|staging|VERSION [--check]
                                          play another version, older ones too (to join a server that runs it):
                                          stable or staging (beta) is the newest of that channel and follows it
                                          from then on; a VERSION (e.g. 0.2.7) stays until you pick stable or
                                          staging again (no automatic updates meanwhile)
-  vimp update --list                     the versions that can be picked
+  vidino update --list                   the versions that can be picked
 
 play options:
   server               a saved name, host or host:port (default: config server, else 127.0.0.1:7788)
@@ -99,7 +99,7 @@ play options:
   --name NAME          your name over your head (default: config name, else this PC's name)
   --password P         the server's password, for a locked server
   --match-version      if the server does not let this version in, install the server's (stable or beta) and
-                       play with it, as `vimp update --to` does. Without it, play says so and starts nothing
+                       play with it, as `vidino update --to` does. Without it, play says so and starts nothing
   --after-pid N        wait for that process (the game that asked for this start) to close first
   --known-server       this PC played on the server before per-server keys (the launcher knows): a game with
                        server_keys=1 says its install's key there too, to keep its license (docs/SERVER-KEYS.md)
@@ -107,35 +107,35 @@ play options:
                        server says; story: your save as it is
   --console x|s        --data DIR --cache DIR   the layer's save and cache folders
   --save               freeroam starting from your save (default in freeroam: a new game, its prologue
-                       ended, in a data folder of VI:MP's own, <larp>\\vimp\\<name>\\data or, for VIctory,
-                       Darner and a layer built from its source, %LOCALAPPDATA%\\ViMP\\<layer>\\<name>\\data,
+                       ended, in a data folder of VI-DINO's own, <larp>\\vidino\\<name>\\data or, for VIctory,
+                       Darner and a layer built from its source, %LOCALAPPDATA%\\VI-DINO\\<layer>\\<name>\\data,
                        made once from the layer's data. On native macOS the default outside the runtime is
-                       ~/Library/Application Support/ViMP/<layer>/<name>/data unless LOCALAPPDATA is set.
+                       ~/Library/Application Support/VI-DINO/<layer>/<name>/data unless LOCALAPPDATA is set.
                        Old profiles inside a source workspace are not moved; choose another name or copy
                        the old profile out and use --save --data <copied data folder>.
                        Fresh data starts without saves; settings and profile kept, its saves are cleared on
                        every start; your story is never touched)
-  --base-save          freeroam from VI:MP's base save instead of a new game (base-save beside vimp.exe,
+  --base-save          freeroam from VI-DINO's base save instead of a new game (base-save beside vidino.exe,
                        past the prologue: the pause map opens, but the story's texts, calls and
                        objectives come too). Config `base_save on` (launcher: Settings) does the same
   --new-game           a new game even with config `base_save on` (the default)
   --set KEY=VALUE      any variable for the game (LARP_PERF_OVERLAY=1...)
-  --vimp key=value     any client setting of vimp.ini for this start (debug=0, ui_scale=1.25...)
-  --log FILE           the layer's output (default: <folder>\\vimp-play-<name>.log; -2, -3... if in use)
-  --wait               stay until the game ends (a launcher can then stop it by stopping vimp)
+  --vidino key=value   any client setting of vidino.ini for this start (debug=0, ui_scale=1.25...)
+  --log FILE           the layer's output (default: <folder>\\vidino-play-<name>.log; -2, -3... if in use)
+  --wait               stay until the game ends (a launcher can then stop it by stopping vidino)
   --no-install         start without copying the client (nor taking it out after)
   --dry-run            print what would start, start nothing
   -- ARGS              more arguments for the layer's `run` (e.g. --stream-budget 4096); a second `--`
                        starts the game's own
 Graphics and controls are the layer's own: set them in its menu (larp's F10) or its settings.ini, as when
-it starts by itself. VI:MP passes none of its own; what VODKA's launcher or AmericasLauncher / options.ini hands
+it starts by itself. VI-DINO passes none of its own; what VODKA's launcher or AmericasLauncher / options.ini hands
 the game at each start (output resolution, console, frame rate, stream budget, FSR FG version, vsync, tearing) is
 passed as it would. --set passes a layer variable. Intro movies are always skipped: larp and its forks get the
 game's own -skipToIIS as its first argument (a game that ignores it plays them).
 ";
 
 fn fail(msg: impl AsRef<str>) -> ExitCode {
-    eprintln!("vimp: {}", msg.as_ref());
+    eprintln!("vidino: {}", msg.as_ref());
     ExitCode::from(1)
 }
 
@@ -145,9 +145,9 @@ fn exe_dir() -> PathBuf {
     std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_path_buf)).unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// config.ini: VIMP_CONFIG, else beside vimp.exe if one is there (a portable copy), else %APPDATA%\VI:MP.
+/// config.ini: VIDINO_CONFIG, else beside vidino.exe if one is there (a portable copy), else %APPDATA%\VI-DINO.
 fn config_path() -> PathBuf {
-    if let Some(p) = std::env::var_os("VIMP_CONFIG") {
+    if let Some(p) = std::env::var_os("VIDINO_CONFIG") {
         return PathBuf::from(p);
     }
     let beside = exe_dir().join("config.ini");
@@ -155,13 +155,13 @@ fn config_path() -> PathBuf {
         return beside;
     }
     match std::env::var_os("APPDATA") {
-        Some(a) => PathBuf::from(a).join("ViMP").join("config.ini"),
+        Some(a) => PathBuf::from(a).join("VI-DINO").join("config.ini"),
         None => beside,
     }
 }
 
 /// The player's own resources from resources.vimp.app (kinds page and theme): a `personal` folder beside config.ini.
-/// The window's Resources tab installs them here; vimp.asi shows them (VIMP_PERSONAL_DIR).
+/// The window's Resources tab installs them here; vidino.asi shows them (VIDINO_PERSONAL_DIR).
 fn personal_dir() -> PathBuf {
     config_path().parent().map(Path::to_path_buf).unwrap_or_else(exe_dir).join("personal")
 }
@@ -183,7 +183,7 @@ impl Ctx {
     }
 
     fn get(&self, key: &str) -> Option<String> {
-        self.cfg.get("vimp", key)
+        self.cfg.get("vidino", key)
     }
 
     fn save(&self) -> Result<(), String> {
@@ -199,16 +199,16 @@ impl Ctx {
         candidates.iter().find(|p| p.exists()).cloned()
     }
 
-    /// vimp.asi: beside vimp.exe (a release), or the repo's build (vimp.exe in target\release).
+    /// vidino.asi: beside vidino.exe (a release), or the repo's build (vidino.exe in target\release).
     fn asi(&self) -> Option<PathBuf> {
         let d = exe_dir();
-        self.find("asi", &[d.join("vimp.asi"), d.join("mods").join("vimp.asi"), d.join(r"..\..\build\client\Release\vimp.asi")])
+        self.find("asi", &[d.join("vidino.asi"), d.join("mods").join("vidino.asi"), d.join(r"..\..\build\client\Release\vidino.asi")])
     }
 
-    /// vimp_stream.dll (a server's streamed files, client/vimp_stream.cpp): beside vimp.exe, or the repo's build.
+    /// vidino_stream.dll (a server's streamed files, client/vidino_stream.cpp): beside vidino.exe, or the repo's build.
     fn stream_dll(&self) -> Option<PathBuf> {
         let d = exe_dir();
-        self.find("stream_dll", &[d.join("vimp_stream.dll"), d.join(r"..\..\build\client\Release\vimp_stream.dll")])
+        self.find("stream_dll", &[d.join("vidino_stream.dll"), d.join(r"..\..\build\client\Release\vidino_stream.dll")])
     }
 
     fn vicehook(&self) -> Option<PathBuf> {
@@ -221,11 +221,11 @@ impl Ctx {
 
     fn ini_example(&self) -> Option<PathBuf> {
         let d = exe_dir();
-        [d.join("vimp.ini.example"), d.join(r"..\..\client\vimp.ini.example")].into_iter().find(|p| p.exists())
+        [d.join("vidino.ini.example"), d.join(r"..\..\client\vidino.ini.example")].into_iter().find(|p| p.exists())
     }
 
     /// ViceHook's loader (xinput1_4.dll), for a layer with no mods loader of its own: in `loader\` beside
-    /// vimp.exe (a release), or ViceHook's build.
+    /// vidino.exe (a release), or ViceHook's build.
     fn loader(&self) -> Option<PathBuf> {
         let d = exe_dir();
         self.find(
@@ -238,24 +238,24 @@ impl Ctx {
         )
     }
 
-    /// The game layer: --larp (a folder or a program), the config's `larp`, else VIMP_LARP; its family from
+    /// The game layer: --larp (a folder or a program), the config's `larp`, else VIDINO_LARP; its family from
     /// --runtime, the config's `runtime`, else found in the folder.
     fn runtime(&self, given: Option<String>, family: Option<String>) -> Result<Runtime, String> {
         let want = Family::parse(&family.or_else(|| self.get("runtime")).unwrap_or_default())?;
         let p = given
             .or_else(|| self.get("larp"))
             .map(PathBuf::from)
-            .or_else(|| std::env::var_os("VIMP_LARP").map(PathBuf::from).filter(|p| p.exists()));
+            .or_else(|| std::env::var_os("VIDINO_LARP").map(PathBuf::from).filter(|p| p.exists()));
         let p = match (p, want) {
             (Some(p), _) => p,
             (None, Some(Family::Custom)) => exe_dir(),
-            (None, _) => return Err("no game folder: pass --larp DIR or run `vimp config larp DIR` (larp, VIctory or Darner)".into()),
+            (None, _) => return Err("no game folder: pass --larp DIR or run `vidino config larp DIR` (larp, VIctory or Darner)".into()),
         };
         Runtime::open(&p, want, self.get("runtime_command"), self.get("runtime_mods"))
     }
 }
 
-/// Whether `p` is a game layer's folder or program VI:MP knows (any family).
+/// Whether `p` is a game layer's folder or program VI-DINO knows (any family).
 fn is_layer(p: &Path) -> bool {
     runtime::detect(p, None).is_ok()
 }
@@ -303,9 +303,9 @@ enum Part {
     Kept,
 }
 
-/// The client files: ViceHook.dll first (vimp.asi needs it), then vimp.asi.
+/// The client files: ViceHook.dll first (vidino.asi needs it), then vidino.asi.
 fn client_files(ctx: &Ctx) -> [(&'static str, Option<PathBuf>); 2] {
-    [("ViceHook.dll", ctx.vicehook()), ("vimp.asi", ctx.asi())]
+    [("ViceHook.dll", ctx.vicehook()), ("vidino.asi", ctx.asi())]
 }
 
 /// The name of ViceHook's loader, beside the layer's program.
@@ -322,7 +322,7 @@ fn is_our_loader(p: &Path) -> bool {
     runtime::file_has(p, "ViceHookLoader") || runtime::file_has(p, "ViceHook.dll")
 }
 
-/// The files of the client for this layer: ViceHook.dll and vimp.asi in its mods folder, and ViceHook's loader
+/// The files of the client for this layer: ViceHook.dll and vidino.asi in its mods folder, and ViceHook's loader
 /// beside its program when it has no mods loader of its own.
 fn client_targets(ctx: &Ctx, rt: &Runtime) -> Vec<(&'static str, Option<PathBuf>, PathBuf)> {
     let mut v: Vec<(&'static str, Option<PathBuf>, PathBuf)> =
@@ -337,8 +337,8 @@ fn client_targets(ctx: &Ctx, rt: &Runtime) -> Vec<(&'static str, Option<PathBuf>
     v
 }
 
-/// The DLL that gives the game a server's streamed files (client/vimp_stream.cpp), in the layer's mods.
-const STREAM_DLL: &str = "vimp_stream.dll";
+/// The DLL that gives the game a server's streamed files (client/vidino_stream.cpp), in the layer's mods.
+const STREAM_DLL: &str = "vidino_stream.dll";
 
 /// What the client in the layer's mods looks like, without changing anything: one word per file for people
 /// (`ready`, `missing`, `other version`, `not from this release`, `installed`), and whether Connect can fix.
@@ -365,20 +365,20 @@ fn client_state(ctx: &Ctx, rt: &Runtime) -> Vec<(&'static str, &'static str, boo
 
 fn missing_source(name: &str) -> String {
     match name {
-        "ViceHook.dll" => "ViceHook.dll is missing: VI:MP brings it beside vimp.exe (it is in the zip). Put it back \
-                           there, or point `vimp config vicehook <file>` at one"
+        "ViceHook.dll" => "ViceHook.dll is missing: VI-DINO brings it beside vidino.exe (it is in the zip). Put it back \
+                           there, or point `vidino config vicehook <file>` at one"
             .into(),
-        LOADER => "xinput1_4.dll (ViceHook's loader) is missing: this game layer loads no mods by itself, and VI:MP \
-                   brings the loader in loader\\ beside vimp.exe. Put it back there, or point `vimp config loader <file>` \
+        LOADER => "xinput1_4.dll (ViceHook's loader) is missing: this game layer loads no mods by itself, and VI-DINO \
+                   brings the loader in loader\\ beside vidino.exe. Put it back there, or point `vidino config loader <file>` \
                    at one (ViceHook's ViceHookLoader target)"
             .into(),
-        _ => "vimp.asi is missing: VI:MP brings it beside vimp.exe (it is in the zip). Put it back there, or point \
-              `vimp config asi <file>` at one"
+        _ => "vidino.asi is missing: VI-DINO brings it beside vidino.exe (it is in the zip). Put it back there, or point \
+              `vidino config asi <file>` at one"
             .into(),
     }
 }
 
-/// Puts ViceHook.dll and vimp.asi into the layer's mods when they are missing or another version (and vimp.ini
+/// Puts ViceHook.dll and vidino.asi into the layer's mods when they are missing or another version (and vidino.ini
 /// once), and ViceHook's loader beside its program if it needs one. With `strict` (before starting the game), a
 /// running game that holds an old copy is an error: the new game would load the old one.
 fn install_parts(ctx: &Ctx, rt: &Runtime, strict: bool) -> Result<Vec<(&'static str, Part)>, String> {
@@ -386,7 +386,7 @@ fn install_parts(ctx: &Ctx, rt: &Runtime, strict: bool) -> Result<Vec<(&'static 
     let lp = loader_path(rt);
     if rt.loader && lp.is_file() && !is_our_loader(&lp) {
         return Err(format!(
-            "{} is not ViceHook's loader (another mod's?): VI:MP needs its own there to load ViceHook. Move that \
+            "{} is not ViceHook's loader (another mod's?): VI-DINO needs its own there to load ViceHook. Move that \
              one away, then connect again",
             lp.display()
         ));
@@ -427,10 +427,10 @@ fn install_parts(ctx: &Ctx, rt: &Runtime, strict: bool) -> Result<Vec<(&'static 
         }
         parts.push((name, part));
     }
-    let ini = mods.join("vimp.ini");
+    let ini = mods.join("vidino.ini");
     if !ini.exists() {
         if let Some(ex) = ctx.ini_example() {
-            std::fs::copy(&ex, &ini).map_err(|e| format!("cannot copy vimp.ini: {e}"))?;
+            std::fs::copy(&ex, &ini).map_err(|e| format!("cannot copy vidino.ini: {e}"))?;
         }
     }
     Ok(parts)
@@ -444,46 +444,46 @@ fn install(ctx: &Ctx, rt: &Runtime, strict: bool) -> Result<Vec<String>, String>
             Part::Same => format!("{name}: up to date"),
             Part::Copied => format!("{name}: installed"),
             Part::InUse => format!("{name}: a running game holds it; the installed one stays"),
-            Part::Kept => format!("{name}: none beside vimp.exe; the one in mods stays"),
+            Part::Kept => format!("{name}: none beside vidino.exe; the one in mods stays"),
         })
         .collect())
 }
 
-/// Writes where this vimp.exe is into the layer's vimp.ini (`nui_host`): a game opened from the layer's own launcher,
-/// not through `vimp play`, finds it there to list servers (F2) and to show resource pages.
+/// Writes where this vidino.exe is into the layer's vidino.ini (`nui_host`): a game opened from the layer's own launcher,
+/// not through `vidino play`, finds it there to list servers (F2) and to show resource pages.
 fn note_host(rt: &Runtime) {
     let Ok(me) = std::env::current_exe() else { return };
-    let path = rt.mods.join("vimp.ini");
+    let path = rt.mods.join("vidino.ini");
     let mut ini = Ini::load(&path);
     let me = me.display().to_string();
-    if ini.get("vimp", "nui_host").as_deref() != Some(me.as_str()) {
-        ini.set("vimp", "nui_host", &me);
+    if ini.get("vidino", "nui_host").as_deref() != Some(me.as_str()) {
+        ini.set("vidino", "nui_host", &me);
         if let Err(e) = ini.save(&path) {
             println!("  cannot write nui_host to {}: {e}", path.display());
         }
     }
 }
 
-// ---- the client only while VI:MP plays (modguard.rs) ----------------------------------------------
+// ---- the client only while VI-DINO plays (modguard.rs) ----------------------------------------------
 
-/// The manifest of what `vimp play` put in a layer's mods: beside config.ini.
+/// The manifest of what `vidino play` put in a layer's mods: beside config.ini.
 fn mods_guard() -> modguard::Guard {
     modguard::Guard::new(config_path().parent().map(Path::to_path_buf).unwrap_or_else(exe_dir).join("mods-installed.txt"))
 }
 
-/// The files `vimp play` puts in for this layer, each with whether what is there now under its name is ours.
-/// vimp.asi is always ours; ViceHook's loader is ours when it is ViceHook's (a foreign one is refused before
-/// anything); ViceHook.dll is ours when it came with a vimp.asi of an install the manifest does not list (an
-/// older VI:MP, or `vimp install`), else it is another mod's and is kept aside until the game ends. Another
+/// The files `vidino play` puts in for this layer, each with whether what is there now under its name is ours.
+/// vidino.asi is always ours; ViceHook's loader is ours when it is ViceHook's (a foreign one is refused before
+/// anything); ViceHook.dll is ours when it came with a vidino.asi of an install the manifest does not list (an
+/// older VI-DINO, or `vidino install`), else it is another mod's and is kept aside until the game ends. Another
 /// multiplayer client in the same mods (`modguard::OTHER_CLIENTS`) is kept aside too.
 fn client_wants(ctx: &Ctx, rt: &Runtime, guard: &modguard::Guard) -> Vec<modguard::Want> {
-    let asi = rt.mods.join("vimp.asi");
+    let asi = rt.mods.join("vidino.asi");
     let old_install = asi.is_file() && !guard.records(&asi);
     client_targets(ctx, rt)
         .into_iter()
         .map(|(name, _, dst)| {
             let existing_is_ours = match name {
-                "vimp.asi" | STREAM_DLL => true,
+                "vidino.asi" | STREAM_DLL => true,
                 LOADER => is_our_loader(&dst),
                 _ => old_install,
             };
@@ -514,14 +514,14 @@ fn wait_for_exit(pid: u32) {
 }
 
 /// Whether the client stays in the layer's mods after the game (install once): a game opened later from the layer's
-/// own launcher then loads VI:MP too, offline until the player picks a server (F2). Not when something of someone
+/// own launcher then loads VI-DINO too, offline until the player picks a server (F2). Not when something of someone
 /// else's would have to be set aside for it (another mod's ViceHook.dll, another multiplayer client), nor while a
 /// game started the old way still holds the files: then the guard takes them out after the game, as before.
 fn stays_installed(ctx: &Ctx, rt: &Runtime, guard: &modguard::Guard) -> bool {
     !guard.in_use(&modguard::alive) && client_wants(ctx, rt, guard).iter().all(|w| w.existing_is_ours || !w.dst.exists())
 }
 
-/// Takes out what a VI:MP game that is gone left in (vimp.exe closed early, crashed, the PC restarted...).
+/// Takes out what a VI-DINO game that is gone left in (vidino.exe closed early, crashed, the PC restarted...).
 fn mods_cleanup() -> Vec<String> {
     match mods_guard().cleanup(&modguard::alive) {
         Ok(r) => r.lines(),
@@ -529,13 +529,13 @@ fn mods_cleanup() -> Vec<String> {
     }
 }
 
-/// Whether a game VI:MP started still runs: someone alive (the guard, or a `vimp play` starting) holds the client.
+/// Whether a game VI-DINO started still runs: someone alive (the guard, or a `vidino play` starting) holds the client.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn game_running() -> bool {
     mods_guard().in_use(&modguard::alive)
 }
 
-/// Ctrl+C or a closed console while `vimp play` holds the client and the guard does not yet: take it out.
+/// Ctrl+C or a closed console while `vidino play` holds the client and the guard does not yet: take it out.
 #[cfg(windows)]
 mod ctrl {
     use super::modguard::{self, Session};
@@ -573,8 +573,8 @@ mod ctrl {
     }
 }
 
-/// `vimp mods-guard <pid> <created> <since> [game exe name]`: started detached by `vimp play`. Waits until the
-/// layer's process and what it started are gone, then takes the client out unless another VI:MP game still
+/// `vidino mods-guard <pid> <created> <since> [game exe name]`: started detached by `vidino play`. Waits until the
+/// layer's process and what it started are gone, then takes the client out unless another VI-DINO game still
 /// plays. Writes what it did to mods-guard.log beside the manifest.
 fn cmd_mods_guard(a: &mut Args) -> ExitCode {
     let num = |s: Option<String>| s.and_then(|v| v.parse::<u64>().ok());
@@ -609,14 +609,14 @@ fn cmd_mods_guard(a: &mut Args) -> ExitCode {
         }
     }
     match r {
-        Ok(x) if x.is_empty() => log("nothing to take out (another VI:MP game still plays?)".into()),
+        Ok(x) if x.is_empty() => log("nothing to take out (another VI-DINO game still plays?)".into()),
         Ok(x) => x.lines().into_iter().for_each(log),
         Err(e) => log(e),
     }
     ExitCode::SUCCESS
 }
 
-/// Starts the guard for the game `game` (the layer's process), detached so it outlives this vimp.exe, its
+/// Starts the guard for the game `game` (the layer's process), detached so it outlives this vidino.exe, its
 /// console and a launcher that waits on it. Returns its session.
 #[cfg(windows)]
 fn start_mods_guard(game: modguard::Session, since: u64, game_name: Option<&str>) -> Result<modguard::Session, String> {
@@ -649,7 +649,7 @@ fn cmd_install(ctx: &Ctx, a: &mut Args) -> ExitCode {
     match install(ctx, &rt, false) {
         Ok(notes) => {
             note_host(&rt);
-            println!("VI:MP in {} ({})", rt.mods.display(), rt.label());
+            println!("VI-DINO in {} ({})", rt.mods.display(), rt.label());
             notes.iter().for_each(|n| println!("  {n}"));
             println!("  it stays there: start the game from {}'s own launcher and press F2 to pick a server", rt.label());
             ExitCode::SUCCESS
@@ -664,7 +664,7 @@ fn cmd_remove(ctx: &Ctx, a: &mut Args) -> ExitCode {
         Err(e) => return fail(e),
     };
     a.done();
-    // What `vimp play` put in comes out first, and what it set aside goes back (that one stays).
+    // What `vidino play` put in comes out first, and what it set aside goes back (that one stays).
     let restored = match mods_guard().take_out_all() {
         Ok(r) => {
             r.lines().iter().for_each(|l| println!("{l}"));
@@ -675,7 +675,7 @@ fn cmd_remove(ctx: &Ctx, a: &mut Args) -> ExitCode {
         }
         Err(e) => return fail(e),
     };
-    let mut files: Vec<PathBuf> = ["ViceHook.dll", "vimp.asi", "vimp.ini", STREAM_DLL].iter().map(|f| rt.mods.join(f)).collect();
+    let mut files: Vec<PathBuf> = ["ViceHook.dll", "vidino.asi", "vidino.ini", STREAM_DLL].iter().map(|f| rt.mods.join(f)).collect();
     files.retain(|f| !restored.contains(f));
     // The loader only if it is ours (another mod may have put an xinput1_4.dll there).
     if is_our_loader(&loader_path(&rt)) {
@@ -709,7 +709,7 @@ fn cmd_status(ctx: &Ctx, a: &mut Args) -> ExitCode {
             (None, true) => "installed",
         }
     };
-    let (asi, vh) = (state(ctx.asi(), "vimp.asi"), state(ctx.vicehook(), "ViceHook.dll"));
+    let (asi, vh) = (state(ctx.asi(), "vidino.asi"), state(ctx.vicehook(), "ViceHook.dll"));
     let loader = if !rt.loader {
         "not needed"
     } else {
@@ -725,17 +725,17 @@ fn cmd_status(ctx: &Ctx, a: &mut Args) -> ExitCode {
     let installed = asi != "missing" && vh != "missing" && (loader == "not needed" || loader != "missing" && loader != "foreign");
     if json {
         println!(
-            "{{\"version\":{},\"channel\":\"{}\",\"pinned\":{},\"larp\":{},\"runtime\":\"{}\",\"mods\":{},\"installed\":{installed},\"vimp_asi\":\"{asi}\",\"vicehook\":\"{vh}\",\"loader\":\"{loader}\",\"ini\":{}}}",
+            "{{\"version\":{},\"channel\":\"{}\",\"pinned\":{},\"larp\":{},\"runtime\":\"{}\",\"mods\":{},\"installed\":{installed},\"vidino_asi\":\"{asi}\",\"vicehook\":\"{vh}\",\"loader\":\"{loader}\",\"ini\":{}}}",
             jstr(&update::current()),
             update::channel(ctx.get("update_channel")),
             pinned(ctx).is_some(),
             jstr(&rt.root.display().to_string()),
             rt.family.word(),
             jstr(&mods.display().to_string()),
-            mods.join("vimp.ini").exists()
+            mods.join("vidino.ini").exists()
         );
     } else {
-        println!("{} ({}): vimp.asi {asi}, ViceHook.dll {vh}", mods.display(), rt.label());
+        println!("{} ({}): vidino.asi {asi}, ViceHook.dll {vh}", mods.display(), rt.label());
         if rt.loader {
             println!("{}: ViceHook's loader {loader}", loader_path(&rt).display());
         }
@@ -749,13 +749,13 @@ fn cmd_status(ctx: &Ctx, a: &mut Args) -> ExitCode {
 
 // ---- servers ------------------------------------------------------------------------------------
 
-/// `vimp stream-fetch`: the server's streamed files changed while the game runs (KIND_STREAM_CHANGED). Downloads
-/// the new list into the stream cache as `vimp play` does, keeping the folders the game reads from, and says on
+/// `vidino stream-fetch`: the server's streamed files changed while the game runs (KIND_STREAM_CHANGED). Downloads
+/// the new list into the stream cache as `vidino play` does, keeping the folders the game reads from, and says on
 /// stdout, one line: `ready<TAB>folder<TAB>revision`, `none`, or `error<TAB>why`. The server and its password are
-/// the game's own (VIMP_SERVER, VIMP_PASSWORD: the game started this and passes its environment on).
+/// the game's own (VIDINO_SERVER, VIDINO_PASSWORD: the game started this and passes its environment on).
 fn cmd_stream_fetch() -> ExitCode {
-    let server = std::env::var("VIMP_SERVER").unwrap_or_default();
-    let password = std::env::var("VIMP_PASSWORD").ok().filter(|p| !p.is_empty());
+    let server = std::env::var("VIDINO_SERVER").unwrap_or_default();
+    let password = std::env::var("VIDINO_PASSWORD").ok().filter(|p| !p.is_empty());
     let Some(addr) = resolve(&server) else {
         println!("error\tcannot resolve the server ({server})");
         return ExitCode::from(1);
@@ -767,7 +767,7 @@ fn cmd_stream_fetch() -> ExitCode {
                 ExitCode::from(1)
             }
             (None, Some((dir, rev))) => {
-                println!("ready\t{}\t{}", dir.display(), vimp_proto::sha256::hex(&rev));
+                println!("ready\t{}\t{}", dir.display(), vidino_proto::sha256::hex(&rev));
                 ExitCode::SUCCESS
             }
             (None, None) => {
@@ -871,7 +871,7 @@ fn cmd_servers(ctx: &mut Ctx, a: &mut Args) -> ExitCode {
     match a.peek().as_deref() {
         Some("add") => {
             a.next();
-            let (Some(name), Some(addr)) = (a.next(), a.next()) else { return fail("usage: vimp servers add <name> <host[:port]>") };
+            let (Some(name), Some(addr)) = (a.next(), a.next()) else { return fail("usage: vidino servers add <name> <host[:port]>") };
             a.done();
             let addr = if addr.contains(':') { addr } else { format!("{addr}:{DEFAULT_PORT}") };
             ctx.cfg.set("servers", &name, &addr);
@@ -883,7 +883,7 @@ fn cmd_servers(ctx: &mut Ctx, a: &mut Args) -> ExitCode {
         }
         Some("remove") => {
             a.next();
-            let Some(name) = a.next() else { return fail("usage: vimp servers remove <name>") };
+            let Some(name) = a.next() else { return fail("usage: vidino servers remove <name>") };
             a.done();
             if !ctx.cfg.remove("servers", &name) {
                 return fail(format!("no saved server {name}"));
@@ -927,7 +927,7 @@ fn cmd_servers(ctx: &mut Ctx, a: &mut Args) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// `vimp servers [--public] --tsv`: what the in-game server list (F2 > Servers, client/lobby.h) shows, one server per
+/// `vidino servers [--public] --tsv`: what the in-game server list (F2 > Servers, client/lobby.h) shows, one server per
 /// line, fields split by tabs: group (`saved` or `public`), label, address, online (1/0), name, players, max players,
 /// ping in ms, same protocol (1/0), password (1/0), official (1/0). Tabs and line breaks in names become spaces.
 fn servers_for_game(ctx: &Ctx, public: bool, timeout: Duration) -> ExitCode {
@@ -942,7 +942,7 @@ fn servers_for_game(ctx: &Ctx, public: bool, timeout: Duration) -> ExitCode {
                     }
                 }
             }
-            Err(e) => eprintln!("vimp: the public list: {e}"),
+            Err(e) => eprintln!("vidino: the public list: {e}"),
         }
     }
     let addrs: Vec<Option<SocketAddr>> = rows.iter().map(|r| resolve(&r.2)).collect();
@@ -968,7 +968,7 @@ fn servers_for_game(ctx: &Ctx, public: bool, timeout: Duration) -> ExitCode {
 
 fn cmd_info(a: &mut Args) -> ExitCode {
     let json = a.flag("--json");
-    let Some(addr) = a.next() else { return fail("usage: vimp info <host[:port]>") };
+    let Some(addr) = a.next() else { return fail("usage: vidino info <host[:port]>") };
     a.done();
     let Some(sa) = resolve(&addr) else { return fail(format!("cannot resolve {addr}")) };
     let got = ask(&[sa], Duration::from_millis(1500));
@@ -1015,7 +1015,7 @@ fn game_exe(ctx: &Ctx, rt: &Runtime, given: Option<String>) -> Result<PathBuf, S
         if p.is_file() {
             return Ok(p);
         }
-        match rt.known_game().or_else(|| std::env::var_os("VIMP_GAME").map(PathBuf::from).filter(|p| p.is_file())) {
+        match rt.known_game().or_else(|| std::env::var_os("VIDINO_GAME").map(PathBuf::from).filter(|p| p.is_file())) {
             Some(found) => {
                 println!("  the game set in config ({g}) is not there any more: {} instead", found.display());
                 return Ok(found);
@@ -1025,56 +1025,56 @@ fn game_exe(ctx: &Ctx, rt: &Runtime, given: Option<String>) -> Result<PathBuf, S
     }
     if let Some(p) = rt.known_game() {
         Ok(p)
-    } else if let Some(g) = std::env::var_os("VIMP_GAME").map(PathBuf::from).filter(|p| p.is_file()) {
+    } else if let Some(g) = std::env::var_os("VIDINO_GAME").map(PathBuf::from).filter(|p| p.is_file()) {
         Ok(g)
     } else {
-        Err("game_scarlett_master.exe not found: pass --game EXE or `vimp config game EXE`".into())
+        Err("game_scarlett_master.exe not found: pass --game EXE or `vidino config game EXE`".into())
     }
 }
 
-// Last guesses come from the environment: VIMP_LARP (the larp folder), VIMP_GAME (the game executable) and
-// VIMP_STREAMLINE (the folder of NVIDIA Streamline's 64-bit binaries, for DLSS).
+// Last guesses come from the environment: VIDINO_LARP (the larp folder), VIDINO_GAME (the game executable) and
+// VIDINO_STREAMLINE (the folder of NVIDIA Streamline's 64-bit binaries, for DLSS).
 
 fn quote(s: &str) -> String {
     format!("\"{s}\"")
 }
 
-/// `vimp play` flags older launchers and scripts passed for graphics, controls and intro movies. The game takes
+/// `vidino play` flags older launchers and scripts passed for graphics, controls and intro movies. The game takes
 /// those from the layer's own settings now: they are taken and left out, so an old shortcut still starts.
 const OLD_PLAY_OPTIONS: [&str; 7] = ["--resolution", "--fps", "--upscaler", "--quality", "--fg", "--fg-gen", "--controls"];
 
-/// The version of a server that does not let this VI:MP in (it is older than its vimp_min_client_version), as
+/// The version of a server that does not let this VI-DINO in (it is older than its vidino_min_client_version), as
 /// (its version, the oldest it lets in). None: it lets it in, does not answer over HTTP, or says no least version
-/// (it takes any, or it is older than this check, and so not newer than this VI:MP).
+/// (it takes any, or it is older than this check, and so not newer than this VI-DINO).
 fn too_old_for(info: &str, cur: &str) -> Option<(String, String)> {
     let j = update::Json::parse(info.trim())?;
     let min = j.str("minClient")?;
-    let version = j.str("server").and_then(|s| s.strip_prefix("VI:MP ")).unwrap_or(min);
+    let version = j.str("server").and_then(|s| s.strip_prefix("VI-DINO ")).unwrap_or(min);
     // Both go in a message and one is installed: only what reads as a version counts.
-    vimp_proto::version_cmp(version, "0.0.0")?;
-    (vimp_proto::version_cmp(cur, min)? == std::cmp::Ordering::Less).then(|| (version.to_string(), min.to_string()))
+    vidino_proto::version_cmp(version, "0.0.0")?;
+    (vidino_proto::version_cmp(cur, min)? == std::cmp::Ordering::Less).then(|| (version.to_string(), min.to_string()))
 }
 
-/// `vimp play --match-version`: installs the server's version over this one, then runs the same command with it.
+/// `vidino play --match-version`: installs the server's version over this one, then runs the same command with it.
 fn play_with(version: &str) -> ExitCode {
     if update::dev_build(&exe_dir()) {
-        return fail(format!("the server wants VI:MP {version}, and this vimp.exe was built from the repo, so it does not switch versions"));
+        return fail(format!("the server wants VI-DINO {version}, and this vidino.exe was built from the repo, so it does not switch versions"));
     }
-    println!("The server runs VI:MP {version}: switching to it.");
+    println!("The server runs VI-DINO {version}: switching to it.");
     let done = cmd_pick(&mut Ctx::load(), Some(version.to_string()), false, false, true);
     if done != ExitCode::SUCCESS {
         return done;
     }
-    // The new vimp.exe is in this one's place. Without the flag: it switches once at most.
+    // The new vidino.exe is in this one's place. Without the flag: it switches once at most.
     let mut args: Vec<_> = std::env::args_os().skip(1).collect();
     let end = args.iter().position(|a| a == "--").unwrap_or(args.len());
     if let Some(i) = args[..end].iter().position(|a| a == "--match-version") {
         args.remove(i);
     }
-    let exe = exe_dir().join(if cfg!(windows) { "vimp.exe" } else { "vimp" });
+    let exe = exe_dir().join(if cfg!(windows) { "vidino.exe" } else { "vidino" });
     match Command::new(exe).args(args).status() {
         Ok(s) => ExitCode::from(s.code().unwrap_or(1).clamp(0, 255) as u8),
-        Err(e) => fail(format!("VI:MP {version} is installed, but it does not start: {e}")),
+        Err(e) => fail(format!("VI-DINO {version} is installed, but it does not start: {e}")),
     }
 }
 
@@ -1093,7 +1093,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
     let freeroam = a.flag("--freeroam") || !story;
     // What the layer's own launcher would pass (VODKA: its resolution and console profile; AmericasLauncher:
     // LarpCity's OneClickCnfConsole and <root>\options.ini, see Runtime::launcher_choices): the game must start
-    // as when the player opens it from there unless VI:MP's own `--console` or config `console` overrides it.
+    // as when the player opens it from there unless VI-DINO's own `--console` or config `console` overrides it.
     let chosen = rt.launcher_choices();
     let console = a
         .opt("--console")
@@ -1101,7 +1101,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
         .or_else(|| chosen.console.clone())
         .unwrap_or_else(|| "x".into());
     // One log per player: a second game on this PC must not fight the first one for it.
-    let log = a.opt("--log").map(PathBuf::from).unwrap_or_else(|| rt.root.join(format!("vimp-play-{}.log", file_word(name.as_deref()))));
+    let log = a.opt("--log").map(PathBuf::from).unwrap_or_else(|| rt.root.join(format!("vidino-play-{}.log", file_word(name.as_deref()))));
     let wait = a.flag("--wait");
     let dry = a.flag("--dry-run");
     let no_install = a.flag("--no-install");
@@ -1126,28 +1126,28 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
     if let Some(v) = a.opt("--cache") {
         put("CACHE_DIR", v);
     }
-    let mut vimp: Vec<(String, String)> = Vec::new();
+    let mut vidino: Vec<(String, String)> = Vec::new();
     while let Some(kv) = a.opt("--set") {
         match kv.split_once('=') {
             Some((k, v)) => set.push((k.trim().to_string(), v.trim().to_string())),
             None => return fail(format!("--set {kv}: KEY=VALUE")),
         }
     }
-    while let Some(kv) = a.opt("--vimp") {
+    while let Some(kv) = a.opt("--vidino") {
         match kv.split_once('=') {
-            Some((k, v)) => vimp.push((format!("VIMP_{}", k.trim().to_uppercase()), v.trim().to_string())),
-            None => return fail(format!("--vimp {kv}: key=value")),
+            Some((k, v)) => vidino.push((format!("VIDINO_{}", k.trim().to_uppercase()), v.trim().to_string())),
+            None => return fail(format!("--vidino {kv}: key=value")),
         }
     }
     // `--after-pid N`: the game that asked for this start (F2 > Servers, client/lobby.h) closes itself first.
     let after_pid = a.opt("--after-pid").and_then(|p| p.parse::<u32>().ok());
     let password = a.opt("--password");
     if let Some(p) = &password {
-        vimp.push(("VIMP_PASSWORD".into(), p.clone()));
+        vidino.push(("VIDINO_PASSWORD".into(), p.clone()));
     }
     let known_server = a.flag("--known-server");
     let match_version = a.flag("--match-version");
-    // The game's own -skipToIIS, always: VI:MP players go straight to the multiplayer, never through the logos and
+    // The game's own -skipToIIS, always: VI-DINO players go straight to the multiplayer, never through the logos and
     // intro movies. larp and its forks (VODKA too) hand what follows `--` to the game; a game build that does not
     // know the switch just plays them. No option turns it off (--no-skip-intro is an old flag, taken and left out).
     let mut extra = a.rest_after_dashes();
@@ -1180,25 +1180,25 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
     let too_old = info.filter(|(status, _)| *status == 200).and_then(|(_, body)| too_old_for(&String::from_utf8_lossy(&body), &update::current()));
     if let Some((version, min)) = too_old {
         if dry {
-            println!("  the server lets in VI:MP {min} or newer (this is {})", update::current());
+            println!("  the server lets in VI-DINO {min} or newer (this is {})", update::current());
         } else if match_version {
             return play_with(&version);
         } else if after_pid.is_none() {
             return fail(format!(
-                "This server needs VI:MP {min} or newer and you have {}. Install VI:MP {version} to join.",
+                "This server needs VI-DINO {min} or newer and you have {}. Install VI-DINO {version} to join.",
                 update::current()
             ));
         }
     }
 
-    // The environment: what we were given (a launcher's LARP_*), then the flags, then VI:MP's. The common names
+    // The environment: what we were given (a launcher's LARP_*), then the flags, then VI-DINO's. The common names
     // (DATA_DIR...) become the layer's (LARP_DATA_DIR, DARNER_DATA_DIR, VICTORY_DATA_DIR); a flag the layer has
     // no variable for is said and left out.
     let mut env: BTreeMap<String, String> = BTreeMap::new();
     let inherited = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
     // Only where the layer keeps its data, and what its own launcher hands it at each start (VODKA's output
     // resolution, vsync and tearing): graphics, controls and the rest are its own settings (its F10 menu, settings.ini), never a
-    // default of VI:MP's.
+    // default of VI-DINO's.
     let mut defaults: Vec<(&str, String)> = Vec::new();
     if let Some(d) = rt.default_data() {
         defaults.insert(0, ("DATA_DIR", d.display().to_string()));
@@ -1244,7 +1244,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
         let from = data_var.as_ref().and_then(|v| env.get(v).cloned().or_else(|| inherited(v))).unwrap_or_default();
         match data_var {
             Some(var) if !from.is_empty() => {
-                let to = match rt.vimp_data(&file_word(name.as_deref())) {
+                let to = match rt.vidino_data(&file_word(name.as_deref())) {
                     Ok(to) => to,
                     Err(e) => return fail(e),
                 };
@@ -1254,7 +1254,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
                     }
                 }
                 // A new game is the prologue, and the prologue locks the pause map. With the base save on,
-                // everyone starts from the same save past it instead (base-save beside vimp.exe), put back on
+                // everyone starts from the same save past it instead (base-save beside vidino.exe), put back on
                 // every start; its story comes with it (texts, calls, objectives).
                 if !new_game {
                     let base = exe_dir().join(BASE_SAVE);
@@ -1265,7 +1265,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
                                 println!("  base save: {n} slot(s) from {}", base.display());
                             }
                         }
-                        Ok(None) => println!("  no {} beside vimp.exe: the game starts a new game (the prologue)", BASE_SAVE),
+                        Ok(None) => println!("  no {} beside vidino.exe: the game starts a new game (the prologue)", BASE_SAVE),
                         Err(e) => return fail(e),
                     }
                 }
@@ -1274,7 +1274,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
             // A custom layer: we do not know where it keeps its saves, so it plays from them.
             _ => {
                 own_save = true;
-                println!("  {}: no data folder VI:MP knows, so freeroam starts from your save", rt.label())
+                println!("  {}: no data folder VI-DINO knows, so freeroam starts from your save", rt.label())
             }
         }
     }
@@ -1286,7 +1286,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
         let own = rt.exe.parent().map(|b| b.join("dlss")).unwrap_or_default();
         if own.is_dir() && std::fs::read_dir(&own).map(|mut d| d.next().is_some()).unwrap_or(false) {
             env.insert(var("DLSS_PATH"), own.display().to_string());
-        } else if let Some(sl) = std::env::var("VIMP_STREAMLINE").ok().filter(|p| Path::new(p).is_dir()) {
+        } else if let Some(sl) = std::env::var("VIDINO_STREAMLINE").ok().filter(|p| Path::new(p).is_dir()) {
             env.insert(var("DLSS_PATH"), sl);
         }
     }
@@ -1326,33 +1326,33 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
         }
     }
     // The window resolves Automatic. A direct CLI launch only knows an explicit config choice.
-    let language = locales::launch_language(std::env::var("VIMP_WINDOW_LANGUAGE").ok(), ctx.get("language"));
-    env.insert("VIMP_LAUNCHER_LANGUAGE".into(), language);
-    env.insert("VIMP_SERVER".into(), server.clone());
+    let language = locales::launch_language(std::env::var("VIDINO_WINDOW_LANGUAGE").ok(), ctx.get("language"));
+    env.insert("VIDINO_LAUNCHER_LANGUAGE".into(), language);
+    env.insert("VIDINO_SERVER".into(), server.clone());
     // Per-server keys (docs/SERVER-KEYS.md): whether this server already has the install's key.
-    env.insert("VIMP_KNOWN_SERVER".into(), if known_server { "1" } else { "0" }.into());
+    env.insert("VIDINO_KNOWN_SERVER".into(), if known_server { "1" } else { "0" }.into());
     // A Discord pass for this server, when this PC is linked (gamelink.rs, docs/DISCORD.md).
     match gamelink::pass_for(&hub::base(ctx.get("resources_hub")), &server) {
         Some(p) => {
-            env.insert("VIMP_DISCORD_PASS".into(), p);
+            env.insert("VIDINO_DISCORD_PASS".into(), p);
         }
         None => {
-            env.remove("VIMP_DISCORD_PASS");
+            env.remove("VIDINO_DISCORD_PASS");
         }
     }
     if let Some(n) = &name {
-        env.insert("VIMP_NAME".into(), n.clone());
+        env.insert("VIDINO_NAME".into(), n.clone());
     }
-    env.insert("VIMP_FREEROAM".into(), if freeroam { "1" } else { "0" }.into());
-    // vimp.asi starts this vimp.exe (`vimp nui`) to show resource pages.
+    env.insert("VIDINO_FREEROAM".into(), if freeroam { "1" } else { "0" }.into());
+    // vidino.asi starts this vidino.exe (`vidino nui`) to show resource pages.
     if let Ok(me) = std::env::current_exe() {
-        env.insert("VIMP_NUI_HOST".into(), me.display().to_string());
+        env.insert("VIDINO_NUI_HOST".into(), me.display().to_string());
     }
     // And shows the player's own pages and theme from here (client/personal.h).
-    env.insert("VIMP_PERSONAL_DIR".into(), personal_dir().display().to_string());
+    env.insert("VIDINO_PERSONAL_DIR".into(), personal_dir().display().to_string());
     // The resources the launcher downloaded (rescache): the game takes them from here and asks the server only for
     // the ones it does not find.
-    env.insert("VIMP_CACHE_DIR".into(), rescache::dir().display().to_string());
+    env.insert("VIDINO_CACHE_DIR".into(), rescache::dir().display().to_string());
     // The server's streamed files (its resources' stream/ folders): the game takes new models only as it starts, so
     // they are downloaded now (streamcache.rs).
     if !dry {
@@ -1372,26 +1372,26 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
                     }
                     if let Some((dir, rev)) = d.ready {
                         println!("  streamed files: {} ready ({} downloaded now)", d.files, d.fetched);
-                        env.insert("VIMP_STREAM_DIR".into(), dir.display().to_string());
-                        env.insert("VIMP_STREAM_REV".into(), vimp_proto::sha256::hex(&rev));
+                        env.insert("VIDINO_STREAM_DIR".into(), dir.display().to_string());
+                        env.insert("VIDINO_STREAM_REV".into(), vidino_proto::sha256::hex(&rev));
                     }
                 }
                 Err(e) => return fail(format!("streamed files: {e}")),
             }
             // The server's loading screen: the game shows it from the start of the join (loadscreen.rs). Without it
-            // the game shows VI:MP's own join screen, so a server that does not answer only loses that.
-            env.remove("VIMP_LOADSCREEN_DIR");
+            // the game shows VI-DINO's own join screen, so a server that does not answer only loses that.
+            env.remove("VIDINO_LOADSCREEN_DIR");
             match loadscreen::fetch(&addr, &server, password.as_deref(), &loadscreen::base()) {
                 Ok(Some(dir)) => {
                     println!("  loading screen: ready");
-                    env.insert("VIMP_LOADSCREEN_DIR".into(), dir.display().to_string());
+                    env.insert("VIDINO_LOADSCREEN_DIR".into(), dir.display().to_string());
                 }
                 Ok(None) => {}
                 Err(e) => println!("  loading screen: none ({e})"),
             }
         }
     }
-    for (k, v) in vimp {
+    for (k, v) in vidino {
         env.insert(k, v);
     }
 
@@ -1404,7 +1404,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
         if !freeroam {
             "story"
         } else if base_save {
-            "freeroam, VI:MP's base save"
+            "freeroam, VI-DINO's base save"
         } else if fresh && !own_save {
             "freeroam, new game (the client cuts its prologue)"
         } else {
@@ -1416,8 +1416,8 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
             // The password, and the Discord pass (good for a day at that server), stay out of what may be pasted
             // into a bug report: the pass shows only which server it is for.
             let shown = match k.as_str() {
-                "VIMP_PASSWORD" if !v.is_empty() => "***".to_string(),
-                "VIMP_DISCORD_PASS" => format!("{}|***", v.rsplit_once('|').map_or("", |(s, _)| s)),
+                "VIDINO_PASSWORD" if !v.is_empty() => "***".to_string(),
+                "VIDINO_DISCORD_PASS" => format!("{}|***", v.rsplit_once('|').map_or("", |(s, _)| s)),
                 _ => v.clone(),
             };
             println!("  {k}={shown}");
@@ -1511,7 +1511,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
         const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
-        // Detached: the game outlives this terminal, unless --wait (then stopping vimp stops it).
+        // Detached: the game outlives this terminal, unless --wait (then stopping vidino stops it).
         let flags = CREATE_NO_WINDOW | if wait { 0 } else { CREATE_NEW_PROCESS_GROUP };
         c.creation_flags(flags | if wait { 0 } else { CREATE_BREAKAWAY_FROM_JOB });
         let child = c.spawn().or_else(|_| {
@@ -1523,10 +1523,10 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
             Err(e) => {
                 give_back("not started");
                 // ERROR_ELEVATION_REQUIRED: the program asks for administrator rights (its manifest, or "Run this
-                // program as an administrator" in its Properties). VI:MP does not elevate (docs/SECURITY.md).
+                // program as an administrator" in its Properties). VI-DINO does not elevate (docs/SECURITY.md).
                 if e.raw_os_error() == Some(740) {
                     return fail(format!(
-                        "cannot start {}: it asks for administrator rights (os error 740). VI:MP starts the game layer \
+                        "cannot start {}: it asks for administrator rights (os error 740). VI-DINO starts the game layer \
                          (larp, VODKA...), not a launcher: if this is a launcher, choose the layer's folder in Settings; \
                          if it is the layer, untick \"Run this program as an administrator\" in its Properties > \
                          Compatibility",
@@ -1549,7 +1549,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
                         // It runs with no window: say what it is and where it writes, so it is not a mystery
                         // in Task Manager (docs/SECURITY.md).
                         println!(
-                            "  vimp mods-guard (pid {}) takes the client out of the mods when the game closes, then exits; log: {}",
+                            "  vidino mods-guard (pid {}) takes the client out of the mods when the game closes, then exits; log: {}",
                             g.pid,
                             guard.manifest.with_file_name("mods-guard.log").display()
                         );
@@ -1559,14 +1559,14 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
                 Err(e) => println!("  cannot start the guard that takes the client out after the game: {e}"),
             }
         }
-        // Without a guard (Windows refused it), this vimp.exe does its work: with --wait below, else it says so.
+        // Without a guard (Windows refused it), this vidino.exe does its work: with --wait below, else it says so.
         let fallback = |code: ExitCode| {
             if !guarded {
                 if wait {
                     modguard::wait_for_tree(layer, game_name.as_deref(), me.created);
                     give_back("the game ended");
                 } else {
-                    println!("  the client stays in {} until the next `vimp play` or `vimp remove`", rt.mods.display());
+                    println!("  the client stays in {} until the next `vidino play` or `vidino remove`", rt.mods.display());
                 }
             }
             code
@@ -1606,7 +1606,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
     #[cfg(not(windows))]
     {
         let _ = (c, wait, args, what, give_back);
-        fail("vimp play runs on Windows only")
+        fail("vidino play runs on Windows only")
     }
 }
 
@@ -1625,7 +1625,7 @@ fn open_log(path: &Path) -> Result<(std::fs::File, PathBuf), String> {
     if let Some(dir) = path.parent().filter(|d| !d.as_os_str().is_empty()) {
         std::fs::create_dir_all(dir).map_err(|e| format!("cannot make {}: {e}", dir.display()))?;
     }
-    let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "vimp-play".into());
+    let stem = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "vidino-play".into());
     let ext = path.extension().map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default();
     let mut first_err = None;
     for n in 1..=9 {
@@ -1654,7 +1654,7 @@ fn log_tail(path: &Path, n: usize) -> Vec<String> {
     lines[lines.len().saturating_sub(n)..].to_vec()
 }
 
-/// VI:MP's base save, beside vimp.exe: the game's save slot folders (`SARC*~*`), as they are in a data folder.
+/// VI-DINO's base save, beside vidino.exe: the game's save slot folders (`SARC*~*`), as they are in a data folder.
 const BASE_SAVE: &str = "base-save";
 
 /// Where a data folder keeps the save slots: `7952987A\saves\<user>\<config>` (the game's title id, larp's one
@@ -1767,7 +1767,7 @@ fn fresh_data(from: &Path, to: &Path, build: &str) -> Result<(), String> {
 }
 
 /// What `fresh_data` says when the layer's data folder is not there: the layer makes it the first time the game is
-/// opened with it, so a new player who went straight to VI:MP has none. Said for people who do not know what a data
+/// opened with it, so a new player who went straight to VI-DINO has none. Said for people who do not know what a data
 /// folder is; the launcher finds it by `NO_GAME_DATA` and shows it in the player's language (cli/src/window.rs).
 pub(crate) const NO_GAME_DATA: &str = " has never been opened on this PC";
 
@@ -1780,7 +1780,7 @@ fn no_game_data(build: &str, from: &Path) -> String {
 }
 
 /// Copies the layer's settings files (settings.ini, wherever they are under `from`: larp keeps one per title) over
-/// VI:MP's copy of its data folder when they differ, so the game plays with the layer's current settings (its F10
+/// VI-DINO's copy of its data folder when they differ, so the game plays with the layer's current settings (its F10
 /// menu, its own launcher). Returns how many it copied.
 fn copy_settings(from: &Path, to: &Path) -> std::io::Result<usize> {
     let mut n = 0;
@@ -1803,7 +1803,7 @@ fn copy_settings(from: &Path, to: &Path) -> std::io::Result<usize> {
     Ok(n)
 }
 
-/// Removes the save slots (SARC*) and lock files (*.inuse) under `dir`, VI:MP's own data folder; returns how
+/// Removes the save slots (SARC*) and lock files (*.inuse) under `dir`, VI-DINO's own data folder; returns how
 /// many save slots went.
 fn clear_saves(dir: &Path) -> std::io::Result<usize> {
     let mut n = 0;
@@ -1856,7 +1856,7 @@ fn no_inherit_std() {}
 fn run_beside(exe: &str, args: &[String]) -> ExitCode {
     let path = exe_dir().join(exe);
     if !path.is_file() {
-        return fail(format!("{} not found beside vimp.exe", path.display()));
+        return fail(format!("{} not found beside vidino.exe", path.display()));
     }
     match Command::new(&path).args(args).status() {
         Ok(s) => ExitCode::from(s.code().unwrap_or(1).clamp(0, 255) as u8),
@@ -1883,31 +1883,31 @@ fn cmd_host(a: &mut Args) -> ExitCode {
         }
     }
     a.done();
-    run_beside("vimp-server.exe", &args)
+    run_beside("vidino-server.exe", &args)
 }
 
 // ---- update -------------------------------------------------------------------------------------
 
-/// After a pick (`vimp update --to`, the window's Version to play): Stable or Staging is that channel from
+/// After a pick (`vidino update --to`, the window's Version to play): Stable or Staging is that channel from
 /// now on; one version of its own is pinned (`update_pin`), so nothing updates it away. A pin also turns
-/// auto_update=auto into notify, because the older vimp.exe it installs may know no pin and would update
+/// auto_update=auto into notify, because the older vidino.exe it installs may know no pin and would update
 /// itself straight back; the mode it had waits in update_pin_mode and comes back with `unpin`.
 fn set_pick(ctx: &mut Ctx, want: &update::Want, tag: &str) {
     match want {
         update::Want::Latest(channel) => {
             unpin(ctx);
             if *channel == "beta" {
-                ctx.cfg.set("vimp", "update_channel", "beta");
+                ctx.cfg.set("vidino", "update_channel", "beta");
             } else {
-                ctx.cfg.remove("vimp", "update_channel");
+                ctx.cfg.remove("vidino", "update_channel");
             }
         }
         update::Want::Exact(_) => {
             if ctx.get("update_pin").is_none() && update::mode(ctx.get("auto_update")) == "auto" {
-                ctx.cfg.set("vimp", "update_pin_mode", "auto");
-                ctx.cfg.set("vimp", "auto_update", "notify");
+                ctx.cfg.set("vidino", "update_pin_mode", "auto");
+                ctx.cfg.set("vidino", "auto_update", "notify");
             }
-            ctx.cfg.set("vimp", "update_pin", tag.trim_start_matches(['v', 'V']));
+            ctx.cfg.set("vidino", "update_pin", tag.trim_start_matches(['v', 'V']));
         }
     }
 }
@@ -1915,18 +1915,18 @@ fn set_pick(ctx: &mut Ctx, want: &update::Want, tag: &str) {
 /// Takes the pin away, and gives auto_update back the mode it had before it (unless it was changed since).
 /// Whether there was one.
 fn unpin(ctx: &mut Ctx) -> bool {
-    let had = ctx.cfg.remove("vimp", "update_pin");
+    let had = ctx.cfg.remove("vidino", "update_pin");
     if ctx.get("update_pin_mode").is_some() {
-        ctx.cfg.remove("vimp", "update_pin_mode");
+        ctx.cfg.remove("vidino", "update_pin_mode");
         if update::mode(ctx.get("auto_update")) == "notify" {
-            ctx.cfg.remove("vimp", "auto_update");
+            ctx.cfg.remove("vidino", "auto_update");
         }
     }
     had
 }
 
-/// The version this vimp.exe is pinned to, if it is this one. It only reads: a pin to another version is
-/// `drop_stale_pin`'s to take away, when VI:MP starts. A window that has just installed the version picked
+/// The version this vidino.exe is pinned to, if it is this one. It only reads: a pin to another version is
+/// `drop_stale_pin`'s to take away, when VI-DINO starts. A window that has just installed the version picked
 /// still runs as the version it was, so a pin it reads then is the new one's, not a stale one.
 fn pinned(ctx: &Ctx) -> Option<String> {
     pinned_at(ctx, &update::current())
@@ -1937,8 +1937,8 @@ fn pinned_at(ctx: &Ctx, cur: &str) -> Option<String> {
     (update::compare(&pin, cur) == std::cmp::Ordering::Equal).then_some(pin)
 }
 
-/// When VI:MP starts (the window's first check, `vimp update`): a pin to another version than this one is
-/// left from before (an older vimp.exe updated meanwhile, or the version was installed by hand), so it goes,
+/// When VI-DINO starts (the window's first check, `vidino update`): a pin to another version than this one is
+/// left from before (an older vidino.exe updated meanwhile, or the version was installed by hand), so it goes,
 /// and auto_update gets its mode back. Saved. Never call it after installing another version in the same
 /// process: the pin just written is that version's.
 fn drop_stale_pin(ctx: &mut Ctx) {
@@ -1954,11 +1954,11 @@ fn drop_stale_pin_at(ctx: &mut Ctx, cur: &str) -> bool {
     }
 }
 
-/// `vimp update --to` and `--list`. `for_server`: `to` is a server's version, picked by its channel when it is the
+/// `vidino update --to` and `--list`. `for_server`: `to` is a server's version, picked by its channel when it is the
 /// newest there (update::pick_for).
 fn cmd_pick(ctx: &mut Ctx, to: Option<String>, check: bool, force: bool, for_server: bool) -> ExitCode {
     let cur = update::current();
-    println!("VI:MP {cur}: asking GitHub ({}) for its releases...", update::REPO);
+    println!("VI-DINO {cur}: asking GitHub ({}) for its releases...", update::REPO);
     let list = match update::releases() {
         Ok(l) => l,
         Err(e) => return fail(e),
@@ -1971,10 +1971,10 @@ fn cmd_pick(ctx: &mut Ctx, to: Option<String>, check: bool, force: bool, for_ser
         for r in &list {
             let mut notes = Vec::new();
             if Some(&r.tag) == stable.as_ref() {
-                notes.push("vimp update --to stable");
+                notes.push("vidino update --to stable");
             }
             if Some(&r.tag) == staging.as_ref() {
-                notes.push("vimp update --to staging");
+                notes.push("vidino update --to staging");
             }
             if update::compare(&r.tag, &cur) == std::cmp::Ordering::Equal {
                 notes.push(if pin.is_some() { "you have it (pinned)" } else { "you have it" });
@@ -2002,13 +2002,13 @@ fn cmd_pick(ctx: &mut Ctx, to: Option<String>, check: bool, force: bool, for_ser
     let after = |ctx: &mut Ctx| {
         set_pick(ctx, &want, &rel.tag);
         if let Err(e) = ctx.save() {
-            eprintln!("vimp: {e}");
+            eprintln!("vidino: {e}");
         }
         match &want {
             update::Want::Latest("beta") => println!("Update channel: staging (beta)."),
             update::Want::Latest(_) => println!("Update channel: stable."),
             update::Want::Exact(_) => {
-                println!("Pinned to {}: no updates until `vimp update --to stable` (or staging).", rel.tag)
+                println!("Pinned to {}: no updates until `vidino update --to stable` (or staging).", rel.tag)
             }
         }
     };
@@ -2044,7 +2044,7 @@ fn cmd_update(ctx: &mut Ctx, a: &mut Args) -> ExitCode {
         a.done();
         if update::dev_build(&exe_dir()) && !force && to.is_some() && !check {
             return fail(format!(
-                "this vimp.exe was built from the repo ({}), so it does not switch versions (--force installs the release over it)",
+                "this vidino.exe was built from the repo ({}), so it does not switch versions (--force installs the release over it)",
                 exe_dir().display()
             ));
         }
@@ -2054,11 +2054,11 @@ fn cmd_update(ctx: &mut Ctx, a: &mut Args) -> ExitCode {
     if !force {
         if let Some(pin) = pinned(ctx) {
             if check {
-                println!("VI:MP {pin} is the version you picked: it stays until you pick Stable, Staging or another one.");
+                println!("VI-DINO {pin} is the version you picked: it stays until you pick Stable, Staging or another one.");
                 return ExitCode::SUCCESS;
             }
             println!(
-                "Pinned to {pin} (picked with --to or in the window): `vimp update --to stable` or `--to staging` moves on."
+                "Pinned to {pin} (picked with --to or in the window): `vidino update --to stable` or `--to staging` moves on."
             );
             return ExitCode::SUCCESS;
         }
@@ -2075,24 +2075,24 @@ fn cmd_update(ctx: &mut Ctx, a: &mut Args) -> ExitCode {
     let cur = update::current();
     if update::dev_build(&dir) && !force {
         return fail(format!(
-            "this vimp.exe was built from the repo ({}), so it does not update itself (--force installs the release over it)",
+            "this vidino.exe was built from the repo ({}), so it does not update itself (--force installs the release over it)",
             dir.display()
         ));
     }
     // --check says only its answer: other launchers show it as it is.
     if !check {
-        println!("VI:MP {cur}: asking GitHub ({}) for the latest {channel} release...", update::REPO);
+        println!("VI-DINO {cur}: asking GitHub ({}) for the latest {channel} release...", update::REPO);
     }
     let rel = match update::latest(channel) {
         Ok(r) => r,
         Err(e) => return fail(e),
     };
     if !update::newer(&rel.tag, &cur) && !force {
-        println!("VI:MP {cur} is up to date (latest {channel} release: {}).", rel.tag);
+        println!("VI-DINO {cur} is up to date (latest {channel} release: {}).", rel.tag);
         return ExitCode::SUCCESS;
     }
     if check {
-        println!("VI:MP {} is out{} (you have {cur}): {}", rel.tag, if rel.prerelease { ", a beta" } else { "" }, rel.page);
+        println!("VI-DINO {} is out{} (you have {cur}): {}", rel.tag, if rel.prerelease { ", a beta" } else { "" }, rel.page);
         return ExitCode::SUCCESS;
     }
     let mut shown = 0;
@@ -2109,8 +2109,8 @@ fn cmd_update(ctx: &mut Ctx, a: &mut Args) -> ExitCode {
             if !done.kept.is_empty() {
                 println!("Yours, kept as they are: {}", done.kept.join(", "));
             }
-            // The new client goes into the layer's mods with the next `vimp play` (it is only there while
-            // VI:MP plays), not now.
+            // The new client goes into the layer's mods with the next `vidino play` (it is only there while
+            // VI-DINO plays), not now.
             ExitCode::SUCCESS
         }
         Err(e) => fail(e),
@@ -2125,13 +2125,13 @@ fn cmd_config(ctx: &mut Ctx, a: &mut Args) -> ExitCode {
     match (key, value) {
         (None, _) => {
             println!("{}", ctx.cfg_path.display());
-            for (k, v) in ctx.cfg.pairs("vimp") {
+            for (k, v) in ctx.cfg.pairs("vidino") {
                 println!("  {k}={v}");
             }
             for (k, v) in ctx.cfg.pairs("servers") {
                 println!("  server {k}={v}");
             }
-            println!("found: vimp.asi {:?}, ViceHook.dll {:?}", ctx.asi(), ctx.vicehook());
+            println!("found: vidino.asi {:?}, ViceHook.dll {:?}", ctx.asi(), ctx.vicehook());
             ExitCode::SUCCESS
         }
         (Some(k), None) => {
@@ -2140,9 +2140,9 @@ fn cmd_config(ctx: &mut Ctx, a: &mut Args) -> ExitCode {
         }
         (Some(k), Some(v)) => {
             if v.is_empty() {
-                ctx.cfg.remove("vimp", &k);
+                ctx.cfg.remove("vidino", &k);
             } else {
-                ctx.cfg.set("vimp", &k, &v);
+                ctx.cfg.set("vidino", &k, &v);
             }
             match ctx.save() {
                 Ok(()) => {
@@ -2212,7 +2212,7 @@ impl Args {
     /// Anything left is a mistake.
     fn done(&self) {
         if let Some(a) = self.0.first() {
-            eprintln!("vimp: unknown argument {a}\n\n{USAGE}");
+            eprintln!("vidino: unknown argument {a}\n\n{USAGE}");
             std::process::exit(2);
         }
     }
@@ -2227,13 +2227,13 @@ fn open_window(from_explorer: bool) -> ExitCode {
     }
 }
 
-/// `vimp vimp://connect/<host>:<port>` (how Windows opens a link, link.rs): the window, on that server. When a
-/// window is open already, that one gets the server and this vimp.exe quits.
+/// `vidino vidino://connect/<host>:<port>` (how Windows opens a link, link.rs): the window, on that server. When a
+/// window is open already, that one gets the server and this vidino.exe quits.
 #[cfg(windows)]
 fn open_link(url: &str) -> ExitCode {
     let server = link::server(url);
     if server.is_none() {
-        eprintln!("vimp: {url} is not a server link (vimp://connect/<host>:<port>)");
+        eprintln!("vidino: {url} is not a server link (vidino://connect/<host>:<port>)");
     }
     let first = link::first_window();
     if let Some(s) = &server {
@@ -2287,12 +2287,12 @@ fn migrate_server_cfg() {
     }
     let mut all: Vec<String> = done.into_iter().filter(|d| !d.is_empty()).collect();
     all.extend(todo.iter().map(|(n, _, _)| n.to_string()));
-    ctx.cfg.set("vimp", "server_cfg_moved", &all.join(","));
+    ctx.cfg.set("vidino", "server_cfg_moved", &all.join(","));
     let _ = ctx.save();
 }
 
 fn main() -> ExitCode {
-    // What a past update moved aside (vimp.exe.old...) can go now that it is not running.
+    // What a past update moved aside (vidino.exe.old...) can go now that it is not running.
     if !update::dev_build(&exe_dir()) {
         update::clean_old(&exe_dir());
     }
@@ -2302,8 +2302,8 @@ fn main() -> ExitCode {
         // No command: the window (a double click in Explorer lands here).
         return open_window(true);
     };
-    if cmd.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("vimp:")) {
-        // A vimp:// link (link.rs): Windows passes it as the only argument.
+    if cmd.get(..7).is_some_and(|p| p.eq_ignore_ascii_case("vidino:")) {
+        // A vidino:// link (link.rs): Windows passes it as the only argument.
         return open_link(&cmd);
     }
     let mut ctx = Ctx::load();
@@ -2314,15 +2314,15 @@ fn main() -> ExitCode {
         "remove" | "uninstall" => cmd_remove(&ctx, &mut a),
         "status" => cmd_status(&ctx, &mut a),
         "play" | "connect" => cmd_play(&ctx, &mut a),
-        // Started by `vimp play` to take the client out after the game; not for people.
+        // Started by `vidino play` to take the client out after the game; not for people.
         "mods-guard" => cmd_mods_guard(&mut a),
-        // Started by vimp.asi when the server's streamed files change while the game runs; not for people.
+        // Started by vidino.asi when the server's streamed files change while the game runs; not for people.
         "stream-fetch" => cmd_stream_fetch(),
         "host" => cmd_host(&mut a),
-        "bots" => run_beside("vimp-bot.exe", &a.0.clone()),
+        "bots" => run_beside("vidino-bot.exe", &a.0.clone()),
         "config" => cmd_config(&mut ctx, &mut a),
         "update" | "upgrade" => cmd_update(&mut ctx, &mut a),
-        // Started by vimp.asi for resource pages (cli/src/nui.rs); not for people.
+        // Started by vidino.asi for resource pages (cli/src/nui.rs); not for people.
         #[cfg(windows)]
         "nui" => match nui::run(&a.0) {
             Ok(()) => ExitCode::SUCCESS,
@@ -2337,7 +2337,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         _ => {
-            eprint!("vimp: unknown command {cmd}\n\n{USAGE}");
+            eprint!("vidino: unknown command {cmd}\n\n{USAGE}");
             ExitCode::from(2)
         }
     }
@@ -2353,7 +2353,7 @@ mod tests {
 
     #[test]
     fn a_server_that_wants_a_newer_version_is_known_before_the_game() {
-        let info = |min: &str| format!(r#"{{"minClient":"{min}","resources":[],"server":"VI:MP 0.3.7-beta.2","version":0}}"#);
+        let info = |min: &str| format!(r#"{{"minClient":"{min}","resources":[],"server":"VI-DINO 0.3.7-beta.2","version":0}}"#);
         let too = |i: &str, cur: &str| too_old_for(i, cur);
         assert_eq!(too(&info("0.3.7-beta.2"), "0.3.6"), Some(("0.3.7-beta.2".into(), "0.3.7-beta.2".into())));
         // A lower floor: the server's own version is the one to install, the floor the one that counts.
@@ -2361,9 +2361,9 @@ mod tests {
         assert_eq!(too(&info("0.3.6"), "0.3.6"), None);
         assert_eq!(too(&info("0.3.6"), "0.4.0"), None);
         // No floor (off, or an older server), nonsense, or no JSON: play as before.
-        assert_eq!(too(r#"{"server":"VI:MP 9.0.0"}"#, "0.3.6"), None);
+        assert_eq!(too(r#"{"server":"VI-DINO 9.0.0"}"#, "0.3.6"), None);
         assert_eq!(too(&info("newest"), "0.3.6"), None);
-        assert_eq!(too(r#"{"minClient":"9.0.0","server":"VI:MP --list"}"#, "0.3.6"), None);
+        assert_eq!(too(r#"{"minClient":"9.0.0","server":"VI-DINO --list"}"#, "0.3.6"), None);
         assert_eq!(too("<html>", "0.3.6"), None);
     }
 
@@ -2372,7 +2372,7 @@ mod tests {
     // no pin, and updates itself straight back to 0.3.0.
     #[test]
     fn a_pick_stays_pinned_while_the_old_version_restarts() {
-        let mut ctx = cfg("[vimp]\nname=Alex\n");
+        let mut ctx = cfg("[vidino]\nname=Alex\n");
         set_pick(&mut ctx, &update::Want::Exact("0.2.8".into()), "v0.2.8");
         assert_eq!(ctx.get("update_pin").as_deref(), Some("0.2.8"));
         assert_eq!(ctx.get("auto_update").as_deref(), Some("notify"));
@@ -2388,9 +2388,9 @@ mod tests {
     }
 
     #[test]
-    fn a_pin_from_another_version_goes_when_vimp_starts() {
-        // Pinned on 0.2.8, then updated by hand (or by an older vimp.exe that knows no pin) to 0.3.0.
-        let mut ctx = cfg("[vimp]\nupdate_pin=0.2.8\nupdate_pin_mode=auto\nauto_update=notify\n");
+    fn a_pin_from_another_version_goes_when_vidino_starts() {
+        // Pinned on 0.2.8, then updated by hand (or by an older vidino.exe that knows no pin) to 0.3.0.
+        let mut ctx = cfg("[vidino]\nupdate_pin=0.2.8\nupdate_pin_mode=auto\nauto_update=notify\n");
         assert!(drop_stale_pin_at(&mut ctx, "0.3.0"));
         assert_eq!(ctx.get("update_pin"), None);
         assert_eq!(ctx.get("update_pin_mode"), None);
@@ -2401,25 +2401,25 @@ mod tests {
 
     #[test]
     fn resuming_updates_gives_the_mode_back() {
-        let mut ctx = cfg("[vimp]\nupdate_pin=0.2.8\nupdate_pin_mode=auto\nauto_update=notify\n");
+        let mut ctx = cfg("[vidino]\nupdate_pin=0.2.8\nupdate_pin_mode=auto\nauto_update=notify\n");
         assert!(unpin(&mut ctx));
         assert_eq!(ctx.get("update_pin"), None);
         assert_eq!(update::mode(ctx.get("auto_update")), "auto");
         // A player who had "Tell me first" before the pick keeps it.
-        let mut ctx = cfg("[vimp]\nauto_update=notify\n");
+        let mut ctx = cfg("[vidino]\nauto_update=notify\n");
         set_pick(&mut ctx, &update::Want::Exact("0.2.8".into()), "0.2.8");
         assert_eq!(ctx.get("update_pin_mode"), None);
         assert!(unpin(&mut ctx));
         assert_eq!(ctx.get("auto_update").as_deref(), Some("notify"));
         // "Off" set while pinned stays off.
-        let mut ctx = cfg("[vimp]\nupdate_pin=0.2.8\nupdate_pin_mode=auto\nauto_update=off\n");
+        let mut ctx = cfg("[vidino]\nupdate_pin=0.2.8\nupdate_pin_mode=auto\nauto_update=off\n");
         assert!(unpin(&mut ctx));
         assert_eq!(ctx.get("auto_update").as_deref(), Some("off"));
     }
 
     #[test]
     fn picking_a_channel_takes_the_pin_away() {
-        let mut ctx = cfg("[vimp]\nupdate_pin=0.2.8\nupdate_pin_mode=auto\nauto_update=notify\n");
+        let mut ctx = cfg("[vidino]\nupdate_pin=0.2.8\nupdate_pin_mode=auto\nauto_update=notify\n");
         set_pick(&mut ctx, &update::Want::Latest("stable"), "v0.3.0");
         assert_eq!(ctx.get("update_pin"), None);
         assert_eq!(update::mode(ctx.get("auto_update")), "auto");
@@ -2428,7 +2428,7 @@ mod tests {
 
     #[test]
     fn tells_our_loader_by_its_wide_strings() {
-        let dir = std::env::temp_dir().join(format!("vimp-loader-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-loader-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let ours = dir.join("ours.dll");
         let wide: Vec<u8> = "\\ViceHook.dll".encode_utf16().flat_map(u16::to_le_bytes).collect();
@@ -2446,13 +2446,13 @@ mod tests {
         assert_eq!(file_word(Some("Lucía R. [x]")), "LucíaRx");
         assert_eq!(file_word(Some("..\\")), "player");
         assert_eq!(file_word(None), "player");
-        let dir = std::env::temp_dir().join(format!("vimp-log-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-log-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let base = dir.join("vimp-play-Ana.log");
+        let base = dir.join("vidino-play-Ana.log");
         let (held, p1) = open_log(&base).unwrap();
         assert_eq!(p1, base);
         let (_f2, p2) = open_log(&base).unwrap();
-        assert_eq!(p2, dir.join("vimp-play-Ana-2.log"), "the first is in use");
+        assert_eq!(p2, dir.join("vidino-play-Ana-2.log"), "the first is in use");
         drop(held);
         let (_f3, p3) = open_log(&base).unwrap();
         assert_eq!(p3, base, "free again");
@@ -2463,15 +2463,15 @@ mod tests {
 
     #[test]
     fn install_puts_vicehook_in_when_missing_or_different() {
-        let root = std::env::temp_dir().join(format!("vimp-install-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-install-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let (src, larp) = (root.join("src"), root.join("larp"));
         std::fs::create_dir_all(larp.join("bin")).unwrap();
         std::fs::create_dir_all(&src).unwrap();
         std::fs::write(larp.join("bin").join("larp.exe"), b"LARP_NO_MODS").unwrap();
         std::fs::write(src.join("ViceHook.dll"), b"vicehook 2").unwrap();
-        std::fs::write(src.join("vimp.asi"), b"vimp").unwrap();
-        let cfg = format!("[vimp]\nvicehook={}\nasi={}\n", src.join("ViceHook.dll").display(), src.join("vimp.asi").display());
+        std::fs::write(src.join("vidino.asi"), b"vidino").unwrap();
+        let cfg = format!("[vidino]\nvicehook={}\nasi={}\n", src.join("ViceHook.dll").display(), src.join("vidino.asi").display());
         let ctx = Ctx { cfg: Ini::parse(&cfg), cfg_path: PathBuf::new() };
         let mods = larp.join("mods");
         let larp = Runtime::open(&larp, None, None, None).unwrap();
@@ -2479,7 +2479,7 @@ mod tests {
 
         assert_eq!(client_state(&ctx, &larp)[0], ("ViceHook.dll", "missing", true));
         let parts = install_parts(&ctx, &larp, true).unwrap();
-        assert_eq!(parts, vec![("ViceHook.dll", Part::Copied), ("vimp.asi", Part::Copied)]);
+        assert_eq!(parts, vec![("ViceHook.dll", Part::Copied), ("vidino.asi", Part::Copied)]);
         assert_eq!(std::fs::read(mods.join("ViceHook.dll")).unwrap(), b"vicehook 2");
         assert_eq!(install_parts(&ctx, &larp, true).unwrap()[0], ("ViceHook.dll", Part::Same));
 
@@ -2489,7 +2489,7 @@ mod tests {
         assert_eq!(install_parts(&ctx, &larp, true).unwrap()[0], ("ViceHook.dll", Part::Copied));
         assert_eq!(client_state(&ctx, &larp)[0], ("ViceHook.dll", "ready", true));
 
-        // None beside vimp.exe: the installed one stays; with none at all, a clear error.
+        // None beside vidino.exe: the installed one stays; with none at all, a clear error.
         std::fs::remove_file(src.join("ViceHook.dll")).unwrap();
         assert_eq!(install_parts(&ctx, &larp, true).unwrap()[0], ("ViceHook.dll", Part::Kept));
         std::fs::remove_file(mods.join("ViceHook.dll")).unwrap();
@@ -2515,7 +2515,7 @@ mod tests {
 
     #[test]
     fn server_names_resolve_from_the_list() {
-        let ctx = Ctx { cfg: Ini::parse("[vimp]\nserver=Home\n[servers]\nHome=10.0.0.5:7788\n"), cfg_path: PathBuf::new() };
+        let ctx = Ctx { cfg: Ini::parse("[vidino]\nserver=Home\n[servers]\nHome=10.0.0.5:7788\n"), cfg_path: PathBuf::new() };
         assert_eq!(server_address(&ctx, None), "10.0.0.5:7788");
         assert_eq!(server_address(&ctx, Some("home".into())), "10.0.0.5:7788");
         assert_eq!(server_address(&ctx, Some("1.2.3.4".into())), "1.2.3.4:7788");
@@ -2528,7 +2528,7 @@ mod tests {
 
     #[test]
     fn a_missing_data_folder_says_what_to_do() {
-        let root = std::env::temp_dir().join(format!("vimp-nodata-{}-{}", std::process::id(), now_ms()));
+        let root = std::env::temp_dir().join(format!("vidino-nodata-{}-{}", std::process::id(), now_ms()));
         let e = fresh_data(&root.join("never-opened"), &root.join("to"), "larp").unwrap_err();
         assert!(e.starts_with(&format!("larp{NO_GAME_DATA}")), "{e}");
         assert!(e.contains("main menu") && e.contains("never-opened"), "{e}");
@@ -2536,8 +2536,8 @@ mod tests {
 
     #[test]
     fn fresh_data_drops_the_autosaves_on_every_start() {
-        let root = std::env::temp_dir().join(format!("vimp-fresh-{}-{}", std::process::id(), now_ms()));
-        let (from, to) = (root.join("larp-data"), root.join("vimp").join("p").join("data"));
+        let root = std::env::temp_dir().join(format!("vidino-fresh-{}-{}", std::process::id(), now_ms()));
+        let (from, to) = (root.join("larp-data"), root.join("vidino").join("p").join("data"));
         let slots = |d: &Path| d.join("ID").join("saves").join("0009").join("user");
         std::fs::create_dir_all(slots(&from).join("SARC0001~aa")).unwrap();
         std::fs::write(slots(&from).join("Player~bb"), "profile").unwrap();
@@ -2558,7 +2558,7 @@ mod tests {
         assert!(!to.join("data.inuse").exists());
         assert!(slots(&to).join("Player~bb").is_file());
         assert!(to.join("settings.ini").is_file());
-        // The layer's settings changed (its F10 menu): the next start takes them; its other files stay VI:MP's.
+        // The layer's settings changed (its F10 menu): the next start takes them; its other files stay VI-DINO's.
         std::fs::create_dir_all(from.join("ID")).unwrap();
         std::fs::write(from.join("ID").join("settings.ini"), "resolution = 1080p").unwrap();
         std::fs::write(from.join("settings.ini"), "s2").unwrap();
@@ -2576,7 +2576,7 @@ mod tests {
 
     #[test]
     fn the_base_save_goes_where_the_slots_are() {
-        let root = std::env::temp_dir().join(format!("vimp-base-{}-{}", std::process::id(), now_ms()));
+        let root = std::env::temp_dir().join(format!("vidino-base-{}-{}", std::process::id(), now_ms()));
         let (base, data) = (root.join("base-save"), root.join("data"));
         let slot = base.join("SARC0000~ab").join("v1");
         std::fs::create_dir_all(&slot).unwrap();

@@ -540,7 +540,7 @@ MapFilterAddResult map_filter_rows_add(
         return result;
     }
 
-    // VI:MP can also hide title rows. Its caller will shift the staged rows
+    // VI-DINO can also hide title rows. Its caller will shift the staged rows
     // along with them, then append at each final visible index.
     if (stageOnly) {
         result.ok = true;

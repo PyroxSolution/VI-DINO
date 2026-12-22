@@ -1,15 +1,15 @@
 // Our log, sent to a server that keeps its players' logs (docs/PROTOCOL.md, "Client logs"). The server's owner reads
 // them to find what went wrong in a game they did not see.
 //
-// - After WELCOME we send blob HELLO_LOGS when log_upload=1 (the default). A server with vimp_client_logs on answers
-//   the same; then we send our log (vimp.log, or the file log= names), from its first line, as KIND_LOG pieces of
+// - After WELCOME we send blob HELLO_LOGS when log_upload=1 (the default). A server with vidino_client_logs on answers
+//   the same; then we send our log (vidino.log, or the file log= names), from its first line, as KIND_LOG pieces of
 //   whole lines, and every line written after, until we leave. A server that keeps none (off, or older) never
 //   answers, and nothing is sent. log_upload=0: we do not offer it.
 // - The server tells us in the chat that it keeps it.
 // - Slowly: kBytesPerSec on average, and only while the reliable channel has little waiting, so the game's own
 //   items (shots, hits, cars) go first.
 //
-// Sender is the part with no game in it (logup_test.cpp). Log lines start "log:". VI:MP's own.
+// Sender is the part with no game in it (logup_test.cpp). Log lines start "log:". VI-DINO's own.
 #pragma once
 
 #include <cstddef>

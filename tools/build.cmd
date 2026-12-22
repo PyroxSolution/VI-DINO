@@ -1,5 +1,5 @@
 @echo off
-rem tools\build.cmd <ViceHook folder>: builds vimp-server, vimp-bot and vimp.asi.
+rem tools\build.cmd <ViceHook folder>: builds vidino-server, vidino-bot and vidino.asi.
 setlocal
 set "ROOT=%~dp0.."
 set "VH=%~1"
@@ -16,7 +16,7 @@ set "SDK="
 for /f %%s in ('dotnet --list-sdks 2^>nul') do set "SDK=%%s"
 if defined SDK (dotnet build dotnet\CitizenFX.Core.Server -c Release -nologo -v q -o target\release\cs || goto :fail)
 echo.
-echo Built: target\release\vimp-server.exe, target\release\vimp-bot.exe, build\client\Release\vimp.asi
+echo Built: target\release\vidino-server.exe, target\release\vidino-bot.exe, build\client\Release\vidino.asi
 popd
 exit /b 0
 :fail

@@ -11,7 +11,7 @@ function preview() {
   const activity = [];
   const forwarded = [];
   const window = {
-    __vimpPreviewConfig: {
+    __vidinoPreviewConfig: {
       resource: 'MyResource',
       callbacks: JSON.parse('{"close":{"ok":true},"__proto__":[1]}'),
     },
@@ -25,7 +25,7 @@ function preview() {
 test('works with string and Request callbacks, without recording bodies', async () => {
   const { window, activity, forwarded } = preview();
   assert.equal(window.GetParentResourceName(), 'MyResource');
-  assert.equal(window.__vimpPreviewConfig, undefined);
+  assert.equal(window.__vidinoPreviewConfig, undefined);
   const close = await window.fetch('https://myresource/close?secret=query', { method: 'post', body: 'secret_body' });
   assert.equal(close.status, 200);
   assert.deepEqual(await close.json(), { ok: true });

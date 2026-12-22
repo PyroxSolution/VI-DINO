@@ -8,9 +8,9 @@
 //! commit da49ccc. Copyright (c) 2026 SixM contributors, MIT licence
 //! (third_party/licenses/SixM-LICENSE.txt).
 //!
-//! Modified for VI:MP: a ban is one record with all of a player's identifiers, a name, who made it
+//! Modified for VI-DINO: a ban is one record with all of a player's identifiers, a name, who made it
 //! and when it ends (SixM keeps one permanent entry per identifier); records are numbered; the JSON
-//! is read and written with VI:MP's own code instead of serde.
+//! is read and written with VI-DINO's own code instead of serde.
 
 use std::path::{Path, PathBuf};
 
@@ -31,7 +31,7 @@ const MAX_MINUTES: u64 = 100 * 365 * 24 * 60;
 pub struct Ban {
     /// Its number, for `unban #n`.
     pub id: u64,
-    /// As GetPlayerIdentifiers gives them: `license:..`, `ip:..`, `vimp:..`.
+    /// As GetPlayerIdentifiers gives them: `license:..`, `ip:..`, `vidino:..`.
     pub identifiers: Vec<String>,
     pub name: String,
     pub reason: String,
@@ -246,7 +246,7 @@ mod tests {
     }
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-bans-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-bans-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d.join("bans.json")

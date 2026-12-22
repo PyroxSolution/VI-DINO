@@ -1,19 +1,19 @@
-// vimp.exe's Windows resources: icon (cli/vimp.ico, resource 1: also the window's and the taskbar's, see
+// vidino.exe's Windows resources: icon (cli/vidino.ico, resource 1: also the window's and the taskbar's, see
 // cli/src/window.rs), application manifest (asInvoker) and VERSIONINFO. See packaging/winres.rs.
 include!("../packaging/winres.rs");
 
 fn main() {
     locales();
     winres::embed(winres::Exe {
-        file: "vimp.exe",
-        description: "VI:MP launcher (server list, host, updates)",
-        icon: Some("vimp.ico"),
+        file: "vidino.exe",
+        description: "VI-DINO launcher (server list, host, updates)",
+        icon: Some("vidino.ico"),
         gui: true,
     });
 }
 
 // The launcher's languages (launcher/locales/*.json, docs/TRANSLATING.md): every file in that folder goes into
-// vimp.exe, so a new language is one JSON file (and a line in languages.json), no Rust. cli/src/locales.rs
+// vidino.exe, so a new language is one JSON file (and a line in languages.json), no Rust. cli/src/locales.rs
 // includes the list this writes.
 fn locales() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../launcher/locales");

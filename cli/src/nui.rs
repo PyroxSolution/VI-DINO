@@ -1,6 +1,6 @@
-//! `vimp nui --port P --hwnd H --pid PID`: resource web pages (FiveM's NUI) over the game.
+//! `vidino nui --port P --hwnd H --pid PID`: resource web pages (FiveM's NUI) over the game.
 //!
-//! vimp.asi starts this when a resource with a `ui_page` starts (client/nui.cpp). It is a borderless,
+//! vidino.asi starts this when a resource with a `ui_page` starts (client/nui.cpp). It is a borderless,
 //! transparent, topmost WebView2 window kept on the game's client area. It has no owner (issue #83, as
 //! ViceHook 0.3.4 did with its overlay): a window of this process owned by the game's window ties the input
 //! of the two threads, and the game could be greyed out as "not responding" while the page window was busy.
@@ -39,9 +39,9 @@
 //! (ShellExecute, as the launcher's links), so a `https://discord.gg/...` invite opens the Discord app if it
 //! is installed, otherwise the browser; anything else is dropped. At most one address a second.
 //!
-//! In-game mode (`--surface`, always asked for by vimp.asi, cli/src/nui_surface.rs): the same window and pages,
-//! but the window is kept off every monitor and never activated. Its picture is captured and handed to vimp.asi
-//! through shared memory (announced with `FROM_SURFACE`), vimp.asi draws it in the game's window, and the game's
+//! In-game mode (`--surface`, always asked for by vidino.asi, cli/src/nui_surface.rs): the same window and pages,
+//! but the window is kept off every monitor and never activated. Its picture is captured and handed to vidino.asi
+//! through shared memory (announced with `FROM_SURFACE`), vidino.asi draws it in the game's window, and the game's
 //! keys and mouse come back through a second shared section and go to the page with the DevTools protocol. The
 //! game keeps the foreground the whole time.
 
@@ -82,14 +82,14 @@ const FROM_LOG: u8 = 13;
 const FROM_CONSOLE: u8 = 17;
 const TO_DEVTOOLS: u8 = 14;
 // In-game mode only (`--surface`): the picture's section and the input ring (nui_surface.rs). Fields: picture
-// section, width, height, frame event, input section, input event. An older vimp.asi never passes `--surface`.
+// section, width, height, frame event, input section, input event. An older vidino.asi never passes `--surface`.
 const FROM_SURFACE: u8 = 15;
-// In-game mode only: vimp.asi cannot show the pictures or take the game's input (it says why in its log): back to
+// In-game mode only: vidino.asi cannot show the pictures or take the game's input (it says why in its log): back to
 // the window over the game. No fields.
 const TO_SURFACE_OFF: u8 = 16;
 const FROM_GAME_VIEW: u8 = 18;
 /// In-game mode: how long the capture may run, with a page shown, before its first picture; past it the window
-/// mode takes over (vimp.asi has not heard FROM_SURFACE yet, so it is still in the window mode).
+/// mode takes over (vidino.asi has not heard FROM_SURFACE yet, so it is still in the window mode).
 const FIRST_PICTURE_WAIT: Duration = Duration::from_secs(10);
 
 /// Maximum incoming TCP frame size (64 MiB): guards against a corrupt length field causing an OOM.
@@ -603,10 +603,10 @@ pub fn run(args: &[String]) -> Result<(), String> {
         args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned()
     };
     let port: u16 = arg("--port").and_then(|p| p.parse().ok()).ok_or("nui: --port is needed")?;
-    // The window vimp.asi saw first; the one followed is looked for again while running (see `Ev::Tick`).
+    // The window vidino.asi saw first; the one followed is looked for again while running (see `Ev::Tick`).
     let mut game: isize = arg("--hwnd").and_then(|h| h.parse::<u64>().ok()).unwrap_or(0) as isize;
     let pid: u32 = arg("--pid").and_then(|p| p.parse().ok()).unwrap_or(0);
-    // In-game mode (see the header): vimp.asi draws the pages. An older vimp.asi never asks for it.
+    // In-game mode (see the header): vidino.asi draws the pages. An older vidino.asi never asks for it.
     let surface_mode = args.iter().any(|a| a == "--surface");
 
     let stream = TcpStream::connect(("127.0.0.1", port)).map_err(|e| format!("nui: cannot reach the game: {e}"))?;
@@ -615,7 +615,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
 
     let event_loop = EventLoopBuilder::<Ev>::with_user_event().build();
     let builder = WindowBuilder::new()
-        .with_title("VI:MP pages")
+        .with_title("VI-DINO pages")
         .with_decorations(false)
         .with_transparent(true)
         .with_resizable(false)
@@ -694,7 +694,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let files: ResourceStore = Arc::new(Mutex::new(HashMap::new()));
     let personal: PersonalStore = Arc::new(Mutex::new(HashMap::new()));
     let served_personal = personal.clone();
-    let data = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("ViMP").join("nui"));
+    let data = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("VI-DINO").join("nui"));
     let mut web = WebContext::new(data);
     let served = files.clone();
     let cfx_files = files.clone();
@@ -721,7 +721,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             open_external(&url);
             false
         })
-        .with_devtools(std::env::var_os("VIMP_NUI_DEVTOOLS").is_some())
+        .with_devtools(std::env::var_os("VIDINO_NUI_DEVTOOLS").is_some())
         .with_url("http://nui.localhost/");
     // In-game mode: the window is off-screen, so Chromium must not count it as hidden (it would stop drawing and
     // slow the pages' timers). wry's own defaults are kept.
@@ -740,15 +740,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
         .map_err(|e| format!("nui: cannot start WebView2 (is the WebView2 runtime installed?): {e}"))?;
     install_cfx_nui_protocol(&webview, cfx_files);
     let views = game_view::install(&webview, writer.clone(), surface_mode);
-    if std::env::var_os("VIMP_NUI_DEVTOOLS").is_none() {
+    if std::env::var_os("VIDINO_NUI_DEVTOOLS").is_none() {
         game_like(&webview);
     }
 
     // In-game mode: the input ring and the frame event (the picture's sections come with the capture).
     let me_pid = std::process::id();
-    let frame_event_name = format!("Local\\vimp-nui-frame-{me_pid}");
-    let input_name = format!("Local\\vimp-nui-input-{me_pid}");
-    let input_event_name = format!("Local\\vimp-nui-input-event-{me_pid}");
+    let frame_event_name = format!("Local\\vidino-nui-frame-{me_pid}");
+    let input_name = format!("Local\\vidino-nui-input-{me_pid}");
+    let input_event_name = format!("Local\\vidino-nui-input-event-{me_pid}");
     let mut frame_event: Option<Arc<crate::nui_surface::Event>> = None;
     if surface_mode {
         frame_event = Some(Arc::new(crate::nui_surface::Event::create(&frame_event_name).map_err(|e| format!("nui: {e}"))?));
@@ -779,7 +779,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut looked_at: Option<std::time::Instant> = None;
     // Nothing is shown until a page is open (and, in the window mode, the game is in front).
     let mut shown = false;
-    // Cleared if the capture cannot start: the window mode then takes over (vimp.asi never heard FROM_SURFACE, so it
+    // Cleared if the capture cannot start: the window mode then takes over (vidino.asi never heard FROM_SURFACE, so it
     // still works the window mode's way).
     let surface_on = std::cell::Cell::new(surface_mode);
     let mut shown_why: &'static str = "";
@@ -787,7 +787,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let mut capture: Option<crate::nui_surface::Capture> = None;
     let mut capture_failed = false;
     // When the capture started (the watchdog's), and the in-game mode's state between this thread and the capture's:
-    // SURF_WAITING (no picture announced yet), SURF_ANNOUNCED (vimp.asi heard FROM_SURFACE), SURF_OFF (given way to
+    // SURF_WAITING (no picture announced yet), SURF_ANNOUNCED (vidino.asi heard FROM_SURFACE), SURF_OFF (given way to
     // the window mode: nothing more is announced). One atomic, so the watchdog and a first picture cannot both win.
     let mut capture_since: Option<std::time::Instant> = None;
     const SURF_WAITING: u8 = 0;
@@ -795,7 +795,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     const SURF_OFF: u8 = 2;
     let surf_state = Arc::new(std::sync::atomic::AtomicU8::new(SURF_WAITING));
     // Set when the in-game mode must give way to the window mode (applied on the next tick): why, and whether to say
-    // it in vimp.log (not when vimp.asi asked for it: it said so itself).
+    // it in vidino.log (not when vidino.asi asked for it: it said so itself).
     let mut fall_back: Option<(String, bool)> = None;
     let mut scale = 0.0f64; // the page's device pixel ratio: the game's monitor's (0: not set yet)
     let mut translator = crate::nui_surface::Translator::new(unsafe { GetDoubleClickTime() } as u64);
@@ -860,7 +860,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         if why != *shown_why {
             *shown_why = why;
             let msg = format!("window hidden: {why}");
-            eprintln!("vimp nui: {msg}");
+            eprintln!("vidino nui: {msg}");
             send(writer, FROM_LOG, &[b"window", msg.as_bytes()]);
         }
     }
@@ -899,7 +899,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         if why != *shown_why {
             *shown_why = why;
             let msg = format!("window shown: {why}");
-            eprintln!("vimp nui: {msg}");
+            eprintln!("vidino nui: {msg}");
             send(writer, FROM_LOG, &[b"window", msg.as_bytes()]);
         }
     }
@@ -923,7 +923,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
         };
         match ev {
             Ev::Quit(why) => {
-                eprintln!("vimp nui: {why}");
+                eprintln!("vidino nui: {why}");
                 *flow = ControlFlow::Exit;
             }
             Ev::Input(events) => {
@@ -943,7 +943,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             }
             Ev::Tick => {
                 // Which window is the game's is asked again once a second (or right away if the current
-                // handle disappeared, e.g. fullscreen/borderless toggle): the one vimp.asi passed can be
+                // handle disappeared, e.g. fullscreen/borderless toggle): the one vidino.asi passed can be
                 // another window of the game (larp's monitor-sized backdrop), or the game can remake its own.
                 let game_gone = game != 0 && unsafe { IsWindow(game) } == 0;
                 if game_gone || looked_at.map_or(true, |t| t.elapsed() >= Duration::from_secs(1)) {
@@ -959,7 +959,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                             r.right - r.left,
                             r.bottom - r.top
                         );
-                        eprintln!("vimp nui: {msg}");
+                        eprintln!("vidino nui: {msg}");
                         send(&writer, FROM_LOG, &[b"window", msg.as_bytes()]);
                     }
                 }
@@ -969,7 +969,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     return;
                 }
                 if surface_on.get() {
-                    // The capture shows nothing after a while: vimp.asi never heard FROM_SURFACE, so it is still in
+                    // The capture shows nothing after a while: vidino.asi never heard FROM_SURFACE, so it is still in
                     // the window mode; this side follows.
                     if fall_back.is_none()
                         && capture_since.is_some_and(|t| t.elapsed() >= FIRST_PICTURE_WAIT)
@@ -992,8 +992,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
                         last = (0, 0, 0, 0);
                         focus_dirty = true; // the focus held now: show_overlay applies it
                         let msg = format!("in-game pages off: {why}; pages are shown in the window over the game");
-                        eprintln!("vimp nui: {msg}");
-                        // One line in vimp.log: when vimp.asi asked for it (TO_SURFACE_OFF), it wrote its own.
+                        eprintln!("vidino nui: {msg}");
+                        // One line in vidino.log: when vidino.asi asked for it (TO_SURFACE_OFF), it wrote its own.
                         if tell_game {
                             send(&writer, FROM_LOG, &[b"surface", msg.as_bytes()]);
                         }
@@ -1049,7 +1049,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                         let log = move |m: String| send(&w_log, FROM_LOG, &[b"surface", m.as_bytes()]);
                         match crate::nui_surface::Capture::start(
                             me,
-                            format!("Local\\vimp-nui-surface-{me_pid}"),
+                            format!("Local\\vidino-nui-surface-{me_pid}"),
                             frame_event.clone().expect("made with surface_mode"),
                             announce,
                             log,
@@ -1059,7 +1059,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                                 capture_since = Some(std::time::Instant::now());
                                 send(&writer, FROM_LOG, &[b"surface", b"capturing the page window"]);
                             }
-                            // vimp.asi has not heard FROM_SURFACE: it is still in the window mode too.
+                            // vidino.asi has not heard FROM_SURFACE: it is still in the window mode too.
                             Err(e) => fall_back = Some((format!("cannot capture the page window: {e}"), true)),
                         }
                     }
@@ -1074,7 +1074,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     } else if why != shown_why {
                         shown_why = why;
                         let msg = format!("window hidden: {why}");
-                        eprintln!("vimp nui: {msg}");
+                        eprintln!("vidino nui: {msg}");
                         send(&writer, FROM_LOG, &[b"window", msg.as_bytes()]);
                     }
                     return;
@@ -1098,7 +1098,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     if covered_above(me, game_pid) {
                         raise_topmost(me);
                         let msg = "window raised: another program's topmost window covered it";
-                        eprintln!("vimp nui: {msg}");
+                        eprintln!("vidino nui: {msg}");
                         send(&writer, FROM_LOG, &[b"window", msg.as_bytes()]);
                     }
                 }
@@ -1167,7 +1167,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                             cursor
                         )));
                         let eff = focus.apply(&res, kb, cursor, keep_input);
-                        // In-game mode the window never takes the foreground: vimp.asi routes the game's input to the page.
+                        // In-game mode the window never takes the foreground: vidino.asi routes the game's input to the page.
                         if !surface_on.get() {
                             apply_focus(&window, &webview, &eff, game, shown, &mut focus_dirty);
                         }
@@ -1218,7 +1218,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
                     }
                     TO_SURFACE_OFF => {
                         if surface_on.get() {
-                            fall_back = Some(("vimp.asi cannot show the pictures (vimp.log says why)".into(), false));
+                            fall_back = Some(("vidino.asi cannot show the pictures (vidino.log says why)".into(), false));
                         }
                     }
                     _ => {}
@@ -1302,7 +1302,7 @@ fn install_cfx_nui_protocol(webview: &wry::WebView, files: ResourceStore) {
         Ok(())
     })();
     if let Err(e) = result {
-        eprintln!("vimp nui: could not register https://cfx-nui-* handler: {e}");
+        eprintln!("vidino nui: could not register https://cfx-nui-* handler: {e}");
     }
 }
 
@@ -1321,7 +1321,7 @@ fn cdp(webview: &wry::WebView, method: &str, params: &str) {
         )
     })();
     if let Err(e) = result {
-        eprintln!("vimp nui: {method}: {e}");
+        eprintln!("vidino nui: {method}: {e}");
     }
 }
 
@@ -1341,7 +1341,7 @@ fn set_page_scale(webview: &wry::WebView, scale: f64) {
         c3.SetRasterizationScale(scale)
     })();
     if let Err(e) = result {
-        eprintln!("vimp nui: could not set the page scale: {e}");
+        eprintln!("vidino nui: could not set the page scale: {e}");
     }
 }
 
@@ -1358,7 +1358,7 @@ fn open_devtools(webview: &wry::WebView, writer: &Arc<Mutex<TcpStream>>) {
     })();
     if let Err(e) = result {
         let msg = format!("could not open DevTools: {e}");
-        eprintln!("vimp nui: {msg}");
+        eprintln!("vidino nui: {msg}");
         send(writer, FROM_LOG, &[b"devtools", msg.as_bytes()]);
     }
 }
@@ -1366,7 +1366,7 @@ fn open_devtools(webview: &wry::WebView, writer: &Arc<Mutex<TcpStream>>) {
 /// Makes the pages behave like a game's UI and not like a browser, as FiveM's NUI does: no context menu on a
 /// right click (Back, Reload, Print...), no browser shortcuts (F5, Ctrl+R, Ctrl+P, Ctrl+F, Alt+Left...), no
 /// zoom (Ctrl+wheel, Ctrl+plus/minus) and no status bar with link addresses. Editing keys (typing, Ctrl+C/V in
-/// a field) still work. `VIMP_NUI_DEVTOOLS` leaves everything as it was, for debugging pages.
+/// a field) still work. `VIDINO_NUI_DEVTOOLS` leaves everything as it was, for debugging pages.
 fn game_like(webview: &wry::WebView) {
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
     use windows_core::Interface;
@@ -1380,7 +1380,7 @@ fn game_like(webview: &wry::WebView) {
         Ok(())
     })();
     if let Err(e) = result {
-        eprintln!("vimp nui: could not turn the browser features off: {e}");
+        eprintln!("vidino nui: could not turn the browser features off: {e}");
     }
 }
 
@@ -1649,7 +1649,7 @@ fn is_own_page(url: &str) -> bool {
 fn open_external(url: &str) {
     static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
     if !external_link_allowed(url) {
-        eprintln!("vimp nui: not opening {:?}: only https, http and discord links", url.chars().take(200).collect::<String>());
+        eprintln!("vidino nui: not opening {:?}: only https, http and discord links", url.chars().take(200).collect::<String>());
         return;
     }
     {
@@ -1660,7 +1660,7 @@ fn open_external(url: &str) {
         *last = Some(std::time::Instant::now());
     }
     if !crate::window::open_url(url) {
-        eprintln!("vimp nui: Windows could not open {url}");
+        eprintln!("vidino nui: Windows could not open {url}");
     }
 }
 
@@ -2167,36 +2167,36 @@ const deliver=(fr,d)=>{try{fr.el.contentWindow.postMessage(d,fr.origin)}catch(e)
 const forgetCall=id=>{const c=calls.get(id);if(!c)return;
  calls.delete(id);c.frame.pending.delete(c.key);clearTimeout(c.timer);return c};
 const replyCall=(id,text,error)=>{const c=forgetCall(id);if(!c||frames[c.frame.res]!==c.frame)return;
- deliver(c.frame,{__vimpReply:1,id:c.localId,gen:c.gen,text:text==null||text===''?'{}':String(text),error})};
+ deliver(c.frame,{__vidinoReply:1,id:c.localId,gen:c.gen,text:text==null||text===''?'{}':String(text),error})};
 const applyFrameFocus=fr=>{const on=fr.res===focusState.res&&(focusState.kb||focusState.cursor);
  fr.el.classList.toggle('focus',on&&focusState.cursor);fr.el.style.zIndex=on?'1000000':String(fr.z);
  if(on&&focusState.kb&&fr.ready){fr.el.focus();try{fr.el.contentWindow.focus()}catch(e){}}};
 const markReady=fr=>{if(fr.ready)return;fr.ready=true;for(const m of fr.q)deliver(fr,m);fr.q.length=0;applyFrameFocus(fr)};
-window.__vimpPage=(res,url,origin)=>{__vimpDrop(res);const el=document.createElement('iframe');
+window.__vidinoPage=(res,url,origin)=>{__vidinoDrop(res);const el=document.createElement('iframe');
  el.setAttribute('allowtransparency','true');el.setAttribute('allow','clipboard-read; clipboard-write; autoplay');
  const fr={res,el,origin:origin||new URL(url,location.href).origin,ready:false,q:[],pending:new Map(),z:++order};
  frames[res]=fr;el.style.zIndex=String(fr.z);
  el.onload=()=>markReady(fr);
  el.src=url;document.body.appendChild(el)};
-window.__vimpDrop=res=>{const fr=frames[res];if(fr){
+window.__vidinoDrop=res=>{const fr=frames[res];if(fr){
  for(const id of fr.pending.values())forgetCall(id);
  fr.el.remove();delete frames[res]}
  if(focusState.res===res)focusState={res:'',kb:false,cursor:false}};
-window.__vimpMsg=(res,data)=>{const fr=frames[res];if(!fr)return;
+window.__vidinoMsg=(res,data)=>{const fr=frames[res];if(!fr)return;
  if(fr.ready)deliver(fr,data);else{if(fr.q.length>=256)fr.q.shift();fr.q.push(data)}};
-window.__vimpFocus=(res,kb,cursor)=>{focusState={res:kb||cursor?res:'',kb:!!kb,cursor:!!cursor};
+window.__vidinoFocus=(res,kb,cursor)=>{focusState={res:kb||cursor?res:'',kb:!!kb,cursor:!!cursor};
  for(const k in frames){if(frames[k])applyFrameFocus(frames[k])}};
-window.__vimpReply=(id,text)=>replyCall(id,text);
+window.__vidinoReply=(id,text)=>replyCall(id,text);
 window.addEventListener('message',e=>{const d=e.data;if(!d||typeof d!=='object')return;
  let owner=null;for(const k in frames){const f=frames[k];if(f&&f.el.contentWindow===e.source&&e.origin===f.origin){owner=f;break}}
  if(!owner)return;
- if(d.__vimpFrameReady===1){markReady(owner);
- }else if(d.__vimpCall===1||d.__vimpCancel===1){
+ if(d.__vidinoFrameReady===1){markReady(owner);
+ }else if(d.__vidinoCall===1||d.__vidinoCancel===1){
   const localId=d.id,gen=d.gen;
   if(!Number.isSafeInteger(localId)||localId<1||typeof gen!=='string'||!/^[0-9a-f]{32}$/.test(gen))return;
   // An iframe can navigate without changing contentWindow; its new document starts IDs at 1 again.
   const key=gen+':'+localId,previous=owner.pending.get(key);
-  if(d.__vimpCancel===1){if(previous!==undefined)forgetCall(previous);return}
+  if(d.__vidinoCancel===1){if(previous!==undefined)forgetCall(previous);return}
   if(previous!==undefined)return;
   const ipcId=next++;
   const timer=setTimeout(()=>replyCall(ipcId,'','timeout'),CALL_TIMEOUT);
@@ -2207,33 +2207,33 @@ window.addEventListener('message',e=>{const d=e.data;if(!d||typeof d!=='object')
   const body=d.body==null?'{}':String(d.body);
   try{window.ipc.postMessage(JSON.stringify({t:'call',id:ipcId,res:target,name,body}))}
   catch(e){replyCall(ipcId,'','network')}
- }else if(d.__vimpSay===1&&typeof d.msg==='string'){
+ }else if(d.__vidinoSay===1&&typeof d.msg==='string'){
   window.ipc.postMessage(JSON.stringify({t:'say',res:owner.res,level:String(d.level),msg:d.msg.slice(0,16384)}));
- }else if(d.__vimpOpenUrl===1&&typeof d.url==='string'){
+ }else if(d.__vidinoOpenUrl===1&&typeof d.url==='string'){
   window.ipc.postMessage(JSON.stringify({t:'open_url',url:d.url}));
- }else if(d.__vimpLog===1&&typeof d.msg==='string'){
+ }else if(d.__vidinoLog===1&&typeof d.msg==='string'){
   const m={t:'log',res:owner.res,msg:d.msg.slice(0,512)};if(typeof d.stack==='string')m.stack=d.stack.slice(0,2048);
   window.ipc.postMessage(JSON.stringify(m));
  }});
 const mine={};
-window.__vimpPPage=(name,url)=>{__vimpPDrop(name);const el=document.createElement('iframe');el.className='personal';
+window.__vidinoPPage=(name,url)=>{__vidinoPDrop(name);const el=document.createElement('iframe');el.className='personal';
  el.setAttribute('sandbox','allow-scripts');el.setAttribute('allowtransparency','true');el.setAttribute('tabindex','-1');
  el.setAttribute('referrerpolicy','no-referrer');const fr={el,ready:false,last:null};mine[name]=fr;
  el.onload=()=>{fr.ready=true;if(fr.last)el.contentWindow.postMessage(fr.last,'*')};el.src=url;document.body.prepend(el)};
-window.__vimpPDrop=name=>{const fr=mine[name];if(fr){fr.el.remove();delete mine[name]}};
-window.__vimpPMsg=(name,data)=>{const fr=mine[name];if(!fr)return;fr.el.classList.toggle('hide',!!(data&&data.paused));
+window.__vidinoPDrop=name=>{const fr=mine[name];if(fr){fr.el.remove();delete mine[name]}};
+window.__vidinoPMsg=(name,data)=>{const fr=mine[name];if(!fr)return;fr.el.classList.toggle('hide',!!(data&&data.paused));
  if(fr.ready)fr.el.contentWindow.postMessage(data,'*');else fr.last=data};
 if(window.chrome&&window.chrome.webview){window.chrome.webview.addEventListener('message',e=>{
  const m=e.data;if(!m||typeof m!=='object')return;
  switch(m.t){
-  case'page':__vimpPage(m.res,m.url,m.origin);break;
-  case'drop':__vimpDrop(m.res);break;
-  case'msg':__vimpMsg(m.res,m.data);break;
-  case'focus':__vimpFocus(m.res,m.kb,m.cursor);break;
-  case'reply':__vimpReply(m.id,m.text);break;
-  case'ppage':__vimpPPage(m.name,m.url);break;
-  case'pdrop':__vimpPDrop(m.name);break;
-  case'pmsg':__vimpPMsg(m.name,m.data);break;
+  case'page':__vidinoPage(m.res,m.url,m.origin);break;
+  case'drop':__vidinoDrop(m.res);break;
+  case'msg':__vidinoMsg(m.res,m.data);break;
+  case'focus':__vidinoFocus(m.res,m.kb,m.cursor);break;
+  case'reply':__vidinoReply(m.id,m.text);break;
+  case'ppage':__vidinoPPage(m.name,m.url);break;
+  case'pdrop':__vidinoPDrop(m.name);break;
+  case'pmsg':__vidinoPMsg(m.name,m.data);break;
  }});}
 window.ipc.postMessage(JSON.stringify({t:'root_ready'}));
 </script></body></html>"#;
@@ -2245,12 +2245,12 @@ window.ipc.postMessage(JSON.stringify({t:'root_ready'}));
 const SHIM: &str = r#"(function(){var R=__RES__,RL=R.toLowerCase(),P=window.parent,RO='http://nui.localhost',pend=new Map(),seq=1,DEADLINE=30000;
 var generation=Array.from(window.crypto.getRandomValues(new Uint32Array(4)),function(n){return n.toString(16).padStart(8,'0')}).join('');
 window.GetParentResourceName=function(){return R};
-window.invokeNative=function(t,a){if(t==='openUrl'&&typeof a==='string')P.postMessage({__vimpOpenUrl:1,url:a},RO)};
+window.invokeNative=function(t,a){if(t==='openUrl'&&typeof a==='string')P.postMessage({__vidinoOpenUrl:1,url:a},RO)};
 window.addEventListener('message',function(e){
  if(e.origin==='null'||e.origin==='http://personal.localhost'){e.stopImmediatePropagation();return}
- if(e.source===P&&e.origin===RO&&e.data&&e.data.__vimpReply===1){
+ if(e.source===P&&e.origin===RO&&e.data&&e.data.__vidinoReply===1){
   var d=e.data,p=d.gen===generation&&pend.get(d.id);if(p)p.reply(d);e.stopImmediatePropagation();return}},true);
-function sigReady(){setTimeout(function(){try{P.postMessage({__vimpFrameReady:1},RO)}catch(e){}},0)}
+function sigReady(){setTimeout(function(){try{P.postMessage({__vidinoFrameReady:1},RO)}catch(e){}},0)}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',sigReady,{once:true});else sigReady();
 function aborted(){return new DOMException('The operation was aborted.','AbortError')}
 function timedOut(){return new DOMException('The NUI callback did not reply before the deadline.','TimeoutError')}
@@ -2261,7 +2261,7 @@ function request(route,body,signal,ms){
   if(done)return;done=true;pend.delete(id);clearTimeout(timer);
   if(listen)try{signal.removeEventListener('abort',onAbort)}catch(e){}
   // Retire the bridge request, not the Lua handler or any effects already dispatched to it.
-  if(notify&&sent)try{P.postMessage({__vimpCancel:1,id:id,gen:generation},RO)}catch(e){}
+  if(notify&&sent)try{P.postMessage({__vidinoCancel:1,id:id,gen:generation},RO)}catch(e){}
   if(ok)resolve(value);else reject(value);
  }
  function cancel(reason){finish(false,reason,true)}
@@ -2278,14 +2278,14 @@ function request(route,body,signal,ms){
  pend.set(id,pending);timer=setTimeout(function(){cancel(timedOut())},ms);
  Promise.resolve().then(function(){if(!done)return body()}).then(function(value){
   if(done)return;sent=true;
-  P.postMessage({__vimpCall:1,id:id,gen:generation,res:route[0],name:route[1],body:value==null?'{}':String(value)},RO)
+  P.postMessage({__vidinoCall:1,id:id,gen:generation,res:route[0],name:route[1],body:value==null?'{}':String(value)},RO)
  }).catch(cancel);
  return pending;
 }
 window.addEventListener('pagehide',function(){for(var p of pend.values())p.cancel(aborted())});
 var logN=0,logT=Date.now();
 function sendLog(m,stack){try{var now=Date.now();if(now-logT>2000){logT=now;logN=0}if(++logN>10)return;
- var o={__vimpLog:1,msg:String(m).slice(0,512)};if(stack!==undefined)o.stack=String(stack).slice(0,2048);P.postMessage(o,RO)}catch(e){}}
+ var o={__vidinoLog:1,msg:String(m).slice(0,512)};if(stack!==undefined)o.stack=String(stack).slice(0,2048);P.postMessage(o,RO)}catch(e){}}
 window.addEventListener('error',function(e){sendLog((e.message||'error')+(e.filename?' @ '+e.filename+':'+e.lineno:''),e.error&&e.error.stack||'')});
 window.addEventListener('unhandledrejection',function(e){var r=e.reason;sendLog('unhandled rejection: '+(r&&r.stack||r&&r.message||r),r&&r.stack||'')});
 var sayN=[0,0],sayT=Date.now(),sayLost=0;
@@ -2317,9 +2317,9 @@ function told(a){a=Array.prototype.slice.call(a);var out=[];
   var v=a.shift();return k==='c'?'':k==='d'||k==='i'?String(parseInt(v,10)):k==='f'?String(parseFloat(v)):shown(v)}));
  return out.concat(a.map(shown)).join(' ')}
 function say(level,a){try{var now=Date.now();
- if(now-sayT>2000){if(sayLost)P.postMessage({__vimpSay:1,level:1,msg:sayLost+' more console lines of this page left out (at most 20 and 20 errors every 2 s)'},RO);sayT=now;sayN=[0,0];sayLost=0}
+ if(now-sayT>2000){if(sayLost)P.postMessage({__vidinoSay:1,level:1,msg:sayLost+' more console lines of this page left out (at most 20 and 20 errors every 2 s)'},RO);sayT=now;sayN=[0,0];sayLost=0}
  if(++sayN[level===2?1:0]>20){sayLost++;return}
- P.postMessage({__vimpSay:1,level:level,msg:told(a).slice(0,16384)},RO)}catch(e){}}
+ P.postMessage({__vidinoSay:1,level:level,msg:told(a).slice(0,16384)},RO)}catch(e){}}
 [['log',0],['info',0],['debug',0],['dir',0],['table',0],['warn',1],['error',2]].forEach(function(m){var own=console[m[0]];
  if(own)console[m[0]]=function(){say(m[1],arguments);return own.apply(console,arguments)}});
 var CT=console.trace,CA=console.assert;
@@ -2530,7 +2530,7 @@ mod tests {
         assert_eq!(get("/bad.name/html/app.js").status(), 404);
         assert_eq!(get("/menu/../x").status(), 404);
         let root = String::from_utf8(get("/").body().to_vec()).unwrap();
-        assert!(root.contains("__vimpCall") && root.contains("e.origin===f.origin"));
+        assert!(root.contains("__vidinoCall") && root.contains("e.origin===f.origin"));
         assert!(root.contains("window.chrome.webview.addEventListener"));
         assert!(root.contains("1000000"), "focused iframe z-index stays above unfocused frames");
     }
@@ -2691,7 +2691,7 @@ mod tests {
         let page = get("/my-hud/index.html", None);
         let body = String::from_utf8(page.body().to_vec()).unwrap();
         assert!(body.starts_with("<html><head><script>(function(){['RTCPeerConnection'"), "{body}");
-        assert!(!body.contains("__vimpCall") && !body.contains("GetParentResourceName") && !body.contains("invokeNative"), "no callbacks for personal pages");
+        assert!(!body.contains("__vidinoCall") && !body.contains("GetParentResourceName") && !body.contains("invokeNative"), "no callbacks for personal pages");
         let csp = page.headers()["Content-Security-Policy"].to_str().unwrap().to_string();
         assert!(csp.starts_with("default-src http://personal.localhost/my-hud/;"), "{csp}");
         assert!(csp.contains("connect-src http://personal.localhost/my-hud/;") && csp.contains("frame-src 'none'"), "{csp}");
@@ -2702,7 +2702,7 @@ mod tests {
         assert_eq!(get("/Bad/index.html", None).status(), 404);
         assert_eq!(get("/other/index.html", None).status(), 404);
         let root = String::from_utf8(serve(&Arc::new(Mutex::new(HashMap::new())), Request::builder().uri("http://nui.localhost/").body(Vec::new()).unwrap()).body().to_vec()).unwrap();
-        assert!(root.contains("'sandbox','allow-scripts'") && root.contains("__vimpPMsg"));
+        assert!(root.contains("'sandbox','allow-scripts'") && root.contains("__vidinoPMsg"));
         assert!(SHIM.contains("e.origin==='null'"), "resource pages ignore the personal pages' messages");
         for ok in ["my-hud", "a1", "9x"] {
             assert!(valid_personal_name(ok), "{ok}");

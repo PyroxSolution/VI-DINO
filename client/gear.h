@@ -1,5 +1,5 @@
 // What a player carries and does with their hands, between games, with no game (gear_test.exe checks it); the game
-// side is gearsync.h. Three parts, each behind its own switch in vimp.ini, on by default (=0 turns it off):
+// side is gearsync.h. Three parts, each behind its own switch in vidino.ini, on by default (=0 turns it off):
 //
 // - loadout_sync: every weapon a player carries, not only the one in hand. Their game reads the weapons in their
 //   inventory every 2 s and sends them in a LOADOUT node when the set changes; a copy is given the ones it lacks
@@ -25,7 +25,7 @@
 // scripts show (`BODY_POINTS` in crates/vimp-asi/src/game.rs); gadget use (crates/vimp-asi/src/gadget_use.rs: the
 // natives, `Copy`'s light and item state, their tests) and the gadgets' item hashes (crates/vimp-asi/src/gadget.rs); the
 // pointing gesture (crates/vimp-asi/src/game.rs: `point_params`, `point_clip`, the blends and the hold phase, its tests).
-// Changed: written in C++ for VI:MP's client; the loadout is read from the ped's own inventory (weaponsync.h) instead of
+// Changed: written in C++ for VI-DINO's client; the loadout is read from the ped's own inventory (weaponsync.h) instead of
 // asking HAS_PED_GOT_WEAPON for a fixed list, given with the inventory's own add instead of larp's give wrapper, and
 // capped at 48 to fit one node; the three go as nodes on the player, not in a pose; binoculars raised go as aiming in
 // the WEAPON node; no prop stands in for a gadget the game will not give.

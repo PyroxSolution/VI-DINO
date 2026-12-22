@@ -1,5 +1,5 @@
-// The server's clock and weather (world_sync=1, with a server whose vimp_world is on; docs/PROTOCOL.md, KIND_WORLD).
-// Included by vimp.cpp inside its anonymous namespace.
+// The server's clock and weather (world_sync=1, with a server whose vidino_world is on; docs/PROTOCOL.md, KIND_WORLD).
+// Included by vidino.cpp inside its anonymous namespace.
 //
 // The server says the time of day and how fast it runs (or that there is no clock: each game keeps its own), the
 // weather and how long a change of it takes (KIND_WORLD: on joining, every 30 s and on each change). Once a second

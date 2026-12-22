@@ -53,8 +53,8 @@ impl LuaPreflight {
         host.set("is_server", lua.create_function(|_, ()| Ok(true))?)?;
         host.set("joaat", lua.create_function(|_, s: String| Ok(joaat(&s) as i32 as i64))?)?;
         lua.globals().set("__host", host)?;
-        lua.load(PRELUDE).set_name("@vimp/prelude.lua").exec()?;
-        let loader = lua.globals().get("__vimp_load")?;
+        lua.load(PRELUDE).set_name("@vidino/prelude.lua").exec()?;
+        let loader = lua.globals().get("__vidino_load")?;
         Ok(Self { lua, loader })
     }
 
@@ -112,8 +112,8 @@ impl Lang {
 
     fn convar(self) -> &'static str {
         match self {
-            Lang::Js => "vimp_js",
-            Lang::Cs => "vimp_csharp",
+            Lang::Js => "vidino_js",
+            Lang::Cs => "vidino_csharp",
         }
     }
 
@@ -150,7 +150,7 @@ pub enum Out {
     Connect { id: u16, verdict: Connect },
     /// SetConvar of a `rateLimiter_...` one.
     RateLimit { name: String, value: String },
-    /// SetConvar of one of the world's (`world::CONVARS`: vimp_time, vimp_weather, ...).
+    /// SetConvar of one of the world's (`world::CONVARS`: vidino_time, vidino_weather, ...).
     World { name: String, value: String },
     /// TempBanPlayer.
     TempBan { id: u16, reason: String, by: String },
@@ -158,18 +158,18 @@ pub enum Out {
     VoiceMuted { id: u16, muted: bool },
     /// SetPlayerChatMuted: block or restore ordinary chat.
     ChatMuted { id: u16, muted: bool, actor: Option<u16> },
-    /// VimpPvpCommand: `/passive`, `/pvp` or `/team N` typed by player `id` (the pvp resource).
+    /// VidinoPvpCommand: `/passive`, `/pvp` or `/team N` typed by player `id` (the pvp resource).
     Pvp { id: u16, line: String },
-    /// VimpSetGlobalBlips: every player on everyone's map (the playerblips resource's Config.Global).
+    /// VidinoSetGlobalBlips: every player on everyone's map (the playerblips resource's Config.Global).
     GlobalBlips { on: bool },
     /// SetPlayerRoutingBucket.
     PlayerBucket { id: u16, bucket: i32 },
-    /// VimpAllowTeleport.
+    /// VidinoAllowTeleport.
     AllowTeleport { id: u16, ms: u64 },
     /// SetEntityRoutingBucket (network id).
     EntityBucket { net: u16, bucket: i32 },
     /// SetVehicleNumberPlateText, for this lifetime of the vehicle only.
-    VehiclePlate { net: u16, generation: u64, plate: vimp_proto::Plate },
+    VehiclePlate { net: u16, generation: u64, plate: vidino_proto::Plate },
     /// `start`, `stop`, `restart`, `ensure` or `refresh` (`name` is None for refresh), already
     /// allowed by the access lists. main.rs runs it once the script that asked has returned: a
     /// resource may restart itself with ExecuteCommand, so its Lua state cannot be closed mid-call.
@@ -230,7 +230,7 @@ impl Host {
                 }
                 if !self.card_warned {
                     self.card_warned = true;
-                    self.out.push(Out::Print(format!("[{resource}] presentCard: VI:MP only displays fallback text, with no card actions or callback")));
+                    self.out.push(Out::Print(format!("[{resource}] presentCard: VI-DINO only displays fallback text, with no card actions or callback")));
                 }
                 if text.is_empty() {
                     return;
@@ -326,9 +326,9 @@ struct DiscordWait {
     token: i64,
 }
 
-/// Where a server redeems a Discord pass. VIMP_GAME_LINK_REDEEM sets another one (tests).
+/// Where a server redeems a Discord pass. VIDINO_GAME_LINK_REDEEM sets another one (tests).
 fn redeem_url() -> String {
-    std::env::var("VIMP_GAME_LINK_REDEEM").ok().filter(|u| !u.is_empty()).unwrap_or_else(|| "https://resources.vimp.app/api/game/redeem".into())
+    std::env::var("VIDINO_GAME_LINK_REDEEM").ok().filter(|u| !u.is_empty()).unwrap_or_else(|| "https://resources.vimp.app/api/game/redeem".into())
 }
 
 /// The longest playerConnecting waits for a Discord pass to be redeemed.
@@ -427,10 +427,10 @@ pub struct Runtime {
     host: Arc<Mutex<Host>>,
     vms: Arc<Mutex<Vec<Vm>>>,
     start: Instant,
-    /// The shared clock's zero (GetVimpServerTime): the instant the core counts its ms from, the clock every game
+    /// The shared clock's zero (GetVidinoServerTime): the instant the core counts its ms from, the clock every game
     /// estimates from PING/PONG. Set with `share_clock` before resources start; until then the runtime's own start.
     clock: Instant,
-    /// What the resources keep (server KVP, VimpDbQuery and oxmysql): in memory until `set_db` gives a file.
+    /// What the resources keep (server KVP, VidinoDbQuery and oxmysql): in memory until `set_db` gives a file.
     db: Arc<Mutex<Db>>,
     js: Arc<Bridge>,
     js_timer_profiling: bool,
@@ -563,13 +563,13 @@ fn exe_dir() -> PathBuf {
     std::env::current_exe().ok().and_then(|e| e.parent().map(|d| d.to_path_buf())).unwrap_or_default()
 }
 
-/// Node.js shipped beside vimp-server: `node\node.exe` on Windows (the runtimes zip); on Linux `node/bin/node`, the
+/// Node.js shipped beside vidino-server: `node\node.exe` on Windows (the runtimes zip); on Linux `node/bin/node`, the
 /// layout of Node.js's own tarball extracted as `node`, or `node/node`.
 #[cfg(windows)]
 const SHIPPED_NODE: &[&[&str]] = &[&["node", "node.exe"]];
 #[cfg(not(windows))]
 const SHIPPED_NODE: &[&[&str]] = &[&["node", "bin", "node"], &["node", "node"]];
-/// The .NET runtime shipped beside vimp-server: its own archive's layout, extracted as `dotnet`.
+/// The .NET runtime shipped beside vidino-server: its own archive's layout, extracted as `dotnet`.
 #[cfg(windows)]
 const SHIPPED_DOTNET: &[&[&str]] = &[&["dotnet", "dotnet.exe"]];
 #[cfg(not(windows))]
@@ -598,18 +598,18 @@ impl Runtime {
         }
     }
 
-    /// GetVimpServerTime counts from `start`: the instant the core's clock (PONG, WELCOME, the poses' times) counts
+    /// GetVidinoServerTime counts from `start`: the instant the core's clock (PONG, WELCOME, the poses' times) counts
     /// from. Before any resource starts.
     pub fn share_clock(&mut self, start: Instant) {
         self.clock = start;
     }
 
-    /// The resources keep their data in `db` from now on (vimp.db beside server.cfg): before any resource starts.
+    /// The resources keep their data in `db` from now on (vidino.db beside server.cfg): before any resource starts.
     pub fn set_db(&mut self, db: Db) {
         *self.db.lock().unwrap() = db;
     }
 
-    /// vimp_db_strict (db.rs): whether a resource's SQL is kept inside the database (no other files, no vimp_kvp). On unless turned off.
+    /// vidino_db_strict (db.rs): whether a resource's SQL is kept inside the database (no other files, no vimp_kvp). On unless turned off.
     pub fn set_db_strict(&mut self, on: bool) {
         self.db.lock().unwrap().set_strict(on);
     }
@@ -645,7 +645,7 @@ impl Runtime {
     }
 
     fn dispatch_inner(host: &Arc<Mutex<Host>>, vms: &Arc<Mutex<Vec<Vm>>>, name: &str, args: &[u8], src: Option<u16>, net: bool, invoker: Option<&str>) {
-        Self::broadcast(host, vms, "__vimp_dispatch", || format!("event [{name}]"), |lua| {
+        Self::broadcast(host, vms, "__vidino_dispatch", || format!("event [{name}]"), |lua| {
             Ok(MultiValue::from_iter([
                 Value::String(lua.create_string(name)?),
                 Value::String(lua.create_string(args)?),
@@ -673,7 +673,7 @@ impl Runtime {
                 h.out.push(Out::State { bag: bag.to_string(), key: key.to_string(), value: value.clone() });
             }
         }
-        Self::broadcast(host, vms, "__vimp_statechange", || format!("state [{bag} {key}]"), |lua| {
+        Self::broadcast(host, vms, "__vidino_statechange", || format!("state [{bag} {key}]"), |lua| {
             Ok(MultiValue::from_iter([
                 Value::String(lua.create_string(bag)?),
                 Value::String(lua.create_string(key)?),
@@ -685,7 +685,7 @@ impl Runtime {
 
     /// Notify AddConvarChangeListener in every resource, after releasing the host lock.
     fn convar_changed(host: &Arc<Mutex<Host>>, vms: &Arc<Mutex<Vec<Vm>>>, name: &str) {
-        Self::broadcast(host, vms, "__vimp_convar", || format!("convar [{name}]"), |lua| {
+        Self::broadcast(host, vms, "__vidino_convar", || format!("convar [{name}]"), |lua| {
             Ok(MultiValue::from_iter([Value::String(lua.create_string(name)?)]))
         });
     }
@@ -735,7 +735,7 @@ impl Runtime {
             lua.create_function(move |lua, (name, target, args): (String, String, mlua::LuaString)| {
                 let target: i32 = target.trim().parse().unwrap_or(0);
                 if target != 0 {
-                    // The chat is VI:MP's own, not a resource: what a script says to it with
+                    // The chat is VI-DINO's own, not a resource: what a script says to it with
                     // FiveM's chat:addMessage is shown there. The event is sent too.
                     let said = match name.as_str() {
                         "chat:addMessage" => chat_lines(lua, &args.as_bytes()),
@@ -780,7 +780,7 @@ impl Runtime {
             "call_export",
             lua.create_function(move |lua, (target, fname, args): (String, String, mlua::LuaString)| {
                 let other = Self::lua_of(&v, &target).ok_or_else(|| lerr(format!("no such resource {target}")))?;
-                let f: Function = other.globals().get("__vimp_export")?;
+                let f: Function = other.globals().get("__vidino_export")?;
                 let depth = if p.on() { p.enter(&target, &format!("export [{fname}] from {r}")) } else { profiler::OFF };
                 let packed = f.call::<mlua::LuaString>((fname, other.create_string(&*args.as_bytes())?, r.clone()));
                 p.leave(depth);
@@ -794,7 +794,7 @@ impl Runtime {
             lua.create_function(move |lua, (reference, args): (String, mlua::LuaString)| {
                 let (target, id) = reference.rsplit_once(':').ok_or_else(|| lerr("bad function reference"))?;
                 let other = Self::lua_of(&v, target).ok_or_else(|| lerr(format!("no such resource {target}")))?;
-                let f: Function = other.globals().get("__vimp_callref")?;
+                let f: Function = other.globals().get("__vidino_callref")?;
                 let depth = if p.on() { p.enter(target, &format!("function from {r}")) } else { profiler::OFF };
                 let packed = f.call::<mlua::LuaString>((id.to_string(), other.create_string(&*args.as_bytes())?));
                 p.leave(depth);
@@ -1242,7 +1242,7 @@ impl Runtime {
             "set_vehicle_plate",
             lua.create_function(move |_, (Net(net), text): (Net, Value)| {
                 let Value::String(text) = text else { return Ok(false) };
-                let Some(plate) = text.to_str().ok().and_then(|s| vimp_proto::Plate::pinned(&s)) else { return Ok(false) };
+                let Some(plate) = text.to_str().ok().and_then(|s| vidino_proto::Plate::pinned(&s)) else { return Ok(false) };
                 let mut h = h.lock().unwrap();
                 let Some(generation) = h.entities.set_vehicle_plate(net, plate) else { return Ok(false) };
                 h.out.push(Out::VehiclePlate { net, generation, plate });
@@ -1254,7 +1254,7 @@ impl Runtime {
             "vehicle_damage",
             lua.create_function(move |_, Net(net): Net| {
                 let state = h.lock().unwrap().entities.get(net).and_then(|e| e.state);
-                let share = |v: u8| f64::from(v) / f64::from(vimp_proto::VehState::WHOLE);
+                let share = |v: u8| f64::from(v) / f64::from(vidino_proto::VehState::WHOLE);
                 Ok(state.map_or((0.0, 0.0, 0, 0), |s| (share(s.engine), share(s.body), s.doors_open, s.tyres_burst)))
             })?,
         )?;
@@ -1359,7 +1359,7 @@ impl Runtime {
         }
         let lua = Self::lua_of(vms, res).ok_or_else(|| format!("resource {res} is not started"))?;
         let r = (|| -> mlua::Result<Vec<u8>> {
-            let f: Function = lua.globals().get("__vimp_rt_in")?;
+            let f: Function = lua.globals().get("__vidino_rt_in")?;
             let out: mlua::LuaString = f.call((op, lua.create_string(a)?, lua.create_string(b)?, lua.create_string(payload)?))?;
             Ok(out.as_bytes().to_vec())
         })();
@@ -1367,7 +1367,7 @@ impl Runtime {
     }
 
     fn csharp_host(&self) -> PathBuf {
-        if let Some(p) = self.convar("vimp_csharp_host").filter(|s| !s.trim().is_empty()) {
+        if let Some(p) = self.convar("vidino_csharp_host").filter(|s| !s.trim().is_empty()) {
             return PathBuf::from(p.trim());
         }
         exe_dir().join("cs").join("CitizenFX.Core.Server.dll")
@@ -1385,12 +1385,12 @@ impl Runtime {
         if !bridge.running() {
             match lang {
                 Lang::Js => {
-                    let version = bridge.start(&self.program("vimp_js_node", SHIPPED_NODE, "node"))?;
-                    self.print(format!("[js] Node.js {version} runs the resources' server JavaScript (vimp_js)"));
+                    let version = bridge.start(&self.program("vidino_js_node", SHIPPED_NODE, "node"))?;
+                    self.print(format!("[js] Node.js {version} runs the resources' server JavaScript (vidino_js)"));
                 }
                 Lang::Cs => {
-                    let version = bridge.start_dotnet(&self.program("vimp_dotnet", SHIPPED_DOTNET, "dotnet"), &self.csharp_host())?;
-                    self.print(format!("[cs] .NET {version} runs the resources' server C# (vimp_csharp)"));
+                    let version = bridge.start_dotnet(&self.program("vidino_dotnet", SHIPPED_DOTNET, "dotnet"), &self.csharp_host())?;
+                    self.print(format!("[cs] .NET {version} runs the resources' server C# (vidino_csharp)"));
                 }
             }
         }
@@ -1643,13 +1643,13 @@ impl Runtime {
             luaval::install(&lua)?;
             let host = self.host_table(&lua, &r.name)?;
             lua.globals().set("__host", host.clone())?;
-            lua.load(PRELUDE).set_name("@vimp/prelude.lua").exec()?;
+            lua.load(PRELUDE).set_name("@vidino/prelude.lua").exec()?;
             // The prelude takes `__host` away; the second layer gets it again, and takes it away too.
             lua.globals().set("__host", host.clone())?;
-            lua.load(PRELUDE_COMPAT).set_name("@vimp/prelude_compat.lua").exec()?;
+            lua.load(PRELUDE_COMPAT).set_name("@vidino/prelude_compat.lua").exec()?;
             if !on.is_empty() {
                 lua.globals().set("__host", host)?;
-                lua.load(PRELUDE_RUNTIMES).set_name("@vimp/prelude_runtimes.lua").exec()?;
+                lua.load(PRELUDE_RUNTIMES).set_name("@vidino/prelude_runtimes.lua").exec()?;
             }
             Ok(())
         })();
@@ -1725,7 +1725,7 @@ impl Runtime {
             let t = timed(&self.host, &r.name, || format!("load [{f}]"));
             let run = (|| -> mlua::Result<()> {
                 // Through the prelude: FiveM's `hash` literals become numbers first.
-                let loader: Function = lua.globals().get("__vimp_load")?;
+                let loader: Function = lua.globals().get("__vidino_load")?;
                 let (chunk, err): (Option<Function>, Option<String>) =
                     loader.call((lua.create_string(&src)?, format!("@{}/{f}", r.name)))?;
                 let chunk = chunk.ok_or_else(|| lerr(err.unwrap_or_default()))?;
@@ -1810,7 +1810,7 @@ impl Runtime {
         true
     }
 
-    /// A replicated convar the server itself sets (vimp_features): players who join later get it with the rest.
+    /// A replicated convar the server itself sets (vidino_features): players who join later get it with the rest.
     /// The caller tells the players who are here.
     pub fn set_replicated(&mut self, name: &str, value: &str) {
         self.host.lock().unwrap().convars.insert(name.to_string(), (value.to_string(), true));
@@ -1845,7 +1845,7 @@ impl Runtime {
     fn principals(h: &Host, id: u16) -> Vec<String> {
         let mut v = vec![format!("player.{id}")];
         if let Some(p) = h.who(id) {
-            v.push(format!("identifier.vimp:{}", p.name));
+            v.push(format!("identifier.vidino:{}", p.name));
             if let Ok(a) = p.endpoint.parse::<std::net::SocketAddr>() {
                 v.push(format!("identifier.ip:{}", a.ip()));
             }
@@ -1925,7 +1925,7 @@ impl Runtime {
         if let Some(lua) = Self::lua_of(vms, &res) {
             let t = timed(host, &res, || format!("command [{cmd}]"));
             let r = (|| -> mlua::Result<()> {
-                let f: Function = lua.globals().get("__vimp_command")?;
+                let f: Function = lua.globals().get("__vidino_command")?;
                 f.call::<()>((cmd.clone(), src as i64, line.to_string()))
             })();
             t.done(host, &res);
@@ -2000,7 +2000,7 @@ impl Runtime {
             h.connecting.insert(id, Connecting { info, deferrals: Deferrals::default(), ran: false });
             h.cancel.push(false);
         }
-        Self::broadcast(&self.host, &self.vms, "__vimp_connecting", || "event [playerConnecting]".into(), |lua| {
+        Self::broadcast(&self.host, &self.vms, "__vidino_connecting", || "event [playerConnecting]".into(), |lua| {
             Ok(MultiValue::from_iter([Value::String(lua.create_string(name)?), Value::Integer(id.into())]))
         });
         let mut h = self.host.lock().unwrap();
@@ -2184,7 +2184,7 @@ impl Runtime {
     /// the player. Anything else it owns: entityModelChanged (entity, owner, kind, model, model before). Models
     /// are "0x" + 16 hex digits; the model before is all zeros the first time.
     pub fn entity_model(&mut self, net: u16, owner: u16, kind: u8, model: u64, was: u64) {
-        if kind == vimp_proto::ENTITY_PLAYER {
+        if kind == vidino_proto::ENTITY_PLAYER {
             let mut args = vec![0x93, 0xcd];
             args.extend_from_slice(&owner.to_be_bytes());
             push_hex64(&mut args, model);
@@ -2217,7 +2217,7 @@ impl Runtime {
         Self::dispatch(&self.host, &self.vms, if dead { "playerDied" } else { "playerRevived" }, &args, Some(id), false, None);
     }
 
-    /// VI:MP: a player's accepted pose exceeded the server-side movement speed threshold.
+    /// VI-DINO: a player's accepted pose exceeded the server-side movement speed threshold.
     pub fn player_move_suspicious(&mut self, id: u16, speed: f64, from: [f32; 3], to: [f32; 3]) {
         let args = move_suspicious_args(id, speed, from, to);
         Self::dispatch(&self.host, &self.vms, "playerMoveSuspicious", &args, Some(id), false, None);
@@ -2302,7 +2302,7 @@ impl Runtime {
         for id in late {
             self.discord_settled(id, None, "resources.vimp.app did not answer in time");
         }
-        Self::broadcast(&self.host, &self.vms, "__vimp_tick", || "tick".into(), |_| Ok(MultiValue::new()));
+        Self::broadcast(&self.host, &self.vms, "__vidino_tick", || "tick".into(), |_| Ok(MultiValue::new()));
         self.rt_tick();
         self.roll_usage(Instant::now());
     }
@@ -2323,7 +2323,7 @@ impl Runtime {
             let Some(lua) = Self::lua_of(&self.vms, &d.res) else { continue };
             let t = timed(&self.host, &d.res, || "HTTP answer".into());
             let r = (|| -> mlua::Result<()> {
-                let f: Function = lua.globals().get("__vimp_http")?;
+                let f: Function = lua.globals().get("__vidino_http")?;
                 let headers = lua.create_table()?;
                 for (k, v) in &d.response.headers {
                     headers.set(k.as_str(), v.as_str())?;
@@ -2383,14 +2383,14 @@ impl Runtime {
 
     /// Every started resource with what it took in the last second and the memory of its Lua state now, in the
     /// order they started.
-    pub fn resmon(&self) -> Vec<vimp_proto::blob::ResUsage> {
+    pub fn resmon(&self) -> Vec<vidino_proto::blob::ResUsage> {
         let luas = Self::all_luas(&self.vms);
         let h = self.host.lock().unwrap();
         luas.into_iter()
             .map(|(name, lua)| {
                 let u = h.usage.get(&name).copied().unwrap_or_default();
                 let mem_kb = (lua.used_memory() / 1024).min(u32::MAX as usize) as u32;
-                vimp_proto::blob::ResUsage { name, ms_per_s: u.last_ms, peak_ms: u.last_peak_ms, mem_kb }
+                vidino_proto::blob::ResUsage { name, ms_per_s: u.last_ms, peak_ms: u.last_peak_ms, mem_kb }
             })
             .collect()
     }
@@ -2461,7 +2461,7 @@ fn chat_lines(lua: &Lua, packed: &[u8]) -> Vec<String> {
 
 /// One string argument, packed as an argument list.
 /// msgpack of [sender, {damageType = 3, hitGlobalId = target, hitGlobalIds = {target}, weaponDamage = damage,
-/// weaponType = weapon, willKill = false}]: FiveM's weaponDamageEvent arguments, with the fields VI:MP has.
+/// weaponType = weapon, willKill = false}]: FiveM's weaponDamageEvent arguments, with the fields VI-DINO has.
 fn weapon_damage_args(from: u16, target: u16, damage: u16, weapon: u64) -> Vec<u8> {
     fn uint(v: u64, out: &mut Vec<u8>) {
         if v < 128 {
@@ -2646,7 +2646,7 @@ mod tests {
             ("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 's.js'\n"),
             ("s.js", "SetGameType('Races'); SetMapName('Beach'); console.log('browser labels ready');"),
         ]);
-        let mut rt = Runtime::new(HashMap::from([("vimp_js".into(), ("1".into(), false))]));
+        let mut rt = Runtime::new(HashMap::from([("vidino_js".into(), ("1".into(), false))]));
         rt.start(&r).unwrap();
         let (mut seen, mut out) = (Vec::new(), Vec::new());
         run_until(&mut rt, &mut seen, &mut out, |logs, _| logs.iter().any(|l| l.contains("browser labels ready")));
@@ -2673,10 +2673,10 @@ mod tests {
     #[test]
     fn the_server_time_is_the_cores_clock() {
         let root = tmp("server_time");
-        let script = "local t = GetVimpServerTime()\nprint(math.type(t), t >= 5000, t < 600000, GetGameTimer() < t)";
+        let script = "local t = GetVidinoServerTime()\nprint(math.type(t), t >= 5000, t < 600000, GetGameTimer() < t)";
         let r = res(&root, "clock", &[("fxmanifest.lua", "server_script 's.lua'"), ("s.lua", script)]);
         let mut rt = Runtime::new(HashMap::new());
-        // The core started 5 s before the scripts: GetVimpServerTime counts from it, GetGameTimer from the runtime.
+        // The core started 5 s before the scripts: GetVidinoServerTime counts from it, GetGameTimer from the runtime.
         rt.share_clock(Instant::now() - std::time::Duration::from_secs(5));
         rt.start(&r).unwrap();
         assert_eq!(prints(&mut rt), vec!["[clock] integer true true true"]);
@@ -2691,9 +2691,9 @@ mod tests {
         let root = tmp("server_time_js");
         let r = res(&root, "clockjs", &[
             ("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 's.js'\n"),
-            ("s.js", "const t = GetVimpServerTime(); console.log('server time ' + (Number.isInteger(t) && t >= 5000));"),
+            ("s.js", "const t = GetVidinoServerTime(); console.log('server time ' + (Number.isInteger(t) && t >= 5000));"),
         ]);
-        let mut rt = Runtime::new(HashMap::from([("vimp_js".into(), ("1".into(), false))]));
+        let mut rt = Runtime::new(HashMap::from([("vidino_js".into(), ("1".into(), false))]));
         rt.share_clock(Instant::now() - std::time::Duration::from_secs(5));
         rt.start(&r).unwrap();
         let (mut seen, mut out) = (Vec::new(), Vec::new());
@@ -2768,7 +2768,7 @@ mod tests {
     }
 
     fn tmp(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("vimp-script-{tag}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("vidino-script-{tag}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         d
     }
@@ -2786,9 +2786,9 @@ mod tests {
                     }, ':'))
                 end)
                 RegisterCommand('allowmove', function()
-                    local ok, err = VimpAllowTeleport(7, 2500)
+                    local ok, err = VidinoAllowTeleport(7, 2500)
                     SetConvar('test_move_allow', tostring(ok) .. ':' .. tostring(err))
-                    local bad, why = VimpAllowTeleport(7, 60001)
+                    local bad, why = VidinoAllowTeleport(7, 60001)
                     SetConvar('test_move_bad_allow', tostring(bad) .. ':' .. tostring(why))
                 end, false)
             "#),
@@ -2822,7 +2822,7 @@ mod tests {
 
     #[test]
     fn chat_moderation_commands_and_api_handle_permissions_and_errors() {
-        let root = std::env::temp_dir().join(format!("vimp-script-chat-moderation-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("vidino-script-chat-moderation-{}", std::process::id()));
         let driver = res(&root, "driver", &[
             ("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 's.lua'\n"),
             ("s.lua", r#"
@@ -2837,7 +2837,7 @@ mod tests {
                     print(('api boolean %s %s'):format(tostring(ok), tostring(err)))
                     ok, err = SetPlayerChatMuted({}, true)
                     print(('api table %s %s'):format(tostring(ok), tostring(err)))
-                    ok, err = VimpModeratePlayerChat('invalid', 2, true)
+                    ok, err = VidinoModeratePlayerChat('invalid', 2, true)
                     print(('api actor %s %s'):format(tostring(ok), tostring(err)))
                 end, true)
             "#),
@@ -2906,7 +2906,7 @@ mod tests {
     #[test]
     fn chat_moderation_does_not_replace_preexisting_commands() {
         for existing_command in ["mute", "unmute"] {
-            let root = std::env::temp_dir().join(format!("vimp-chat-command-conflicts-{}-{existing_command}", std::process::id()));
+            let root = std::env::temp_dir().join(format!("vidino-chat-command-conflicts-{}-{existing_command}", std::process::id()));
             let source = format!("RegisterCommand('{existing_command}', function() print('existing {existing_command}') end, false)\n");
             let existing = res(&root, "existing", &[
                 ("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 's.lua'\n"),
@@ -2994,7 +2994,7 @@ mod tests {
             ],
         );
         let mut rt = Runtime::new(HashMap::new());
-        let file = root.join("vimp.db");
+        let file = root.join("vidino.db");
         rt.set_db(Db::open(Some(&file)).unwrap());
         rt.start(&ox).unwrap();
         rt.start(&bank).unwrap();
@@ -3185,7 +3185,7 @@ mod tests {
         ] {
             assert!(j.contains(&format!("{{\"name\":\"{name}\"")), "no {name} in {j}");
         }
-        assert!(!j.contains("vimp/"), "our own wrappers are not named: {j}");
+        assert!(!j.contains("vidino/"), "our own wrappers are not named: {j}");
     }
 
     #[test]
@@ -3373,7 +3373,7 @@ mod tests {
         assert!(has("[b] read back 30 7.0 nil"), "{p:#?}");
         assert!(has(r#"{"x":[1,2,{"y":true}]}"#) == false);
         assert!(has("true"), "{p:#?}");
-        assert!(has("[b] JS scripts skipped: they run with `set vimp_js 1`"), "{p:#?}");
+        assert!(has("[b] JS scripts skipped: they run with `set vidino_js 1`"), "{p:#?}");
         assert!(has("[a] joining 7 Ana"), "{p:#?}");
         assert!(has("[a] net from 7: vec3(3.000000, 4.000000, 0.000000) v 5.0"), "{p:#?}");
         assert!(has("[a] cmd 0 world hello world"), "{p:#?}");
@@ -3461,8 +3461,8 @@ mod tests {
                     SetConvar('other_thing', '1')
                     RegisterCommand('acl', function(src)
                         print('acl', src, IsPlayerAceAllowed(src, 'command.kick'), IsPlayerAceAllowed(src, 'vip.sala'), IsAceAllowed('vip.sala'),
-                            IsPrincipalAceAllowed('group.admin', 'command.kick'), GetPlayerIdentifierByType(src, 'vimp'), DoesPlayerExist(src), DoesPlayerExist(99))
-                        print('ids', GetPlayerIdentifierByType(src, 'license'), GetPlayerIdentifier(src, 0), GetNumPlayerIdentifiers(src), GetGameName(), IsVimp())
+                            IsPrincipalAceAllowed('group.admin', 'command.kick'), GetPlayerIdentifierByType(src, 'vidino'), DoesPlayerExist(src), DoesPlayerExist(99))
+                        print('ids', GetPlayerIdentifierByType(src, 'license'), GetPlayerIdentifier(src, 0), GetNumPlayerIdentifiers(src), GetGameName(), IsVidino())
                     end, false)
                     local n = 0
                     for _, c in ipairs(GetRegisteredCommands()) do if c.resource == 'bridge' then n = n + 1 end end
@@ -3476,7 +3476,7 @@ mod tests {
         // As server.cfg would: before the resources start.
         assert!(rt.command("add_ace group.admin command allow", 0));
         assert!(rt.command("add_ace group.admin vip allow", 0));
-        assert!(rt.command("add_principal identifier.vimp:Ana group.admin", 0));
+        assert!(rt.command("add_principal identifier.vidino:Ana group.admin", 0));
         rt.start(&a).unwrap();
         rt.start(&b).unwrap();
         rt.player_joined(7, "Ana", "127.0.0.1:1", Some("00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff"));
@@ -3490,7 +3490,7 @@ mod tests {
             panic!("{:#?}", rt.take_out());
         }
         assert!(rt.command("acl", 8));
-        assert!(rt.command("test_ace identifier.vimp:Eva command.kick", 0));
+        assert!(rt.command("test_ace identifier.vidino:Eva command.kick", 0));
         assert!(rt.command("add_ace x y allow", 8)); // a player without the right cannot change the lists
         assert!(rt.command("test_ace x y", 0));
         std::thread::sleep(std::time::Duration::from_millis(30));
@@ -3511,7 +3511,7 @@ mod tests {
         assert!(has("[consumer] cfxlua 3 5 nil 5 nil true 5.0 7.0 vector3"), "{p:#?}");
         assert!(has(r#"[consumer] vectors vector3 true true quat 1.0 {"p":{"x":3,"y":4,"z":0}} vector3"#), "{p:#?}");
         assert!(has("[consumer] ids license:00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff license:00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff 4 fivem true"), "{p:#?}");
-        assert!(has("[consumer] ids nil vimp:Eva 2 fivem true"), "{p:#?}");
+        assert!(has("[consumer] ids nil vidino:Eva 2 fivem true"), "{p:#?}");
         assert!(has("[bridge] convar changed voice_x = yes") && !has("convar changed other_thing"), "{p:#?}");
         assert!(has("[consumer] commands of bridge 2"), "{p:#?}");
         // A resource's ExecuteCommand runs as the resource: it may not use another's restricted command.
@@ -3521,9 +3521,9 @@ mod tests {
         assert!(!has("kick by 8"), "{p:#?}");
         assert!(has("Access denied for command kick."), "{p:#?}");
         assert!(has("[bridge] hello from 8"), "{p:#?}");
-        assert!(has("[consumer] acl 7 true true true true vimp:Ana true false"), "{p:#?}");
-        assert!(has("[consumer] acl 8 false false false true vimp:Eva true false"), "{p:#?}");
-        assert!(has("identifier.vimp:Eva -> command.kick = false"), "{p:#?}");
+        assert!(has("[consumer] acl 7 true true true true vidino:Ana true false"), "{p:#?}");
+        assert!(has("[consumer] acl 8 false false false true vidino:Eva true false"), "{p:#?}");
+        assert!(has("identifier.vidino:Eva -> command.kick = false"), "{p:#?}");
         assert!(has("Access denied for command add_ace.") && has("x -> y = false"), "{p:#?}");
         // Only what was set as replicated goes to the clients: `shared` and, on the server, `direct`.
         let sent: Vec<&str> = out.iter().filter_map(|o| if let Out::State { key, .. } = o { Some(key.as_str()) } else { None }).collect();
@@ -3534,7 +3534,7 @@ mod tests {
 
     #[test]
     fn removing_a_vehicle_clears_script_seats_and_history_immediately() {
-        use vimp_proto::{Msg, ENTITY_VEHICLE, VERSION};
+        use vidino_proto::{Msg, ENTITY_VEHICLE, VERSION};
         let root = tmp("remove-vehicle-reads");
         let script = res(&root, "reads", &[
             ("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 's.lua'\n"),
@@ -3586,7 +3586,7 @@ mod tests {
 
     #[test]
     fn removing_an_occupant_keeps_its_history_out_of_a_new_entity() {
-        use vimp_proto::{Msg, ENTITY_VEHICLE, VERSION};
+        use vidino_proto::{Msg, ENTITY_VEHICLE, VERSION};
         let root = tmp("remove-occupant-reads");
         let script = res(&root, "reads", &[
             ("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 's.lua'\n"),
@@ -3680,7 +3680,7 @@ mod tests {
 
     #[test]
     fn state_bag_handle_resolvers_follow_the_live_entity_registry() {
-        use vimp_proto::{Msg, ENTITY_VEHICLE, VERSION};
+        use vidino_proto::{Msg, ENTITY_VEHICLE, VERSION};
         let root = tmp("bag-handles");
         let node = node_here();
         let manifest = if node {
@@ -3753,12 +3753,12 @@ mod tests {
         let mut core = crate::Core::new(crate::Config::default());
         core.on_datagram("127.0.0.1:10001".parse().unwrap(), &Msg::Hello { version: VERSION, name: "Ana".into() }.encode(), 0);
         let seed = core.entity_view(core.player_ids()[0]).unwrap();
-        let mut rt = Runtime::new(HashMap::from([("vimp_js".into(), ("1".into(), false))]));
+        let mut rt = Runtime::new(HashMap::from([("vidino_js".into(), ("1".into(), false))]));
         rt.start(&r).unwrap();
         rt.sync_entities(vec![EntityView { net: 42, kind: ENTITY_VEHICLE, ..seed }]);
         for (phase, js_command) in [("live", "jslive"), ("gone", "jsgone"), ("reused", "jsreused")] {
             if phase == "reused" {
-                rt.sync_entities(vec![EntityView { net: 42, kind: vimp_proto::ENTITY_PED, ..seed }]);
+                rt.sync_entities(vec![EntityView { net: 42, kind: vidino_proto::ENTITY_PED, ..seed }]);
             }
             assert!(rt.command(phase, 0));
             assert_eq!(rt.convar("bag_lua").as_deref(), Some(phase));
@@ -3911,7 +3911,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    const PRELUDE_TEST_VEC: &str = "function vector3(x,y,z) return setmetatable({x,y,z}, {__vimp_vec=3}) end";
+    const PRELUDE_TEST_VEC: &str = "function vector3(x,y,z) return setmetatable({x,y,z}, {__vidino_vec=3}) end";
 
     #[test]
     fn client_voice_channel_and_target_removals() {
@@ -3947,18 +3947,18 @@ mod tests {
             MumbleAddVoiceTargetPlayer(1, 1007)
             MumbleAddVoiceTargetPlayer(1, 1008)
             MumbleAddVoiceTargetChannel(1, 9)
-            __vimp_tick()
+            __vidino_tick()
             assert(sent[1].channel == 12 and sent[1].p42 and sent[1].p7 and sent[1].p8 and sent[1].channel9)
 
             MumbleRemoveVoiceTargetPlayer(1, 1007)
             MumbleClearVoiceChannel()
-            __vimp_tick()
+            __vidino_tick()
             assert(#sent == 2 and sent[2].channel == 0)
             assert(sent[2].p42 and not sent[2].p7 and sent[2].p8 and sent[2].channel9)
 
             MumbleRemoveVoiceTargetPlayer(1, PlayerId())
             MumbleRemoveVoiceTargetPlayer(1, 1007)
-            __vimp_tick()
+            __vidino_tick()
             assert(#sent == 3 and not sent[3].p42 and not sent[3].p7 and sent[3].p8 and sent[3].channel9)
         "#).exec().unwrap();
     }
@@ -4185,9 +4185,9 @@ mod tests {
             local cx, cy = GetNuiCursorPosition()
             assert(cx == 320 and cy == 180)
             assert(SetCursorLocation(0.5, 0.25) == true)
-            __vimp_nui_call('ping', '{"msg":"hi"}', 1)
-            __vimp_nui_call('typed', '{}', 2)
-            __vimp_nui_call('boom', '{}', 3)
+            __vidino_nui_call('ping', '{"msg":"hi"}', 1)
+            __vidino_nui_call('typed', '{}', 2)
+            __vidino_nui_call('boom', '{}', 3)
         "#).exec().unwrap();
 
         assert_eq!(*msgs.lock().unwrap(), vec!["{\"ok\":true}", "{\"raw\":1}"]);
@@ -4260,7 +4260,7 @@ mod tests {
 
     #[test]
     fn shipped_programs_come_first() {
-        let dir = std::env::temp_dir().join(format!("vimp-bundled-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("vidino-bundled-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(bundled(&dir, &[&["node", "node.exe"]]), None);
         std::fs::create_dir_all(dir.join("node").join("bin")).unwrap();
@@ -4372,7 +4372,7 @@ mod tests {
             ],
         );
         let mut conv = HashMap::new();
-        conv.insert("vimp_js".to_string(), ("1".to_string(), false));
+        conv.insert("vidino_js".to_string(), ("1".to_string(), false));
         let mut rt = Runtime::new(conv);
         rt.start(&a).unwrap();
         rt.start(&j).unwrap();
@@ -4399,7 +4399,7 @@ mod tests {
                 ("tick.js", "setTick(function notInTheTrace() {}); setTick(() => new Promise(() => {}));"),
             ],
         );
-        let mut rt = Runtime::new(HashMap::from([("vimp_js".into(), ("1".into(), false))]));
+        let mut rt = Runtime::new(HashMap::from([("vidino_js".into(), ("1".into(), false))]));
         rt.start(&noisy).unwrap();
         rt.start(&target).unwrap();
         let prof = rt.profiler();
@@ -4435,7 +4435,7 @@ mod tests {
             }, false);
         "#;
         let target = res(&root, "target", &[("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 's.js'"), ("s.js", script)]);
-        let mut rt = Runtime::new(HashMap::from([("vimp_js".into(), ("1".into(), false))]));
+        let mut rt = Runtime::new(HashMap::from([("vidino_js".into(), ("1".into(), false))]));
         rt.start(&target).unwrap();
         assert_eq!(rt.profiler_command(&["profiler", "resource", "target"], &root), ["Started recording: profiler record stop ends it"]);
         rt.tick();
@@ -4478,7 +4478,7 @@ mod tests {
         let script = "RegisterCommand('fire_' + GetCurrentResourceName(), () => { setTimeout(() => console.log('timer fired'), 1); }, false);";
         let target = res(&root, "target", &[("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 's.js'"), ("s.js", script)]);
         let noise = res(&root, "noise", &[("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 's.js'"), ("s.js", script)]);
-        let mut rt = Runtime::new(HashMap::from([("vimp_js".into(), ("1".into(), false))]));
+        let mut rt = Runtime::new(HashMap::from([("vidino_js".into(), ("1".into(), false))]));
         rt.start(&target).unwrap();
         rt.start(&noise).unwrap();
         rt.profiler_command(&["profiler", "resource", "target", "1"], &root);
@@ -4587,7 +4587,7 @@ mod tests {
             ],
         );
         let mut conv = HashMap::new();
-        conv.insert("vimp_js".to_string(), ("1".to_string(), false));
+        conv.insert("vidino_js".to_string(), ("1".to_string(), false));
         let mut rt = Runtime::new(conv);
         rt.start(&a).unwrap();
         rt.start(&j).unwrap();
@@ -4654,7 +4654,7 @@ mod tests {
             ],
         );
         let mut conv = HashMap::new();
-        conv.insert("vimp_js".to_string(), ("on".to_string(), false));
+        conv.insert("vidino_js".to_string(), ("on".to_string(), false));
         let mut rt = Runtime::new(conv);
         rt.start(&bad).unwrap();
         fire(&rt, "boom");
@@ -4679,10 +4679,10 @@ mod tests {
             health: 0,
             weapon: None,
             vehicle: None,
-            state: (kind == 2).then_some(vimp_proto::VehState::UNSAID),
+            state: (kind == 2).then_some(vidino_proto::VehState::UNSAID),
             ..EntityView::default()
         };
-        let state = vimp_proto::VehState {
+        let state = vidino_proto::VehState {
             doors_open: 0b10,
             tyres_burst: 0b1_0000,
             body: 125,
@@ -4768,11 +4768,11 @@ mod tests {
         let mut rows = parked_and_driven();
         let car = rows.iter_mut().find(|e| e.net == 20).unwrap();
         car.generation = 42;
-        car.plate = vimp_proto::read_plate(b"\0OLD");
+        car.plate = vidino_proto::read_plate(b"\0OLD");
         rt.sync_entities(rows);
         fire(&rt, "check");
         assert_eq!(rt.take_out(), [
-            Out::VehiclePlate { net: 20, generation: 42, plate: vimp_proto::Plate::pinned("AB  1234").unwrap() },
+            Out::VehiclePlate { net: 20, generation: 42, plate: vidino_proto::Plate::pinned("AB  1234").unwrap() },
             Out::Print("[plates] ok".into()),
         ]);
         std::fs::remove_dir_all(root).unwrap();
@@ -4842,7 +4842,7 @@ mod tests {
         rt.sync_entities(parked_and_driven());
         fire(&rt, "read");
         fire(&rt, "read2");
-        let liar = vimp_proto::VehState { doors_open: 0xFF, tyres_burst: 0xFF, ..vimp_proto::VehState::UNSAID };
+        let liar = vidino_proto::VehState { doors_open: 0xFF, tyres_burst: 0xFF, ..vidino_proto::VehState::UNSAID };
         let mut rows = parked_and_driven();
         rows.push(EntityView { net: 22, velocity: [f32::MAX; 3], state: Some(liar), ..rows[3] });
         rt.sync_entities(rows);
@@ -4913,7 +4913,7 @@ mod tests {
             ],
         );
         let mut conv = HashMap::new();
-        conv.insert("vimp_js".to_string(), ("1".to_string(), false));
+        conv.insert("vidino_js".to_string(), ("1".to_string(), false));
         let mut rt = Runtime::new(conv);
         rt.start(&j).unwrap();
         let (mut seen, mut out) = (Vec::new(), Vec::new());
@@ -4941,7 +4941,7 @@ mod tests {
             console.log(`js made ${zone} ${yard} ${JSON.stringify(GetColshapeSphereData(zone))} ${IsPointInsideColshape(yard, 8, 1, 2)} ${IsColshapeEntityTypeSet(zone, 0)}`);
         "#;
         let j = res(&root, "j", &[("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 'server.js'\n"), ("server.js", script)]);
-        let mut rt = Runtime::new(HashMap::from([("vimp_js".to_string(), ("1".to_string(), false))]));
+        let mut rt = Runtime::new(HashMap::from([("vidino_js".to_string(), ("1".to_string(), false))]));
         rt.start(&j).unwrap();
         let (mut seen, mut out) = (Vec::new(), Vec::new());
         run_until(&mut rt, &mut seen, &mut out, |p, _| p.iter().any(|s| s.contains("js made")));
@@ -4958,12 +4958,12 @@ mod tests {
         let root = tmp("jsnonode");
         let r = res(&root, "r", &[("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 's.js'\n"), ("s.js", "console.log('no');\n")]);
         let mut conv = HashMap::new();
-        conv.insert("vimp_js".to_string(), ("1".to_string(), false));
-        conv.insert("vimp_js_node".to_string(), ("vimp-no-such-node-here".to_string(), false));
+        conv.insert("vidino_js".to_string(), ("1".to_string(), false));
+        conv.insert("vidino_js_node".to_string(), ("vidino-no-such-node-here".to_string(), false));
         let mut rt = Runtime::new(conv);
         rt.start(&r).unwrap();
         let p = prints(&mut rt);
-        assert!(p.iter().any(|s| s.contains("[r] its JavaScript does not run: Node.js not found (vimp-no-such-node-here)")), "{p:#?}");
+        assert!(p.iter().any(|s| s.contains("[r] its JavaScript does not run: Node.js not found (vidino-no-such-node-here)")), "{p:#?}");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -4995,7 +4995,7 @@ mod tests {
             ],
         );
         let mut conv = HashMap::new();
-        conv.insert("vimp_js".to_string(), ("1".to_string(), false));
+        conv.insert("vidino_js".to_string(), ("1".to_string(), false));
         let mut rt = Runtime::new(conv);
         rt.start(&r).unwrap();
         let p = prints(&mut rt);
@@ -5065,9 +5065,9 @@ mod tests {
 
     fn csharp_on(built: &std::path::Path) -> HashMap<String, (String, bool)> {
         let mut conv = HashMap::new();
-        conv.insert("vimp_csharp".to_string(), ("1".to_string(), false));
+        conv.insert("vidino_csharp".to_string(), ("1".to_string(), false));
         let host = built.join("CitizenFX.Core.Server.dll").to_string_lossy().to_string();
-        conv.insert("vimp_csharp_host".to_string(), (host, false));
+        conv.insert("vidino_csharp_host".to_string(), (host, false));
         conv
     }
 
@@ -5136,11 +5136,11 @@ mod tests {
         let mut rt = Runtime::new(HashMap::new());
         rt.start(&r).unwrap();
         let p = prints(&mut rt);
-        assert!(p.iter().any(|s| s.contains("[r] C# assemblies skipped: they run with `set vimp_csharp 1`")), "{p:#?}");
+        assert!(p.iter().any(|s| s.contains("[r] C# assemblies skipped: they run with `set vidino_csharp 1`")), "{p:#?}");
         rt.stop("r");
         let mut conv = HashMap::new();
-        conv.insert("vimp_csharp".to_string(), ("1".to_string(), false));
-        conv.insert("vimp_csharp_host".to_string(), (root.join("nothing.dll").to_string_lossy().to_string(), false));
+        conv.insert("vidino_csharp".to_string(), ("1".to_string(), false));
+        conv.insert("vidino_csharp_host".to_string(), (root.join("nothing.dll").to_string_lossy().to_string(), false));
         let mut rt = Runtime::new(conv);
         rt.start(&r).unwrap();
         let p = prints(&mut rt);
@@ -5163,8 +5163,8 @@ mod tests {
                     exports('refused', function() Wait(20) return false, 'no money' end)
                     exports('broken', function() Wait(20) error('broken export') end)
                     exports('run', function(cb) CreateThread(function() print('callback gave ' .. tostring(cb(1))) end) end)
-                    exports('mark', function() return (__vimp_reffunc(print):match(':(%d+)$')) end)
-                    exports('gone', function(id) return not pcall(__vimp_callref, id, msgpack.pack_args()) end)
+                    exports('mark', function() return (__vidino_reffunc(print):match(':(%d+)$')) end)
+                    exports('gone', function(id) return not pcall(__vidino_callref, id, msgpack.pack_args()) end)
                     exports('self_ref', function(cb)
                         print('self ref ' .. tostring(type(cb) == 'table' and type(cb.__cfx_functionReference) == 'string' and cb(4)))
                     end)
@@ -5188,10 +5188,10 @@ mod tests {
                     local fine, err = pcall(function() return exports.a:broken() end)
                     print('broken ' .. tostring(fine) .. ' ' .. tostring(tostring(err):find('broken export') ~= nil))
                     -- The two references a waiting call makes are used once and then let go.
-                    local mine = tonumber(__vimp_reffunc(print):match(':(%d+)$'))
+                    local mine = tonumber(__vidino_reffunc(print):match(':(%d+)$'))
                     local theirs = tonumber(exports.a:mark())
                     exports.a:later(1)
-                    print('let go ' .. tostring(not pcall(__vimp_callref, mine + 1, msgpack.pack_args())) .. ' ' .. tostring(exports.a:gone(theirs + 1)))
+                    print('let go ' .. tostring(not pcall(__vidino_callref, mine + 1, msgpack.pack_args())) .. ' ' .. tostring(exports.a:gone(theirs + 1)))
                     exports.a:run(function(n) Wait(20) return n + 1 end)
                     "#,
                 ),
@@ -5249,7 +5249,7 @@ mod tests {
             ],
         );
         let mut conv = HashMap::new();
-        conv.insert("vimp_js".to_string(), ("1".to_string(), false));
+        conv.insert("vidino_js".to_string(), ("1".to_string(), false));
         let mut rt = Runtime::new(conv);
         rt.start(&a).unwrap();
         rt.start(&j).unwrap();

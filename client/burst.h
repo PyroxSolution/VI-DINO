@@ -1,5 +1,5 @@
 // C3: automatic fire at its real rate. The decisions only, no game (burst_test.exe checks them); the game side is the
-// shot block of vimp.cpp (ours) and combatsync.h (a copy's).
+// shot block of vidino.cpp (ours) and combatsync.h (a copy's).
 //
 // A player's game sends a SHOOT event at most every 120 ms (8 a second; the server relays 20 a second, burst 30), but
 // an automatic weapon fires faster: in a game on 0.3.5-beta.2 (17-12), 43 SHOOT events went out for 144 shots, the
