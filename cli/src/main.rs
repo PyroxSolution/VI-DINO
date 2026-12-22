@@ -514,7 +514,7 @@ fn wait_for_exit(pid: u32) {
     // Its exit is seen before Windows has let go of its files.
     std::thread::sleep(Duration::from_secs(2));
     let start = Instant::now();
-    while game_running() && start.elapsed() < Duration::from_secs(20) {
+    while client_held() && start.elapsed() < Duration::from_secs(20) {
         std::thread::sleep(Duration::from_millis(250));
     }
 }
@@ -535,9 +535,11 @@ fn mods_cleanup() -> Vec<String> {
     }
 }
 
-/// Whether a game VI-DINO started still runs: someone alive (the guard, or a `vidino play` starting) holds the client.
+/// Whether someone alive (a guard, or a `vidino play` starting) holds the client, to take it out of the mods after its
+/// game. Not whether a game runs: nobody holds a client that stays (`stays_installed`), and the window follows the
+/// processes of the game it started for that (`modguard::GameTree`).
 #[cfg_attr(not(windows), allow(dead_code))]
-fn game_running() -> bool {
+fn client_held() -> bool {
     mods_guard().in_use(&modguard::alive)
 }
 

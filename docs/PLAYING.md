@@ -171,8 +171,9 @@ in Explorer: send that file to whoever helps you (Discord, a GitHub issue). It h
 - `config.ini`, with the value of any key that names a password, token or secret replaced by `<removed>`.
 
 Each log is cut to its last 2 MB. It holds your player name and your folders' paths. "Open the logs folder", under
-the button, opens the folder beside `config.ini`. If the game is not seen within 2 minutes of Connect, the launcher
-says so and points here.
+the button, opens the folder beside `config.ini`. The launcher follows the program it started and what that one
+starts, and says "In game" while one of them runs. If none is seen within 2 minutes of Connect, or the game closes
+before those 2 minutes, it says so and points here.
 
 "cannot start ...: The requested operation requires elevation (os error 740)": the build chosen in Settings is a
 program that asks for administrator rights. Most often it is `AmericasLauncher.exe` in the game's folder, which is

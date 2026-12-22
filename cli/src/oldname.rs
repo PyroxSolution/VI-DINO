@@ -70,7 +70,7 @@ pub fn move_folders() -> Vec<String> {
 /// or would look for its key under the old name when it reconnects.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn may_move() -> bool {
-    !crate::game_running() && !crate::modguard::runs("game_scarlett_master.exe")
+    !crate::client_held() && !crate::modguard::runs("game_scarlett_master.exe")
 }
 
 #[derive(Debug, PartialEq)]

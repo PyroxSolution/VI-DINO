@@ -13,6 +13,9 @@
 //! window, or the guard of another game then takes the files out (`cleanup`).
 //!
 //! vidino.ini is not one of these files: it holds the player's in-game settings and loads nothing by itself.
+//!
+//! Most games have no guard: their client stays in the mods (`stays_installed` in main.rs). Whether a game runs is
+//! therefore told by its processes (`GameTree`), which the guard and the window both follow, never by the manifest.
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -209,7 +212,8 @@ impl Guard {
         std::fs::write(&self.manifest, m.text()).map_err(|e| format!("cannot write {}: {e}", self.manifest.display()))
     }
 
-    /// Whether a live session holds the client: a game VI-DINO started still runs. Reads only, no lock.
+    /// Whether a live session holds the client, to take it out after its game. Reads only, no lock. A game whose
+    /// client stays in the mods has no session here.
     pub fn in_use(&self, alive: &dyn Fn(&Session) -> bool) -> bool {
         self.load().sessions.iter().any(alive)
     }
@@ -345,52 +349,80 @@ fn take_out(m: &mut Manifest) -> Removed {
 /// Programs a game's process tree may start that are not the game: they do not keep the client in.
 const NOT_THE_GAME: &[&str] = &["vidino.exe", "vimp.exe", "conhost.exe", "werfault.exe", "werfaultsecure.exe"];
 
+/// How long between two looks at a game's processes.
+const LOOK_EVERY: Duration = Duration::from_millis(500);
+
+/// A started game, by its processes: the one it began with and everything that one started (a larp that hands the
+/// game on, a layer's injector...). The guard follows one to take the client out after it, and the window to know
+/// whether the game it started is open.
+pub struct GameTree {
+    watched: Vec<Session>,
+    /// The game's program (game_scarlett_master.exe), looked for too once nothing else is left, in case the game
+    /// was started and its parent ended between two looks.
+    name: Option<String>,
+    /// Only a program started from then on is this game's (a process's creation time).
+    since: u64,
+}
+
+impl GameTree {
+    pub fn new(root: Session, name: Option<&str>, since: u64) -> GameTree {
+        GameTree { watched: vec![root], name: name.map(str::to_string), since }
+    }
+
+    /// Whether the game runs. It is gone when two looks in a row, half a second apart, find nothing of it.
+    pub fn runs(&mut self) -> bool {
+        self.look() || {
+            std::thread::sleep(LOOK_EVERY);
+            self.look()
+        }
+    }
+
+    /// One look at the running programs: whether something of the game is among them. What it started since the
+    /// last look is followed from now on, and what ended no longer is.
+    pub fn look(&mut self) -> bool {
+        self.step(&sys::processes(), &Session::of, &alive)
+    }
+
+    fn step(&mut self, procs: &[Proc], session: &dyn Fn(u32) -> Session, alive: &dyn Fn(&Session) -> bool) -> bool {
+        // New children of what we watch (started after their parent, so not a reused pid).
+        let mut added = true;
+        while added {
+            added = false;
+            for p in procs {
+                if self.watched.iter().any(|w| w.pid == p.pid) || NOT_THE_GAME.contains(&p.name.to_ascii_lowercase().as_str()) {
+                    continue;
+                }
+                if let Some(parent) = self.watched.iter().find(|w| w.pid == p.ppid) {
+                    let s = session(p.pid);
+                    if s.created == 0 || parent.created == 0 || s.created >= parent.created {
+                        self.watched.push(s);
+                        added = true;
+                    }
+                }
+            }
+        }
+        self.watched.retain(|w| procs.iter().any(|p| p.pid == w.pid) && alive(w));
+        if self.watched.is_empty() {
+            let late = self.name.as_ref().and_then(|g| {
+                procs.iter().filter(|p| p.name.eq_ignore_ascii_case(g)).map(|p| session(p.pid)).find(|s| s.created >= self.since)
+            });
+            self.watched.extend(late);
+        }
+        !self.watched.is_empty()
+    }
+}
+
 /// Whether a program of this name runs now.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub fn runs(name: &str) -> bool {
     sys::processes().iter().any(|p| p.name.eq_ignore_ascii_case(name))
 }
 
-/// Waits until the process `root` and everything it started (a larp that hands the game on, VODKA's
-/// injector...) are gone. `game_name` (game_scarlett_master.exe) is looked for too once they are, in case the
-/// game was started and its parent ended between two looks.
+/// Waits until the game that began with the process `root` is gone (`GameTree`).
 pub fn wait_for_tree(root: Session, game_name: Option<&str>, since: u64) {
-    let mut watched: Vec<Session> = vec![root];
-    let mut idle_checks = 0;
-    loop {
-        let procs = sys::processes();
-        // New children of what we watch (started after their parent, so not a reused pid).
-        let mut added = true;
-        while added {
-            added = false;
-            for p in &procs {
-                if watched.iter().any(|w| w.pid == p.pid) || NOT_THE_GAME.contains(&p.name.to_ascii_lowercase().as_str()) {
-                    continue;
-                }
-                if let Some(parent) = watched.iter().find(|w| w.pid == p.ppid) {
-                    let s = Session::of(p.pid);
-                    if s.created == 0 || parent.created == 0 || s.created >= parent.created {
-                        watched.push(s);
-                        added = true;
-                    }
-                }
-            }
-        }
-        watched.retain(|w| procs.iter().any(|p| p.pid == w.pid) && alive(w));
-        if watched.is_empty() {
-            let late = game_name.and_then(|g| {
-                procs.iter().find(|p| p.name.eq_ignore_ascii_case(g)).map(|p| Session::of(p.pid)).filter(|s| s.created >= since)
-            });
-            match late {
-                Some(s) => watched.push(s),
-                // Twice in a row, half a second apart: nothing of the game is left.
-                None if idle_checks >= 1 => return,
-                None => idle_checks += 1,
-            }
-        } else {
-            idle_checks = 0;
-        }
-        std::thread::sleep(Duration::from_millis(500));
+    let mut game = GameTree::new(root, game_name, since);
+    while game.runs() {
+        std::thread::sleep(LOOK_EVERY);
     }
 }
 
@@ -732,6 +764,74 @@ mod tests {
         assert!(!alive(&Session { pid: me.pid, created: me.created + 1 }), "a reused pid is another process");
         assert!(!alive(&Session { pid: 0, created: 0 }));
         assert!(sys::processes().iter().any(|p| p.pid == me.pid));
+    }
+
+    /// A process as the system lists it: pid, parent, program, creation time.
+    type Row = (u32, u32, &'static str, u64);
+
+    /// One look of `t` at a made-up list of processes.
+    fn look(t: &mut GameTree, rows: &[Row]) -> bool {
+        let procs: Vec<Proc> = rows.iter().map(|r| Proc { pid: r.0, ppid: r.1, name: r.2.into() }).collect();
+        let session = |pid: u32| Session { pid, created: rows.iter().find(|r| r.0 == pid).map_or(0, |r| r.3) };
+        t.step(&procs, &session, &|s| session(s.pid) == *s)
+    }
+
+    const EXPLORER: Row = (5, 1, "explorer.exe", 1);
+    const PLAY: Row = (10, 5, "vidino.exe", 100);
+    const GUARD: Row = (11, 10, "vidino.exe", 130);
+    const LAYER: Row = (20, 10, "larp.exe", 120);
+    const GAME: Row = (30, 20, "Game_Scarlett_Master.exe", 150);
+
+    /// As the window follows a game: from the `vidino play` it ran.
+    fn followed() -> GameTree {
+        GameTree::new(Session { pid: PLAY.0, created: PLAY.3 }, Some("game_scarlett_master.exe"), PLAY.3)
+    }
+
+    /// The client stays in the mods, so nobody holds it: the game is still seen while its processes run.
+    #[test]
+    fn a_game_runs_while_what_vidino_play_started_does() {
+        let mut t = followed();
+        assert!(look(&mut t, &[EXPLORER, PLAY]));
+        assert!(look(&mut t, &[EXPLORER, PLAY, LAYER]));
+        assert!(look(&mut t, &[EXPLORER, LAYER]), "vidino play ended, and the layer runs the game");
+        assert!(!look(&mut t, &[EXPLORER]), "it closed");
+        // The guard of a game with one is not the game.
+        let mut t = followed();
+        assert!(look(&mut t, &[PLAY, LAYER, GUARD]));
+        assert!(!look(&mut t, &[GUARD]));
+    }
+
+    #[test]
+    fn a_game_handed_on_is_still_the_same_game() {
+        // Seen while its layer was there: followed on its own after.
+        let mut t = followed();
+        assert!(look(&mut t, &[PLAY, LAYER, GAME]));
+        assert!(look(&mut t, &[GAME]));
+        assert!(!look(&mut t, &[]));
+        // The layer came and went between two looks: found by its program's name, not taking one that ran before.
+        let older: Row = (40, 5, "game_scarlett_master.exe", 50);
+        let mut t = followed();
+        assert!(look(&mut t, &[older, PLAY]));
+        assert!(!look(&mut t, &[older]));
+        assert!(look(&mut t, &[older, GAME]));
+        assert!(!look(&mut t, &[older]));
+    }
+
+    #[test]
+    fn another_game_or_a_reused_pid_is_not_this_game() {
+        // A server picked in F2: the game runs vidino.exe, which waits for it to close and starts another one.
+        let (switch, next): (Row, Row) = ((50, LAYER.0, "vidino.exe", 300), (60, 50, "larp.exe", 320));
+        let mut t = followed();
+        assert!(look(&mut t, &[PLAY, LAYER]));
+        assert!(look(&mut t, &[LAYER, switch]));
+        assert!(!look(&mut t, &[switch, next]));
+        // The layer's pid, given to a program started later, and what names it as its parent from before.
+        let mut t = followed();
+        assert!(look(&mut t, &[PLAY, LAYER]));
+        assert!(!look(&mut t, &[(LAYER.0, 5, "notepad.exe", 900)]));
+        let mut t = followed();
+        assert!(look(&mut t, &[PLAY, (70, PLAY.0, "old.exe", 20)]));
+        assert!(!look(&mut t, &[(70, PLAY.0, "old.exe", 20)]), "started before vidino play: not its child");
     }
 
     #[test]

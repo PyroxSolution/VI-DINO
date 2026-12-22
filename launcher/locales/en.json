@@ -481,6 +481,8 @@
   "join.failed": "Could not connect",
   "join.failed.action": "Open the game once first",
   "join.err.nodata": "This PC has never opened the game with {build}, so VI-DINO has nothing to start from yet. Open the game once on its own with {build} (its own launcher or shortcut, not VI-DINO), wait until you reach the main menu, then close it and press Connect again. You only need to do this once.",
+  "join.err.notopen": "The game did not open within {s} s. Settings > Save diagnostics makes a .zip with the logs to send.",
+  "join.err.closed": "The game closed while it was starting. If you did not close it, Settings > Save diagnostics makes a .zip with the logs to send.",
   "join.started": "Game starting",
   "join.started.sub": "The game is loading: it takes a minute or two. This window says when you are in.",
   "session.starting": "Starting game · <b>{name}</b>",

@@ -436,6 +436,8 @@
   "join.failed": "Verbindung fehlgeschlagen",
   "join.failed.action": "Starte das Spiel zuerst einmal",
   "join.err.nodata": "Dieser PC hat das Spiel noch nie mit {build} gestartet, daher hat VI-DINO noch nichts, womit es beginnen kann. Starte das Spiel einmal allein mit {build} (über dessen eigenen Launcher oder Verknüpfung, nicht über VI-DINO), warte bis zum Hauptmenü, schließe es und klicke dann erneut auf Verbinden. Das ist nur einmal nötig.",
+  "join.err.notopen": "Das Spiel hat sich nicht innerhalb von {s} s geöffnet. Einstellungen > Diagnose speichern erstellt eine .zip mit den Logs zum Senden.",
+  "join.err.closed": "Das Spiel hat sich beim Starten geschlossen. Falls du es nicht selbst geschlossen hast: Einstellungen > Diagnose speichern erstellt eine .zip mit den Logs zum Senden.",
   "join.started": "Spiel startet",
   "join.started.sub": "Das Spiel lädt: das dauert ein bis zwei Minuten. Dieses Fenster zeigt an, wenn du drin bist.",
   "session.starting": "Spiel startet · <b>{name}</b>",

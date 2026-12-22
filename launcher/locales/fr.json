@@ -436,6 +436,8 @@
   "join.failed": "Connexion impossible",
   "join.failed.action": "Lancez d'abord le jeu une fois",
   "join.err.nodata": "Ce PC n'a jamais lancé le jeu avec {build}, donc VI-DINO n'a encore rien à partir de quoi démarrer. Lancez le jeu une fois seul avec {build} (son propre launcher ou raccourci, pas VI-DINO), attendez le menu principal, fermez-le puis cliquez à nouveau sur Connexion. Il suffit de le faire une fois.",
+  "join.err.notopen": "Le jeu ne s'est pas ouvert en {s} s. Paramètres > Enregistrer le diagnostic crée un .zip avec les journaux à envoyer.",
+  "join.err.closed": "Le jeu s'est fermé pendant son démarrage. Si ce n'est pas vous qui l'avez fermé, Paramètres > Enregistrer le diagnostic crée un .zip avec les journaux à envoyer.",
   "join.started": "Lancement du jeu",
   "join.started.sub": "Le jeu charge : cela prend une à deux minutes. Cette fenêtre indique quand vous y êtes.",
   "session.starting": "Lancement du jeu · <b>{name}</b>",

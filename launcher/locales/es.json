@@ -446,6 +446,8 @@
   "join.failed": "No se pudo conectar",
   "join.failed.action": "Abre el juego una vez primero",
   "join.err.nodata": "Este PC nunca ha abierto el juego con {build}, así que VI-DINO todavía no tiene desde dónde empezar. Abre el juego una vez por su cuenta con {build} (su propio launcher o acceso directo, no VI-DINO), espera a llegar al menú principal, ciérralo y vuelve a pulsar Conectar. Solo hay que hacerlo una vez.",
+  "join.err.notopen": "El juego no se abrió en {s} s. Ajustes > Guardar diagnóstico crea un .zip con los logs para enviar.",
+  "join.err.closed": "El juego se cerró mientras se iniciaba. Si no lo cerraste tú, Ajustes > Guardar diagnóstico crea un .zip con los logs para enviar.",
   "join.started": "Iniciando el juego",
   "join.started.sub": "El juego está cargando: tarda uno o dos minutos. Esta ventana avisa cuando ya estés dentro.",
   "session.starting": "Iniciando el juego · <b>{name}</b>",

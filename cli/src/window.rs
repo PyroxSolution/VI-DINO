@@ -28,6 +28,7 @@ use crate::hostcfg::{self, HostCfg};
 use crate::hub;
 use crate::ini::Ini;
 use crate::masterlist;
+use crate::modguard::{GameTree, Session};
 use crate::news;
 use crate::rescache;
 use crate::update::{self, Release};
@@ -1437,29 +1438,32 @@ struct Host {
     session: Mutex<String>,
 }
 
-/// No game of ours, or one we stopped following.
-/// What `vidino play` left: whether it ended well, and what it said on stderr (or why it was stopped).
+/// What `vidino play` left: whether it ended well, what it said on stderr (or why it was stopped), and the game it
+/// started, to follow.
 struct PlayOut {
     success: bool,
     stderr: String,
+    game: GameTree,
 }
 
 /// How long `vidino play` may say nothing before the launcher stops it (its data copy says something every 2 s).
 const PLAY_STALL: Duration = Duration::from_secs(240);
 
+/// No game of ours, or one we stopped following.
 const STAGE_NONE: u8 = 0;
 /// Connect was pressed: resources, the client, `vidino play`.
 const STAGE_LAUNCHING: u8 = 1;
 /// `vidino play` returned and the game's process is not seen yet.
 const STAGE_STARTING: u8 = 2;
-/// The game's process runs (the guard holds the client for it): the page says "in game".
+/// The game's process runs (`GameTree`): the page says "in game".
 const STAGE_INGAME: u8 = 3;
 
-/// How long the game is taken to run whatever the guard says (as the presence does).
+/// How long a game takes to start at most: one whose process was not seen by then did not open, and one that closed
+/// before did not get to be played.
 const START_GRACE: Duration = Duration::from_secs(120);
 
-/// What the watch of a started game does next, from what it sees. `running`: the game's process holds the
-/// client now. `held`: it was seen doing so (only then does "nothing holds it" mean the game closed).
+/// What the watch of a started game does next, from what it sees. `running`: a process of the game runs now.
+/// `seen`: one was seen running (only then does "none runs" mean the game closed).
 #[derive(Debug, PartialEq, Clone, Copy)]
 enum Watch {
     Stay,
@@ -1467,8 +1471,8 @@ enum Watch {
     Closed,
 }
 
-fn watch_step(stage: u8, elapsed: Duration, running: bool, held: bool) -> Watch {
-    if !running && (held || elapsed > START_GRACE) {
+fn watch_step(stage: u8, elapsed: Duration, running: bool, seen: bool) -> Watch {
+    if !running && (seen || elapsed > START_GRACE) {
         return Watch::Closed;
     }
     // The .exe is open: that is enough to stop saying "starting" (the server's player list is not waited for).
@@ -1476,6 +1480,16 @@ fn watch_step(stage: u8, elapsed: Duration, running: bool, held: bool) -> Watch 
         return Watch::To(STAGE_INGAME);
     }
     Watch::Stay
+}
+
+/// What the player is told when a started game is gone, as (key in launcher/locales, English text): why Connect is
+/// back, and where to look. Nothing after a game that got to be played: it was closed.
+fn end_notice(elapsed: Duration, seen: bool) -> Option<(&'static str, String)> {
+    let send = "Settings > Save diagnostics makes a .zip with the logs to send.";
+    if !seen {
+        return Some(("join.err.notopen", format!("The game did not open within {} s. {send}", START_GRACE.as_secs())));
+    }
+    (elapsed < START_GRACE).then(|| ("join.err.closed", format!("The game closed while it was starting. If you did not close it, {send}")))
 }
 
 /// The played server as it last answered, for the presence: when, its address, players and room, its name.
@@ -1489,7 +1503,8 @@ struct Playing {
     name: Option<String>,
     /// Unix seconds.
     since: u64,
-    started: Instant,
+    /// Which of the games the window started it is (`session_gen`): its own watch takes it away when it closes.
+    nth: u64,
 }
 
 /// What the window knows of VI-DINO's news (news.rs): the last list it got, and how the last try went.
@@ -2694,6 +2709,8 @@ impl Host {
             me.notice("info", &format!("Starting the game on {addr} as {name}..."));
             log.push("Starting vidino play…".into());
             me.join_progress("Installing mods", &format!("Joining {label}"), 0.86, &log);
+            let exe = ctx.get("game").and_then(|g| Path::new(&g).file_name().map(|n| n.to_string_lossy().to_string()));
+            let exe = exe.unwrap_or_else(|| "game_scarlett_master.exe".into());
             let child = Command::new(std::env::current_exe().unwrap_or_else(|_| exe_dir().join("vidino.exe")))
                 .args(["play", &addr, "--name", &name])
                 .env("VIDINO_WINDOW_LANGUAGE", language.unwrap_or_default())
@@ -2704,20 +2721,20 @@ impl Host {
                 .stderr(Stdio::piped())
                 .creation_flags(CREATE_NO_WINDOW)
                 .spawn();
-            let out = child.map_err(|e| e.to_string()).and_then(|c| me.follow_play(c, label, &mut log));
+            let out = child.map_err(|e| e.to_string()).and_then(|c| me.follow_play(c, label, &exe, &mut log));
             match out {
                 Ok(o) if o.success => {
                     diag::log("vidino play ended well: waiting for the game's process");
                     log.push("Game process started".into());
                     *me.playing.lock().unwrap_or_else(|e| e.into_inner()) =
-                        Some(Playing { addr: addr.clone(), name: server_label.clone(), since: now_ms() / 1000, started: Instant::now() });
+                        Some(Playing { addr: addr.clone(), name: server_label.clone(), since: now_ms() / 1000, nth: my_gen });
                     me.join_progress("Starting game", "The in-game load screen takes over from here.", 0.96, &log);
                     me.stage.store(STAGE_STARTING, Ordering::SeqCst);
                     me.set_session(STAGE_STARTING, &addr, label);
                     me.notice("ok", "The game is starting: it takes a minute or two to reach the street.");
                     me.eval("window.vidino.join&&window.vidino.join({active:false})".into());
                     let _ = me.refresh.send(());
-                    me.watch_game(my_gen, &addr, label);
+                    me.watch_game(my_gen, &addr, label, o.game);
                     return;
                 }
                 Ok(o) => {
@@ -2741,8 +2758,11 @@ impl Host {
     /// first start with a player name copies the game's data folder, which can take minutes, and the panel stood
     /// at 86 % with nothing to say meanwhile. A child that says nothing for `PLAY_STALL` is stopped and the panel
     /// says what it did last. Not to the end of its output: a process it started that kept the pipe would hold it.
-    fn follow_play(&self, mut child: Child, label: &str, log: &mut Vec<String>) -> Result<PlayOut, String> {
+    /// `exe` is the game's program: what `vidino play` starts is followed from here on (`PlayOut::game`).
+    fn follow_play(&self, mut child: Child, label: &str, exe: &str, log: &mut Vec<String>) -> Result<PlayOut, String> {
         use std::io::{BufRead, BufReader, Read};
+        let play = Session::of(child.id());
+        let mut game = GameTree::new(play, Some(exe), play.created);
         let (tx, rx) = channel::<String>();
         if let Some(out) = child.stdout.take() {
             std::thread::spawn(move || {
@@ -2770,6 +2790,8 @@ impl Host {
                 self.play_line(line, label, &mut said, log);
                 continue;
             }
+            // While it runs too: a layer that hands the game on can be gone before `vidino play` is.
+            game.look();
             match child.try_wait() {
                 Ok(Some(st)) => break st,
                 Ok(None) => {}
@@ -2786,15 +2808,18 @@ impl Host {
                         PLAY_STALL.as_secs(),
                         if said.is_empty() { "nothing yet" } else { said.as_str() }
                     ),
+                    game,
                 });
             }
         };
+        // Its children, while `child` still keeps its pid from being given to another process.
+        game.look();
         // What it said just before it ended.
         while let Ok(line) = rx.recv_timeout(Duration::from_millis(100)) {
             self.play_line(line, label, &mut said, log);
         }
         let stderr = erx.recv_timeout(Duration::from_secs(1)).unwrap_or_default();
-        Ok(PlayOut { success: status.success(), stderr })
+        Ok(PlayOut { success: status.success(), stderr, game })
     }
 
     /// One line `vidino play` said: in the join panel's log, and as what it is doing now.
@@ -2825,43 +2850,42 @@ impl Host {
     }
 
     /// Follows the game `vidino play` just started until it closes, and tells the page how far it is: starting,
-    /// then in game as soon as the game's process runs, and nothing again when the game is gone. Ends early
-    /// when a newer game takes over (`session_gen`).
-    fn watch_game(&self, my_gen: u64, addr: &str, label: &str) {
+    /// then in game as soon as the game's process runs, and nothing again when the game is gone. Once a newer game
+    /// takes over (`session_gen`) the page is that one's; this one is still followed, for Discord's presence.
+    fn watch_game(&self, my_gen: u64, addr: &str, label: &str, mut game: GameTree) {
         let started = Instant::now();
-        let (mut stage, mut held) = (STAGE_STARTING, false);
+        let (mut stage, mut seen) = (STAGE_STARTING, false);
         loop {
             std::thread::sleep(Duration::from_secs(2));
-            if self.session_gen.load(Ordering::SeqCst) != my_gen {
-                return;
-            }
-            let running = crate::game_running();
-            held |= running;
-            match watch_step(stage, started.elapsed(), running, held) {
+            let running = game.runs();
+            seen |= running;
+            let elapsed = started.elapsed();
+            let newest = self.session_gen.load(Ordering::SeqCst) == my_gen;
+            match watch_step(stage, elapsed, running, seen) {
                 Watch::Stay => continue,
                 Watch::To(next) => {
-                    diag::log(&format!("the game's process is running ({} s after vidino play)", started.elapsed().as_secs()));
+                    diag::log(&format!("the game's process is running ({} s after vidino play)", elapsed.as_secs()));
                     stage = next;
                     // Not over a newer Connect that is on its way (it waits for nothing of ours).
-                    if self.stage.compare_exchange(STAGE_STARTING, next, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
+                    if newest && self.stage.compare_exchange(STAGE_STARTING, next, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
                         self.set_session(next, addr, label);
                     }
                 }
                 Watch::Closed => {
-                    if self.session_gen.load(Ordering::SeqCst) != my_gen {
+                    if seen {
+                        diag::log(&format!("the game closed ({} s after vidino play)", elapsed.as_secs()));
+                    }
+                    {
+                        let mut playing = self.playing.lock().unwrap_or_else(|e| e.into_inner());
+                        if playing.as_ref().is_some_and(|p| p.nth == my_gen) {
+                            *playing = None;
+                        }
+                    }
+                    if !newest {
                         return;
                     }
-                    if held {
-                        diag::log(&format!("the game closed ({} s after vidino play)", started.elapsed().as_secs()));
-                    } else {
-                        // Connect comes back with nothing said: say why, and where to look.
-                        self.notice(
-                            "bad",
-                            &format!(
-                                "The game did not open within {} s. Settings > Save diagnostics makes a .zip with the logs to send.",
-                                START_GRACE.as_secs()
-                            ),
-                        );
+                    if let Some((key, text)) = end_notice(elapsed, seen) {
+                        self.notice_key("bad", key, &[("s", &START_GRACE.as_secs().to_string())], &text);
                     }
                     let _ = self.stage.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |s| (s != STAGE_LAUNCHING).then_some(STAGE_NONE));
                     self.set_session(STAGE_NONE, "", "");
@@ -2899,7 +2923,7 @@ impl Host {
             STAGE_LAUNCHING => "launching (vidino play runs)",
             _ => "none",
         };
-        summary.push_str(&format!("Launcher's game: {stage}; a VI-DINO game runs: {}\n", crate::game_running()));
+        summary.push_str(&format!("Launcher's game: {stage}; the client is in for one game only (mods-guard): {}\n", crate::client_held()));
         let mut names = vec!["game_scarlett_master.exe".to_string()];
         match ctx.runtime(None, None) {
             Ok(rt) => {
@@ -3042,15 +3066,8 @@ impl Host {
 
     /// What the presence says now: playing (while the game this window started runs), hosting, or the launcher.
     fn presence(&self, opened: u64, private: bool, asked: &mut Option<Asked>) -> discord::Presence {
-        let playing = {
-            let mut g = self.playing.lock().unwrap_or_else(|e| e.into_inner());
-            // `vidino play` hands the game to its guard before it returns, so a game that runs holds the client;
-            // the first two minutes count as playing whatever the guard says.
-            if g.as_ref().is_some_and(|p| p.started.elapsed() > Duration::from_secs(120) && !crate::game_running()) {
-                *g = None;
-            }
-            g.clone()
-        };
+        // Set when `vidino play` ended well, and taken away when that game is gone (`watch_game`).
+        let playing = self.playing.lock().unwrap_or_else(|e| e.into_inner()).clone();
         if let Some(p) = playing {
             if !private && asked.as_ref().is_none_or(|(at, addr, ..)| *addr != p.addr || at.elapsed() > Duration::from_secs(30)) {
                 let info = resolve(&p.addr).and_then(|sa| probe(&[sa], Duration::from_millis(700)).remove(&sa)).map(|(i, _)| i);
@@ -3611,9 +3628,27 @@ mod tests {
         assert_eq!(watch_step(STAGE_INGAME, s(900), true, true), Watch::Stay);
         // The game closes: the line goes.
         assert_eq!(watch_step(STAGE_INGAME, s(4000), false, true), Watch::Closed);
-        // No guard was ever seen (Windows refused it): two minutes of doubt, then the line goes.
+        // Nothing of it was ever seen (its layer ended well and no game came): two minutes of doubt, then the line goes.
         assert_eq!(watch_step(STAGE_STARTING, s(60), false, false), Watch::Stay);
         assert_eq!(watch_step(STAGE_STARTING, s(121), false, false), Watch::Closed);
+    }
+
+    #[test]
+    fn a_game_is_said_not_to_have_opened_only_when_it_did_not() {
+        let s = Duration::from_secs;
+        let key = |elapsed, seen| end_notice(elapsed, seen).map(|(k, _)| k);
+        // Played and closed: nothing to say, whenever that was.
+        assert_eq!(key(s(120), true), None);
+        assert_eq!(key(s(4000), true), None);
+        // It crashed (or was closed) on its way to the street, and one that never came.
+        assert_eq!(key(s(8), true), Some("join.err.closed"));
+        assert_eq!(key(s(121), false), Some("join.err.notopen"));
+        // The page words both, and knows the English ones: the same text as here.
+        let en = update::Json::parse(include_str!("../../launcher/locales/en.json")).unwrap();
+        for (elapsed, seen) in [(s(8), true), (s(121), false)] {
+            let (k, text) = end_notice(elapsed, seen).unwrap();
+            assert_eq!(en.str(k).map(|t| t.replace("{s}", "120")), Some(text));
+        }
     }
 
     #[test]
