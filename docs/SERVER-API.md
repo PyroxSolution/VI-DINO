@@ -153,7 +153,7 @@ Resolve again after yielding; do not cache handles across a stream-out or a reus
 | `GetPlayerFromIndex(index)` | `index: integer` (0-based) | `string \| nil` | Player server ID at index. |
 | `DoesPlayerExist(id)` | `id: integer \| string` | `boolean` | True if player is connected. |
 | `GetPlayerName(id)` | `id: integer \| string` | `string \| nil` | Player display name. |
-| `GetPlayerIdentifiers(id)` | `id: integer \| string` | `string[]` | Ordered list: `license:<key>`, `license2:<key>`, `vidino:<name>`, `vimp:<name>` (the same, as [VI:MP](RENAME.md) says it), `discord:<id>` (only a linked player's, checked: [DISCORD.md](DISCORD.md)), `ip:<addr>`, `uid:<n>` (the number the player keeps on this server, [HOSTING.md](HOSTING.md#kick-and-ban); from `playerJoining` on, not while connecting). Works inside `playerConnecting`. |
+| `GetPlayerIdentifiers(id)` | `id: integer \| string` | `string[]` | Ordered list: `license:<key>`, `license2:<key>`, `vidino:<name>`, `vimp:<name>` (the same, as [VI:MP](RENAME.md) says it), `discord:<id>` (only a linked player's, checked: [DISCORD.md](DISCORD.md)), `ip:<addr>`, `uid:<n>` (the number the player keeps on this server, [HOSTING.md](HOSTING.md#4-password-admins-kick-and-ban); from `playerJoining` on, not while connecting). Works inside `playerConnecting`. |
 | `GetPlayerIdentifier(id, index)` | `id`, `index: integer` (0-based) | `string \| nil` | Single identifier (`0` is `license:<key>`). |
 | `GetNumPlayerIdentifiers(id)` | `id` | `integer` | Identifier count. |
 | `GetPlayerIdentifierByType(id, kind)` | `id`, `kind: 'license' \| 'license2' \| 'vidino' \| 'discord' \| 'ip' \| 'uid'` | `string \| nil` | Preferred way to fetch `license:...`. |
