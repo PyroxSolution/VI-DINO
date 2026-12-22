@@ -9,11 +9,6 @@ description = "VI-DINO: install the client, list servers, host, and start the ga
 name = "vidino"
 path = "src/main.rs"
 
-# The old name's program (docs/RENAME.md): it only starts the one above, or vidino-server.exe.
-[[bin]]
-name = "vimp"
-path = "src/bin/vimp.rs"
-
 [dependencies]
 vidino-proto = { path = "../proto" }
 

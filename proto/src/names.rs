@@ -1,10 +1,10 @@
-//! The names from before the project was called VI-DINO (docs/RENAME.md). Up to 0.3.7-beta.1 it was VI:MP, and its
-//! settings, its script functions and what a server says about itself had `vimp` in them. Servers, players and scripts do not
-//! change on the same day, so an old name means the same as the new one; this is where that is said.
+//! The names of VI:MP, the project VI-DINO is based on (docs/RENAME.md): its settings, its script functions and what a
+//! server says about itself have `vimp` in them. Its servers, players and scripts meet ours, so a name of VI:MP's means the
+//! same as our own; this is where that is said.
 
 use std::borrow::Cow;
 
-/// How a convar of ours starts, and how it did.
+/// How a convar of ours starts, and how it does in VI:MP.
 const CONVAR: &str = "vidino_";
 const OLD_CONVAR: &str = "vimp_";
 
@@ -15,19 +15,19 @@ fn swap<'a>(name: &'a str, from: &str, to: &str) -> Cow<'a, str> {
     }
 }
 
-/// A convar by the name it has now: `vimp_range`, in a server.cfg or a script from before, is `vidino_range`. Every
+/// A convar by the name it has now: `vimp_range`, in a server.cfg or a script of VI:MP, is `vidino_range`. Every
 /// other name stays as it is.
 pub fn convar(name: &str) -> Cow<'_, str> {
     swap(name, OLD_CONVAR, CONVAR)
 }
 
-/// The name a convar goes by on the wire (KIND_CONVAR): the old one. A game from before the change knows no other, and
-/// one from after it reads both, so a server need not ask which one it has in front.
+/// The name a convar goes by on the wire (KIND_CONVAR): VI:MP's. A game of VI:MP knows no other, and ours reads both, so
+/// a server need not ask which one it has in front.
 pub fn convar_on_the_wire(name: &str) -> Cow<'_, str> {
     swap(name, CONVAR, OLD_CONVAR)
 }
 
-/// The version in the "server" line of a server's /info.json: `VI-DINO 0.4.0`, or `VI:MP 0.3.6` from before.
+/// The version in the "server" line of a server's /info.json: `VI-DINO 0.4.0`, or `VI:MP 0.3.6` of a server of VI:MP.
 pub fn server_version(said: &str) -> Option<&str> {
     ["VI-DINO ", "VI:MP "].iter().find_map(|p| said.strip_prefix(p))
 }

@@ -1,15 +1,15 @@
-//! `vidino://` links: a web page (the server list on vimp.app) opens VI-DINO on a server with
-//! `vidino://connect/<host>:<port>`. Windows starts `vidino.exe "<link>"` (the command under
-//! HKCU\Software\Classes\vidino, put there by the installer and by every start of the window); the window opens on
-//! that server. `vimp://` links, from before the project had its name, open it too: pages out there still have them
-//! (docs/RENAME.md). A public server (masterlist) with no password, room and a version no newer than ours is joined at
-//! once; any other waits for the player's Connect, as any page can open a link (launcher/app.js findLink).
+//! `vidino://` links: a web page or an invite opens VI-DINO on a server with `vidino://connect/<host>:<port>`. Windows
+//! starts `vidino.exe "<link>"` (the command under HKCU\Software\Classes\vidino, put there by the installer and by every
+//! start of the window); the window opens on that server. `vimp://` links are VI:MP's and stay with it: VI-DINO reads one
+//! that is given to it, and never registers them (docs/RENAME.md). A public server (masterlist) with no password, room
+//! and a version no newer than ours is joined at once; any other waits for the player's Connect, as any page can open a
+//! link (launcher/app.js findLink).
 //!
 //! When a window is already open (it holds the mutex `VI-DINO-window`, which the installer also checks before it
 //! replaces files), the new vidino.exe leaves the server in `%LOCALAPPDATA%\VI-DINO\link.txt` and quits; the open
 //! window takes it from there and comes to the front.
 
-/// How a link starts: ours, and the one from before the name.
+/// How a link starts: ours, the only one registered with Windows (`SCHEMES[0]`), and VI:MP's.
 const SCHEMES: [&str; 2] = ["vidino", "vimp"];
 
 /// What follows `vidino:` or `vimp:`; None for anything else.
@@ -58,7 +58,7 @@ mod win {
     use std::time::{Duration, Instant};
 
     /// The installer's AppId (packaging/installer.iss): its entry in Settings > Apps.
-    const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{0767E210-0E9A-4B74-94F6-4F7BA823E0AA}_is1";
+    const UNINSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{DB0A89F7-0424-441B-A60A-55B868730DF1}_is1";
     const MUTEX: &str = "VI-DINO-window";
 
     const HKEY_CURRENT_USER: isize = 0x8000_0001u32 as i32 as isize;
@@ -139,24 +139,22 @@ mod win {
         r == 0
     }
 
-    /// Makes `vidino://` (and the old `vimp://`) open this vidino.exe, for this Windows user (no admin). Only writes when
-    /// something differs, so a copy that was moved, or a second copy started last, takes the links over. Errors are
-    /// only logged: links are a nicety.
+    /// Makes `vidino://` open this vidino.exe, for this Windows user (no admin). Only writes when something differs, so a
+    /// copy that was moved, or a second copy started last, takes the links over. Errors are only logged: links are a
+    /// nicety.
     pub fn register(exe: &Path) {
         let exe = exe.display().to_string();
         let command = format!("\"{exe}\" \"%1\"");
-        for scheme in super::SCHEMES {
-            let class = format!(r"Software\Classes\{scheme}");
-            let open = format!(r"{class}\shell\open\command");
-            if get(&open, "").as_deref() == Some(command.as_str()) {
-                continue;
-            }
-            let r = set(&class, &[("", "URL:VI-DINO"), ("URL Protocol", "")])
-                .and_then(|()| set(&format!(r"{class}\DefaultIcon"), &[("", &format!("\"{exe}\",0"))]))
-                .and_then(|()| set(&open, &[("", &command)]));
-            if let Err(e) = r {
-                eprintln!("vidino: could not register {scheme}:// links: {e}");
-            }
+        let class = format!(r"Software\Classes\{}", super::SCHEMES[0]);
+        let open = format!(r"{class}\shell\open\command");
+        if get(&open, "").as_deref() == Some(command.as_str()) {
+            return;
+        }
+        let r = set(&class, &[("", "URL:VI-DINO"), ("URL Protocol", "")])
+            .and_then(|()| set(&format!(r"{class}\DefaultIcon"), &[("", &format!("\"{exe}\",0"))]))
+            .and_then(|()| set(&open, &[("", &command)]));
+        if let Err(e) = r {
+            eprintln!("vidino: could not register vidino:// links: {e}");
         }
     }
 
@@ -235,7 +233,7 @@ mod tests {
         assert_eq!(server("vidino://1.2.3.4:7799").as_deref(), Some("1.2.3.4:7799"));
         assert_eq!(server("vidino:connect/1.2.3.4:7799?from=web").as_deref(), Some("1.2.3.4:7799"));
         assert_eq!(server("\"vidino://connect/1.2.3.4:7788\"").as_deref(), Some("1.2.3.4:7788"));
-        // From before the project had its name.
+        // VI:MP's, which name the same servers.
         assert_eq!(server("vimp://connect/1.2.3.4:7788").as_deref(), Some("1.2.3.4:7788"));
         assert_eq!(server("VIMP:join/play.example.com").as_deref(), Some("play.example.com:7788"));
     }

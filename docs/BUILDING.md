@@ -62,7 +62,6 @@ tools\install.cmd C:\larp C:\vicehook
   tools\build.cmd <ViceHook folder>
      |
      +-- cargo build --release ........ target\release\vidino.exe, vidino-server.exe, vidino-bot.exe
-     |                                  and vimp.exe, which starts them under their old names (RENAME.md)
      +-- cargo test --release
      +-- cmake client\ (x64) .......... build\client\Release\vidino.asi
 ```
@@ -184,6 +183,5 @@ VI-DINO/
 `-- third_party/    CfxLua, mlua-sys, ViceHook patches, licences
 ```
 
-The website, the public server list and the resource hub are separate repositories:
-[VI-MP/web](https://github.com/VI-MP/web), [VI-MP/masterlist](https://github.com/VI-MP/masterlist) and
-[VI-MP/resources](https://github.com/VI-MP/resources).
+The public server list and the resource hub are VI:MP's, in repositories of their own:
+[VI-MP/masterlist](https://github.com/VI-MP/masterlist) and [VI-MP/resources](https://github.com/VI-MP/resources).

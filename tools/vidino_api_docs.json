@@ -1,5 +1,5 @@
 {
-  "_about": "Curated API documentation for VI-DINO's FiveM-compatible scripting layer, VI-DINO extensions, built-in events, and key GTA VI game natives. Consumed by tools/gen_docs_catalog.py to generate docs/NATIVES.md, docs/natives-named.json, and vimp.app/natives.",
+  "_about": "Curated API documentation for VI-DINO's FiveM-compatible scripting layer, VI-DINO extensions, built-in events, and key GTA VI game natives. Consumed by tools/gen_docs_catalog.py to generate docs/NATIVES.md and docs/natives-named.json.",
   "cfx": [
     {
       "name": "CreateThread",

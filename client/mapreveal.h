@@ -4,7 +4,7 @@
 // covered. Two parts, both on game 1.0.2.1 only (PE timestamp 1794606036; any other build: neither, and the
 // log says so). Method as shared in the community (2026-12-15); not tried in a game here.
 //
-// Both parts are off by default until they have been tried in a game (AGENTS.md); docs/ENGINE-ADDRESSES.md lists
+// Both parts are off by default until they have been tried in a game (docs/RULES.md); docs/ENGINE-ADDRESSES.md lists
 // every address below. Before the first use, the build and the first bytes of each function are checked; any
 // mismatch keeps both parts off.
 //

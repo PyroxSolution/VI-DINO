@@ -93,4 +93,4 @@ key, what fills it and the same line in English (`Words` and `notice_key` in `cl
 words it, and the English is for the logs. A test keeps that English and `en.json` the same.
 
 What is not translated yet: the rare errors `vidino.exe` sends without a key, the session log of the join
-screen, the `vidino` command line, the in-game interface (F2 menu, chat, notices) and vimp.app.
+screen, the `vidino` command line and the in-game interface (F2 menu, chat, notices).

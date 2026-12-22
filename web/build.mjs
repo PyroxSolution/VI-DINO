@@ -93,8 +93,12 @@ const whole = (html) => {
     : part.replace(/>[^<]+/g, (text) => text.replaceAll('VI-DINO', '<bdi class="nb">VI-DINO</bdi>')))).join('');
 };
 
-// GitHub's "latest release" is never a beta: the page of a beta links to that beta's own release.
-const links = version.includes('-') ? { ...site.links, download: `${site.links.releases}/tag/v${version}` } : site.links;
+// GitHub's "latest release" is never a beta, and `main` has the guides of the latest one: the page of a beta links to that
+// beta's own release and guides.
+const links = !version.includes('-') ? site.links : {
+  ...Object.fromEntries(Object.entries(site.links).map(([k, v]) => [k, v.replace('/blob/main/', `/blob/v${version}/`)])),
+  download: `${site.links.releases}/tag/v${version}`,
+};
 
 const made = {};
 for (const c of codes) {

@@ -4,7 +4,7 @@ Complete reference for developing and operating VI-DINO servers (`vidino-server`
 
 VI-DINO stays neutral as a multiplayer platform: the server provides networking, synchronization, isolation (routing buckets & distance culling), ACE permissions, a CfxLua 5.4 scripting host, SQLite storage, and diagnostics (`resmon`). Gameplay rules, economies, jobs, menus, and custom chat belong in server resources. Built-in defaults (such as built-in HUD elements or `/pvp` commands) can be disabled from `server.cfg` so your resources own the full experience.
 
-Interactive searchable reference for all API functions and GTA VI natives: **[vimp.app/natives](https://vimp.app/natives)**.
+VI:MP's searchable catalog has these functions, under their names there (`Vimp...`), and the GTA VI natives: **[vimp.app/natives](https://vimp.app/natives)**.
 For client-side scripting, NUI, voice, game natives, and F8 console tools, see [CLIENT-API.md](CLIENT-API.md) and [NATIVES.md](NATIVES.md).
 
 ## Contents
@@ -153,7 +153,7 @@ Resolve again after yielding; do not cache handles across a stream-out or a reus
 | `GetPlayerFromIndex(index)` | `index: integer` (0-based) | `string \| nil` | Player server ID at index. |
 | `DoesPlayerExist(id)` | `id: integer \| string` | `boolean` | True if player is connected. |
 | `GetPlayerName(id)` | `id: integer \| string` | `string \| nil` | Player display name. |
-| `GetPlayerIdentifiers(id)` | `id: integer \| string` | `string[]` | Ordered list: `license:<key>`, `license2:<key>`, `vidino:<name>`, `vimp:<name>` (the same, as it was before [the rename](RENAME.md)), `discord:<id>` (only a linked player's, checked: [DISCORD.md](DISCORD.md)), `ip:<addr>`, `uid:<n>` (the number the player keeps on this server, [HOSTING.md](HOSTING.md#kick-and-ban); from `playerJoining` on, not while connecting). Works inside `playerConnecting`. |
+| `GetPlayerIdentifiers(id)` | `id: integer \| string` | `string[]` | Ordered list: `license:<key>`, `license2:<key>`, `vidino:<name>`, `vimp:<name>` (the same, as [VI:MP](RENAME.md) says it), `discord:<id>` (only a linked player's, checked: [DISCORD.md](DISCORD.md)), `ip:<addr>`, `uid:<n>` (the number the player keeps on this server, [HOSTING.md](HOSTING.md#kick-and-ban); from `playerJoining` on, not while connecting). Works inside `playerConnecting`. |
 | `GetPlayerIdentifier(id, index)` | `id`, `index: integer` (0-based) | `string \| nil` | Single identifier (`0` is `license:<key>`). |
 | `GetNumPlayerIdentifiers(id)` | `id` | `integer` | Identifier count. |
 | `GetPlayerIdentifierByType(id, kind)` | `id`, `kind: 'license' \| 'license2' \| 'vidino' \| 'discord' \| 'ip' \| 'uid'` | `string \| nil` | Preferred way to fetch `license:...`. |
@@ -438,8 +438,7 @@ deny on any principal or inherited group overrides all matching allows, includin
 
 ## `server.cfg` convars reference
 
-A `vimp_*` name, from a `server.cfg` of when the project was VI:MP, is the `vidino_*` one here
-([RENAME.md](RENAME.md)).
+A `vimp_*` name, from a `server.cfg` of [VI:MP](RENAME.md), is the `vidino_*` one here.
 
 Directives: `ensure <res>`, `start <res>`, `stop <res>`, `set <k> <v>` (server only), `setr <k> <v>` (replicated to clients), `sets <k> <v>` (public server list metadata), `exec <file.cfg>`, `endpoint_add_udp "0.0.0.0:7788"`.
 

@@ -10,9 +10,10 @@
 //                    `key` is worded here, from launcher/locales with `vars` filled in; `text` is the same in English
 //   window -> host:  { cmd: 'play', id } | { cmd: 'direct', addr } | { cmd: 'fav', id, on, name }
 //                    { cmd: 'copy', text } | { cmd: 'win', what: 'min'|'max'|'close'|'drag' }
-//                    { cmd: 'copy_invite', addr } copies the server's invite link (vimp.app/join/<addr>, which opens
-//                    VI-DINO on it); an address only reachable on this PC or network has none, and the host says so
-//                    { cmd: 'open', link: 'discord'|'fluxer'|'github' } opens one of the footer's links in the
+//                    { cmd: 'copy_invite', addr } copies the server's invite link (JOIN_PAGE in cli/src/discord.rs, a
+//                    page that opens VI-DINO on it); an address only reachable on this PC or network has none, and
+//                    the host says so
+//                    { cmd: 'open', link: 'site'|'discord'|'github'|'vimp' } opens one of the footer's links in the
 //                    browser, by name: the host has the addresses and opens nothing else
 //                    { cmd: 'host_save', name, port, lan, max, password, spawn, resources, ensure, convars, tickHz, range, start }
 //                    (ensure: one resource a line; convars: one key=value a line) | { cmd: 'host_stop' }
@@ -71,7 +72,7 @@
 //                    a resource's README and pictures, for its window. Pictures are paths on the hub, shown from `base`.
 //                    -> window.vidino.hubJob({ name, text, busy }) while it works, then a notice and window.vidino.hub(...)
 //                    { cmd: 'hub_open', name } opens its page on the hub (no name: the hub itself)
-//   News (vimp.app/news.json, cli/src/news.rs): { cmd: 'news', force } -> window.vidino.news({ off, tried, error,
+//   News (launcher/news.json in VI-DINO's repository, cli/src/news.rs): { cmd: 'news', force } -> window.vidino.news({ off, tried, error,
 //                    items: [{ id, date, until, kind, pinned, title: { <lang>: text }, text: { ... }, link }] })
 //                    off: news = off in config.ini (the tab hides); link: whether it has one, opened by
 //                    { cmd: 'news_open', id } (the host has the address, checked when it read the feed)
@@ -151,9 +152,9 @@
     }
   }
 
-  // The community, under the side menu: [name sent in 'open', label, address shown on hover]. The host keeps the
-  // same list (LINKS in cli/src/window.rs).
-  const LINKS = [['discord', 'Discord', 'discord.gg/PAAVfqVw6M'], ['fluxer', 'Fluxer', 'fluxer.gg/d1mOVKb1'], ['github', 'GitHub', 'github.com/VI-MP/VI-MP']];
+  // Under the side menu: [name sent in 'open', label, address shown on hover]. VI:MP is the project VI-DINO is based on.
+  // The host keeps the same list (LINKS in cli/src/window.rs).
+  const LINKS = [['site', 'Web', 'dinolauncher.lat/vi-dino/'], ['discord', 'Discord', 'discord.gg/KKd2qZfa9u'], ['github', 'GitHub', 'github.com/PyroxSolution/VI-DINO'], ['vimp', 'VI:MP', 'vimp.app']];
   // A server's icon (load_server_icon in its server.cfg), first in its row: `s.icon` is the address the host gives
   // the picture at, once it has it (cli/src/window.rs). The same space without one, so the names line up.
   const icon = (s) =>
@@ -753,7 +754,7 @@
         + row(esc(t('set.diag')), `<div class="btn2" id="s-diag">${esc(t('set.diag.run'))}</div>`,
           hintLine(`${esc(t('set.diag.hint'))} ${esc(t('set.diag.more'))} <a href="#" class="lnk" id="s-logs">${esc(t('set.diag.folder'))}</a>`)))
       + card('globe', t('set.h.language'), pick('language', ...lh('language')))
-      + card('user', t('set.h.profile'), text('name', ...lh('name')) + pick('discord', ...lh('discord'))
+      + card('user', t('set.h.profile'), text('name', ...lh('name')) + (v.discordApp ? pick('discord', ...lh('discord')) : '')
         + row(esc(t('set.discord_link')), '<span class="note" id="s-dlink-note"></span><div class="btn2" id="s-dlink"></div>', hintLine(esc(t('set.discord_link.hint')))))
       + card('pad', t('set.h.game'), text('larp', ...lh('larp'), true) + pick('runtime', ...lh('runtime')) + pick('console', ...lh('console'))
         + text('game', ...lh('game'), true) + pick('base_save', ...lh('base_save')))
@@ -802,7 +803,7 @@
 
   const saveSettings = () => {
     const m = { cmd: 'settings' };
-    ['language', 'name', 'larp', 'runtime', 'console', 'game', 'base_save', 'auto_update', 'update_channel', 'news', 'discord'].forEach((k) => { m[k] = $(`#s-${k}`).value; });
+    ['language', 'name', 'larp', 'runtime', 'console', 'game', 'base_save', 'auto_update', 'update_channel', 'news', 'discord'].forEach((k) => { const el = $(`#s-${k}`); if (el) m[k] = el.value; });
     document.querySelectorAll('[data-game]').forEach((el) => { m[el.id.slice(2)] = el.value; });
     send(m);
   };
@@ -974,7 +975,7 @@
     else { $('#title').textContent = t('nav.servers'); drawList(); }
   }
 
-  // ---- news (vimp.app/news.json, cli/src/news.rs) ----
+  // ---- news (launcher/news.json, cli/src/news.rs) ----
   // The items read: their ids, in the window's storage (the newest 200).
   let newsSeen = [];
   try { newsSeen = JSON.parse(localStorage.getItem('vidino.news.seen') || '[]'); } catch (_) { /* no storage */ }
@@ -1692,8 +1693,10 @@
     const el = $('#addsrv'); el.hidden = on === undefined ? !el.hidden : !on;
     if (!el.hidden) $('#add-host').focus();
   };
+  // What was typed or pasted as a server: an invite (a page with #<addr>, or vidino://connect/<addr>) is its address.
+  const typedAddr = (sel) => $(sel).value.trim().replace(/^(?:https?:\/\/[^#]*#|(?:vidino|vimp):\/\/(?:(?:connect|join)\/)?)(.*?)\/*$/i, '$1');
   const addServer = () => {
-    const host = $('#add-host').value.trim();
+    const host = typedAddr('#add-host');
     if (!host) { $('#add-host').focus(); return; }
     send({ cmd: 'manual', host, port: $('#add-port').value.trim(), name: $('#add-name').value.trim() });
     st.added = host.includes(':') ? host : `${host}:${$('#add-port').value.trim() || 7788}`;
@@ -1704,7 +1707,7 @@
     ['#add-host', '#add-port', '#add-name'].forEach((k) => { $(k).value = ''; });
     toggleAdd(false);
   };
-  // A vidino:// link (vimp.app's Join button): show that server with its Connect button, never join by itself
+  // A vidino:// link (an invite): show that server with its Connect button, never join by itself
   // (any page can open a link). Not listed (yet): wait for the Public list a little, then Direct connect.
   const findLink = () => {
     const l = st.link;
@@ -1717,7 +1720,7 @@
       if (st.view !== 'all') showView('all');
       st.sel = s.id;
       setSource(s.public ? 'public' : s.manual ? 'added' : (s.local || s.lan) && s.from !== 'recent' ? 'local' : s.fav ? 'favorites' : 'recent');
-      // A public server (the masterlist's: vimp.app's Join) that needs nothing from the player: join at once,
+      // A public server (the masterlist's) that needs nothing from the player: join at once,
       // as its Connect button would. Its ping can come a moment after the list: wait for it (10 s at most).
       const auto = s.public && !s.locked && !needsNewer(s) && !(st.join && st.join.active);
       if (auto && !alive(s) && Date.now() - l.at < 10000) return;
@@ -1776,7 +1779,7 @@
   };
   const direct = () => {
     if (mac) return;
-    const a = $('#direct').value.trim();
+    const a = typedAddr('#direct');
     if (!a || waitForGame(null)) return;
     toggleDirect(false);
     startJoin({ name: a, addr: a, resources: [] });
@@ -2171,7 +2174,7 @@
   else {
     // Sample data, and a pretend host that keeps it (opened in a browser, for design work).
     window.vidino.update({ status: 'available', current: '0.2.8-beta.5', latest: '0.2.8-beta.6', mode: 'auto', channel: 'beta', pin: null, beta: true,
-      page: 'https://github.com/VI-MP/VI-MP/releases/tag/v0.2.8-beta.6',
+      page: 'https://github.com/PyroxSolution/VI-DINO/releases/tag/v0.2.8-beta.6',
       notes: "## What's new\n- Updates itself from GitHub\n- Voice: mic test in Settings\n- Fixes for the server list" });
     window.vidino.audio({ inputs: [{ id: 'mic-1', name: 'Headset Microphone (Arctis 7 Chat)', default: true }, { id: 'mic-2', name: 'Microphone (Realtek(R) Audio)' }],
       outputs: [{ id: 'spk-1', name: 'Speakers (Realtek(R) Audio)', default: true }, { id: 'spk-2', name: 'Headphones (Arctis 7 Game)' }] });
@@ -2350,7 +2353,7 @@
       { id: 'welcome', date: '2026-12-01', kind: 'info', pinned: false, link: false, title: { en: 'Welcome to VI-DINO' }, text: { en: 'Community multiplayer for GTA VI.' } },
     ];
     if (m.cmd === 'news') setTimeout(() => window.vidino.news(q === 'newsoff' ? { off: true, tried: false, error: null, items: [] } : { off: false, tried: true, error: null, items }), 300);
-    else if (m.cmd === 'news_open') window.open('https://vimp.app', '_blank', 'noopener');
+    else if (m.cmd === 'news_open') window.open('https://dinolauncher.lat/vi-dino/', '_blank', 'noopener');
     return true;
   }
   // What the host would do with a message, on the sample data.
@@ -2371,7 +2374,7 @@
     if (sampleNews(m)) return;
     const d = st.sample; if (!d) return;
     if (m.cmd === 'settings' && m.language != null) { st.sampleLang = m.language; sampleState(); }
-    if (m.cmd === 'copy_invite') { window.vidino.notice({ kind: 'ok', key: 'toast.invite', vars: { link: `https://vimp.app/join/${m.addr}` } }); return; }
+    if (m.cmd === 'copy_invite') { window.vidino.notice({ kind: 'ok', key: 'toast.invite', vars: { link: `https://dinolauncher.lat/unirse/#${m.addr}` } }); return; }
     if (m.cmd === 'versions') { setTimeout(() => window.vidino.versions(sampleVersions()), 500); return; }
     if (m.cmd === 'version_use') return sampleSwitch(m.to);
     // Resume updates: the pin goes, and with auto the newest of the channel installs.

@@ -10609,9 +10609,10 @@ bool remove(int id) {
 }  // namespace worldmarker
 
 void scriptMain() {
-    // The launcher takes the old file out before it starts a game; one that was put back by hand is running already.
+    // The launcher sets VI:MP's client aside before it starts a game; in a game started another way it is there too, and
+    // that game is VI:MP's.
     if (oldname::twin()) {
-        logf("off: vimp.asi, VI-DINO under its old name, is in the mods folder too. Take it out and start the game again");
+        logf("off: VI:MP's client (vimp.asi) is in this game too. Start the game from VI-DINO's launcher to play VI-DINO");
         while (true) WAIT(1000);
     }
     loadSettings();

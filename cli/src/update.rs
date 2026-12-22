@@ -1,40 +1,33 @@
-//! Updates from the GitHub releases of VI-DINO (github.com/VI-MP/VI-MP, which was github.com/bcortezf/VI-MP).
+//! Updates from the GitHub releases of VI-DINO (`REPO`, below).
 //!
 //! vidino.exe asks for the latest release, and when it is newer than itself, downloads its
-//! `VI-DINO-*-windows-x64.zip` and puts the files beside vidino.exe. A release without one is from when the project
-//! was called VI:MP (docs/RENAME.md): it has no vidino.exe in it, so it is never installed over this one. A running
-//! vidino.exe (or vidino-server.exe) cannot be overwritten on Windows but can be renamed: the old file becomes
-//! `<name>.old`, the new one takes its place, and the `.old` files go at the next start. What the user made is never
-//! touched: config.ini, vidino.ini, and the server folder's files that are already there (server.cfg, resources).
+//! `VI-DINO-*-windows-x64.zip` and puts the files beside vidino.exe. A release of VI:MP, the project this one is based
+//! on (docs/RENAME.md), has no vidino.exe in it, so it is never installed over this one. A running vidino.exe (or
+//! vidino-server.exe) cannot be overwritten on Windows but can be renamed: the old file becomes `<name>.old`, the new
+//! one takes its place, and the `.old` files go at the next start. What the user made is never touched: config.ini,
+//! vidino.ini, and the server folder's files that are already there (server.cfg, resources).
 //!
-//! Std only: Windows' own curl.exe and tar.exe download and unzip (HTTPS only, and only release files of
-//! github.com/VI-MP/VI-MP, or of the names it had: `trusted_url`). Nothing is installed unless its SHA-256 (worked out here, `Sha256`) matches what
+//! Std only: Windows' own curl.exe and tar.exe download and unzip (HTTPS only, and only release files of the
+//! repositories in `trusted_url`). Nothing is installed unless its SHA-256 (worked out here, `Sha256`) matches what
 //! the release publishes: GitHub's digest of the asset and the release's SHA256SUMS.txt, which must agree
 //! when both are there; a release with neither is refused. `auto_update` in config.ini: auto (default: install
 //! on opening the window), notify (only say so) or off. See docs/SECURITY.md.
 //!
-//! Two channels (`update_channel` in config.ini, docs/UPDATES.md): stable (default) takes GitHub's latest
-//! release, which is never a pre-release (built from main); beta takes the newest release of all,
-//! pre-releases included (built from develop, tagged like v0.2.3-beta.1).
+//! Two channels (`update_channel` in config.ini, docs/UPDATES.md): stable takes GitHub's latest release, which is
+//! never a pre-release (built from main); beta takes the newest release of all, pre-releases included (built from
+//! develop, tagged like v0.2.3-beta.1). Without a choice, the channel is the one this version came from (`channel`).
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// The repo this version asks for its releases: the organization's (github.com/VI-MP), where it has lived since the
-/// move. The repo still has the project's old name. A repo with the new one comes here only once it exists and is
-/// ours: whoever owns a name in this list can put programs on every player's PC (docs/RENAME.md).
-pub const REPO: &str = "VI-MP/VI-MP";
-/// Where the repo was before (github.com/bcortezf/VI-MP). GitHub sends that name's API and release files to REPO,
-/// and versions made before the move still ask there: its release files stay trusted, so that a release page that
-/// still gives the old name, or a redirect, never stops an update. Never create a new repo with this name: it
-/// would take the redirect over (AGENTS.md).
+/// VI-DINO's repository on GitHub: the only one asked for releases. Whoever owns this name can put programs on every
+/// player's PC. `node tools/repository.mjs OWNER/NAME` changes it, here and in everything else that gives the address.
+pub const REPO: &str = "PyroxSolution/VI-DINO";
+/// The repositories of VI:MP, which this updater trusted before VI-DINO had its own (docs/RENAME.md). None of them is
+/// asked, so nothing comes from them unless REPO's own answer names one; the list only grows (docs/RULES.md).
 pub const REPO_OLD: &str = "bcortezf/VI-MP";
-/// Where the repo moved (the organization): the same as REPO since the move. Versions made before it trust
-/// this name to keep updating once their old address redirects here.
 pub const REPO_MOVED: &str = "VI-MP/VI-MP";
-/// A name the repo was going to take in the organization (VI-MP/vimp). It kept VI-MP/VI-MP, but versions out
-/// there trust this one too, so it stays trusted here: the list only grows.
 pub const REPO_FINAL: &str = "VI-MP/vimp";
 
 /// The version of this vidino.exe. VIDINO_FAKE_VERSION pretends another one (to test updates).
@@ -42,10 +35,16 @@ pub fn current() -> String {
     std::env::var("VIDINO_FAKE_VERSION").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| env!("CARGO_PKG_VERSION").to_string())
 }
 
-/// What `update_channel` says: "stable" or "beta".
+/// What `update_channel` says: "stable" or "beta". Nothing: the channel this version came from. Whoever starts with a
+/// beta, as while there is nothing else, gets the next one, and the stable version once it is out, which follows stable.
 pub fn channel(value: Option<String>) -> &'static str {
+    channel_at(value, &current())
+}
+
+fn channel_at(value: Option<String>, current: &str) -> &'static str {
     match value.unwrap_or_default().trim().to_ascii_lowercase().as_str() {
         "beta" | "staging" | "pre" | "prerelease" | "develop" => "beta",
+        "" if !parse_version(current).1.is_empty() => "beta",
         _ => "stable",
     }
 }
@@ -316,8 +315,8 @@ pub struct Release {
 
 /// The release to install from GitHub's answer: one release (/releases/latest) or a list (/releases), for
 /// a channel. Stable never takes a pre-release; beta takes the newest version of all. Err if there is none
-/// with a Windows zip. One of VI:MP that is not newer than this version counts, as while VI-DINO only has betas: the
-/// answer is then that this one is up to date. It is never installed (`update`).
+/// with a Windows zip. One of VI:MP is never installed (`update`); not newer than this version, it says that this one is
+/// up to date.
 pub fn release_from(json: &str, channel: &str) -> Result<Release, String> {
     let j = Json::parse(json).ok_or("GitHub's answer is not JSON")?;
     if let Some(m) = j.str("message") {
@@ -390,7 +389,7 @@ fn is_our_zip(name: &str) -> bool {
     name.starts_with("vi-dino-v") && name.ends_with("-windows-x64.zip")
 }
 
-/// The same for a release from when the project was called VI:MP: `VI-MP-v<version>-windows-x64.zip`.
+/// The same for a release of VI:MP: `VI-MP-v<version>-windows-x64.zip`.
 fn is_old_zip(name: &str) -> bool {
     name.starts_with("vi-mp-v") && name.ends_with("-windows-x64.zip")
 }
@@ -401,7 +400,7 @@ impl Release {
     }
 
     fn not_ours(&self) -> String {
-        format!("{} was published as VI:MP, before the name VI-DINO", self.tag)
+        format!("{} is a release of VI:MP, not of VI-DINO", self.tag)
     }
 }
 
@@ -500,8 +499,8 @@ fn curl(url: &str) -> Command {
     c
 }
 
-/// GitHub's API answer at `url` (10 s at most). `none`: what to say when it is a 404.
-fn api_get(url: &str, none: &str) -> Result<String, String> {
+/// GitHub's API answer at `url` (10 s at most), None when it is a 404.
+fn api_get(url: &str) -> Result<Option<String>, String> {
     let out = curl(url)
         .args(["-H", "Accept: application/vnd.github+json", "--max-time", "10"])
         .output()
@@ -509,24 +508,31 @@ fn api_get(url: &str, none: &str) -> Result<String, String> {
     if !out.status.success() {
         let err = String::from_utf8_lossy(&out.stderr);
         let err = err.trim();
-        return Err(if err.contains("404") {
-            none.to_string()
-        } else if err.contains("403") || err.contains("429") {
+        if err.contains("404") {
+            return Ok(None);
+        }
+        return Err(if err.contains("403") || err.contains("429") {
             "GitHub said too many checks from this network; try again in an hour".into()
         } else {
             format!("cannot reach GitHub: {}", if err.is_empty() { "no answer" } else { err })
         });
     }
-    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+    Ok(Some(String::from_utf8_lossy(&out.stdout).into_owned()))
 }
 
-/// Asks GitHub for the latest release of a channel (10 s at most).
-pub fn latest(channel: &str) -> Result<Release, String> {
-    crate::update_health::observe(&crate::config_path(), channel, crate::now_ms, || {
-        // /releases/latest skips pre-releases: 404 there can mean "only betas so far".
-        let body = api_get(&api_url(channel), &format!("{REPO} has no {channel} release yet"))?;
-        release_from(&body, channel)
-    })
+/// Asks GitHub for the latest release of a channel (10 s at most). None: the channel has none yet, so this version is
+/// up to date.
+pub fn latest(channel: &str) -> Result<Option<Release>, String> {
+    crate::update_health::observe(&crate::config_path(), channel, crate::now_ms, || latest_of(channel, |c| api_get(&api_url(c))))
+}
+
+fn latest_of(channel: &str, ask: impl Fn(&str) -> Result<Option<String>, String>) -> Result<Option<Release>, String> {
+    match ask(channel)? {
+        Some(body) => release_from(&body, channel).map(Some),
+        // /releases/latest skips pre-releases: its 404 means "only betas so far", if there is such a repository at all.
+        None if channel == "stable" && ask("beta")?.is_some() => Ok(None),
+        None => Err(format!("{REPO} is not there, or has no releases yet")),
+    }
 }
 
 // ---- picking a version (Settings > Updates > Version to play, `vidino update --to`) ------------------
@@ -566,7 +572,7 @@ pub fn want(s: &str) -> Result<Want, String> {
 }
 
 /// The releases in GitHub's answer that can be picked, the newest version first: no drafts, none without a
-/// Windows zip of VI-DINO (so none from before the name), none older than OLDEST_PICK.
+/// Windows zip of VI-DINO (so none of VI:MP's), none older than OLDEST_PICK.
 pub fn releases_from(json: &str) -> Result<Vec<Release>, String> {
     let j = Json::parse(json).ok_or("GitHub's answer is not JSON")?;
     if let Some(m) = j.str("message") {
@@ -620,7 +626,7 @@ pub fn releases() -> Result<Vec<Release>, String> {
         .ok()
         .filter(|u| !u.trim().is_empty())
         .unwrap_or_else(|| format!("https://api.github.com/repos/{REPO}/releases?per_page=100"));
-    releases_from(&api_get(&url, &format!("{REPO} has no releases yet"))?)
+    releases_from(&api_get(&url)?.ok_or_else(|| format!("{REPO} is not there, or has no releases yet"))?)
 }
 
 // ---- download -----------------------------------------------------------------------------------
@@ -1044,9 +1050,9 @@ mod tests {
         assert!(!newer("v0.2.3-beta.5", "0.2.3"));
         assert!(newer("v0.2.3-beta.1.1", "0.2.3-beta.1"));
         assert!(!newer("v0.2.3+build7", "0.2.3"));
-        assert_eq!(channel(None), "stable");
         assert_eq!(channel(Some(" Beta ".into())), "beta");
         assert_eq!(channel(Some("staging".into())), "beta");
+        assert_eq!(channel(Some("stable".into())), "stable");
         assert_eq!(mode(None), "auto");
         assert_eq!(mode(Some(" Off ".into())), "off");
         assert_eq!(mode(Some("0".into())), "off");
@@ -1083,10 +1089,35 @@ mod tests {
         assert!(release_from(r#"{"message":"Not Found"}"#, "stable").unwrap_err().contains("Not Found"));
     }
 
-    /// A release published while the project was called VI:MP has vimp.exe in its zip and no vidino.exe: it is no update
-    /// of this program, however new its number, and cannot be picked.
+    /// Whoever installed a beta gets the next beta, then the stable version, and from there on only stable ones.
     #[test]
-    fn a_release_from_before_the_name_is_no_update() {
+    fn without_a_choice_the_channel_is_this_version_s() {
+        assert_eq!(channel_at(None, "0.4.0-beta.1"), "beta");
+        assert_eq!(channel_at(Some(" ".into()), "0.4.0-beta.2"), "beta");
+        assert_eq!(channel_at(None, "0.4.0"), "stable");
+        assert_eq!(channel_at(None, "0.4.0+build7"), "stable");
+        // A choice stays, whatever the version.
+        assert_eq!(channel_at(Some("stable".into()), "0.4.0-beta.1"), "stable");
+        assert_eq!(channel_at(Some("beta".into()), "0.4.0"), "beta");
+    }
+
+    /// GitHub answers 404 for the latest stable release while there are only betas: that is no failed check.
+    #[test]
+    fn only_betas_so_far_is_up_to_date() {
+        let beta = r#"[{"tag_name":"v9.0.0-beta.1","prerelease":true,"assets":[{"name":"VI-DINO-v9.0.0-beta.1-windows-x64.zip","browser_download_url":"u"}]}]"#;
+        let answers = |c: &str| Ok((c == "beta").then(|| beta.to_string()));
+        assert_eq!(latest_of("stable", answers), Ok(None));
+        assert_eq!(latest_of("beta", answers).unwrap().unwrap().tag, "v9.0.0-beta.1");
+        // No such repository, or no answer: that is one.
+        assert!(latest_of("stable", |_| Ok(None)).unwrap_err().contains(REPO));
+        assert!(latest_of("beta", |_| Ok(None)).unwrap_err().contains(REPO));
+        assert_eq!(latest_of("stable", |_| Err("no network".into())), Err("no network".into()));
+    }
+
+    /// A release of VI:MP has vimp.exe in its zip and no vidino.exe: it is no update of this program, however new its
+    /// number, and cannot be picked.
+    #[test]
+    fn a_release_of_vi_mp_is_no_update() {
         let rel = |tag: &str, name: &str| {
             format!(
                 r#"{{"tag_name":"{tag}","prerelease":false,"draft":false,"html_url":"h","body":"",
@@ -1094,19 +1125,19 @@ mod tests {
             )
         };
         let old = rel("v9.9.9", "VI-MP");
-        assert!(release_from(&old, "stable").unwrap_err().contains("published as VI:MP"));
+        assert!(release_from(&old, "stable").unwrap_err().contains("a release of VI:MP"));
         let list = format!("[{old},{}]", rel("v0.4.0", "VI-DINO"));
         assert_eq!(release_from(&list, "beta").unwrap().tag, "v0.4.0");
         let l = releases_from(&list).unwrap();
         assert_eq!(l.len(), 1);
         assert!(pick(&l, &want("9.9.9").unwrap()).is_err());
 
-        // While VI-DINO only has betas, the stable release is an older VI:MP: this version is up to date, not in error.
+        // An older one says that this version is up to date.
         let before = rel("v0.3.0", "VI-MP");
         let r = release_from(&before, "stable").unwrap();
         assert_eq!(r.tag, "v0.3.0");
         assert!(!newer(&r.tag, &current()));
-        assert!(update(&r, Path::new("nowhere"), |_| {}, |_, _| {}).unwrap_err().contains("published as VI:MP"), "--force either");
+        assert!(update(&r, Path::new("nowhere"), |_| {}, |_, _| {}).unwrap_err().contains("a release of VI:MP"), "--force either");
         assert!(releases_from(&format!("[{before}]")).unwrap().is_empty());
     }
 
@@ -1348,16 +1379,14 @@ mod tests {
 
     #[test]
     fn downloads_only_from_the_repos_releases() {
-        assert_eq!(REPO, "VI-MP/VI-MP", "the organization's repo is the one asked");
+        assert!(![REPO_OLD, REPO_MOVED, REPO_FINAL].contains(&REPO), "VI:MP's releases are not VI-DINO's");
         let at = |repo: &str| format!("https://github.com/{repo}/releases/download/v0.2.5/VI-DINO-v0.2.5-windows-x64.zip");
         assert!(trusted_url(&at(REPO), false));
-        assert!(trusted_url(&at("vi-mp/vi-mp"), false), "GitHub names ignore case");
-        // The name it had before the move: GitHub redirects it, and older release pages still give it.
-        assert!(trusted_url(&at("bcortezf/VI-MP"), false), "the old name");
-        assert!(trusted_url(&at("BCortezF/vi-mp"), false), "the old name, any case");
-        // A name it was going to take in the organization stays trusted: the list only grows.
-        assert!(trusted_url(&at("VI-MP/vimp"), false), "VI-MP/vimp");
-        assert!(trusted_url(&at("vi-mp/VIMP"), false), "VI-MP/vimp, any case");
+        assert!(trusted_url(&at(&REPO.to_ascii_uppercase()), false), "GitHub names ignore case");
+        // The names trusted before stay: the list only grows.
+        for old in ["VI-MP/VI-MP", "bcortezf/VI-MP", "BCortezF/vi-mp", "VI-MP/vimp"] {
+            assert!(trusted_url(&at(old), false), "{old}");
+        }
         for bad in [
             "https://github.com/VI-MP/resources/releases/download/v0.2.5/x.zip",
             "https://github.com/VI-MP/VI-MP-fork/releases/download/v0.2.5/x.zip",

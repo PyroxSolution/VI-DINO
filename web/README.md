@@ -1,8 +1,7 @@
 # The web page
 
 A page that presents VI-DINO, in English and Spanish, with the launcher's look ([docs/IDENTITY.md](../docs/IDENTITY.md)).
-`public/` is the whole site: static files that any host can serve. It is not vimp.app, which is the
-[VI-MP/web](https://github.com/VI-MP/web) repository.
+`public/` is the whole site: static files that any host can serve.
 
 ## See it
 
@@ -20,7 +19,7 @@ node web/serve.mjs
 |---|---|
 | The texts | `texts/en.json` (the source) and `texts/es.json`. A new language is one more file, and its name in `NAMES` in `build.mjs` |
 | The sections and their order | `page.mjs`, written once for every language |
-| The links (download, Discord, guides) | `site.json` |
+| The links (download, guides, and a Discord if you have one: `"discord": ""` shows none) | `site.json` |
 | The look, and what moves | `public/site.css`, `public/site.js` |
 | The launcher's pictures | `node design/shots.mjs`: taken from the real page of the launcher, with sample servers |
 | The picture a chat shows for a link | `node design/shots.mjs share` |
@@ -31,7 +30,8 @@ The name has a hyphen, where a browser may end a line: write it as it is, and th
 
 Then `node web/build.mjs`. It stops, without writing anything, if a language misses a text, a text is not used, or the
 page names a file that is not there. The version the page shows is the one of `cli/Cargo.toml`: build it again with each
-release. The Download button goes to the latest stable release or, when the version is a beta, to that beta's own release.
+release. The Download button and the guides are those of the latest stable release or, when the version is a beta, of that
+beta.
 
 Do not edit `public/index.html`, `public/es/`, `public/404.html`, `public/robots.txt`, `public/_headers` or
 `public/sitemap.xml`: the build writes them.

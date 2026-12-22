@@ -61,7 +61,7 @@ and `tools/gen_fivem_natives.py` use that name instead of `N_0x<hash>`. A native
 under `corrections` instead, with its right name (or `null` to leave it unnamed) and the evidence in `how`. One piece
 of evidence is the hash rule: a GTA VI id is the GTA V or RDR2 id with its 32-bit halves swapped and every bit
 inverted, so a match in alloc8or's GTA V or RDR2 NativeDB names it. Never use a native in `client/` on a guess
-(AGENTS.md).
+(docs/RULES.md).
 
 A native whose name is right and whose argument types are not goes under `param_types`, with the types and the evidence;
 the new types have to take the same number of the game's values.

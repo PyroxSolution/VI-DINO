@@ -3,7 +3,7 @@ VI-DINO @VERSION@ - dedicated server (@PLATFORM@)
 
 This archive is only the VI-DINO server: no game, no launcher, no client. The server does not need GTA VI,
 so any PC or VPS can host. Players join with the VI-DINO launcher of the same release channel (Stable or Beta).
-The full guide is https://vimp.app/host (docs/HOSTING.md in the source).
+The full guide: https://github.com/PyroxSolution/VI-DINO/blob/v@VERSION@/docs/HOSTING.md
 
 What you need
 -------------
@@ -14,8 +14,7 @@ What you need
 
 What is in it
 -------------
-  vidino-server       the server (vidino-server.exe on Windows; vimp-server.exe there only starts it, for scripts
-                      from when this was VI:MP)
+  vidino-server       the server (vidino-server.exe on Windows)
   start.sh, start.bat starts it with server/server.cfg
   server/             server.cfg and the default resources (chat, player list and names, blips, voice, pvp,
                       admin...), plus two optional ones, off in server.cfg (a speedometer, and hello, an example)

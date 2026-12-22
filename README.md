@@ -4,16 +4,18 @@
 
 <p align="center">
   <b>Multiplayer for GTA VI, in the spirit of FiveM and alt:V.</b><br>
-  <a href="https://github.com/VI-MP/VI-MP/releases">Download</a> &middot;
-  <a href="https://vimp.app">vimp.app</a> &middot;
-  <a href="https://discord.gg/PAAVfqVw6M">Discord</a> &middot;
-  <a href="https://fluxer.gg/d1mOVKb1">Fluxer</a> &middot;
+  <a href="https://github.com/PyroxSolution/VI-DINO/releases">Download</a> &middot;
+  <a href="https://dinolauncher.lat/vi-dino/">dinolauncher.lat</a> &middot;
+  <a href="https://discord.gg/KKd2qZfa9u">Discord</a> &middot;
   <a href="docs/README.md">Docs</a>
 </p>
 
 VI-DINO lets you play GTA VI (Xbox Series 1.0.2.1, running on PC under DinoLauncher, larp or a similar game layer) with other
 people on dedicated servers. Servers run **resources** shaped like FiveM's (`fxmanifest.lua`, `server.cfg`, Lua,
 events, exports, state bags), so moving a FiveM server over takes as little work as possible.
+
+VI-DINO is based on **[VI:MP](https://github.com/VI-MP/VI-MP)** and is a project of its own since 2026-12-21: both can be
+on one PC, and a player of one can join the other's servers ([docs/RENAME.md](docs/RENAME.md)).
 
 > **Early and experimental.** Expect bugs and back up your saves. VI-DINO is a fan project, not affiliated with
 > Rockstar Games or Take-Two Interactive. It contains no game files: you need your own copy of the game.
@@ -41,7 +43,7 @@ events, exports, state bags), so moving a FiveM server over takes as little work
 ```
 
 The notes of every release are in [docs/releases/](docs/releases/). The latest version is always on the
-[Releases](https://github.com/VI-MP/VI-MP/releases) page.
+[Releases](https://github.com/PyroxSolution/VI-DINO/releases) page.
 
 <p align="center">
   <img src="design/screenshots/ingame.png" alt="In the game: other players with their name tags, the player list and the connection badge" width="820"><br>
@@ -53,7 +55,7 @@ The notes of every release are in [docs/releases/](docs/releases/). The latest v
 **You need** Windows 10 or 11 (64-bit), your own GTA VI 1.0.2.1 and a game layer that already starts it
 (DinoLauncher and larp are the tested ones; VIctory, Raptor and Darner should work too, see [docs/RUNTIMES.md](docs/RUNTIMES.md)).
 
-1. Download `VI-DINO-Setup-v<version>-windows-x64.exe` from [Releases](https://github.com/VI-MP/VI-MP/releases) and
+1. Download `VI-DINO-Setup-v<version>-windows-x64.exe` from [Releases](https://github.com/PyroxSolution/VI-DINO/releases) and
    open it (no admin needed). Prefer a plain folder? Take the zip and unzip it anywhere.
 2. Open **VI-DINO**. The first time, a quick setup asks for your game layer, its folder and your player name.
 3. Pick a server (Public, Favorites, Local...) or type `IP:port` in *Direct connect*, then press **Connect**.
@@ -73,8 +75,8 @@ The notes of every release are in [docs/releases/](docs/releases/). The latest v
   <sub>The launcher: the server list and the selected server's details with Connect (sample servers).</sub>
 </p>
 
-VI-DINO updates itself. Stable is the default channel; pick **Beta** in *Settings > Updates* to test new versions
-first. All of this in detail, plus playing from a terminal: **[docs/PLAYING.md](docs/PLAYING.md)**. What VI-DINO does
+VI-DINO updates itself. A normal release follows the Stable channel and a test version Beta: pick the one you want in
+*Settings > Updates*. All of this in detail, plus playing from a terminal: **[docs/PLAYING.md](docs/PLAYING.md)**. What VI-DINO does
 on your PC and why an antivirus may warn: [docs/SECURITY.md](docs/SECURITY.md).
 
 ## For server owners
@@ -88,7 +90,7 @@ on your PC and why an antivirus may warn: [docs/SECURITY.md](docs/SECURITY.md).
 The full guide, from the first start to the launcher's Public tab (ports, `server.cfg`, admins, bans, resources,
 backups): **[docs/HOSTING.md](docs/HOSTING.md)**. Every setting is in
 [packaging/server.cfg.example](packaging/server.cfg.example). The default resources (chat, player list, name tags,
-blips, admin...) live in [server-data](https://github.com/VI-MP/server-data).
+blips, admin...) are VI:MP's: they live in [server-data](https://github.com/VI-MP/server-data).
 
 ## For developers
 
@@ -118,7 +120,7 @@ blips, admin...) live in [server-data](https://github.com/VI-MP/server-data).
 | [`launcher/`](launcher/) | The launcher's page, shown by `vidino.exe` in WebView2 | HTML, JS |
 | [`web/`](web/README.md) | A web page that presents VI-DINO, with the launcher's look: a folder ready to upload | HTML, JS |
 | [`bot/`](bot/) | `vidino-bot`, fake players for testing on one PC | Rust |
-| [`server-data/`](https://github.com/VI-MP/server-data) | Example server and default resources (git submodule) | Lua |
+| [`server-data/`](https://github.com/VI-MP/server-data) | Example server and default resources, VI:MP's (git submodule) | Lua |
 | [`dotnet/`](dotnet/) | The C# API for resources | C# |
 | [`packaging/`](packaging/), [`tools/`](tools/) | Release files, build, install, fetch and test scripts | |
 | [`docs/`](docs/README.md), [`design/`](design/) | Documentation, identity and screenshots | |
@@ -126,7 +128,7 @@ blips, admin...) live in [server-data](https://github.com/VI-MP/server-data).
 Quick start (Windows, with Rust, Visual Studio 2022 Build Tools and CMake):
 
 ```bat
-git clone --recurse-submodules https://github.com/VI-MP/VI-MP VI-DINO
+git clone --recurse-submodules https://github.com/PyroxSolution/VI-DINO
 cd VI-DINO
 powershell -ExecutionPolicy Bypass -File tools\fetch-vicehook.ps1 -Dest C:\vicehook
 powershell -ExecutionPolicy Bypass -File tools\fetch-opus.ps1
@@ -152,25 +154,28 @@ All documents, sorted by who they are for: **[docs/README.md](docs/README.md)**.
 
 Pull requests are welcome. In short: branch from `develop`, keep everything in English, use
 [Conventional Commits](https://www.conventionalcommits.org/), and open the pull request into `develop` without
-bumping the version. Read **[CONTRIBUTING.md](CONTRIBUTING.md)** first.
+bumping the version. Read **[CONTRIBUTING.md](CONTRIBUTING.md)** first; the technical rules are in
+**[docs/RULES.md](docs/RULES.md)**.
 
-Bugs and ideas go to [GitHub issues](https://github.com/VI-MP/VI-MP/issues). Security problems go privately, as
+Bugs and ideas go to [GitHub issues](https://github.com/PyroxSolution/VI-DINO/issues). Security problems go privately, as
 [docs/SECURITY.md](docs/SECURITY.md) explains. The launcher can be translated into your language:
 [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
 ## Community
 
-[Discord](https://discord.gg/PAAVfqVw6M) · [Fluxer](https://fluxer.gg/d1mOVKb1) · [vimp.app](https://vimp.app) ·
-[Resource hub](https://resources.vimp.app)
+[Discord](https://discord.gg/KKd2qZfa9u) · [dinolauncher.lat](https://dinolauncher.lat/vi-dino/) · [Issues](https://github.com/PyroxSolution/VI-DINO/issues)
+
+Of VI:MP: [vimp.app](https://vimp.app) · [Resource hub](https://resources.vimp.app)
 
 ## License
 
-Copyright (C) 2026 VI-DINO contributors.
+Copyright (C) 2026 VI-DINO contributors, VI:MP contributors.
 
 VI-DINO is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as
 published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It
-comes with no warranty; see [LICENSE](LICENSE) for the full text. Releases published before this change were under
-the MIT license and stay under it.
+comes with no warranty; see [LICENSE](LICENSE) for the full text. It is a modified version of VI:MP, since 2026-12-21:
+[docs/RENAME.md](docs/RENAME.md#where-it-comes-from) says from which commit. VI:MP's first releases were under the MIT license and
+stay under it.
 
 VI-DINO builds on ViceHook, CfxLua, the GTA VI NativeDB, FiveM, SixM, gecko-vimp, ReVIved-MP, viper, Kerosene, Modmee
 Character Editor, **KLVS and Z-ROX** (the body controls of `SetPedBodyShape`) and others; every notice is in
@@ -179,9 +184,10 @@ Games are trademarks of Take-Two Interactive.
 
 ## Credits
 
-VI-DINO is made by its community. Thanks to everyone who has sent code, tests and ideas:
+VI-DINO is made by [@PyroxSolution](https://github.com/PyroxSolution), who also makes DinoLauncher, on top of VI:MP. Most of
+the work in it is that of VI:MP's community. Thanks to everyone there who has sent code, tests and ideas:
 
-- [@bcortezf](https://github.com/bcortezf): started VI-DINO and leads it; most of the core, the sync, the server and
+- [@bcortezf](https://github.com/bcortezf): started VI:MP and leads it; most of the core, the sync, the server and
   the releases.
 - [@Atomik0](https://github.com/Atomik0): the launcher and its design, the resource hub (resources.vimp.app),
   vimp.app, the website's guides, the release process and much of the sync work.

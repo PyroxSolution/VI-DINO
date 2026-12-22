@@ -85,7 +85,8 @@ vidino: VI-DINO for DinoLauncher, larp, its forks, VIctory and Darner (GTA VI mu
                                          install the latest release from GitHub over this one (--check: only
                                          say if there is one; --beta: pre-releases too, for this run). The
                                          window checks when it opens: `vidino config auto_update auto|notify|off`
-                                         (default auto), `vidino config update_channel stable|beta` (default stable)
+                                         (default auto), `vidino config update_channel stable|beta` (default: the
+                                         channel of the version you have)
   vidino update --to stable|staging|VERSION [--check]
                                          play another version, older ones too (to join a server that runs it):
                                          stable or staging (beta) is the newest of that channel and follows it
@@ -395,13 +396,6 @@ fn install_parts(ctx: &Ctx, rt: &Runtime, strict: bool) -> Result<Vec<(&'static 
     let mods = rt.mods.clone();
     let release = exe_dir();
     std::fs::create_dir_all(&mods).map_err(|e| format!("cannot make {}: {e}", mods.display()))?;
-    // The client under its old name: a game never loads the two (docs/RENAME.md).
-    let engine = rt.engine_mods.as_deref().map_or(Ok(vec![]), oldname::take_out_of_engine);
-    if let Err(held) = oldname::take_out_client(&mods).and(engine) {
-        if strict {
-            return Err(format!("a game that is still open holds {}: close it, then connect again", held.display()));
-        }
-    }
     let mut parts = Vec::new();
     for (name, src, dst) in client_targets(ctx, rt) {
         let part = match src {
@@ -436,7 +430,7 @@ fn install_parts(ctx: &Ctx, rt: &Runtime, strict: bool) -> Result<Vec<(&'static 
         parts.push((name, part));
     }
     let ini = mods.join("vidino.ini");
-    if !ini.exists() && !oldname::take_client_ini(rt.mods_loaded(), &mods, ctx.ini_example().as_deref())? {
+    if !ini.exists() && !oldname::copy_client_ini(rt.mods_loaded(), &mods, ctx.ini_example().as_deref())? {
         if let Some(ex) = ctx.ini_example() {
             std::fs::copy(&ex, &ini).map_err(|e| format!("cannot copy vidino.ini: {e}"))?;
         }
@@ -482,22 +476,26 @@ fn mods_guard() -> modguard::Guard {
 /// The files `vidino play` puts in for this layer, each with whether what is there now under its name is ours.
 /// vidino.asi is always ours; ViceHook's loader is ours when it is ViceHook's (a foreign one is refused before
 /// anything); ViceHook.dll is ours when it came with a vidino.asi of an install the manifest does not list (an
-/// older VI-DINO, or `vidino install`), else it is another mod's and is kept aside until the game ends. Another
-/// multiplayer client in the same mods (`modguard::OTHER_CLIENTS`) is kept aside too.
+/// older VI-DINO, or `vidino install`), else it is another mod's and is kept aside until the game ends. With VI:MP's
+/// client there, both are VI:MP's. Another multiplayer client in the same mods, VI:MP's too (`modguard::OTHER_CLIENTS`),
+/// is kept aside as well.
 fn client_wants(ctx: &Ctx, rt: &Runtime, guard: &modguard::Guard) -> Vec<modguard::Want> {
-    let old_install = ["vidino.asi", oldname::OLD_CLIENT[0]].iter().map(|f| rt.mods.join(f)).any(|asi| asi.is_file() && !guard.records(&asi));
+    let asi = rt.mods.join("vidino.asi");
+    let vimps = oldname::client_in(&rt.mods);
+    let old_install = !vimps && asi.is_file() && !guard.records(&asi);
     client_targets(ctx, rt)
         .into_iter()
         .map(|(name, _, dst)| {
             let existing_is_ours = match name {
                 "vidino.asi" | STREAM_DLL => true,
-                LOADER => is_our_loader(&dst),
+                LOADER => !vimps && is_our_loader(&dst),
                 _ => old_install,
             };
             modguard::Want { dst, existing_is_ours }
         })
-        // Another multiplayer client in the same mods (AmericasM's americasm.asi): aside until the game ends.
-        .chain(modguard::aside_wants(&rt.mods))
+        // Another multiplayer client in the mods (AmericasM's americasm.asi, VI:MP's): aside until the game ends.
+        .chain(modguard::aside_wants(&rt.mods, false))
+        .chain(rt.engine_mods.iter().flat_map(|m| modguard::aside_wants(m, true)))
         .collect()
 }
 
@@ -655,6 +653,14 @@ fn cmd_install(ctx: &Ctx, a: &mut Args) -> ExitCode {
         Err(e) => return fail(e),
     };
     a.done();
+    // To stay in the mods it would have to take VI:MP's ViceHook.dll, and a game loads one multiplayer client.
+    if let Some(mods) = rt.mods_loaded().find(|m| oldname::client_in(m)) {
+        return fail(format!(
+            "VI:MP's client is in {}, and a game loads one multiplayer client. Connect (or `vidino play`) sets it aside while \
+             VI-DINO plays and puts it back after; to keep VI-DINO's in, take VI:MP's out with its own launcher first",
+            mods.display()
+        ));
+    }
     match install(ctx, &rt, false) {
         Ok(notes) => {
             note_host(&rt);
@@ -684,23 +690,15 @@ fn cmd_remove(ctx: &Ctx, a: &mut Args) -> ExitCode {
         }
         Err(e) => return fail(e),
     };
-    let mut files: Vec<PathBuf> = ["ViceHook.dll", "vidino.asi", "vidino.ini", STREAM_DLL]
-        .iter()
-        .chain(&oldname::OLD_CLIENT)
-        .chain(&[oldname::OLD_CLIENT_INI])
-        .map(|f| rt.mods.join(f))
-        .collect();
+    let mut files: Vec<PathBuf> = ["ViceHook.dll", "vidino.asi", "vidino.ini", STREAM_DLL].iter().map(|f| rt.mods.join(f)).collect();
     files.retain(|f| !restored.contains(f));
-    // What a VI:MP left beside DinoLauncher's engine.
-    if let Some(mods) = &rt.engine_mods {
-        match oldname::take_out_of_engine(mods) {
-            Ok(gone) => gone.iter().for_each(|p| println!("removed {}", p.display())),
-            Err(p) => return fail(format!("cannot remove {} (is the game running?)", p.display())),
-        }
-        files.push(mods.join(oldname::OLD_CLIENT_INI));
+    // With VI:MP's client there, ViceHook.dll and its loader stay for it.
+    let vimps = oldname::client_in(&rt.mods);
+    if vimps {
+        files.retain(|f| f.file_name().is_none_or(|n| n != "ViceHook.dll"));
     }
     // The loader only if it is ours (another mod may have put an xinput1_4.dll there).
-    if is_our_loader(&loader_path(&rt)) {
+    if !vimps && is_our_loader(&loader_path(&rt)) {
         files.push(loader_path(&rt));
     }
     for p in files {
@@ -1155,8 +1153,7 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
             None => return fail(format!("--set {kv}: KEY=VALUE")),
         }
     }
-    // `--vimp`: the option's name before VI-DINO.
-    while let Some(kv) = a.opt("--vidino").or_else(|| a.opt("--vimp")) {
+    while let Some(kv) = a.opt("--vidino") {
         match kv.split_once('=') {
             Some((k, v)) => vidino.push((format!("VIDINO_{}", k.trim().to_uppercase()), v.trim().to_string())),
             None => return fail(format!("--vidino {kv}: key=value")),
@@ -1935,11 +1932,7 @@ fn set_pick(ctx: &mut Ctx, want: &update::Want, tag: &str) {
     match want {
         update::Want::Latest(channel) => {
             unpin(ctx);
-            if *channel == "beta" {
-                ctx.cfg.set("vidino", "update_channel", "beta");
-            } else {
-                ctx.cfg.remove("vidino", "update_channel");
-            }
+            ctx.cfg.set("vidino", "update_channel", channel);
         }
         update::Want::Exact(_) => {
             if ctx.get("update_pin").is_none() && update::mode(ctx.get("auto_update")) == "auto" {
@@ -2123,7 +2116,11 @@ fn cmd_update(ctx: &mut Ctx, a: &mut Args) -> ExitCode {
         println!("VI-DINO {cur}: asking GitHub ({}) for the latest {channel} release...", update::REPO);
     }
     let rel = match update::latest(channel) {
-        Ok(r) => r,
+        Ok(Some(r)) => r,
+        Ok(None) => {
+            println!("VI-DINO {cur} is up to date (there is no {channel} release yet).");
+            return ExitCode::SUCCESS;
+        }
         Err(e) => return fail(e),
     };
     if !update::newer(&rel.tag, &cur) && !force {
@@ -2335,6 +2332,8 @@ fn main() -> ExitCode {
     if !update::dev_build(&exe_dir()) {
         update::clean_old(&exe_dir());
     }
+    // A player of VI:MP finds their settings here too (docs/RENAME.md): before anything makes our folders.
+    oldname::bring_over().iter().for_each(|l| diag::log(l));
     migrate_server_cfg();
     let mut a = Args(std::env::args().skip(1).collect());
     let Some(cmd) = (!a.0.is_empty()).then(|| a.0.remove(0)) else {

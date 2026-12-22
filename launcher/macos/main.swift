@@ -136,10 +136,11 @@ final class Launcher: NSObject, NSApplicationDelegate, WKScriptMessageHandler, W
     }
 
     private let links = [
-        "discord": "https://discord.gg/PAAVfqVw6M",
-        "fluxer": "https://fluxer.gg/d1mOVKb1",
-        "github": "https://github.com/VI-MP/VI-MP",
-        "releases": "https://github.com/VI-MP/VI-MP/releases",
+        "site": "https://dinolauncher.lat/vi-dino/",
+        "discord": "https://discord.gg/KKd2qZfa9u",
+        "vimp": "https://vimp.app",
+        "github": "https://github.com/\(ClientUpdater.repository)",
+        "releases": "https://github.com/\(ClientUpdater.repository)/releases",
     ]
 
     func applicationDidFinishLaunching(_ notification: Notification) {

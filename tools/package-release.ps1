@@ -1,6 +1,6 @@
 # Builds the release folder and zip from built binaries:
 #   tools\package-release.ps1 -Version 0.2.5 -ViceHook C:\vicehook [-Out dist]
-# Expects target\release\{vidino,vidino-server,vidino-bot,vimp}.exe, build\client\Release\vidino.asi, a ViceHook build
+# Expects target\release\{vidino,vidino-server,vidino-bot}.exe, build\client\Release\vidino.asi, a ViceHook build
 # with the overlay patch (third_party\vicehook-patches) in <ViceHook>\build\Release\ViceHook.dll, its loader
 # (target ViceHookLoader) in <ViceHook>\build\Release\xinput1_4.dll, and libopus in third_party\opus.
 # Writes <Out>\VI-DINO-v<Version>-windows-x64\ and its .zip, and prints the
@@ -42,10 +42,6 @@ Copy-Need "$root\target\release\vidino.exe" $dir
 Copy-Need "$root\target\release\vidino-server.exe" $dir
 Copy-Need "$root\packaging\server.cfg.example" $dir
 Copy-Need "$root\target\release\vidino-bot.exe" $dir
-# The names the programs had while the project was VI:MP (docs/RENAME.md, cli/src/bin/vimp.rs): one small program that
-# starts ours. A launcher from then opens vimp.exe once it has updated itself; a server's own script may start the other.
-Copy-Need "$root\target\release\vimp.exe" $dir
-Copy-Item "$dir\vimp.exe" "$dir\vimp-server.exe"
 Copy-Need "$root\build\client\Release\vidino.asi" $dir
 Copy-Need "$root\build\client\Release\vidino_stream.dll" $dir
 Copy-Need "$ViceHook\build\Release\ViceHook.dll" $dir
@@ -146,7 +142,7 @@ $srv = Join-Path $Out $srvName
 $srvZip = "$srv.zip"
 foreach ($old in $srv, $srvZip) { if (Test-Path $old) { Remove-Item -Recurse -Force $old } }
 New-Item -ItemType Directory -Force $srv, "$srv\cs" | Out-Null
-Copy-Item "$dir\vidino-server.exe", "$dir\vimp-server.exe", "$dir\server.cfg.example", "$dir\LICENSE", "$dir\THIRD_PARTY.md" $srv
+Copy-Item "$dir\vidino-server.exe", "$dir\server.cfg.example", "$dir\LICENSE", "$dir\THIRD_PARTY.md" $srv
 # Only the licences of code in the server (third_party\licenses); ViceHook's, opus' and the fonts' are the client's.
 New-Item -ItemType Directory -Force "$srv\licenses" | Out-Null
 foreach ($f in $copied) { Write-Crlf $f.FullName "$srv\licenses\$($f.Name)" }

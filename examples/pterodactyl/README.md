@@ -14,15 +14,15 @@ this repository's source on the node, following a branch or the stable or beta r
 ## Set up a node (once per Wings node, as root)
 
 ```
-git clone https://github.com/VI-MP/VI-MP.git VI-DINO
-docker build -t ghcr.io/bcortezf/vimp-pterodactyl:latest VI-DINO/examples/pterodactyl
+git clone https://github.com/PyroxSolution/VI-DINO.git
+docker build -t vi-dino-pterodactyl:latest VI-DINO/examples/pterodactyl
 bash VI-DINO/examples/pterodactyl/install-autoupdate.sh
 ```
 
-The image name is not published yet: Wings cannot pull it and uses the copy built on the node.
+The image name is not published: Wings cannot pull it and uses the copy built on the node.
 
-A node with the VI:MP egg ([the project's name before](../../docs/RENAME.md)): run the third line again, import the new egg
-over the old one and reinstall its servers, which keeps their files. Until then they go on with the version they have.
+A node can have the VI:MP egg ([another project](../../docs/RENAME.md)) and its updater too: neither touches the other's
+servers.
 
 ## Add the egg and servers
 

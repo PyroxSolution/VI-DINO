@@ -1,6 +1,7 @@
 # Contributing to VI-DINO
 
-Thanks for helping. This page is everything you need to get a change merged.
+Thanks for helping. This page is everything you need to get a change merged. The technical rules, and where each thing
+is, are in [docs/RULES.md](docs/RULES.md).
 
 - [Ways to help](#ways-to-help)
 - [The short version](#the-short-version)
@@ -15,14 +16,15 @@ Thanks for helping. This page is everything you need to get a change merged.
 
 | You want to... | Do this |
 |---|---|
-| Report a bug | Open an [issue](https://github.com/VI-MP/VI-MP/issues/new/choose) with your VI-DINO version, your game layer and `vidino.log` |
-| Suggest something | Open an issue, or talk it over on [Discord](https://discord.gg/PAAVfqVw6M) first |
+| Report a bug | Open an [issue](https://github.com/PyroxSolution/VI-DINO/issues/new/choose) with your VI-DINO version, your game layer and `vidino.log` |
+| Suggest something | Open an issue, or talk it over on [Discord](https://discord.gg/KKd2qZfa9u) first |
 | Report a security problem | **Not** in a public issue: follow [docs/SECURITY.md](docs/SECURITY.md) |
 | Translate the launcher | One JSON file: [docs/TRANSLATING.md](docs/TRANSLATING.md) |
 | Send screenshots | Real captures from a running game or launcher (never renders or generated images), in a pull request to `design/screenshots/` |
-| Share what you found out about a native | Add a note on [vimp.app/natives](https://vimp.app/natives) through [VI-MP/natives](https://github.com/VI-MP/natives#contribute-what-you-found), without sharing your script. Natives whose effect other players should see are what VI-DINO needs to sync |
-| Share a resource | Publish it on [resources.vimp.app](https://resources.vimp.app); default resources live in [VI-MP/server-data](https://github.com/VI-MP/server-data) |
-| Change the website, the server list or the hub | They are other repositories: [web](https://github.com/VI-MP/web), [masterlist](https://github.com/VI-MP/masterlist), [resources](https://github.com/VI-MP/resources). The page that presents VI-DINO is here, in [`web/`](web/README.md) |
+| Share what you found out about a native | Add a note on VI:MP's catalog, [vimp.app/natives](https://vimp.app/natives), through [VI-MP/natives](https://github.com/VI-MP/natives#contribute-what-you-found), without sharing your script. Natives whose effect other players should see are what VI-DINO needs to sync |
+| Share a resource | Publish it on [resources.vimp.app](https://resources.vimp.app), VI:MP's hub, which the launcher's Resources tab shows; the default resources are VI:MP's too, in [VI-MP/server-data](https://github.com/VI-MP/server-data) |
+| Change the server list or the hub | They are VI:MP's: [masterlist](https://github.com/VI-MP/masterlist), [resources](https://github.com/VI-MP/resources) |
+| Change the page that presents VI-DINO | It is here, in [`web/`](web/README.md) |
 | Change VI-DINO itself | Read on |
 
 ## The short version
@@ -43,7 +45,7 @@ Thanks for helping. This page is everything you need to get a change merged.
 - A pull request that moves a situation of [docs/SYNC-STATUS.md](docs/SYNC-STATUS.md) says which on a line of its
   description, `Sync: F9, V5`, and changes those rows in the same pull request. The line is optional: leave it empty
   when the change has nothing to do with the sync. A check labels the pull request `sync:<area>` and fails only for
-  an ID that is not in the list; vimp.app/status shows the pull request next to its rows.
+  an ID that is not in the list.
 - Docs change with the code, in the same pull request: a new convar goes into
   [packaging/server.cfg.example](packaging/server.cfg.example), a wire change into
   [docs/PROTOCOL.md](docs/PROTOCOL.md), a new document into the index in [docs/README.md](docs/README.md).
@@ -81,7 +83,8 @@ cargo test --release
 The submodule (`server-data`) comes first: the server's tests read it and fail without it. The Rust crates
 (`proto`, `server`, `bot`) also test on Linux; the client (`client/`, C++) and the launcher need Windows. A pull
 request runs the Linux tests and the launcher's on Windows by itself; nothing runs the game, so write in the pull
-request what you tested there.
+request what you tested there. Say what was really tested: "it compiles" and "I played it for ten minutes with a friend" are
+both fine answers; a claim that was never checked is not.
 
 ## New options and switches
 
@@ -92,26 +95,27 @@ options accepted are real settings that tune something (a range, a rate, a key, 
 - **Server:** a `vidino_*` convar for what the core itself does, documented in [packaging/server.cfg.example](packaging/server.cfg.example).
 - **Client:** an option the player can set **in the launcher's Settings**. A key that exists only in `vidino.ini`
   is not accepted: players should never have to edit a file by hand. Everyday options go in the *In game* list,
-  the rest under *Advanced*. [AGENTS.md](AGENTS.md#client-options) lists the four places to touch.
+  the rest under *Advanced*. [docs/RULES.md](docs/RULES.md#client-options) lists the four places to touch.
 - **Resource:** anything that belongs to one resource (chat, player blips, voice, a game mode...) goes in a config
   file inside that resource's folder (`config.lua`), never in a `vidino_*` convar or `vidino.ini`. If the core has to
   act on it, the resource's script hands the value to a function of the core at start
-  ([AGENTS.md](AGENTS.md#resource-options)).
+  ([docs/RULES.md](docs/RULES.md#resource-options)).
 
 Fewer options is better. Before adding one, ask whether the right default would do. An on/off switch for a feature
 is not accepted; an old one is removed (feature always on) the next time its feature is touched.
 
 ## Rules that must not be broken
 
-These protect people who already have VI-DINO installed. [AGENTS.md](AGENTS.md#4-rules-that-must-not-be-broken) has
+These protect people who already have VI-DINO installed. [docs/RULES.md](docs/RULES.md#4-rules-that-must-not-be-broken) has
 the full text of each.
 
 - **Old clients and servers keep working.** Never change the layout of an existing message; add a new one behind
   a `HELLO_<feature>` handshake.
 - **The updater's trusted repositories** in `cli/src/update.rs` are never removed.
 - **The installer's `AppId`** in `packaging/installer.iss` never changes.
-- **The old names that still work** (the project was VI:MP up to 0.3.7-beta.1) stay as
-  [docs/RENAME.md](docs/RENAME.md) lists them.
+- **The names of VI:MP that work here** (the project VI-DINO is based on) stay as [docs/RENAME.md](docs/RENAME.md) lists them.
+- **Game natives, hashes and addresses are never guessed:** they are checked against ViceHook's `natives.h` or
+  [docs/ENGINE-ADDRESSES.md](docs/ENGINE-ADDRESSES.md).
 
 ## Releases
 
@@ -123,4 +127,4 @@ Releases are made by the VI-DINO team. **Contributors never bump the version**: 
 - **Stable:** when a beta is good, `develop` goes into `main` with the version set to `0.4.0`; the workflow
   publishes it as the latest release for everyone.
 
-The details are in [AGENTS.md](AGENTS.md#3-how-a-release-comes-out) and [docs/UPDATES.md](docs/UPDATES.md).
+The details are in [docs/RULES.md](docs/RULES.md#3-how-a-release-comes-out) and [docs/UPDATES.md](docs/UPDATES.md).

@@ -19,13 +19,13 @@ To redo an image: `sh design/shot.sh banner.html 1280 640` or `sh design/shot.sh
 `node design/art/icons.cjs`. To take the pictures of the window again, the README's and the web page's, after a change of
 its look: `node design/shots.mjs` (it uses the real page with sample servers).
 
-`design/screenshots/ingame.png` is a picture of the game taken before the name changed. Only its connection badge was
+`design/screenshots/ingame.png` is a picture of the game taken with VI:MP. Only its connection badge was
 redrawn, with `ui_preview`, to show today's logo: take a new one the next time several players are together.
 
 ## Brand
 
 - **Name:** VI-DINO, always in capitals and with the hyphen, never split between two lines. In file names and commands
-  it is `vidino`. It was VI:MP until 0.3.7-beta.1: [RENAME.md](RENAME.md).
+  it is `vidino`. It is based on VI:MP, another project with a name and a look of its own: [RENAME.md](RENAME.md).
 - **Mascot:** a little orange T-rex in sunglasses and a headset, of the same family as DinoLauncher's, which has neither.
   Each lens has one slanted orange bar. Every new picture of it is made with `design/art/source/mark.webp` as the
   reference, so it is always the same character.
@@ -120,8 +120,8 @@ control (arrows, Enter, Ctrl K). It does nothing on its own: it talks to the pro
   ([TRANSLATING.md](TRANSLATING.md)).
 - The window sends `{cmd:'play', id}`, `{cmd:'direct', addr}`, `{cmd:'fav', id, on, name}`, `{cmd:'copy', text}`,
   `{cmd:'win', what}` (`min`, `max`, `close`, `drag`), `{cmd:'host_save', name, port, lan, max, password, spawn, resources,
-  ensure, convars, start}` (ensure and convars as lines), `{cmd:'host_stop'}`, `{cmd:'open', link}` (`discord`, `fluxer`,
-  `github`: the side menu's community links, opened in the browser; the program has the addresses and opens nothing else),
+  ensure, convars, start}` (ensure and convars as lines), `{cmd:'host_stop'}`, `{cmd:'open', link}` (`site`, `discord`, `github`,
+  `vimp`: the links under the side menu, opened in the browser; the program has the addresses and opens nothing else),
   `{cmd:'refresh'}` and `{cmd:'ready'}`, through
   `window.ipc.postMessage(JSON)` when there is one (wry), else `chrome.webview.postMessage`.
 - Opened in a browser, it uses sample data.

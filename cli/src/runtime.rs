@@ -192,7 +192,7 @@ pub struct Runtime {
     pub command: Option<String>,
     /// The engine loads `mods` only when `LARP_MODS_DIR` names it: DinoLauncher keeps them apart from its engine.
     pub mods_named: bool,
-    /// The `mods` beside that engine, which it loads too. VI:MP did not know DinoLauncher and put its client there.
+    /// The `mods` beside that engine, which it loads too. VI:MP does not know DinoLauncher and puts its client there.
     pub engine_mods: Option<PathBuf>,
     /// The DinoLauncher this engine belongs to.
     dino: Option<Dino>,
@@ -223,7 +223,7 @@ fn find_by_signature(dir: &Path, families: &[Family]) -> Option<(Family, PathBuf
 /// in the game's folder: taken for the layer, VI-DINO started the launcher, which asks for administrator rights, and
 /// Windows refused it (os error 740). DinoLauncher holds it as well.
 fn not_a_layer(name: &str) -> bool {
-    // "vimp": VI-DINO's programs under the name they had before (docs/RENAME.md).
+    // "vimp": the programs of VI:MP (docs/RENAME.md), and "vidino" ours.
     const SKIP: [&str; 9] =
         ["game_scarlett_master", "vidino", "vimp", "unins", "vc_redist", "dxsetup", "crashpad", "americaslauncher", "dinolaunch"];
     SKIP.iter().any(|s| name.starts_with(s))
@@ -458,8 +458,8 @@ pub fn detect(path: &Path, want: Option<Family>) -> Result<(Family, PathBuf, Pat
     }
     let no_engine = || {
         format!(
-            "{} is DinoLauncher, the launcher, and the engine it starts is not there: open it and choose its engine, or \
-             put the engine in its motor folder",
+            "{} is DinoLauncher, the launcher, and the engine it starts is not there: open it and press \"Instalar el \
+             motor\" (install the engine, from version 3.2.6 on), or choose the engine you have",
             path.display()
         )
     };
@@ -864,7 +864,7 @@ impl Runtime {
     /// source builds need a profile outside the workspace because newer larp builds reject data in it.
     pub fn vidino_data(&self, player: &str) -> Result<PathBuf, String> {
         if self.family == Family::Larp && !in_source_tree(&self.root) {
-            return Ok(crate::oldname::layer_folder(&self.root).join(player).join("data"));
+            return Ok(self.root.join("vidino").join(player).join("data"));
         }
         let app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
         #[cfg(target_os = "macos")]
@@ -1362,9 +1362,7 @@ mod tests {
         assert!(in_source_tree(&rt.root));
         let data = rt.vidino_data("Alex").unwrap();
         assert!(!data.starts_with(&repo), "{}", data.display());
-        // VI-DINO's folder, or the one a VI:MP left on this PC while the window has not moved it (oldname.rs).
-        let ours = data.ancestors().nth(3).and_then(|d| d.file_name()).unwrap().to_string_lossy().to_string();
-        assert!(data.ends_with(Path::new("larp").join("Alex").join("data")) && (ours == "VI-DINO" || ours == "ViMP"), "{}", data.display());
+        assert!(data.ends_with(Path::new("VI-DINO").join("larp").join("Alex").join("data")), "{}", data.display());
 
         // A git checkout without a workspace file at its top counts too.
         let git = tmp("larp-git");

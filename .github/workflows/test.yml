@@ -45,7 +45,8 @@ jobs:
       - name: cargo test
         run: cargo test --release --locked -p vidino-proto -p vidino-server -p vidino-bot
 
-      # docs/SYNC-STATUS.md is vimp.app/status: a row it cannot read stops the deploy of the whole site.
+      # docs/SYNC-STATUS.md is a table other tools read (tools/status-suite, the label of a pull request): every row
+      # keeps its form.
       - name: The sync status list reads
         run: python3 tools/sync_tag.py --check
 

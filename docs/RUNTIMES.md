@@ -55,7 +55,8 @@ DinoLauncher keeps everything in its own folder, or where its settings (`config\
 - **Picking it**: its folder, `DinoLauncher.exe` or its engine all mean the same. It is told by its program or its
   settings, not by the folder's name. Other engines kept in that folder are not the one it starts. When its settings name
   a place that is gone (the folder was moved), VI-DINO takes the one in the folder. A DinoLauncher in Program Files keeps
-  its files in `%LOCALAPPDATA%\DinoLauncher`, and so does VI-DINO.
+  its files in `%LOCALAPPDATA%\DinoLauncher`, and so does VI-DINO. When it has no engine yet, VI-DINO sends the player to its
+  "Instalar el motor" button (DinoLauncher 3.2.6 or later), which downloads and checks the engine DinoLauncher is tested with.
 - **Its options**: VI-DINO asks `DinoLauncher.exe --plan play` what it would start the engine with, and passes the same
   variables, console and memory budgets, so every option chosen there counts in VI-DINO too. That command starts nothing,
   changes nothing and takes about a second. If it does not answer (a version without the command, a setup it refuses,

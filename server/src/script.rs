@@ -3238,7 +3238,7 @@ mod tests {
             db::Outcome::Rows(r) if r[0][0].1 == db::Cell::Int(150)));
     }
 
-    /// A resource and a server.cfg written while the project was VI:MP (docs/RENAME.md) work as they are.
+    /// A resource and a server.cfg written for VI:MP (docs/RENAME.md) work as they are.
     #[test]
     fn the_names_from_before_vi_dino_still_work() {
         let root = tmp("oldnames");

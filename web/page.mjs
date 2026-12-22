@@ -42,7 +42,7 @@ const paint = (code) => esc(code)
   .replace(/(&quot;.*?&quot;|'[^'\n]*')/g, '<i class="s">$1</i>')
   .replace(/^(set|sets|setr|ensure|endpoint_add_udp|endpoint_add_tcp|curl|tar|cd|fx_version|game|server_script|local|end)\b/gm, '<i class="k">$1</i>')
   .replace(/\b(function|return)\b/g, '<i class="k">$1</i>');
-const CODE = (version) => ({
+const CODE = (version, releases) => ({
   host: [
     ['server.cfg', `# Who can come in: everyone, on port 7788
 endpoint_add_udp "0.0.0.0:7788"
@@ -61,7 +61,7 @@ ensure voice
 ensure admin`],
     ['Windows', `# The .zip of VI-DINO has an example in server\\
 vidino-server --cfg server\\server.cfg --bind 0.0.0.0:7788`],
-    ['Linux', `curl -LO https://github.com/VI-MP/VI-MP/releases/download/v${version}/VI-DINO-server-v${version}-linux-x64.tar.gz
+    ['Linux', `curl -LO ${releases}/download/v${version}/VI-DINO-server-v${version}-linux-x64.tar.gz
 tar xzf VI-DINO-server-v${version}-linux-x64.tar.gz
 cd VI-DINO-server-v${version}-linux-x64
 ./start.sh`],
@@ -94,8 +94,11 @@ const SHOTS = ['servers', 'host', 'resources', 'settings'];
 // ('' or '../'). langs: [{ code, name, href, on }]. links: site.json's. head: what build.mjs adds to <head>.
 export function page({ t, lang, root, langs, links, version, head, languages }) {
   const T = (k, v) => esc(t(k, v));
-  const code = CODE(version);
+  const code = CODE(version, links.releases);
   const out = (href, label, cls = '', icon = '') => `<a href="${esc(href)}" class="${cls}" target="_blank" rel="noopener">${icon ? ico(icon) : ''}${label}<span class="sr"> ${T('a11y.newtab')}</span></a>`;
+  // A button to the Discord, where there is one (site.json).
+  const joinDiscord = T('community.discord');
+  const discord = (label, cls = '', icon = '') => (links.discord ? out(links.discord, label, cls, icon) : '');
   const art = (name, w, h, alt = '', extra = '') => `<img src="${root}art/${name}.webp" width="${w}" height="${h}" alt="${esc(alt)}" decoding="async" ${extra || 'loading="lazy"'}>`;
   const eyebrow = (k) => `<p class="eyebrow"><i></i><i></i><span>${T(k)}</span></p>`;
   const heading = (k, id, more = '') => `<header class="head"><div>${eyebrow(`${k}.eyebrow`)}<h2 id="${id}-t">${T(`${k}.title`)}</h2>${t(`${k}.sub`, null, '') ? `<p>${T(`${k}.sub`)}</p>` : ''}</div>${more}</header>`;
@@ -143,7 +146,7 @@ ${sprite}
       <div class="pc-row"><i class="own"></i><span>${T('pc.game')}</span><b>${T('pc.game.own')}</b></div>
       <p>${T('pc.note')}</p>
     </section>
-    <div class="side-links">${out(links.discord, 'Discord')}${out(links.fluxer, 'Fluxer')}${out(links.github, 'GitHub')}</div>
+    <div class="side-links">${discord('Discord')}${out(links.github, 'GitHub')}${out(links.vimp, 'VI:MP')}</div>
     <p class="fan">${T('fan')}</p>
   </div>
 </aside>
@@ -155,7 +158,7 @@ ${sprite}
   <a href="#home" class="top-brand"><img src="${root}art/logo.webp" width="32" height="32" alt="VI-DINO"></a>
   <div class="crumbs" aria-hidden="true"><span class="crumb-ico" id="crumb-ico">${ico('home')}</span><span>VI-DINO</span>${ico('right')}<b id="crumb">${T('nav.home')}</b></div>
   <div class="top-end">${switcher}<span class="sep"></span>
-    ${out(links.discord, '<span class="sr">Discord</span>', 'ib', 'discord')}${out(links.github, '<span class="sr">GitHub</span>', 'ib', 'github')}
+    ${discord('<span class="sr">Discord</span>', 'ib', 'discord')}${out(links.github, '<span class="sr">GitHub</span>', 'ib', 'github')}
     ${out(links.download, `<span>${T('get')}</span>`, 'btn primary small', 'get')}</div>
 </header>
 
@@ -253,15 +256,15 @@ ${sprite}
 
 <section id="questions" data-section aria-labelledby="questions-t">
   ${heading('faq', 'questions')}
-  <div class="faq" data-in>${Array.from({ length: 8 }, (_, i) => `
-    <details name="faq" ${i ? '' : 'open'}><summary><span>${T(`faq.${i + 1}`)}</span>${ico('down')}</summary><div><p>${t(`faq.${i + 1}.a`, { compat: links.compat })}</p></div></details>`).join('')}
+  <div class="faq" data-in>${Array.from({ length: 9 }, (_, i) => `
+    <details name="faq" ${i ? '' : 'open'}><summary><span>${T(`faq.${i + 1}`)}</span>${ico('down')}</summary><div><p>${t(`faq.${i + 1}.a`, { compat: links.compat, vimp: links.vimp })}</p></div></details>`).join('')}
   </div>
 </section>
 
 <section id="community" data-section aria-labelledby="community-t">
   <div class="band night" data-in>
     <div class="band-text">${eyebrow('community.eyebrow')}<h2 id="community-t">${T('community.title')}</h2><p>${T('community.sub')}</p>
-      <div class="btns">${out(links.discord, `<span>${T('community.discord')}</span>`, 'btn ink big', 'discord')}${out(links.fluxer, '<span>Fluxer</span>', 'btn glass big', 'chat')}${out(links.github, '<span>GitHub</span>', 'btn glass big', 'github')}</div></div>
+      <div class="btns">${discord(`<span>${joinDiscord}</span>`, 'btn ink big', 'discord')}${out(links.github, '<span>GitHub</span>', `btn ${links.discord ? 'glass' : 'ink'} big`, 'github')}${out(links.issues, `<span>${T('foot.bug')}</span>`, 'btn glass big', 'chat')}</div></div>
     <div class="band-art">${art('community', 553, 560)}</div>
   </div>
 </section>
@@ -271,14 +274,14 @@ ${sprite}
 <div class="dock">
   <div class="dock-what"><span class="light"></span><div><b>${T('dock.version', { version })}</b><small>${T('get.sub')}</small></div></div>
   <dl><div><dt>${T('dock.size')}</dt><dd>${T('dock.size.v')}</dd></div><div><dt>${T('dock.price')}</dt><dd>${T('dock.price.v')}</dd></div><div><dt>${T('dock.license')}</dt><dd>GPL-3.0</dd></div></dl>
-  <div class="dock-btns">${out(links.discord, '<span>Discord</span>', 'btn glass', 'discord')}${out(links.download, `<span>${T('get')}</span>`, 'btn primary', 'get')}</div>
+  <div class="dock-btns">${discord('<span>Discord</span>', 'btn glass', 'discord')}${out(links.download, `<span>${T('get')}</span>`, 'btn primary', 'get')}</div>
 </div>
 
 <footer class="foot">
   <div class="foot-about"><a href="#home" class="brand-link">${brand}</a><p>${T('foot.about')}</p></div>
   <div><h2>VI-DINO</h2><ul><li><a href="#launcher">${T('nav.launcher')}</a></li><li><a href="#start">${T('nav.start')}</a></li><li><a href="#questions">${T('nav.faq')}</a></li><li>${out(links.releases, T('foot.releases'))}</li></ul></div>
   <div><h2>${T('foot.guides')}</h2><ul><li>${out(links.playing, T('foot.play'))}</li><li>${out(links.host, T('nav.host'))}</li><li>${out(links.scripting, T('foot.write'))}</li><li>${out(links.security, T('nav.safe'))}</li></ul></div>
-  <div><h2>${T('nav.community')}</h2><ul><li>${out(links.discord, 'Discord')}</li><li>${out(links.fluxer, 'Fluxer')}</li><li>${out(links.github, 'GitHub')}</li><li>${out(links.issues, T('foot.bug'))}</li></ul></div>
+  <div><h2>${T('nav.community')}</h2><ul>${links.discord ? `<li>${discord('Discord')}</li>` : ''}<li>${out(links.github, 'GitHub')}</li><li>${out(links.issues, T('foot.bug'))}</li><li>${out(links.vimp, 'VI:MP')}</li></ul></div>
   <div class="foot-legal"><p>${T('foot.legal')}</p><p>${T('foot.license')}</p></div>
 </footer>
 </div>

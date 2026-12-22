@@ -10,10 +10,9 @@ and that many UTF-8 bytes; *data* is a length byte (at most 200) and that many b
 
 A v1 client (HELLO with version 1) is answered REFUSE "protocol 1, server speaks 2: update vidino.asi".
 
-**Names on the wire.** VI-DINO's own replicated convars (`vidino_*`) travel as `vimp_*`, the name they had when the project
-was VI:MP, and are read under both: a client or a server from then (0.3.7-beta.1 or older) knows only that one
-(`proto/src/names.rs`).
-The HTTP paths (`/vimp/...`) and a few reserved names kept it for the same reason: [RENAME.md](RENAME.md) lists them.
+**Names on the wire.** VI-DINO speaks VI:MP's protocol. Its own replicated convars (`vidino_*`) travel as `vimp_*`, their name in
+VI:MP, and are read under both: a client or a server of VI:MP knows only that one (`proto/src/names.rs`).
+The HTTP paths (`/vimp/...`) and a few reserved names keep it for the same reason: [RENAME.md](RENAME.md) lists them.
 
 ## Concepts
 

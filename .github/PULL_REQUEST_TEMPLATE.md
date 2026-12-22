@@ -12,7 +12,7 @@
 
 ## Sync (optional)
 
-<!-- Only if this moves a situation of docs/SYNC-STATUS.md: its IDs, like `Sync: F9, V5`. vimp.app/status then shows this pull request on those rows. Leave the line empty if the change has nothing to do with the sync. -->
+<!-- Only if this moves a situation of docs/SYNC-STATUS.md: its IDs, like `Sync: F9, V5`. A label then says so on the pull request. Leave the line empty if the change has nothing to do with the sync. -->
 
 Sync:
 
@@ -30,4 +30,4 @@ Sync:
 - [ ] Ported code is credited in `THIRD_PARTY.md`; no game files, no secrets
 - [ ] Old clients and servers still connect (new wire messages are behind a `HELLO_<feature>`)
 
-See [CONTRIBUTING.md](https://github.com/VI-MP/VI-MP/blob/develop/CONTRIBUTING.md).
+See [CONTRIBUTING.md](https://github.com/PyroxSolution/VI-DINO/blob/develop/CONTRIBUTING.md).

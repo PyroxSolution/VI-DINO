@@ -1329,7 +1329,7 @@
       "title": "An older client or server",
       "published_status": "done",
       "published_pct": 100,
-      "notes": "Older clients and servers keep working (AGENTS.md)"
+      "notes": "Older clients and servers keep working (docs/RULES.md)"
     }
   ]
 }

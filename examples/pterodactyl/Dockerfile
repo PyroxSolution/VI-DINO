@@ -1,7 +1,7 @@
 # The image the VI-DINO egg runs in: Pterodactyl's Rust yolk (Rust, gcc, git, tini) plus g++, which the
 # server's Lua (CfxLua, compiled as C++) needs. Build it on each Wings node:
-#   docker build -t ghcr.io/bcortezf/vimp-pterodactyl:latest examples/pterodactyl
-# Until that name is published, Wings cannot pull it and uses the copy built on the node.
+#   docker build -t vi-dino-pterodactyl:latest examples/pterodactyl
+# That name is not published anywhere: Wings cannot pull it and uses the copy built on the node.
 FROM ghcr.io/ptero-eggs/yolks:rust_latest
 
 USER root

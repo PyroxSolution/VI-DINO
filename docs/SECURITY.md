@@ -28,6 +28,8 @@ Every program VI-DINO starts is one of these, started with ordinary user rights.
 
 ### Files it writes
 
+- **If you have VI:MP** ([RENAME.md](RENAME.md)), the first start copies your settings and keys from its `ViMP` folders into the
+  two below. It only reads there.
 - **`%APPDATA%\VI-DINO\`** (or beside `vidino.exe` if a `config.ini` is there, a portable copy): `config.ini` (your
   settings), `mods-installed.txt` (what `vidino play` put into a game, so it can be taken out), `mods-guard.log`, and
   `server\` (the Host server screen's `server.cfg`, its `resources\` and `server.log`).
@@ -38,7 +40,7 @@ Every program VI-DINO starts is one of these, started with ordinary user rights.
   (install once), so the layer opened from its own launcher loads VI-DINO too: offline, it opens no connection and
   changes nothing in the game until you pick a server in F2 (`client/lobby.h`). `vidino remove` takes them out. When
   another mod's file is in the way (a `ViceHook.dll` that is not VI-DINO's, another multiplayer's client such as
-  AmericasM's `americasm.asi`), they are there only while a game started by VI-DINO runs: the file already there is
+  AmericasM's `americasm.asi` or VI:MP's `vimp.asi`), they are there only while a game started by VI-DINO runs: the file already there is
   kept as `<name>.vidino-saved` and put back afterwards,
   `vidino.ini` there once (your in-game settings; never replaced; `nui_host` in it says where `vidino.exe` is), and for a layer with no mods loader of its own,
   ViceHook's loader as `xinput1_4.dll` beside the layer's program. A foreign `xinput1_4.dll` is never overwritten:
@@ -64,15 +66,16 @@ Every program VI-DINO starts is one of these, started with ordinary user rights.
 - **Resource pages**: `vidino.asi` listens on a random port on `127.0.0.1` only, for its own `vidino nui` window
   (`client/nui.cpp`). The launcher window serves its page from inside `vidino.exe` (`http://vidino.localhost`), not from
   a port.
-- **Updates**: `https://api.github.com/repos/VI-MP/VI-MP/releases...` to ask for the latest release, then the
-  release's files from `https://github.com/VI-MP/VI-MP/releases/download/...` (GitHub redirects to its own
-  download host). Versions made before the repo moved to the VI-DINO organization ask `bcortezf/VI-MP`, which GitHub
-  redirects there. The request says `VI-DINO-updater/<version>` as its user agent.
+- **Updates**: `https://api.github.com/repos/PyroxSolution/VI-DINO/releases...` to ask for the latest release, then the
+  release's files from `https://github.com/PyroxSolution/VI-DINO/releases/download/...` (GitHub redirects to its own
+  download host). The request says `VI-DINO-updater/<version>` as its user agent.
+- **News**: `https://raw.githubusercontent.com/PyroxSolution/VI-DINO/develop/launcher/news.json` when the window opens
+  and every half hour ([NEWS.md](NEWS.md)); not with `news off`.
 
 #### Public server list (masterlist)
 
 This part applies only to versions that include the public server list (the Servers > Public tab and `sv_master`
-in `server.cfg`); versions without it never contact the masterlist.
+in `server.cfg`); versions without it never contact the masterlist. The list is VI:MP's, not VI-DINO's.
 
 - **The launcher window** downloads the list with an HTTPS `GET https://masterlist.vimp.app/servers`, through
   Windows' own `curl.exe`, with `VI-DINO-launcher/<version>` as its user agent and nothing else in the request
@@ -90,7 +93,7 @@ in `server.cfg`); versions without it never contact the masterlist.
 
 #### Resources (resources.vimp.app)
 
-- The Resources tab asks `https://resources.vimp.app/api/catalog` (through `curl.exe`, as above) when you open it,
+- The hub is VI:MP's, not VI-DINO's. The Resources tab asks `https://resources.vimp.app/api/catalog` (through `curl.exe`, as above) when you open it,
   on Refresh, and when the last list is 5 minutes old; opening a resource's window asks
   `/api/resources/<name>` for its README and screenshots (`cli/src/hub.rs`). Nothing is sent but the request.
 - The page shows the resources' pictures straight from the hub. The launcher takes a picture only as
@@ -108,11 +111,14 @@ in `server.cfg`); versions without it never contact the masterlist.
 
 #### Discord presence
 
+- **It is off, and Settings has no row for it, until VI-DINO has a Discord application of its own** (`APP_ID` in
+  `cli/src/discord.rs`). The rest of this section is what it does with one.
 - **What it is**: while the launcher is open, `vidino.exe` tells the Discord app on your own PC what to show on your
   profile, through Discord's local pipe (`\\.\pipe\discord-ipc-0`), not over the network (`cli/src/discord.rs`). It
   says: that you are in the launcher; or that you play, with the server's name, its players, how long, and a Join
-  button to `https://vimp.app/join/<server address>`; or that you host a server, with its name. Discord then shows
-  this to the people who can see your profile. Discord itself shows buttons to others only, never to you.
+  button to the page of its invite (`https://dinolauncher.lat/unirse/#<address>`; a browser never sends what follows the `#`);
+  or that you host a server, with its name. Discord then shows this to the people who can see your profile. Discord
+  itself shows buttons to others only, never to you.
 - A server on a private or local address (`192.168.x.x`, `10.x.x.x`, `127.0.0.1`, a name without a dot...) gets no
   Join button: nobody outside could reach it. Its name still shows.
 - No account, token or password is involved, and nothing is read back from Discord. With Discord closed, the
@@ -254,8 +260,8 @@ level meter.
 tell you) or `off`. An update:
 
 1. asks GitHub for the latest release of your channel (Stable or Beta, `docs/UPDATES.md`);
-2. refuses any download address outside `https://github.com/VI-MP/VI-MP/releases/download/` (or the names the repo
-   had or was to have: `bcortezf/VI-MP`, `VI-MP/vimp`), and makes `curl.exe` use HTTPS for redirects too;
+2. refuses any download address outside `https://github.com/PyroxSolution/VI-DINO/releases/download/` (or the names of VI:MP's
+   repository: `VI-MP/VI-MP`, `bcortezf/VI-MP`, `VI-MP/vimp`, which that answer never gives), and makes `curl.exe` use HTTPS for redirects too;
 3. downloads the zip and the release's `SHA256SUMS.txt`, works out the zip's SHA-256 itself and compares it with
    GitHub's digest of the asset and with `SHA256SUMS.txt`. If the two published values disagree, if neither exists,
    or if the file does not match, nothing is installed and the download is deleted;
@@ -334,8 +340,8 @@ What this stops, and what it does not:
 - **No drivers, no services, no scheduled tasks, no start-up entries.**
 - **No registry writes, no changes to `PATH`, no firewall rules.**
 - **No writes to `Program Files` or Windows' folders** (unless your game layer itself is installed there).
-- **No telemetry**: the only Internet addresses it contacts by itself are GitHub, for updates (turn them off with
-  `auto_update off`), and, in versions with the public server list, `masterlist.vimp.app` and the servers it lists
+- **No telemetry**: the only Internet addresses it contacts by itself are GitHub, for updates and news (turn them off with
+  `auto_update off` and `news off`), and, in versions with the public server list, `masterlist.vimp.app` and the servers it lists
   (see [Public server list](#public-server-list-masterlist)), and `resources.vimp.app` while the Resources tab is open
   (see [Resources](#resources-resourcesvimpapp)).
 - **No packers.** The programs are plain Rust and C++ builds (no UPX or other compression or obfuscation), with a
@@ -392,15 +398,12 @@ Releases are built by GitHub Actions from this repository (`.github/workflows/re
    Each hash must match the first field on the line for that path in `client.sha256` (same order as in
    `SHA256SUMS.txt` for those three files).
 3. **Build provenance.** Releases made after this page was added carry a GitHub artifact attestation, which proves
-   that the release workflow of `VI-MP/VI-MP` built that exact file from a given commit. With the GitHub CLI:
+   that the release workflow of `PyroxSolution/VI-DINO` built that exact file from a given commit. With the GitHub CLI:
 
    ```
-   gh attestation verify .\VI-DINO-v0.3.1-windows-x64.zip --repo VI-MP/VI-MP
-   gh attestation verify .\vidino.exe --repo VI-MP/VI-MP
+   gh attestation verify .\VI-DINO-v0.4.0-windows-x64.zip --repo PyroxSolution/VI-DINO
+   gh attestation verify .\vidino.exe --repo PyroxSolution/VI-DINO
    ```
-
-   Releases built before the repo moved to the VI-DINO organization (0.3.0 and older) were built in
-   `bcortezf/VI-MP`: give that name to `--repo` for them.
 4. **Version resource.** Right-click `vidino.exe` > Properties > Details: product "VI-DINO", the release's version,
    "GPL-3.0-or-later".
 

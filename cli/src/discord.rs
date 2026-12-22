@@ -1,6 +1,9 @@
 //! Discord Rich Presence: while the launcher is open, the player's Discord profile says they are on VI-DINO, and while
 //! they play, on which server, with a Join button that others can use.
 //!
+//! **Off until VI-DINO has a Discord application of its own** (`APP_ID`): the one it used is VI:MP's, and would show
+//! players of VI-DINO as playing VI:MP. Without one nothing here talks to Discord, and Settings has no row for it.
+//!
 //! Discord's desktop app listens on a local named pipe, `\\.\pipe\discord-ipc-0` (up to `-9`). A frame there is
 //! a little-endian u32 opcode, a little-endian u32 length and that many bytes of JSON. The launcher says HANDSHAKE
 //! (opcode 0) with the application id, Discord answers READY, and each SET_ACTIVITY (opcode 1) replaces what the
@@ -10,9 +13,9 @@
 //! What is shown (Presence):
 //! - the launcher open: "In the launcher";
 //! - playing (a game the window started runs): the server's name, its players when known, how long, and a "Join"
-//!   button to `https://vimp.app/join/<host>:<port>`, a page that opens `vidino://connect/<host>:<port>` (link.rs).
-//!   Discord shows buttons to others only, never to the player themself. A server on a private or local address
-//!   gets no button: nobody else could reach it.
+//!   button to a page that opens `vidino://connect/<host>:<port>` (`JOIN_PAGE`, link.rs). Discord shows buttons to
+//!   others only, never to the player themself. A server on a private or local address gets no button: nobody else
+//!   could reach it.
 //! - hosting from the Host server screen: "Hosting a server" and its name.
 //!
 //! Config `discord`: on (the default, no key), `private` (VI-DINO, but never which server) or `off` (nothing is
@@ -20,13 +23,14 @@
 
 use std::net::Ipv4Addr;
 
-/// VI-DINO's Discord application (the one resources.vimp.app signs in with). Its name is what Discord shows as
-/// "Playing ...". Public: it is in every Discord link that signs in with it.
-pub const APP_ID: &str = "1581710184504361142";
-/// The picture beside the presence: an https address Discord fetches itself (no art assets to upload).
-pub const ICON: &str = "https://vimp.app/discord-icon.png";
-/// The page the Join button opens.
-pub const JOIN_PAGE: &str = "https://vimp.app/join/";
+/// VI-DINO's Discord application (made at discord.com/developers): its name is what Discord shows as "Playing ...".
+/// Public, no secret. "": there is none yet.
+pub const APP_ID: &str = "";
+/// The picture beside the presence: an https address Discord fetches itself (no art assets to upload). "": none.
+pub const ICON: &str = "";
+/// The page of an invite, which Discord's Join button opens too: the address goes after it, and its button opens
+/// `vidino://connect/<host>:<port>`. A browser never sends what follows a `#`, so the site does not see which server.
+pub const JOIN_PAGE: &str = "https://dinolauncher.lat/unirse/#";
 
 /// What the profile shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -75,8 +79,8 @@ fn text(s: &str) -> String {
     }
 }
 
-/// The Join button's address for a server, or None when others could not reach it (a private, local or odd
-/// address). Only what link.rs accepts in a `vidino://` link goes in, so the page and the launcher read the same.
+/// The invite to a server, or None when others could not reach it (a private, local or odd address). Only what link.rs
+/// accepts in a `vidino://` link goes in, so a page and the launcher read the same.
 pub fn join_url(addr: &str) -> Option<String> {
     let addr = crate::link::server(&format!("vidino://{addr}"))?;
     let (host, _) = addr.rsplit_once(':')?;
@@ -92,18 +96,22 @@ pub fn join_url(addr: &str) -> Option<String> {
 
 /// The SET_ACTIVITY activity for a presence.
 pub fn activity_json(p: &Presence) -> String {
-    let assets = format!("\"assets\":{{\"large_image\":{},\"large_text\":\"VI-DINO\"}}", js(ICON));
+    activity_with(p, ICON)
+}
+
+fn activity_with(p: &Presence, icon: &str) -> String {
+    let assets = if icon.is_empty() { String::new() } else { format!(",\"assets\":{{\"large_image\":{},\"large_text\":\"VI-DINO\"}}", js(icon)) };
     match p {
         Presence::Launcher { since } => {
-            format!("{{\"type\":0,\"details\":{},\"timestamps\":{{\"start\":{since}}},{assets}}}", js(&text("In the launcher")))
+            format!("{{\"type\":0,\"details\":{},\"timestamps\":{{\"start\":{since}}}{assets}}}", js(&text("In the launcher")))
         }
         Presence::Playing { hide_server: true, since, .. } => {
-            format!("{{\"type\":0,\"details\":{},\"timestamps\":{{\"start\":{since}}},{assets}}}", js(&text("Playing on a server")))
+            format!("{{\"type\":0,\"details\":{},\"timestamps\":{{\"start\":{since}}}{assets}}}", js(&text("Playing on a server")))
         }
         Presence::Playing { addr, name, players, since, hide_server: false } => {
             let name = name.as_deref().map(str::trim).filter(|n| !n.is_empty()).unwrap_or(addr);
             let mut out = format!(
-                "{{\"type\":0,\"details\":{},\"state\":{},\"timestamps\":{{\"start\":{since}}},{assets}",
+                "{{\"type\":0,\"details\":{},\"state\":{},\"timestamps\":{{\"start\":{since}}}{assets}",
                 js(&text(name)),
                 js(&text("Playing"))
             );
@@ -118,7 +126,7 @@ pub fn activity_json(p: &Presence) -> String {
         }
         Presence::Hosting { name, since, hide_server } => {
             let state = if *hide_server { String::new() } else { format!(",\"state\":{}", js(&text(name))) };
-            format!("{{\"type\":0,\"details\":{}{state},\"timestamps\":{{\"start\":{since}}},{assets}}}", js(&text("Hosting a server")))
+            format!("{{\"type\":0,\"details\":{}{state},\"timestamps\":{{\"start\":{since}}}{assets}}}", js(&text("Hosting a server")))
         }
     }
 }
@@ -261,8 +269,8 @@ mod tests {
 
     #[test]
     fn join_only_for_servers_others_can_reach() {
-        assert_eq!(join_url("201.188.198.177:7788").as_deref(), Some("https://vimp.app/join/201.188.198.177:7788"));
-        assert_eq!(join_url("Play.Example.com").as_deref(), Some("https://vimp.app/join/play.example.com:7788"));
+        assert_eq!(join_url("201.188.198.177:7788").as_deref(), Some("https://dinolauncher.lat/unirse/#201.188.198.177:7788"));
+        assert_eq!(join_url("Play.Example.com").as_deref(), Some("https://dinolauncher.lat/unirse/#play.example.com:7788"));
         for addr in ["192.168.1.186:7789", "10.0.0.2:7788", "172.16.4.1:7788", "127.0.0.1:7788", "100.64.1.2:7788", "localhost:7788", "mypc:7788", "box.lan:7788"] {
             assert_eq!(join_url(addr), None, "{addr}");
         }
@@ -282,12 +290,14 @@ mod tests {
             hide_server: false,
         };
         assert_eq!(
-            activity_json(&p),
+            activity_with(&p, "https://example.com/icon.png"),
             "{\"type\":0,\"details\":\"VI-DINO \\\"Public\\\" #1\",\"state\":\"Playing\",\"timestamps\":{\"start\":1800000000},\
-             \"assets\":{\"large_image\":\"https://vimp.app/discord-icon.png\",\"large_text\":\"VI-DINO\"},\
+             \"assets\":{\"large_image\":\"https://example.com/icon.png\",\"large_text\":\"VI-DINO\"},\
              \"party\":{\"id\":\"vidino:201.188.198.177:7788\",\"size\":[4,32]},\
-             \"buttons\":[{\"label\":\"Join\",\"url\":\"https://vimp.app/join/201.188.198.177:7788\"}]}"
+             \"buttons\":[{\"label\":\"Join\",\"url\":\"https://dinolauncher.lat/unirse/#201.188.198.177:7788\"}]}"
         );
+        let j = activity_with(&p, "");
+        assert!(!j.contains("assets") && j.contains("\"party\"") && j.contains("\"buttons\""), "{j}");
     }
 
     #[test]

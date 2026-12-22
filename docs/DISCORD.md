@@ -1,7 +1,7 @@
 # Discord accounts on game servers
 
 A player can link VI-DINO to their Discord account once, and every server they join then knows that account as the
-identifier `discord:<id>`, as FiveM's. Unlike FiveM's, nobody can claim it: resources.vimp.app checks it. A server can
+identifier `discord:<id>`, as FiveM's. Unlike FiveM's, nobody can claim it: resources.vimp.app, VI:MP's hub, checks it. A server can
 give roles and permissions by it (`add_principal identifier.discord:<id> group.admin`), and a resource such as
 vimp-discord can match the player to its Discord server's members.
 

@@ -57,9 +57,9 @@ EGG = {
     "or the newest stable or beta release (Update from), and rebuilds when the code changed; "
     "examples/pterodactyl/vidino-autoupdate.sh on the node restarts it when there is something new. The "
     "first build needs about 2 GB of RAM; the server itself uses a few MB. Build the image on the node "
-    "first: docker build -t ghcr.io/bcortezf/vimp-pterodactyl:latest examples/pterodactyl",
+    "first: docker build -t vi-dino-pterodactyl:latest examples/pterodactyl",
     "features": None,
-    "docker_images": {"VI-DINO (Rust + g++)": "ghcr.io/bcortezf/vimp-pterodactyl:latest"},
+    "docker_images": {"VI-DINO (Rust + g++)": "vi-dino-pterodactyl:latest"},
     "file_denylist": [],
     "startup": "bash start.sh",
     "config": {
@@ -77,7 +77,7 @@ EGG = {
     },
     "variables": [
         var("Git repository", "The VI-DINO repository the server is built from.", "GIT_REPO",
-            "https://github.com/VI-MP/VI-MP.git", "required|string|max:256"),
+            "https://github.com/PyroxSolution/VI-DINO.git", "required|string|max:256"),
         var("Branch", "The branch followed when Update from is branch (main, develop, feat/...).",
             "GIT_BRANCH", "main", "required|string|max:128"),
         var("Update from", "branch: the newest commit of Branch. stable: the newest stable release (what "

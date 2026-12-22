@@ -18,19 +18,22 @@ what VI-DINO does on your PC see [SECURITY.md](SECURITY.md).
 - A game layer that already starts GTA VI 1.0.2.1 on your PC: DinoLauncher, larp (larpcity/larp) or a fork of it
   (larp-amd, GIMZZY's...), VIctory or a fork of it (Raptor...), or Darner. DinoLauncher and larp are the ones VI-DINO
   is tested on; the others should work, untested. See [RUNTIMES.md](RUNTIMES.md). VI-DINO includes none of them, nor the game.
+  A DinoLauncher without its engine gets it with its "Instalar el motor" button (from version 3.2.6 on).
 
 ## Install
 
-Pick one, from [Releases](https://github.com/VI-MP/VI-MP/releases):
+Pick one, from [Releases](https://github.com/PyroxSolution/VI-DINO/releases):
 
 - **Installer (easiest):** `VI-DINO-Setup-v<version>-windows-x64.exe`. It needs no administrator rights, adds a Start
-  menu shortcut and registers `vidino://` links, so a Join button on vimp.app opens the launcher
+  menu shortcut and registers `vidino://` links, so an invite to a server opens the launcher
   ([INSTALLER.md](INSTALLER.md)).
 - **Zip:** `VI-DINO-v<version>-windows-x64.zip`. Unzip it anywhere, for example `C:\Games\VI-DINO`, keep the files
   together and double-click `vidino.exe`.
 
 VI-DINO is not code-signed yet, so Windows SmartScreen may say "Windows protected your PC": More info > Run anyway.
 [SECURITY.md](SECURITY.md) says why, and how to check that a download is the real one.
+
+You have VI:MP? VI-DINO goes beside it and copies your settings the first time: [RENAME.md](RENAME.md#if-you-come-from-vimp).
 
 ## Join a server
 
@@ -48,8 +51,10 @@ VI-DINO is not code-signed yet, so Windows SmartScreen may say "Windows protecte
 4. Press Connect (or Enter, or double click): you land in freeroam.
 
 To bring a friend, select the server and press the link button next to Copy IP: it copies the server's invite
-link, `https://vimp.app/join/<address>`, which opens VI-DINO on that server (the same page Discord's Join button
-opens). An address that only works on your PC or your local network has no invite link.
+link, `https://dinolauncher.lat/unirse/#<address>`. That page has a button that opens VI-DINO on the server, and a guide
+for anyone who does not have VI-DINO yet. The address goes after the `#`, which a browser keeps to itself: the site never
+sees it. The link also works pasted in Direct connect. An address that only works on your PC or your local network has no
+invite link.
 
 The client stays in the layer's `mods` after that (install once). Next time you can open the game the way you
 always do (DinoLauncher, AmericasLauncher, larp): VI-DINO loads offline, says "Offline · F2 servers" bottom left, and changes
@@ -98,10 +103,10 @@ traffic.
 
 | Channel | Built from | GitHub release | Who gets it |
 |---|---|---|---|
-| Stable (default) | `main` | a normal release, `vX.Y.Z` | everyone |
-| Beta | `develop` | a pre-release, `vX.Y.Z-beta.1`, `-beta.2`... | testers who pick Beta |
+| Stable | `main` | a normal release, `vX.Y.Z` | who has a normal release, or picks Stable |
+| Beta | `develop` | a pre-release, `vX.Y.Z-beta.1`, `-beta.2`... | who has a beta, or picks Beta |
 
-A release of VI-DINO updates itself from this repo's [GitHub releases](https://github.com/VI-MP/VI-MP/releases).
+A release of VI-DINO updates itself from this repo's [GitHub releases](https://github.com/PyroxSolution/VI-DINO/releases).
 When the window opens it asks for the latest release of its channel; if it is newer, it downloads its
 `*-windows-x64.zip` (checking its SHA-256 against GitHub's digest and the release's `SHA256SUMS.txt`), puts the new
 files beside `vidino.exe` and restarts. Your `config.ini`, the client's `vidino.ini` and the files already in the

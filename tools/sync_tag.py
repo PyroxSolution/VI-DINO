@@ -6,12 +6,10 @@ in its title, "(F11)". The line is optional: a pull request that does not touch 
 The check fails only when a declared ID is not a row of the list, so a typo does not go unnoticed. A pull request
 that edits a row of the list is linked to that row even when it did not say so.
 
-vimp.app/status (VI-MP/web, tools/build-status.py) reads the same three sources, so keep the rules in sync with it.
-
 Run by .github/workflows/sync-tag.yml with PR_NUMBER, REPO and GH_TOKEN set. `python3 tools/sync_tag.py --list FILE
 PR_JSON` checks a pull request offline (PR_JSON: the GitHub API's pull request, plus a "files" list).
-`python3 tools/sync_tag.py --check` checks that every row of the list reads as vimp.app/status reads it (five cells, a
-known state, a whole %): one row that does not stops the deploy of the whole of vimp.app. The tests run it.
+`python3 tools/sync_tag.py --check` checks that every row of the list is well made (five cells, a known state, a whole %). The
+tests run it.
 """
 import json
 import os
@@ -42,11 +40,11 @@ def areas(md):
     return found
 
 
-STATES = ("Done", "Untested", "Partial", "Off", "Missing")  # VI-MP/web tools/build-status.py, STATES
+STATES = ("Done", "Untested", "Partial", "Off", "Missing")
 
 
 def bad_rows(md):
-    """The rows build-status.py refuses: not five cells, a state it does not know, or a % that is not a whole number
+    """The rows that are not well made: not five cells, a state it does not know, or a % that is not a whole number
     from 0 to 100."""
     bad = []
     for line in md.replace("\r\n", "\n").split("\n"):
@@ -95,7 +93,7 @@ def main():
         with open(LIST, encoding="utf-8") as f:
             bad = bad_rows(f.read())
         for line in bad:
-            print(f"::error file=docs/SYNC-STATUS.md::A row vimp.app/status cannot read (state one of {', '.join(STATES)}; "
+            print(f"::error file=docs/SYNC-STATUS.md::A row that is not well made (five cells, state one of {', '.join(STATES)}; "
                   f"% a whole number): {line}")
         return 1 if bad else 0
     if sys.argv[1:2] == ["--list"]:

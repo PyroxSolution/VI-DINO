@@ -4,10 +4,14 @@
 
 | Channel | Built from | GitHub release | Tag | Who gets it |
 |---|---|---|---|---|
-| Stable (default) | `main` | a normal release ("Set as the latest release") | `v0.2.3` | everyone |
-| Beta | `develop` | a **pre-release** ("Set as a pre-release") | `v0.2.3-beta.1`, `-beta.2`... | testers who pick Beta |
+| Stable | `main` | a normal release ("Set as the latest release") | `v0.2.3` | who has a normal release, or picks Stable |
+| Beta | `develop` | a **pre-release** ("Set as a pre-release") | `v0.2.3-beta.1`, `-beta.2`... | who has a beta, or picks Beta |
 
-- Stable asks for `/releases/latest`, which GitHub never points at a pre-release or a draft.
+Until the player picks one, the channel is that of the version they have (`channel_at` in `cli/src/update.rs`): who installed
+a beta gets the next one, and the stable release after it, without setting anything.
+
+- Stable asks for `/releases/latest`, which GitHub never points at a pre-release or a draft. While there are only betas it
+  answers "not found": that counts as up to date.
 - Beta asks for the last 30 releases (`/releases`) and takes the newest version of all, pre-releases
   included. When the stable `v0.2.3` comes out it is newer than every `v0.2.3-beta.N`, so testers land
   on it too.
@@ -88,16 +92,13 @@ The same zip can be built by hand: `tools\build.cmd <ViceHook folder>`, then
 
 - One asset named `VI-DINO-v<version>-windows-x64.zip`, with `vidino.exe` at its root or inside one folder (as
   `VI-DINO-v0.2.3-windows-x64/`), and `SHA256SUMS.txt` beside it (the workflow uploads both).
-- In that zip, `vimp.exe` too: the updater of 0.3.7-beta.1 and older, when the project was VI:MP, looks for it and opens
-  it after updating. It only starts `vidino.exe` (`cli/src/bin/vimp.rs`, [RENAME.md](RENAME.md)). The other way round, a
-  release of VI:MP is never installed by this updater: there is no `vidino.exe` in it. While it is the latest stable
-  one and no newer than the version that asks, the answer is "up to date".
+- A release of VI:MP ([RENAME.md](RENAME.md)) is never installed by this updater: there is no `vidino.exe` in it.
 - On exact `-beta.N` releases, an experimental `VI-DINO-Launcher-v<version>-macos-universal-preview.zip`
-  may be published with its own SHA-256 row. It bundles the own-source NUI helpers, is ad-hoc signed and not notarized.
+  is published with its own SHA-256 row, in a repository whose variable `MACOS_RELEASE` is `true` (off by default). It bundles the own-source NUI helpers, is ad-hoc signed and not notarized.
   Apple silicon gets experimental Play with a separate compatible macOS runtime and Windows client; Intel is browse-only.
   It never matches the Windows updater suffix and does not replace the Windows asset. Stable is unchanged.
 - The installer `VI-DINO-Setup-v<version>-windows-x64.exe` (docs/INSTALLER.md) is for new players
-  (vimp.app/download hands it out). The updater never takes it: it does not end in `.zip`.
+  (VI-DINO's page hands it out). The updater never takes it: it does not end in `.zip`.
 - The server alone, for people who host without the launcher ([HOSTING.md](HOSTING.md#1-start-a-server)):
   `VI-DINO-server-v<version>-win64.zip`, `VI-DINO-server-v<version>-linux-x64.tar.gz` and
   `VI-DINO-server-v<version>-linux-arm64.tar.gz`, each with its line in `SHA256SUMS.txt`. No updater takes them: the
@@ -106,12 +107,13 @@ The same zip can be built by hand: `tools\build.cmd <ViceHook folder>`, then
 - Before installing, `vidino.exe` checks the zip's SHA-256 (worked out in `cli/src/update.rs`, no other program)
   against GitHub's digest of the asset and the zip's line in `SHA256SUMS.txt`. Both must agree when both are
   there; a release with neither is refused, and so is a file that does not match (it is deleted).
-- Only HTTPS addresses under `https://github.com/VI-MP/VI-MP/releases/download/` are downloaded (GitHub's
-  redirect to its download host must be HTTPS too), except in a test with `VIDINO_UPDATE_URL` (below). Versions
-  before the move asked `github.com/bcortezf/VI-MP`, the repo's old name, which GitHub redirects to the new one; it
-  stays trusted, as does `github.com/VI-MP/vimp/...` (a name it was to take), so no version stops updating. Since
-  0.2.9-beta.5 the organization's names are trusted, and since the release after 0.3.0 the updater asks
-  `VI-MP/VI-MP` itself.
+- Only HTTPS addresses under `https://github.com/PyroxSolution/VI-DINO/releases/download/` are downloaded (GitHub's
+  redirect to its download host must be HTTPS too), except in a test with `VIDINO_UPDATE_URL` (below). The names VI:MP's
+  repository has and had (`VI-MP/VI-MP`, `bcortezf/VI-MP`, `VI-MP/vimp`) stay on the list of trusted ones, which only
+  grows; the updater never asks them.
+- **To move the repository** (another name or owner), a release that trusts the new one goes out first:
+  `node tools/repository.mjs OWNER/NAME` changes the address everywhere; keep the one it had in `cli/src/update.rs`, as
+  another trusted name. Never make another repository with the old name: GitHub would stop redirecting it.
 - Updates replace the files beside `vidino.exe`. Never replaced: `config.ini`, `vidino.ini`, and any file
   already in the `server` folder (`server.cfg`, resources).
 - A `vidino.exe` built in the repo (`target\release`) does not update itself.

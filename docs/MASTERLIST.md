@@ -2,7 +2,7 @@
 
 A server can ask to appear in the launcher's **Public** tab. It does so by sending a small heartbeat to the
 masterlist about once a minute. This is **off by default**, so a private or test server is never listed by
-accident.
+accident. The masterlist is a service of [VI:MP](RENAME.md#services-of-vimp): the servers of both projects are on it.
 
 ## Turning it on
 

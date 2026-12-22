@@ -1,9 +1,8 @@
 # Sync status
 
 Every situation in which one game changes something the other games must show (the player, their vehicles, the
-people and traffic their game made, and the world), and how far VI-DINO has got with each. vimp.app/status is built
-from this file every day: change a row here, in the same pull request as the code that moves it, and the page
-follows once it is in `develop`.
+people and traffic their game made, and the world), and how far VI-DINO has got with each. Change a row here in the same
+pull request as the code that moves it.
 
 ## How to read it
 
@@ -248,4 +247,4 @@ same. "Active" counts the Off rows as 0 %: what a player gets today on a server 
 | Q7 | The receiver's frame rate drops | Done | | 100 |
 | Q8 | Two players in a car with very different pings | Partial | | 50 |
 | Q9 | Many players (32–64) and NPCs in one place | Untested | Farther players are sent less often | 85 |
-| Q10 | An older client or server | Done | Older clients and servers keep working (AGENTS.md) | 100 |
+| Q10 | An older client or server | Done | Older clients and servers keep working (docs/RULES.md) | 100 |

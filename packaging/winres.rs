@@ -24,7 +24,7 @@ mod winres {
     }
 
     /// Copyright line: the one in README.md's License section, and the licence.
-    pub const COPYRIGHT: &str = "Copyright (C) 2026 VI-DINO contributors. License: GPL-3.0-or-later.";
+    pub const COPYRIGHT: &str = "Copyright (C) 2026 VI-DINO contributors, VI:MP contributors. License: GPL-3.0-or-later.";
 
     /// The text of the application manifest.
     pub fn manifest(exe: &Exe) -> String {
@@ -97,7 +97,7 @@ BEGIN
       VALUE "OriginalFilename", "{file}"
       VALUE "ProductName", "VI-DINO"
       VALUE "ProductVersion", "{v}"
-      VALUE "Comments", "Open source: https://github.com/VI-MP/VI-MP"
+      VALUE "Comments", "Open source: https://github.com/PyroxSolution/VI-DINO"
     END
   END
   BLOCK "VarFileInfo"

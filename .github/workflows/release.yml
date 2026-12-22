@@ -15,6 +15,9 @@
 # Jobs: version; then linux-server (x64, arm64), windows-rust, windows-rust-test and windows-client side by side;
 # windows packs the Windows files once windows-rust and windows-client are done; publish releases everything once
 # windows, windows-rust-test and linux-server are done. The Rust tests run beside the packing instead of before it.
+# macos-beta (the experimental macOS launcher, on an X.Y.Z-beta.N) only runs in a repository whose variable MACOS_RELEASE
+# is "true" (Settings > Secrets and variables > Actions > Variables): once on, a beta waits for it.
+# It needs no secret and a public repository: attestations and the arm64 runner are free there.
 name: Release
 
 on:
@@ -82,7 +85,7 @@ jobs:
           "tag=$tag" >> $env:GITHUB_OUTPUT
           "version=$ver" >> $env:GITHUB_OUTPUT
           "prerelease=$pre" >> $env:GITHUB_OUTPUT
-          $macBeta = if ($ver -match '^\d+\.\d+\.\d+-beta\.\d+$' -and $ver -eq $cargo) { 'true' } else { 'false' }
+          $macBeta = if ('${{ vars.MACOS_RELEASE }}' -eq 'true' -and $ver -match '^\d+\.\d+\.\d+-beta\.\d+$' -and $ver -eq $cargo) { 'true' } else { 'false' }
           "macos_beta=$macBeta" >> $env:GITHUB_OUTPUT
           Write-Host "release $tag, prerelease $pre (cli/Cargo.toml: $cargo)"
           exit 0  # the tag lookup above leaves a failing exit code when the tag is new
@@ -211,7 +214,6 @@ jobs:
             target/release/vidino.exe
             target/release/vidino-server.exe
             target/release/vidino-bot.exe
-            target/release/vimp.exe
           if-no-files-found: error
 
   # Every Rust test on Windows, with the release's flags. Nothing is published unless it passes (publish needs it),
@@ -410,7 +412,7 @@ jobs:
         if: vars.WINDOWS_SIGNING == 'true'
         run: |
           $files = @(
-            'target/release/vidino.exe', 'target/release/vidino-server.exe', 'target/release/vidino-bot.exe', 'target/release/vimp.exe',
+            'target/release/vidino.exe', 'target/release/vidino-server.exe', 'target/release/vidino-bot.exe',
             'build/client/Release/vidino.asi', 'build/client/Release/vidino_stream.dll',
             "$env:VICEHOOK_DIR/build/Release/ViceHook.dll", "$env:VICEHOOK_DIR/build/Release/xinput1_4.dll"
           )
@@ -420,7 +422,7 @@ jobs:
       - name: Package
         run: ./tools/package-release.ps1 -Version '${{ needs.version.outputs.version }}' -ViceHook $env:VICEHOOK_DIR -Out dist
 
-      # The installer (packaging/installer.iss) around the same folder: what vimp.app/download hands out. The zip
+      # The installer (packaging/installer.iss) around the same folder: what VI-DINO's page hands out. The zip
       # stays: the updater installs from it, and some people want VI-DINO in a folder of their own. The Setup's line
       # goes into SHA256SUMS.txt under the zip's. With signing on, the Setup needs signing too (after this step).
       - name: Installer

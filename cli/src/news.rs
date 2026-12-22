@@ -1,17 +1,16 @@
-//! VI-DINO's news in the launcher (its News tab): a short list the team publishes at https://vimp.app/news.json
-//! (public/news.json in VI-MP/web, which deploys on merge). The format is in docs/NEWS.md.
+//! VI-DINO's news in the launcher (its News tab): a short list the team keeps in launcher/news.json, read from the
+//! `develop` branch of VI-DINO's repository, so a merge there publishes it. The format is in docs/NEWS.md.
 //!
 //! The window only shows text: no HTML, no pictures, nothing that runs. Each item has a title and a text in one or
 //! more languages, a date, a kind (info, release, event, maintenance) and, at most, one link, which opens only if
-//! it is HTTPS on vimp.app (or a subdomain), the VI-DINO organization on GitHub, or Discord or Fluxer invites
+//! it is HTTPS on dinolauncher.lat (or a subdomain), VI-DINO's repository on GitHub, or a Discord invite
 //! (`safe_link`). The page never gives an address to open: it names an item, and the link is the one read here.
 //!
 //! `news = off` in config.ini (Settings > Updates) turns it off: nothing is asked. `news_url` points it elsewhere,
 //! for a test (plain http only on this PC). Std only: Windows' own curl.exe, as for updates.
 
-use crate::update::{self, Json};
+use crate::update::{self, Json, REPO};
 
-pub const URL: &str = "https://vimp.app/news.json";
 /// At most this many items are kept (the newest first, as the file lists them).
 const MAX_ITEMS: usize = 20;
 /// At most this many languages per text.
@@ -39,9 +38,12 @@ pub struct Item {
     pub link: Option<String>,
 }
 
-/// The feed's address: `news_url` in config.ini (a test), else URL.
+/// The feed's address: `news_url` in config.ini (a test), else the file in VI-DINO's repository.
 pub fn url(configured: Option<String>) -> String {
-    configured.map(|u| u.trim().to_string()).filter(|u| !u.is_empty()).unwrap_or_else(|| URL.to_string())
+    configured
+        .map(|u| u.trim().to_string())
+        .filter(|u| !u.is_empty())
+        .unwrap_or_else(|| format!("https://raw.githubusercontent.com/{REPO}/develop/launcher/news.json"))
 }
 
 /// Plain http only for a feed on this PC; anywhere else, https.
@@ -94,12 +96,11 @@ fn texts(e: &Json, key: &str, max: usize, lines: bool) -> Vec<(String, String)> 
     out
 }
 
-/// The organization's pages on github.com.
-const GITHUB: &str = "/VI-MP/";
+/// VI-DINO's site: its page is on it.
+const SITE: &str = "dinolauncher.lat";
 
-/// The link of an item, if the window may open it: HTTPS on vimp.app or a subdomain of it, the project's organization
-/// on GitHub (github.com/VI-MP), or an invite on discord.gg or fluxer.gg. Nothing that could be read another way by
-/// ShellExecute.
+/// The link of an item, if the window may open it: HTTPS on VI-DINO's site or a subdomain of it, its repository on
+/// GitHub, or an invite on discord.gg. Nothing that could be read another way by ShellExecute.
 pub fn safe_link(url: &str) -> Option<String> {
     let url = url.trim();
     if url.len() > 300 || url.chars().any(|c| c.is_control() || c.is_whitespace() || matches!(c, '"' | '\'' | '\\' | '<' | '>' | '`' | '^' | '|' | '@')) {
@@ -112,10 +113,15 @@ pub fn safe_link(url: &str) -> Option<String> {
         return None;
     }
     let ok = match host.as_str() {
-        "vimp.app" => true,
-        h if h.ends_with(".vimp.app") => h.split('.').all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-')),
-        "github.com" => path.get(..GITHUB.len()).is_some_and(|p| p.eq_ignore_ascii_case(GITHUB)) && path.len() > GITHUB.len(),
-        "discord.gg" | "fluxer.gg" => path.len() > 1,
+        SITE => true,
+        h if h.strip_suffix(SITE).is_some_and(|sub| sub.ends_with('.')) => {
+            h.split('.').all(|p| !p.is_empty() && p.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'-'))
+        }
+        "github.com" => path
+            .strip_prefix('/')
+            .and_then(|p| Some((p.get(..REPO.len())?, p.get(REPO.len()..)?)))
+            .is_some_and(|(repo, rest)| repo.eq_ignore_ascii_case(REPO) && (rest.is_empty() || rest.starts_with('/'))),
+        "discord.gg" => path.len() > 1,
         _ => false,
     };
     ok.then(|| url.to_string())
@@ -210,7 +216,7 @@ mod tests {
     const FEED: &str = r#"{"news":[
         {"id":"launcher-news","date":"2026-12-14","kind":"release","pinned":true,
          "title":{"en":"News in the launcher","es":"Novedades en el launcher"},
-         "text":{"en":"Line one\nLine two","es":"Línea uno"},"link":"https://vimp.app/#instalar"},
+         "text":{"en":"Line one\nLine two","es":"Línea uno"},"link":"https://dinolauncher.lat/vi-dino/#instalar"},
         {"id":"plain","date":"2026-12-01","title":"Only English","text":"Hi","kind":"party","link":"https://evil.example/x"},
         {"id":"launcher-news","date":"2026-12-02","title":"Same id again"},
         {"id":"Bad Id","date":"2026-12-01","title":"x"},
@@ -228,7 +234,7 @@ mod tests {
         assert_eq!((a.kind.as_str(), a.pinned, a.date.as_str()), ("release", true, "2026-12-14"));
         assert_eq!(a.title, vec![("en".into(), "News in the launcher".into()), ("es".into(), "Novedades en el launcher".into())]);
         assert_eq!(a.text[0].1, "Line one\nLine two", "line breaks stay in the text");
-        assert_eq!(a.link.as_deref(), Some("https://vimp.app/#instalar"));
+        assert_eq!(a.link.as_deref(), Some("https://dinolauncher.lat/vi-dino/#instalar"));
         // A plain string is English; an unknown kind is info; a link elsewhere is dropped.
         let b = &got[1];
         assert_eq!((b.kind.as_str(), b.title[0].0.as_str(), b.link.is_none()), ("info", "en", true));
@@ -257,33 +263,41 @@ mod tests {
 
     #[test]
     fn opens_only_known_places() {
+        let repo = format!("https://github.com/{REPO}");
         for ok in [
-            "https://vimp.app",
-            "https://vimp.app/docs#hosting",
-            "https://resources.vimp.app/#/r/vimp-speedometer",
-            "HTTPS://VIMP.APP/natives",
-            "https://github.com/VI-MP/VI-MP/releases/tag/v0.3.1",
-            "https://github.com/vi-mp/resources",
-            "https://discord.gg/PAAVfqVw6M",
-            "https://fluxer.gg/d1mOVKb1",
+            "https://dinolauncher.lat",
+            "https://dinolauncher.lat/vi-dino/#instalar",
+            "https://www.dinolauncher.lat/x",
+            "HTTPS://DINOLAUNCHER.LAT/vi-dino/",
+            &repo,
+            &format!("{repo}/releases/tag/v0.4.0"),
+            &repo.to_ascii_lowercase(),
+            "https://discord.gg/abc123",
         ] {
             assert_eq!(safe_link(ok).as_deref(), Some(ok), "{ok}");
         }
         for bad in [
-            "http://vimp.app",
-            "https://vimp.app.evil.example/x",
-            "https://evilvimp.app/",
-            "https://vimp.app@evil.example/",
-            "https://vimp.app:8443/",
+            "http://dinolauncher.lat",
+            "https://dinolauncher.lat.evil.example/x",
+            "https://evildinolauncher.lat/",
+            "https://dinolauncher.lat@evil.example/",
+            "https://dinolauncher.lat:8443/",
             "https://github.com/someone/VI-DINO",
-            "https://github.com/VI-MP",
+            "https://github.com/",
+            &format!("{repo}-fork/releases"),
+            &format!("https://github.com/x/{REPO}"),
+            // VI:MP's own places are not VI-DINO's news.
+            "https://vimp.app/news",
+            "https://github.com/VI-MP/VI-MP",
+            "https://fluxer.gg/x",
             "https://discord.gg/",
             "https://discord.com/invite/x",
             "javascript:alert(1)",
             "file:///C:/Windows/System32/calc.exe",
-            "https://vimp.app/\" & calc",
-            "https://vimp.app/a b",
-            "https://..vimp.app/",
+            "https://dinolauncher.lat/\" & calc",
+            "https://dinolauncher.lat/a b",
+            "https://..dinolauncher.lat/",
+            "https://.dinolauncher.lat/",
             "",
         ] {
             assert_eq!(safe_link(bad), None, "{bad}");
@@ -298,12 +312,14 @@ mod tests {
     }
 
     #[test]
-    fn the_feed_is_the_sites_unless_a_test_says_otherwise() {
-        assert_eq!(url(None), URL);
-        assert_eq!(url(Some("  ".into())), URL);
+    fn the_feed_is_the_repository_s_unless_a_test_says_otherwise() {
+        assert_eq!(url(None), format!("https://raw.githubusercontent.com/{REPO}/develop/launcher/news.json"));
+        assert_eq!(url(Some("  ".into())), url(None));
+        // The one there now can be read.
+        assert!(parse(include_str!("../../launcher/news.json")).is_ok());
         assert_eq!(url(Some("http://127.0.0.1:8788/news.json".into())), "http://127.0.0.1:8788/news.json");
         assert!(local("http://127.0.0.1:8788/news.json") && local("http://localhost/news.json"));
-        assert!(!local("http://localhost.evil.example/news.json") && !local("http://vimp.app/news.json"));
+        assert!(!local("http://localhost.evil.example/news.json") && !local("http://dinolauncher.lat/news.json"));
     }
 
     #[test]
@@ -323,6 +339,6 @@ mod tests {
         let got = parse(FEED).unwrap();
         let j = json(&got[..1], |s| format!("{s:?}"));
         assert!(j.contains(r#""title":{"en":"News in the launcher","es":"Novedades en el launcher"}"#), "{j}");
-        assert!(j.contains(r#""link":true"#) && !j.contains("https://vimp.app"), "{j}");
+        assert!(j.contains(r#""link":true"#) && !j.contains("https://dinolauncher.lat"), "{j}");
     }
 }

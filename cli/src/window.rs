@@ -39,16 +39,20 @@ use vidino_proto::{
 
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
-/// The community links in the page's footer. The page asks for one by name (`{cmd:'open', link}`); it cannot
+/// The links in the page's footer. The page asks for one by name (`{cmd:'open', link}`); it cannot
 /// make us open any other address.
 const LINKS: [(&str, &str); 3] = [
-    ("discord", "https://discord.gg/PAAVfqVw6M"),
-    ("fluxer", "https://fluxer.gg/d1mOVKb1"),
-    ("github", "https://github.com/VI-MP/VI-MP"),
+    ("site", "https://dinolauncher.lat/vi-dino/"),
+    ("discord", "https://discord.gg/KKd2qZfa9u"),
+    // The project VI-DINO is based on.
+    ("vimp", "https://vimp.app"),
 ];
 
-fn link_url(name: &str) -> Option<&'static str> {
-    LINKS.iter().find(|(k, _)| *k == name).map(|(_, url)| *url)
+fn link_url(name: &str) -> Option<String> {
+    match name {
+        "github" => Some(format!("https://github.com/{}", update::REPO)),
+        _ => LINKS.iter().find(|(k, _)| *k == name).map(|(_, url)| url.to_string()),
+    }
 }
 
 /// Ports we look at on this PC: the default one and the ones around it, and the test range.
@@ -1027,8 +1031,19 @@ const SETTINGS: [&str; 11] = ["language", "name", "larp", "runtime", "console", 
 /// the settings takes them out.
 const OLD_SETTINGS: [&str; 6] = ["resolution", "upscaler", "quality", "fg", "controls", "skip_intro"];
 
+/// The Discord application the presence goes through: `discord_app` in config.ini (a test), else VI-DINO's. None while it
+/// has none: nothing is sent, and the page shows no setting for it.
+fn discord_app(ctx: &Ctx) -> Option<String> {
+    let app = ctx.get("discord_app").unwrap_or_else(|| discord::APP_ID.into());
+    (!app.is_empty() && app.bytes().all(|b| b.is_ascii_digit())).then_some(app)
+}
+
 fn settings_json(ctx: &Ctx) -> String {
-    let mut fields: Vec<String> = SETTINGS.iter().map(|k| format!("{}:{}", jstr(k), jstr(&ctx.get(k).unwrap_or_default()))).collect();
+    let value = |k: &str| match k {
+        "update_channel" => update::channel(ctx.get(k)).to_string(),
+        _ => ctx.get(k).unwrap_or_default(),
+    };
+    let mut fields: Vec<String> = SETTINGS.iter().map(|k| format!("{}:{}", jstr(k), jstr(&value(k)))).collect();
     // The in-game ones, from the client's vidino.ini; null when there is no larp folder yet.
     match game_ini(ctx) {
         Some(path) => {
@@ -1040,6 +1055,7 @@ fn settings_json(ctx: &Ctx) -> String {
     }
     // The Discord account this PC is linked to (gamelink.rs): its name, "" when it has none to show; null: not linked.
     fields.push(format!("\"discordLink\":{}", crate::gamelink::linked().map(|(_, n)| jstr(&n)).unwrap_or_else(|| "null".into())));
+    fields.push(format!("\"discordApp\":{}", discord_app(ctx).is_some()));
     format!("{{{}}}", fields.join(","))
 }
 
@@ -1092,8 +1108,8 @@ const GAME_SETTINGS: [(&str, &str); 35] = [
 /// The client's vidino.ini: in the mods folder of the game layer the launcher plays with.
 fn game_ini(ctx: &Ctx) -> Option<std::path::PathBuf> {
     let rt = ctx.runtime(None, None).ok()?;
-    // The settings of a VI:MP that was there come along before anything reads or writes ours.
-    if let Err(e) = crate::oldname::take_client_ini(rt.mods_loaded(), &rt.mods, ctx.ini_example().as_deref()) {
+    // A player of VI:MP starts with the settings they have there, before anything reads or writes ours.
+    if let Err(e) = crate::oldname::copy_client_ini(rt.mods_loaded(), &rt.mods, ctx.ini_example().as_deref()) {
         diag::log(&e);
     }
     Some(rt.mods.join("vidino.ini"))
@@ -1203,9 +1219,8 @@ fn check_setting(key: &str, value: &str) -> Result<Option<String>, String> {
         // auto is the default: no key.
         "auto_update" if v == "auto" => Ok(None),
         "auto_update" => one_of(&["notify", "off"]),
-        // stable is the default: no key.
-        "update_channel" if v == "stable" => Ok(None),
-        "update_channel" => one_of(&["beta"]),
+        // No key: the channel this version came from (update.rs).
+        "update_channel" => one_of(&["stable", "beta"]),
         // VI-DINO's news (the News tab, news.rs): on is the default: no key.
         "news" if v == "on" => Ok(None),
         "news" => one_of(&["off"]),
@@ -1805,7 +1820,7 @@ impl Host {
             }
             "open" => {
                 let Some(url) = field(msg, "link").as_deref().and_then(link_url) else { return };
-                if !open_url(url) {
+                if !open_url(&url) {
                     self.notice("bad", &format!("Could not open {url}"));
                 }
             }
@@ -1825,8 +1840,8 @@ impl Host {
                     }
                 }
             }
-            // The invite link of a server (vimp.app/join/<addr>, the page Discord's Join button opens too): only for an
-            // address someone else can reach, the same rule as Discord's (discord::join_url).
+            // The invite link of a server (what Discord's Join button opens too): only for an address someone else can
+            // reach, the same rule as Discord's (discord::join_url).
             "copy_invite" => {
                 if let Some(addr) = field(msg, "addr") {
                     match crate::discord::join_url(&addr) {
@@ -1948,6 +1963,10 @@ impl Host {
                 let mut bad = Vec::new();
                 for k in SETTINGS {
                     let Some(v) = field(msg, k) else { continue };
+                    // The page always says a channel: only another one than now is a choice.
+                    if k == "update_channel" && v == channel_was {
+                        continue;
+                    }
                     match check_setting(k, &v) {
                         Ok(Some(v)) => ctx.cfg.set("vidino", k, &v),
                         Ok(None) => {
@@ -2513,7 +2532,7 @@ impl Host {
                 }
             }
             // A version picked to stay on: it is said, never installed by itself.
-            Ok(rel) if update::newer(&rel.tag, &cur) && pin.is_some() => {
+            Ok(Some(rel)) if update::newer(&rel.tag, &cur) && pin.is_some() => {
                 let tag = rel.tag.clone();
                 *self.release.lock().unwrap() = Some(rel);
                 self.set_update("pinned", &[]);
@@ -2524,7 +2543,7 @@ impl Host {
                     );
                 }
             }
-            Ok(rel) if update::newer(&rel.tag, &cur) => {
+            Ok(Some(rel)) if update::newer(&rel.tag, &cur) => {
                 let tag = rel.tag.clone();
                 *self.release.lock().unwrap() = Some(rel);
                 self.set_update("available", &[]);
@@ -2533,12 +2552,14 @@ impl Host {
                     self.install_update();
                 }
             }
+            // None: the channel has no release yet, so there is nothing newer in it.
             Ok(rel) => {
                 *self.release.lock().unwrap() = None;
                 self.set_update("current", &[]);
                 if manual {
-                    let text = format!("VI-DINO {cur} is the latest ({} on GitHub).", rel.tag);
-                    self.notice_key("ok", "toast.latest", &[("version", &cur), ("tag", &rel.tag)], &text);
+                    let tag = rel.map_or_else(|| format!("v{cur}"), |r| r.tag);
+                    let text = format!("VI-DINO {cur} is the latest ({tag} on GitHub).");
+                    self.notice_key("ok", "toast.latest", &[("version", &cur), ("tag", &tag)], &text);
                 }
             }
         }
@@ -3116,11 +3137,11 @@ impl Host {
             std::thread::sleep(Duration::from_secs(5));
             let ctx = Ctx::load();
             let mode = discord::Mode::parse(ctx.get("discord").as_deref());
-            if mode == discord::Mode::Off {
+            let Some(app) = discord_app(&ctx).filter(|_| mode != discord::Mode::Off) else {
                 client = None;
                 shown = None;
                 continue;
-            }
+            };
             let json = discord::activity_json(&self.presence(opened, mode == discord::Mode::Private, &mut asked));
             if client.is_some() && shown.as_deref() == Some(json.as_str()) {
                 continue;
@@ -3129,8 +3150,7 @@ impl Host {
                 if Instant::now() < retry_at {
                     continue;
                 }
-                let app = ctx.get("discord_app").filter(|a| !a.is_empty() && a.bytes().all(|b| b.is_ascii_digit()));
-                match discord::Client::connect(app.as_deref().unwrap_or(discord::APP_ID)) {
+                match discord::Client::connect(&app) {
                     Ok(c) => client = Some(c),
                     Err(_) => {
                         retry_at = Instant::now() + Duration::from_secs(30);
@@ -3530,19 +3550,12 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
     let updated_from = std::env::var("VIDINO_UPDATED_FROM").ok();
     std::env::remove_var("VIDINO_UPDATED_FROM");
     std::env::remove_var("VIDINO_WAIT_PID");
-    // What a VI:MP left on this PC gets the new name first (docs/RENAME.md): everything below reads it.
-    let renamed = if crate::oldname::may_move() { crate::oldname::move_folders() } else { Vec::new() };
-    let tidied = !update::dev_build(&exe_dir()) && crate::oldname::tidy_release(&exe_dir());
     diag::rotate(&diag::launcher_log());
     diag::log(&format!(
         "VI-DINO {} opened: {}",
         update::current(),
         std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default()
     ));
-    renamed.iter().for_each(|l| diag::log(l));
-    if tidied {
-        diag::log("took out the files this version has under another name");
-    }
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let window = WindowBuilder::new()
@@ -3909,9 +3922,10 @@ mod tests {
 
     #[test]
     fn only_listed_links_open() {
-        assert_eq!(link_url("discord"), Some("https://discord.gg/PAAVfqVw6M"));
-        assert_eq!(link_url("fluxer"), Some("https://fluxer.gg/d1mOVKb1"));
-        assert_eq!(link_url("github"), Some("https://github.com/VI-MP/VI-MP"));
+        assert_eq!(link_url("site").as_deref(), Some("https://dinolauncher.lat/vi-dino/"));
+        assert_eq!(link_url("discord").as_deref(), Some("https://discord.gg/KKd2qZfa9u"));
+        assert_eq!(link_url("vimp").as_deref(), Some("https://vimp.app"));
+        assert_eq!(link_url("github"), Some(format!("https://github.com/{}", update::REPO)));
         assert_eq!(link_url("https://example.com"), None);
         assert_eq!(link_url(""), None);
         assert!(LINKS.iter().all(|(_, url)| url.starts_with("https://")));
@@ -3958,7 +3972,8 @@ mod tests {
         assert_eq!(check_setting("auto_update", "auto"), Ok(None));
         assert_eq!(check_setting("auto_update", "off"), Ok(Some("off".into())));
         assert!(check_setting("auto_update", "sometimes").is_err());
-        assert_eq!(check_setting("update_channel", "stable"), Ok(None));
+        assert_eq!(check_setting("update_channel", ""), Ok(None));
+        assert_eq!(check_setting("update_channel", "stable"), Ok(Some("stable".into())));
         assert_eq!(check_setting("update_channel", "beta"), Ok(Some("beta".into())));
         assert!(check_setting("update_channel", "nightly").is_err());
         assert_eq!(check_setting("console", "auto"), Ok(None));

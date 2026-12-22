@@ -138,7 +138,7 @@ enum ServerHTTP {
         let line: Data
         let limit: Int
         let connection: NWConnection
-        let queue = DispatchQueue(label: "app.vimp.server-art")
+        let queue = DispatchQueue(label: "lat.dinolauncher.vi-dino.server-art")
         var answer = Data()
         var waiting: CheckedContinuation<Data?, Never>?
 

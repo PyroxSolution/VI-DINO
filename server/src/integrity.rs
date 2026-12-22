@@ -30,7 +30,7 @@ use vidino_proto::blob::{IntegrityFile, FILE_LOADED, FILE_SIGNED, FILE_UNREAD, P
 /// known to pass, the server only writes to its log what it would refuse (`integrity: ... would be refused`).
 pub const PUTS_OUT: bool = false;
 
-/// The client itself in a layer's mods: its name, and the one it had up to 0.3.7-beta.1 (docs/RENAME.md).
+/// The client itself in a layer's mods: VI-DINO's, and VI:MP's, whose players can join too (docs/RENAME.md).
 const CLIENT: [&str; 2] = ["vidino.asi", "vimp.asi"];
 /// The client's own files, by the name they have in the game (lower case).
 pub const CLIENT_FILES: [&str; 4] = [CLIENT[0], CLIENT[1], "vicehook.dll", "xinput1_4.dll"];
@@ -139,14 +139,37 @@ pub fn valid_version(v: &str) -> bool {
         && vidino_proto::version_cmp(v, "0.0.0").is_some()
 }
 
+/// The repositories whose releases a player may have: VI-DINO's, and VI:MP's, whose players can join too. The two number
+/// their releases on their own, so a version can be of either, or of both.
+const REPOS: [&str; 2] = ["PyroxSolution/VI-DINO", "VI-MP/VI-MP"];
+
 /// Where a release's hashes are.
-pub fn sums_url(version: &str) -> Option<String> {
-    valid_version(version).then(|| format!("https://github.com/VI-MP/VI-MP/releases/download/v{version}/SHA256SUMS.txt"))
+pub fn sums_url(repo: &str, version: &str) -> Option<String> {
+    valid_version(version).then(|| format!("https://github.com/{repo}/releases/download/v{version}/SHA256SUMS.txt"))
 }
 
-/// Asks GitHub for a release's hashes (20 s at most). Blocking: run it off the tick.
+/// Asks GitHub for a release's hashes (20 s at most for each of `REPOS`). Blocking: run it off the tick.
 pub fn fetch(version: &str) -> Official {
-    let Some(url) = sums_url(version) else { return Official::NotARelease };
+    REPOS.iter().map(|repo| fetch_from(repo, version)).reduce(either).unwrap_or(Official::NotARelease)
+}
+
+/// What is known of a version from two repositories: the files of both, once both have answered.
+fn either(a: Official, b: Official) -> Official {
+    match (a, b) {
+        (Official::Unknown(why), _) | (_, Official::Unknown(why)) => Official::Unknown(why),
+        (Official::NotARelease, o) | (o, Official::NotARelease) => o,
+        (Official::Known(mut m), Official::Known(other)) => {
+            for (name, hashes) in other {
+                let v = m.entry(name).or_default();
+                hashes.into_iter().for_each(|h| if !v.contains(&h) { v.push(h) });
+            }
+            Official::Known(m)
+        }
+    }
+}
+
+fn fetch_from(repo: &str, version: &str) -> Official {
+    let Some(url) = sums_url(repo, version) else { return Official::NotARelease };
     let out = crate::master::curl()
         .args(["-sS", "-L", "--proto", "=https", "--proto-redir", "=https", "--max-time", "20", "--max-filesize", "1048576"])
         .args(["-w", "\n%{http_code}", "-A"])
@@ -412,9 +435,9 @@ mod tests {
         assert!(!judge(&f, "1.0.0", &release(), &Lists::default(), true).ok());
     }
 
-    /// A player with a version from before the name VI-DINO: vimp.asi, and the release's hashes under that name.
+    /// A player of VI:MP: vimp.asi, and the release's hashes under that name.
     #[test]
-    fn a_client_from_before_vi_dino_is_taken() {
+    fn a_client_of_vi_mp_is_taken() {
         let sums = format!("{}  ViceHook.dll\n{}  loader/xinput1_4.dll\n{}  vimp.asi\n", hex(&[2; 32]), hex(&[3; 32]), hex(&[1; 32]));
         let old = parse_sums(&sums).unwrap();
         let mut f = clean();
@@ -593,11 +616,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    /// VI-DINO and VI:MP may both have a 0.4.0: a player with either is taken, and nobody is judged by half an answer.
+    #[test]
+    fn a_version_of_both_projects_is_either_s() {
+        let of = |name: &str, h: u8| parse_sums(&format!("{}  {name}\n{}  ViceHook.dll\n", hex(&[h; 32]), hex(&[2; 32]))).unwrap();
+        let both = either(of("vidino.asi", 1), of("vimp.asi", 5));
+        assert_eq!(
+            both,
+            Official::Known(HashMap::from([
+                ("vidino.asi".to_string(), vec![[1; 32]]),
+                ("vimp.asi".to_string(), vec![[5; 32]]),
+                ("vicehook.dll".to_string(), vec![[2; 32]]),
+            ]))
+        );
+        assert_eq!(either(of("vidino.asi", 1), Official::NotARelease), of("vidino.asi", 1));
+        assert_eq!(either(Official::NotARelease, of("vimp.asi", 5)), of("vimp.asi", 5));
+        assert_eq!(either(Official::NotARelease, Official::NotARelease), Official::NotARelease);
+        let no_answer = Official::Unknown("no network".into());
+        assert_eq!(either(of("vidino.asi", 1), no_answer.clone()), no_answer);
+        assert_eq!(either(no_answer.clone(), Official::NotARelease), no_answer);
+    }
+
     #[test]
     fn versions_and_urls() {
-        assert_eq!(sums_url("0.3.3-beta.13").as_deref(), Some("https://github.com/VI-MP/VI-MP/releases/download/v0.3.3-beta.13/SHA256SUMS.txt"));
+        assert_eq!(sums_url("a/b", "0.3.3-beta.13").as_deref(), Some("https://github.com/a/b/releases/download/v0.3.3-beta.13/SHA256SUMS.txt"));
         for bad in ["", "1.0", "1.0.0/../x", "1.0.0?x", "1.0.0 ", "v1.0.0/"] {
-            assert_eq!(sums_url(bad), None, "{bad}");
+            assert_eq!(sums_url("a/b", bad), None, "{bad}");
         }
         assert!(refusal(&["a".into(), "b".into(), "c".into(), "d".into(), "e".into(), "f".into()]).contains("and 2 more"));
     }

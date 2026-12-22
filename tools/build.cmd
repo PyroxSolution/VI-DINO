@@ -16,7 +16,7 @@ set "SDK="
 for /f %%s in ('dotnet --list-sdks 2^>nul') do set "SDK=%%s"
 if defined SDK (dotnet build dotnet\CitizenFX.Core.Server -c Release -nologo -v q -o target\release\cs || goto :fail)
 echo.
-echo Built: target\release\vidino.exe, vidino-server.exe, vidino-bot.exe and vimp.exe, build\client\Release\vidino.asi
+echo Built: target\release\vidino.exe, vidino-server.exe and vidino-bot.exe, build\client\Release\vidino.asi
 popd
 exit /b 0
 :fail

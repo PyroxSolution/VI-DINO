@@ -7,9 +7,9 @@ hides the tab.
 
 ## Where they come from
 
-`https://vimp.app/news.json`, which is `public/news.json` in [VI-MP/web](https://github.com/VI-MP/web): a merge to
-its `main` publishes it in about a minute. Its deploy runs `tools/news-check.mjs` first, so a broken file, or an
-item the launcher would drop, never goes live.
+[`launcher/news.json`](../launcher/news.json) of this repository, on the `develop` branch, which the launcher reads from
+`raw.githubusercontent.com`: a merge to `develop` publishes it in a few minutes. The launcher's tests read the file, so
+one that is broken does not pass a pull request.
 
 The launcher asks when it opens and every half hour; `vidino.exe` keeps what it got for 15 minutes, and Refresh on
 the tab asks again. It downloads with Windows' own `curl.exe`: HTTPS only, 10 seconds and 256 KiB at most
@@ -30,7 +30,7 @@ the tab asks again. It downloads with Windows' own `curl.exe`: HTTPS only, 10 se
       "pinned": true,
       "title": { "en": "Official servers down on Saturday", "es": "Servidores oficiales caídos el sábado" },
       "text": { "en": "From 10:00 to 12:00 UTC.\nYour progress is kept.", "es": "De 10:00 a 12:00 UTC.\nTu progreso se mantiene." },
-      "link": "https://vimp.app/#comunidad"
+      "link": "https://dinolauncher.lat/vi-dino/"
     }
   ]
 }
@@ -45,7 +45,7 @@ the tab asks again. It downloads with Windows' own `curl.exe`: HTTPS only, 10 se
 | `pinned` | optional | `true`: also above the server list until read or closed. Keep it for what everyone must see now. |
 | `title` | required | One line, 120 characters at most. |
 | `text` | optional | 1000 characters at most; `\n` starts a new line. |
-| `link` | optional | "Read more": HTTPS on `vimp.app` or a subdomain, `github.com/VI-MP/...`, `discord.gg` or `fluxer.gg`. |
+| `link` | optional | "Read more": HTTPS on `dinolauncher.lat` or a subdomain, this repository on GitHub, or `discord.gg`. |
 
 - **Newest first**, 20 items at most (the rest are not read).
 - `title` and `text` are `{ "<language>": text }` with the launcher's language codes (`launcher/locales/`), or a

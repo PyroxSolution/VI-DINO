@@ -8,7 +8,7 @@ Start with the row that describes you. Every document is listed once, under the 
 | Host a server | [HOSTING.md](HOSTING.md) |
 | Write a resource (scripts) for a server | [RESOURCES.md](RESOURCES.md) |
 | Change VI-DINO itself | [../CONTRIBUTING.md](../CONTRIBUTING.md), then [BUILDING.md](BUILDING.md) |
-| Move a VI:MP player, server or resource over | [RENAME.md](RENAME.md#if-you-come-from-vimp) |
+| Come from VI:MP, as a player, a server owner or an author | [RENAME.md](RENAME.md#if-you-come-from-vimp) |
 | See what changed in a version | [releases/](releases/) |
 
 ## Players
@@ -40,7 +40,7 @@ Start with the row that describes you. Every document is listed once, under the 
 | [RESOURCES.md](RESOURCES.md) | Resources and scripts: `fxmanifest.lua`, events, exports, the default resources |
 | [SERVER-API.md](SERVER-API.md) | Server functions, events, commands, ACE and `server.cfg` convars |
 | [CLIENT-API.md](CLIENT-API.md) | Client functions, game helpers and client settings |
-| [NATIVES.md](NATIVES.md) | GTA VI natives and the VI-DINO API. Searchable at [vimp.app/natives](https://vimp.app/natives) |
+| [NATIVES.md](NATIVES.md) | GTA VI natives and the VI-DINO API |
 | [NUI.md](NUI.md) | Resource pages (HTML menus and HUDs) |
 | [LUA-SDK.md](LUA-SDK.md) | LuaLS autocomplete and side-aware checks for Lua resources |
 | [MAPS.md](MAPS.md) | Custom maps: map files (`map` in `fxmanifest.lua`), `CreateObject`, and streamed game files (`stream/`) |
@@ -49,10 +49,11 @@ Start with the row that describes you. Every document is listed once, under the 
 
 ## Contributors to VI-DINO
 
-Rules first: [../CONTRIBUTING.md](../CONTRIBUTING.md).
+Rules first: [../CONTRIBUTING.md](../CONTRIBUTING.md), and the technical ones in [RULES.md](RULES.md).
 
 | Document | About |
 |---|---|
+| [RULES.md](RULES.md) | Where each thing is, how a change and a release get out, what must not be broken |
 | [BUILDING.md](BUILDING.md) | Build, install, test, package; the repository layout |
 | [MACOS-LAUNCHER.md](MACOS-LAUNCHER.md) | Build and verify the macOS launcher, native NUI helpers and preview artifacts |
 | [PROTOCOL.md](PROTOCOL.md) | Every message on the wire. Read it before touching `proto/` or any networking |
@@ -61,8 +62,8 @@ Rules first: [../CONTRIBUTING.md](../CONTRIBUTING.md).
 | [STATUS-SUITE.md](STATUS-SUITE.md) | Bot lane selection, evidence captures, and coverage by public sync ID |
 | [RECORDING.md](RECORDING.md) | `record` on the server and `vidino-bot --replay`: a bot that drives (or walks) the way you did |
 | [RELOAD-SYNC-VALIDATION.md](RELOAD-SYNC-VALIDATION.md) | Reload and held item identity, expected skips, and two-client test steps |
-| [ROADMAP.md](ROADMAP.md) | What the team plans next (Now, Next, Later); shown in the Discord's #roadmap |
-| [SYNC-STATUS.md](SYNC-STATUS.md) | How far the sync has got, situation by situation; published as vimp.app/status |
+| [ROADMAP.md](ROADMAP.md) | What is planned next (Now, Next, Later) |
+| [SYNC-STATUS.md](SYNC-STATUS.md) | How far the sync has got, situation by situation |
 | [ENGINE-ADDRESSES.md](ENGINE-ADDRESSES.md) | Every fixed game address the client depends on, and how each is checked |
 | [NATIVE-HUNT.md](NATIVE-HUNT.md) | Finding what an unnamed native does: ViceHook's tracer and `tools/native_hunt.py` |
 | [TRACE.md](TRACE.md) | The client's trace channel (logs and sync snapshots as JSONL) |
@@ -71,20 +72,20 @@ Rules first: [../CONTRIBUTING.md](../CONTRIBUTING.md).
 | [TRANSLATING.md](TRANSLATING.md) | Adding or fixing a launcher language |
 | [UPDATES.md](UPDATES.md) | The updater, the Stable and Beta channels, how a release is made |
 | [INSTALLER.md](INSTALLER.md) | The Windows installer and `vidino://` links |
-| [RENAME.md](RENAME.md) | VI:MP became VI-DINO: what changed, which old names still work and why |
+| [RENAME.md](RENAME.md) | VI-DINO is based on VI:MP: from which commit, both on one PC, the names and services of VI:MP it uses |
 | [NEWS.md](NEWS.md) | The launcher's News tab and where its items come from |
 | [notes/](notes/README.md) | Design notes and research. Dated, not kept up to date |
 
 ## Keeping this folder tidy
 
 - **One topic, one file, listed here.** A new document gets a row in the right table above in the same change.
-- **Files keep their names.** Code comments, release notes, vimp.app and links people have shared point at
+- **Files keep their names.** Code comments, release notes and links people have shared point at
   `docs/<NAME>.md`. Do not rename or move a reference document; add to it or replace its content.
 - **Generated files are not edited by hand:** `NATIVES.md`, `natives-named.json` and `natives-unnamed.json` come
   from `tools/gen_docs_catalog.py`, and `FIVEM-NATIVES.md` from `tools/compat_report.py`.
 - **`releases/` is history.** One file per version, read by the release workflow as the release's notes. Never
-  edit the notes of a version that is already out. (Those up to 0.3.7-beta.1 came out as VI:MP, and keep
-  that name: [RENAME.md](RENAME.md).)
+  edit the notes of a version that is already out. (Those up to 0.3.7-beta.1 are VI:MP's releases:
+  [RENAME.md](RENAME.md).)
 - **Notes that explain a past decision** go to [notes/](notes/README.md), not here. A note nobody needs any more
   is deleted: git keeps it.
 - Everything is in English.

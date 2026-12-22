@@ -101,17 +101,21 @@ fn same_path(a: &Path, b: &Path) -> bool {
 /// Other multiplayer clients a game layer loads from the same mods folder. Two of them cannot run in one game,
 /// and a server's game files check refuses any program in mods that is not VI-DINO's, so one that is there is set
 /// aside while a game of VI-DINO runs and put back when it closes ([`aside_wants`]). Lower case.
-pub const OTHER_CLIENTS: &[&str] = &["americasm.asi"];
+pub const OTHER_CLIENTS: &[&str] = &["americasm.asi", "vimp.asi", "vimp_stream.dll"];
 
 /// The other multiplayer clients that are in `mods` now ([`OTHER_CLIENTS`]): each is set aside like a file under
 /// one of our names, and nothing of ours takes its place.
-pub fn aside_wants(mods: &Path) -> Vec<Want> {
+///
+/// `apart`: a second folder the layer loads, where nothing of ours goes (`Runtime::engine_mods`). There, the
+/// ViceHook.dll one of them brought goes with it, unless another plugin (.asi) may need it: the game gets ours.
+pub fn aside_wants(mods: &Path, apart: bool) -> Vec<Want> {
     let Ok(entries) = std::fs::read_dir(mods) else { return Vec::new() };
-    let mut found: Vec<PathBuf> = entries
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.is_file() && p.file_name().is_some_and(|n| OTHER_CLIENTS.contains(&n.to_string_lossy().to_ascii_lowercase().as_str())))
-        .collect();
+    let files: Vec<PathBuf> = entries.flatten().map(|e| e.path()).filter(|p| p.is_file()).collect();
+    let is = |p: &Path, names: &[&str]| p.file_name().is_some_and(|n| names.contains(&n.to_string_lossy().to_ascii_lowercase().as_str()));
+    let (mut found, rest): (Vec<PathBuf>, Vec<PathBuf>) = files.into_iter().partition(|p| is(p, OTHER_CLIENTS));
+    if apart && !found.is_empty() && !rest.iter().any(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("asi"))) {
+        found.extend(rest.into_iter().filter(|p| is(p, &["vicehook.dll"])));
+    }
     found.sort();
     found.into_iter().map(|dst| Want { dst, existing_is_ours: false }).collect()
 }
@@ -412,12 +416,6 @@ impl GameTree {
     }
 }
 
-/// Whether a program of this name runs now.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub fn runs(name: &str) -> bool {
-    sys::processes().iter().any(|p| p.name.eq_ignore_ascii_case(name))
-}
-
 /// Waits until the game that began with the process `root` is gone (`GameTree`).
 pub fn wait_for_tree(root: Session, game_name: Option<&str>, since: u64) {
     let mut game = GameTree::new(root, game_name, since);
@@ -578,7 +576,7 @@ mod tests {
         copy_in(&mods.join("AmericasM.asi"), b"americasm");
         copy_in(&mods.join("americasm.asi.sig.json"), b"{}");
         copy_in(&mods.join("mymenu.asi"), b"a mod the server may allow");
-        let aside = aside_wants(&mods);
+        let aside = aside_wants(&mods, false);
         assert_eq!(aside.len(), 1, "only the other client, whatever its letters' case");
         let mut wants = vec![Want { dst: mods.join("vidino.asi"), existing_is_ours: true }];
         wants.extend(aside);
@@ -588,14 +586,60 @@ mod tests {
         assert!(mods.join("AmericasM.asi.vidino-saved").is_file());
         assert!(mods.join("mymenu.asi").is_file() && mods.join("americasm.asi.sig.json").is_file(), "nothing else is touched");
         // A second game of VI-DINO while the first runs finds nothing more to set aside.
-        assert!(aside_wants(&mods).is_empty());
+        assert!(aside_wants(&mods, false).is_empty());
 
         let r = g.release(A, &|_| true).unwrap();
         assert_eq!(r.restored, vec![mods.join("AmericasM.asi")]);
         assert_eq!(std::fs::read(mods.join("AmericasM.asi")).unwrap(), b"americasm");
         assert!(!mods.join("vidino.asi").exists() && !mods.join("AmericasM.asi.vidino-saved").exists());
         assert!(!g.manifest.exists());
-        assert!(aside_wants(&d.join("no-such-folder")).is_empty());
+        assert!(aside_wants(&d.join("no-such-folder"), true).is_empty());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// VI:MP's client stays in the mods between its games: a game of VI-DINO finds it there, and leaves everything as
+    /// it was. Also in the folder beside DinoLauncher's engine, which the game loads too.
+    #[test]
+    fn vi_mp_s_client_is_back_after_a_game_of_ours() {
+        let d = tmp("vimp");
+        let (mods, engine) = (d.join("mods"), d.join("motor").join("mods"));
+        [&mods, &engine].iter().for_each(|m| std::fs::create_dir_all(m).unwrap());
+        let g = Guard::new(d.join("mods-installed.txt"));
+        for f in ["vimp.asi", "vimp_stream.dll", "ViceHook.dll", "vimp.ini"] {
+            copy_in(&mods.join(f), format!("theirs {f}").as_bytes());
+        }
+        for f in ["vimp.asi", "ViceHook.dll"] {
+            copy_in(&engine.join(f), format!("engine {f}").as_bytes());
+        }
+        let list = |m: &Path| {
+            let mut v: Vec<(String, Vec<u8>)> =
+                std::fs::read_dir(m).unwrap().flatten().map(|e| (e.file_name().to_string_lossy().to_string(), std::fs::read(e.path()).unwrap())).collect();
+            v.sort();
+            v
+        };
+        let before = (list(&mods), list(&engine));
+        let mut wants: Vec<Want> = ["ViceHook.dll", "vidino.asi", "vidino_stream.dll"]
+            .iter()
+            .map(|f| Want { dst: mods.join(f), existing_is_ours: *f != "ViceHook.dll" })
+            .collect();
+        wants.extend(aside_wants(&mods, false));
+        wants.extend(aside_wants(&engine, true));
+        assert_eq!(wants.len(), 3 + 2 + 2, "ViceHook.dll of the folder ours goes to is ours to replace, not one more to set aside");
+        g.prepare(&wants, A, &|_| true).unwrap();
+        for f in ["ViceHook.dll", "vidino.asi", "vidino_stream.dll"] {
+            copy_in(&mods.join(f), b"ours");
+        }
+        let loaded = |m: &Path| list(m).into_iter().map(|(n, _)| n).filter(|n| n.ends_with(".asi") || n.ends_with(".dll")).collect::<Vec<_>>();
+        assert_eq!(loaded(&mods), ["ViceHook.dll", "vidino.asi", "vidino_stream.dll"]);
+        assert_eq!(loaded(&engine), Vec::<String>::new());
+        assert_eq!(g.release(A, &|_| true).unwrap().restored.len(), 5);
+        assert_eq!((list(&mods), list(&engine)), before);
+
+        // Another plugin beside the engine needs that ViceHook.dll.
+        copy_in(&engine.join("other.asi"), b"a mod");
+        assert_eq!(aside_wants(&engine, true).len(), 1);
+        std::fs::remove_file(engine.join("vimp.asi")).unwrap();
+        assert!(aside_wants(&engine, true).is_empty(), "and without a client there, nothing is ours to move");
         let _ = std::fs::remove_dir_all(&d);
     }
 

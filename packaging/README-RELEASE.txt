@@ -24,9 +24,6 @@ What is in this zip
   vidino-server.exe   the server (the window's "Host server" runs it for you)
   server.cfg.example  every server setting with its default, commented: copy it to server.cfg
   vidino-bot.exe      test players for a server
-  vimp.exe, vimp-server.exe
-                      the names vidino.exe and vidino-server.exe had when this was VI:MP: they only start them,
-                      for old shortcuts, links and scripts
   server\             an example server.cfg with the default resources (player blips, admin commands, hardcap...)
                       and two optional ones, off in server.cfg (a speedometer, and hello, an example)
   licenses\, LICENSE, THIRD_PARTY.md   licences
@@ -75,6 +72,14 @@ In game:
 Client settings: mods\vidino.ini in your build (also in the window's Settings, which a running game picks up).
 To take the client out of your build:  vidino remove
 
+You have VI:MP too?
+-------------------
+VI-DINO is based on VI:MP (https://github.com/VI-MP/VI-MP) and is a program of its own: both can be on the
+same PC. The first time it opens, VI-DINO copies your settings, your saved servers and the key servers know
+you by from VI:MP's folders; nothing there is moved or changed. If VI:MP's client is in your build's mods
+folder, VI-DINO sets it aside while you play and puts it back after the game. vimp:// links open VI:MP, and
+vidino:// ones VI-DINO.
+
 Updates
 -------
 When the window opens it asks GitHub for a newer VI-DINO release and installs it over these files (your
@@ -82,8 +87,9 @@ config.ini, vidino.ini, server.cfg and resources are kept). Change it with
     vidino config auto_update auto|notify|off
 or check by hand with  vidino update --check
 
-Update channel: Stable (the default) gets only normal releases. Beta also gets test versions
-(GitHub pre-releases such as X.Y.Z-beta.1) before everyone else. Pick it in the window under
+Update channel: Stable gets only normal releases. Beta also gets test versions (GitHub pre-releases such as
+X.Y.Z-beta.1) before everyone else. Until you pick one, a normal release follows Stable and a test version
+Beta. Pick it in the window under
 Settings > Updates > Channel, or from a terminal:
     vidino config update_channel beta      (back to Stable: vidino config update_channel stable)
     vidino update --beta                   (look on the Beta channel for this one run)
@@ -118,5 +124,6 @@ Allow vidino-server.exe in the Windows firewall (Windows asks once). Players out
 UDP 7788 and TCP 7788 forwarded on your router, or a VPN such as Tailscale/ZeroTier/Radmin VPN with its IP.
 
 VI-DINO is free software under the GNU General Public License, version 3 or later (see LICENSE).
-Source code and more: https://github.com/VI-MP/VI-MP
+Source code and more: https://github.com/PyroxSolution/VI-DINO
+Based on VI:MP: https://github.com/VI-MP/VI-MP
 Not affiliated with Rockstar Games or Take-Two Interactive.

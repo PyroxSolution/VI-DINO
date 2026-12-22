@@ -13,7 +13,7 @@ vidino-server --cfg server.cfg [--resources folder]
 `server.cfg`: `ensure`/`start`/`stop`, `set`/`setr`/`sets` (convars; `setr` also reaches the clients), `exec`.
 `[category]` folders inside `resources\` are walked as in FiveM. What you type in the server window runs as a
 command (`RegisterCommand`, source 0). `server-data\` is a small working example, with the default
-resources below; the release zip's `server\` folder is made from it. It is the
+resources below; the release zip's `server\` folder is made from it. It is VI:MP's
 [VI-MP/server-data](https://github.com/VI-MP/server-data) repo, included here as a git submodule: change the
 resources there, then move the submodule to the new commit.
 
@@ -161,8 +161,8 @@ not raise.
 
 ## From resources.vimp.app (the window's Resources tab)
 
-The VI-DINO window lists the resources of [resources.vimp.app](https://github.com/VI-MP/resources): VI-DINO's own
-(marked official) and the community's, each version reviewed before it shows. **Install** puts one in place in one
+The VI-DINO window lists the resources of VI:MP's hub, [resources.vimp.app](https://github.com/VI-MP/resources): those of
+VI:MP's team (marked official) and the community's, each version reviewed before it shows. **Install** puts one in place in one
 click:
 
 - **Server** resources go into the resources folder of the server the window hosts (My server), and are added to
@@ -201,7 +201,7 @@ another one), and the game shows what is installed there (`client/personal.h`):
   Clients up to 0.3.0-beta.3 sent `heading` in radians and no `camHeading`: a page can tell them apart by that.
   `vehicle` is `null` on foot; `weather` is `null` for a weather not in the trainer's list (`weatherHash` is the
   game's). A page reads it with `addEventListener('message', e => { if (e.data.type === 'vidino:state') ... })`. The same
-  message also comes with the type `vimp:state`, for pages from before [the rename](RENAME.md).
+  message also comes with the type `vimp:state`, for pages made for [VI:MP](RENAME.md).
   A server turns them off for its players with `setr vidino_personal 0`; you with `personal_pages=0` in vidino.ini.
 - **A theme** (kind `theme`) changes the colours of VI-DINO's own interface (name tags, chat, player list, notices).
   `theme.json` names them, `#RRGGBB` each, any left out stay as they are:

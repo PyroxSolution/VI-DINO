@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for the report. One bug per issue, in English if you can.
-        **Security problems do not go here:** see [docs/SECURITY.md](https://github.com/VI-MP/VI-MP/blob/develop/docs/SECURITY.md).
+        **Security problems do not go here:** see [docs/SECURITY.md](https://github.com/PyroxSolution/VI-DINO/blob/develop/docs/SECURITY.md).
   - type: dropdown
     id: area
     attributes:

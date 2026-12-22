@@ -17,11 +17,11 @@ BEGIN
       VALUE "FileDescription", "VI-DINO game client (ViceHook plugin)"
       VALUE "FileVersion", "@VIDINO_VERSION@ (@VIDINO_COMMIT@)"
       VALUE "InternalName", "vidino"
-      VALUE "LegalCopyright", "Copyright (C) 2026 VI-DINO contributors. License: GPL-3.0-or-later."
+      VALUE "LegalCopyright", "Copyright (C) 2026 VI-DINO contributors, VI:MP contributors. License: GPL-3.0-or-later."
       VALUE "OriginalFilename", "vidino.asi"
       VALUE "ProductName", "VI-DINO"
       VALUE "ProductVersion", "@VIDINO_VERSION@"
-      VALUE "Comments", "Open source: https://github.com/VI-MP/VI-MP"
+      VALUE "Comments", "Open source: https://github.com/PyroxSolution/VI-DINO"
     END
   END
   BLOCK "VarFileInfo"

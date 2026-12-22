@@ -7,15 +7,6 @@ here=$(cd "$(dirname "$0")" && pwd)
 install -D -m 755 "$here/vidino-autoupdate.sh" /usr/local/sbin/vidino-autoupdate
 install -D -m 644 "$here/start.sh" /usr/local/lib/vidino-autoupdate/start.sh
 install -m 644 "$here/vidino-autoupdate.service" "$here/vidino-autoupdate.timer" /etc/systemd/system/
-# The updater from when the project was VI:MP: two of them would restart the same servers. Its settings come along.
-if [ -f /etc/systemd/system/vimp-autoupdate.timer ]; then
-    systemctl disable --now vimp-autoupdate.timer || true
-    rm -f /etc/systemd/system/vimp-autoupdate.service /etc/systemd/system/vimp-autoupdate.timer /usr/local/sbin/vimp-autoupdate
-    rm -rf /usr/local/lib/vimp-autoupdate
-fi
-if [ ! -f /etc/default/vidino-autoupdate ] && [ -f /etc/default/vimp-autoupdate ]; then
-    sed 's/^\(#*\)VIMP_/\1VIDINO_/' /etc/default/vimp-autoupdate > /etc/default/vidino-autoupdate
-fi
 if [ ! -f /etc/default/vidino-autoupdate ]; then
     cat > /etc/default/vidino-autoupdate << 'CONF'
 # vidino-autoupdate settings (see /usr/local/sbin/vidino-autoupdate). Uncomment to change.

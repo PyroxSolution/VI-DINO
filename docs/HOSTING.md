@@ -3,7 +3,6 @@
 This guide takes you from nothing to a server other people can join, and optionally to the launcher's **Public**
 tab. Every setting the server reads is in [packaging/server.cfg.example](../packaging/server.cfg.example); this page
 is the path through them.
-The same guide is on [vimp.app/host](https://vimp.app/host).
 
 - [What you need](#what-you-need)
 - [1. Start a server](#1-start-a-server)
@@ -20,7 +19,7 @@ The same guide is on [vimp.app/host](https://vimp.app/host).
 ## What you need
 
 - **Windows 10 or 11, 64-bit**, with the VI-DINO release (the installer or the zip from
-  [GitHub Releases](https://github.com/VI-MP/VI-MP/releases)): it has `vidino-server.exe`. The server does **not**
+  [GitHub Releases](https://github.com/PyroxSolution/VI-DINO/releases)): it has `vidino-server.exe`. The server does **not**
   need the game: a PC or VPS without GTA VI can host. To play on the same PC you host on, you need the game as usual.
   To host without the launcher, take only the server: `VI-DINO-server-v<version>-win64.zip` from the same release
   ([below](#the-server-alone-windows-and-linux)).
@@ -130,7 +129,7 @@ Each has `vidino-server`, a start script, an example server (`server/server.cfg`
 listens on port 7788 for everyone, `server.cfg.example`, the C# host and `README-SERVER.txt`. On Linux:
 
 ```
-curl -LO https://github.com/VI-MP/VI-MP/releases/download/v<version>/VI-DINO-server-v<version>-linux-x64.tar.gz
+curl -LO https://github.com/PyroxSolution/VI-DINO/releases/download/v<version>/VI-DINO-server-v<version>-linux-x64.tar.gz
 tar xzf VI-DINO-server-v<version>-linux-x64.tar.gz
 cd VI-DINO-server-v<version>-linux-x64
 ./start.sh
@@ -342,7 +341,8 @@ Listing is **off by default**, so a private server never shows up by accident. T
 set sv_master 1
 ```
 
-The server then sends a small heartbeat to `masterlist.vimp.app` at start and about once a minute: its name, port,
+The server then sends a small heartbeat to `masterlist.vimp.app` (the list of VI:MP, which VI-DINO's launcher shows too) at
+start and about once a minute: its name, port,
 player count, max players, version and whether it has a password. Nothing else. See
 [MASTERLIST.md](MASTERLIST.md) for the exact contents.
 
@@ -358,13 +358,13 @@ masterlist: heartbeat failed: ...
 If it is listed but not verified, the TCP port is closed: check the firewall and the router. On Linux the
 heartbeat needs `curl` installed (`cannot run curl` in the log means it is missing). The heartbeat goes out over
 IPv4, so the address listed is the server's IPv4 one even on a host that also has IPv6. A server drops off the
-list about two minutes after its last heartbeat. The list is also on [vimp.app](https://vimp.app/#servidores).
+list about two minutes after its last heartbeat. The list is also on VI:MP's site, [vimp.app](https://vimp.app/#servidores).
 
 ## 6. Resources and resources.key
 
 Resources are FiveM-style folders (an `fxmanifest.lua` and Lua scripts) in `resources\` beside `server.cfg`,
 started with `ensure <name>`. The default ones and how to write your own are in [RESOURCES.md](RESOURCES.md). The
-launcher's **Resources** tab installs reviewed ones from [resources.vimp.app](https://resources.vimp.app) into your
+launcher's **Resources** tab installs reviewed ones from VI:MP's hub, [resources.vimp.app](https://resources.vimp.app), into your
 Host server folder in one click.
 
 **Players download them before the game starts.** When a player presses Connect, the launcher fetches the
@@ -427,6 +427,9 @@ the new one, copy your `server` folder into it, start the new one). Under Pterod
 | `off` | Any version |
 | a version, such as `0.2.9` | That version or newer |
 
+Players of [VI:MP](RENAME.md) can join too, and only the number counts: each project numbers its versions on its own, so
+with `server` a game of VI:MP gets in if its number is this server's or higher.
+
 The server gives this version in `/info.json` (`minClient`, left out with `off`), so `vidino play` tells the player
 before it opens the game. A player with an older game is refused with a message to update. The launcher's "Play vX.Y.Z" in a server's
 details lets them switch to the server's version.
@@ -442,7 +445,7 @@ The simplest way on Linux is [the server alone](#the-server-alone-windows-and-li
 by hand instead: install Rust and `g++`, then
 
 ```
-git clone --recurse-submodules https://github.com/VI-MP/VI-MP.git VI-DINO
+git clone --recurse-submodules https://github.com/PyroxSolution/VI-DINO.git
 cd VI-DINO
 cargo build --release --locked -p vidino-server
 ./target/release/vidino-server --cfg /path/to/server.cfg --bind 0.0.0.0:7788
@@ -475,4 +478,4 @@ Everything that matters is beside `server.cfg`:
 | Everyone downloads all resources again | `resources.key` changed or was lost |
 | A resource misbehaves | The console; `set vidino_server_log on` keeps it in files. `set vidino_client_logs on` keeps the players' game logs (they are told) |
 
-Help: the [Discord](https://discord.gg/PAAVfqVw6M).
+Help: the [Discord](https://discord.gg/KKd2qZfa9u).

@@ -1,167 +1,135 @@
-//! The project's first name. Up to 0.3.7-beta.1 VI-DINO was called VI:MP: its programs were `vimp.exe` and `vimp.asi`,
-//! its settings were under `[vimp]` and its folders were `ViMP`. A player who had it keeps everything (settings, saved
-//! servers, the key servers know them by, what was downloaded): this module finds what is left under that name and
-//! gives it the new one. docs/RENAME.md lists every old name that still works, and why.
+//! VI:MP, the project VI-DINO is based on (docs/RENAME.md), on the same PC. Both can be installed and used: each has its
+//! own programs, folders, settings and client in the game. The first time VI-DINO runs it copies what a player of
+//! VI:MP has (settings, saved servers, the key servers know them by), and nothing here moves, changes or deletes a file
+//! of VI:MP's. Its client is set aside while a game of VI-DINO runs, as any other multiplayer's (modguard.rs).
 //!
-//! The client in the game picks its folders and its settings the same way (client/oldname.h).
+//! The client in the game picks its folders the same way (client/oldname.h).
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use crate::ini::Ini;
 
-/// VI-DINO's folder in %APPDATA% and %LOCALAPPDATA%, and the one it had.
+/// VI-DINO's folder in %APPDATA% and %LOCALAPPDATA%, and VI:MP's.
 const FOLDER: &str = "VI-DINO";
 const OLD_FOLDER: &str = "ViMP";
 
-/// The section of config.ini and of the client's settings, and the one it had.
+/// The section of config.ini and of the client's settings, and the one it has in VI:MP's.
 pub const SECTION: &str = "vidino";
 pub const OLD_SECTION: &str = "vimp";
 
-/// The client's files in a layer's mods under the old name. Two clients cannot run in one game, so these leave as
-/// ours go in.
+/// VI:MP's client in a layer's mods.
 pub const OLD_CLIENT: [&str; 2] = ["vimp.asi", "vimp_stream.dll"];
-/// The client's settings under the old name, beside vimp.asi.
+/// Its settings, beside vimp.asi.
 pub const OLD_CLIENT_INI: &str = "vimp.ini";
 
-/// What a release under the old name had beside its launcher and this one has under another name. `vimp.exe` and
-/// `vimp-server.exe` are not here: a release brings programs of those names that start ours (cli/src/bin/vimp.rs).
-const OLD_RELEASE: [&str; 4] = ["vimp.asi", "vimp_stream.dll", "vimp-bot.exe", "vimp.ini.example"];
+/// What a player of VI:MP finds in VI-DINO too. Not what can be made again (downloads, the browser's data), nor what is
+/// VI:MP's own business: the list of files it put in the game (mods-installed.txt), the server it hosts (which can be
+/// large, docs/RENAME.md says how to bring it), its sign-ins.
+const BRING: [(&str, &[&str]); 2] = [
+    // The settings and saved servers; the player's own pages and theme.
+    ("APPDATA", &["config.ini", "personal"]),
+    // Who the player is to the servers they know (docs/SERVER-KEYS.md); what those servers' scripts saved on this PC.
+    ("LOCALAPPDATA", &["license.key", "server-keys.key", "license-servers.txt", "profiles"]),
+];
 
-/// VI-DINO's folder in `base` (%APPDATA% or %LOCALAPPDATA%). The old one while it is the only one there: it moves as
-/// the window opens (`move_folders`), and until then nobody may start a second one beside it.
+/// VI-DINO's folder in `base` (%APPDATA% or %LOCALAPPDATA%).
 pub fn folder(base: &Path) -> PathBuf {
-    pick(base.join(OLD_FOLDER), base.join(FOLDER))
+    base.join(FOLDER)
 }
 
-fn pick(old: PathBuf, new: PathBuf) -> PathBuf {
-    if !new.exists() && old.is_dir() {
-        old
-    } else {
-        new
-    }
-}
-
-/// Gives the folders in %APPDATA% and %LOCALAPPDATA% their new name, whole. Only the window calls it, as it opens and
-/// with no game running (`may_move`). One that a program still holds keeps its old name and is used as it is
-/// (`folder`): the next start tries again. Returns what moved, for the log.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub fn move_folders() -> Vec<String> {
-    ["APPDATA", "LOCALAPPDATA"]
+/// Copies what a player of VI:MP has into VI-DINO's folders: once, before anything makes them. Returns what it did, for the
+/// log.
+pub fn bring_over() -> Vec<String> {
+    BRING
         .iter()
-        .filter_map(std::env::var_os)
-        .map(PathBuf::from)
-        .filter_map(|base| {
-            let (old, new) = (base.join(OLD_FOLDER), base.join(FOLDER));
-            // The browser of a launcher that just closed (an update) lets go of its files a moment later.
-            for _ in 0..15 {
-                match take_over(&old, &new) {
-                    Took::Moved => return Some(format!("{} is now {}", old.display(), new.display())),
-                    Took::Nothing => return None,
-                    Took::Held => std::thread::sleep(Duration::from_millis(200)),
-                }
-            }
-            Some(format!("{} is in use: it keeps its old name for now", old.display()))
+        .filter_map(|(var, what)| Some((PathBuf::from(std::env::var_os(var)?), what)))
+        .filter_map(|(base, what)| match bring(&base, what) {
+            Ok(got) if got.is_empty() => None,
+            Ok(got) => Some(format!("copied from VI:MP ({}): {}", base.join(OLD_FOLDER).display(), got.join(", "))),
+            Err(e) => Some(format!("could not copy from VI:MP: {e}")),
         })
         .collect()
 }
 
-/// Whether the folders can move now: not while a game runs. A game from before the change has its files open there,
-/// or would look for its key under the old name when it reconnects.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub fn may_move() -> bool {
-    !crate::client_held() && !crate::modguard::runs("game_scarlett_master.exe")
-}
-
-#[derive(Debug, PartialEq)]
-enum Took {
-    Moved,
-    Nothing,
-    Held,
-}
-
-fn take_over(old: &Path, new: &Path) -> Took {
-    if new.exists() || !old.is_dir() {
-        return Took::Nothing;
+/// `what` of VI:MP's folder in `base`, copied into ours, which it makes: all of it or nothing. Nothing if ours is there.
+fn bring(base: &Path, what: &[&str]) -> Result<Vec<String>, String> {
+    let (theirs, ours) = (base.join(OLD_FOLDER), base.join(FOLDER));
+    let found: Vec<&str> = what.iter().copied().filter(|n| theirs.join(n).exists()).collect();
+    if ours.exists() || found.is_empty() {
+        return Ok(Vec::new());
     }
-    match std::fs::rename(old, new) {
-        Ok(()) => Took::Moved,
-        Err(_) if new.exists() => Took::Nothing,
-        Err(_) => Took::Held,
-    }
+    // In a folder of its own first: two programs that start at once never see, or leave, half of it.
+    let part = base.join(format!("{FOLDER}.{}.part", std::process::id()));
+    let _ = std::fs::remove_dir_all(&part);
+    let copied = std::fs::create_dir_all(&part)
+        .map_err(|e| format!("cannot make {}: {e}", part.display()))
+        .and_then(|()| found.iter().try_for_each(|n| copy(&theirs.join(n), &part.join(n))))
+        .and_then(|()| if found.contains(&"config.ini") { only_the_players(&part.join("config.ini")) } else { Ok(()) });
+    let done = match copied {
+        Ok(()) => match std::fs::rename(&part, &ours) {
+            Ok(()) => Ok(found.iter().map(|n| n.to_string()).collect()),
+            Err(_) if ours.exists() => Ok(Vec::new()),
+            Err(e) => Err(format!("cannot make {}: {e}", ours.display())),
+        },
+        Err(e) => Err(e),
+    };
+    let _ = std::fs::remove_dir_all(&part);
+    done
 }
 
-/// The folder where a layer keeps the players' data for VI-DINO (`<layer>\vimp`), under its new name (`<layer>\vidino`):
-/// made once per player from the layer's own data, which can take minutes. One a game holds stays in use as it is.
-pub fn layer_folder(root: &Path) -> PathBuf {
-    let (old, new) = (root.join(OLD_SECTION), root.join(SECTION));
-    // Ours has one folder per player, each with its `data`. Anything else of that name is not ours to move.
-    let ours = std::fs::read_dir(&old).is_ok_and(|d| d.flatten().any(|e| e.path().join("data").is_dir()));
-    if ours {
-        take_over(&old, &new);
-        return pick(old, new);
+/// Takes out of a copy of VI:MP's config.ini what it says of VI:MP itself: the version it stays on and its channel, what
+/// its server.cfg was given, where its own files are.
+fn only_the_players(config: &Path) -> Result<(), String> {
+    let mut ctx = crate::Ctx { cfg: Ini::load(config), cfg_path: config.to_path_buf() };
+    crate::unpin(&mut ctx);
+    for key in ["update_channel", "server_cfg_moved", "asi", "stream_dll", "vicehook", "loader"] {
+        ctx.cfg.remove(SECTION, key);
     }
-    new
+    ctx.save()
 }
 
-/// The player's in-game settings under the old name (`vimp.ini`, in the first folder of `from` that has one) become
-/// `mods\vidino.ini`: their values, on top of the example with its explanations. The old file goes once they are
-/// written, as nothing reads it any more. True if there were any.
-pub fn take_client_ini<'a>(from: impl Iterator<Item = &'a Path>, mods: &Path, example: Option<&Path>) -> Result<bool, String> {
+/// A file, or a folder with all it has (no links: they could lead out of it).
+fn copy(from: &Path, to: &Path) -> Result<(), String> {
+    let kind = std::fs::symlink_metadata(from).map_err(|e| format!("cannot read {}: {e}", from.display()))?;
+    if kind.is_dir() {
+        std::fs::create_dir_all(to).map_err(|e| format!("cannot make {}: {e}", to.display()))?;
+        for e in std::fs::read_dir(from).map_err(|e| format!("cannot read {}: {e}", from.display()))?.flatten() {
+            copy(&e.path(), &to.join(e.file_name()))?;
+        }
+    } else if kind.is_file() {
+        // A program may hold it for a moment (VI:MP saving its settings).
+        let mut tries = 0;
+        while let Err(e) = std::fs::copy(from, to) {
+            tries += 1;
+            if tries == 10 {
+                return Err(format!("cannot copy {}: {e}", from.display()));
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+    Ok(())
+}
+
+/// The player's in-game settings in VI:MP (`vimp.ini`, in the first folder of `from` that has one) as the first
+/// `mods\vidino.ini`: their values, on top of the example with its explanations. True if there were any.
+pub fn copy_client_ini<'a>(from: impl Iterator<Item = &'a Path>, mods: &Path, example: Option<&Path>) -> Result<bool, String> {
     let new = mods.join("vidino.ini");
     let Some(old) = from.map(|m| m.join(OLD_CLIENT_INI)).find(|p| p.is_file()).filter(|_| !new.exists()) else {
         return Ok(false);
     };
-    let was = Ini::load(&old);
     let mut ini = example.map(Ini::load).unwrap_or_default();
-    for (k, v) in was.pairs(SECTION) {
+    // Not where its launcher is: the game asks that program for the server list and for pages.
+    for (k, v) in Ini::load(&old).pairs(SECTION).into_iter().filter(|(k, _)| k != "nui_host") {
         ini.set(SECTION, &k, &v);
     }
     ini.save(&new).map_err(|e| format!("cannot write {}: {e}", new.display()))?;
-    let _ = std::fs::remove_file(&old);
     Ok(true)
 }
 
-/// Takes the client under its old name out of a layer's mods. Err: the file a running game holds.
-pub fn take_out_client(mods: &Path) -> Result<Vec<PathBuf>, PathBuf> {
-    let mut gone = Vec::new();
-    for p in OLD_CLIENT.iter().map(|f| mods.join(f)).filter(|p| p.is_file()) {
-        if std::fs::remove_file(&p).is_err() {
-            return Err(p);
-        }
-        gone.push(p);
-    }
-    Ok(gone)
-}
-
-/// The same in the `mods` beside DinoLauncher's engine, when DinoLauncher has a folder of its own for them and ours goes
-/// there (`Runtime::engine_mods`): the engine loads both. The ViceHook.dll the old client brought leaves with it, unless
-/// another plugin (.asi) there may need it.
-pub fn take_out_of_engine(mods: &Path) -> Result<Vec<PathBuf>, PathBuf> {
-    let mut gone = take_out_client(mods)?;
-    let plugin = |e: std::fs::DirEntry| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("asi"));
-    let hook = mods.join("ViceHook.dll");
-    if !gone.is_empty() && hook.is_file() && !std::fs::read_dir(mods).is_ok_and(|d| d.flatten().any(plugin)) {
-        std::fs::remove_file(&hook).map_err(|_| hook.clone())?;
-        gone.push(hook);
-    }
-    Ok(gone)
-}
-
-/// After a launcher with the old name updated itself to this one: what it left beside us that has another name now
-/// goes, and the fingerprints it wrote (of the files it knew) are written again with ours. Only in a release's folder
-/// that has the new client; returns whether there was anything to do.
-#[cfg_attr(not(windows), allow(dead_code))]
-pub fn tidy_release(dir: &Path) -> bool {
-    use crate::client_digest;
-    if !dir.join("vidino.asi").is_file() || !client_digest::manifest_path(dir).is_file() {
-        return false;
-    }
-    let gone = OLD_RELEASE.iter().filter(|f| std::fs::remove_file(dir.join(f)).is_ok()).count();
-    if gone > 0 {
-        let _ = client_digest::write_digest(dir);
-    }
-    gone > 0
+/// Whether VI:MP's client is in this mods folder: the ViceHook.dll beside it, and its loader, are then VI:MP's too.
+pub fn client_in(mods: &Path) -> bool {
+    mods.join(OLD_CLIENT[0]).is_file()
 }
 
 #[cfg(test)]
@@ -175,142 +143,128 @@ mod tests {
         d
     }
 
+    /// Every file under a folder with what it says, to see that nothing in it changed.
+    fn all(dir: &Path) -> Vec<(PathBuf, String)> {
+        let mut out = Vec::new();
+        for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            match e.path() {
+                p if p.is_dir() => out.extend(all(&p)),
+                p => out.push((p.clone(), std::fs::read_to_string(&p).unwrap())),
+            }
+        }
+        out.sort();
+        out
+    }
+
     #[test]
-    fn a_new_player_gets_the_new_folder() {
+    fn a_new_player_gets_an_empty_start() {
         let base = tmp("new");
         assert_eq!(folder(&base), base.join("VI-DINO"));
-        assert_eq!(take_over(&base.join("ViMP"), &base.join("VI-DINO")), Took::Nothing);
+        assert_eq!(bring(&base, &["config.ini"]), Ok(vec![]));
+        // A VI:MP that has nothing to bring makes no folder either.
+        std::fs::create_dir_all(base.join("ViMP").join("cache")).unwrap();
+        assert_eq!(bring(&base, &["config.ini"]), Ok(vec![]));
         assert!(!base.join("VI-DINO").exists(), "nothing is made by looking");
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// The key servers know the player by is in that folder: it must come along, and never be made twice.
+    /// The key servers know the player by comes along, and VI:MP keeps everything it had.
     #[test]
-    fn the_old_folder_moves_whole() {
-        let base = tmp("move");
-        let (old, new) = (base.join("ViMP"), base.join("VI-DINO"));
-        std::fs::create_dir_all(old.join("cache").join("files")).unwrap();
-        std::fs::write(old.join("license.key"), "the player").unwrap();
-        assert_eq!(folder(&base), old, "until it moves, it is the one used");
-        assert_eq!(take_over(&old, &new), Took::Moved);
-        assert_eq!(folder(&base), new);
-        assert!(!old.exists());
-        assert_eq!(std::fs::read_to_string(new.join("license.key")).unwrap(), "the player");
-        assert!(new.join("cache").join("files").is_dir());
-        // An old launcher opened again makes its own: ours stays, and nothing is mixed.
-        std::fs::create_dir_all(&old).unwrap();
-        assert_eq!(take_over(&old, &new), Took::Nothing);
-        assert_eq!(folder(&base), new);
+    fn a_player_of_vi_mp_is_copied_once_and_keeps_vi_mp() {
+        let base = tmp("copy");
+        let (theirs, ours) = (base.join("ViMP"), base.join("VI-DINO"));
+        std::fs::create_dir_all(theirs.join("profiles").join("a server").join("kvp")).unwrap();
+        std::fs::create_dir_all(theirs.join("cache")).unwrap();
+        for (f, text) in [("license.key", "the player"), ("cache/big", "0"), ("profiles/a server/kvp/data", "1"), ("link.txt", "x")] {
+            std::fs::write(theirs.join(f), text).unwrap();
+        }
+        let before = all(&theirs);
+        let what = ["license.key", "server-keys.key", "profiles"];
+        assert_eq!(bring(&base, &what), Ok(vec!["license.key".to_string(), "profiles".to_string()]));
+        assert_eq!(std::fs::read_to_string(ours.join("license.key")).unwrap(), "the player");
+        assert_eq!(std::fs::read_to_string(ours.join("profiles").join("a server").join("kvp").join("data")).unwrap(), "1");
+        assert!(!ours.join("cache").exists() && !ours.join("link.txt").exists(), "only what is on the list");
+        assert_eq!(all(&theirs), before, "VI:MP's folder is as it was");
+        // Once: what changes in VI:MP later stays there.
+        std::fs::write(theirs.join("license.key"), "another").unwrap();
+        assert_eq!(bring(&base, &what), Ok(vec![]));
+        assert_eq!(std::fs::read_to_string(ours.join("license.key")).unwrap(), "the player");
+        assert_eq!(std::fs::read_dir(&base).unwrap().count(), 2, "no folder of its own is left");
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// The settings come under today's section; a version VI:MP was told to stay on, and where its files are, do not.
+    #[test]
+    fn the_settings_come_without_what_is_vi_mp_s() {
+        let base = tmp("config");
+        let theirs = base.join("ViMP").join("config.ini");
+        std::fs::create_dir_all(theirs.parent().unwrap()).unwrap();
+        let text = "[vimp]\nname=Alex\nlarp=C:\\larp\nauto_update=notify\nupdate_pin=0.3.6\nupdate_pin_mode=auto\nupdate_channel=beta\n\
+                    server_cfg_moved=voice\nasi=C:\\ViMP\\vimp.asi\n\n[servers]\nHome=1.2.3.4:7788\n";
+        std::fs::write(&theirs, text).unwrap();
+        assert_eq!(bring(&base, &["config.ini"]), Ok(vec!["config.ini".to_string()]));
+        let ours = Ini::load(&base.join("VI-DINO").join("config.ini"));
+        assert_eq!(ours.pairs(SECTION), [("name".to_string(), "Alex".to_string()), ("larp".into(), "C:\\larp".into())]);
+        assert_eq!(ours.get("servers", "Home").as_deref(), Some("1.2.3.4:7788"));
+        assert_eq!(std::fs::read_to_string(&theirs).unwrap(), text);
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// Half a copy would make the player a stranger to the servers they know: it is all or nothing, and tried again.
     #[cfg(windows)]
     #[test]
-    fn a_folder_in_use_stays_as_it_is() {
+    fn what_cannot_be_read_stops_the_copy_whole() {
         use std::os::windows::fs::OpenOptionsExt;
         let base = tmp("held");
-        let (old, new) = (base.join("ViMP"), base.join("VI-DINO"));
-        std::fs::create_dir_all(&old).unwrap();
-        std::fs::write(old.join("license.key"), "k").unwrap();
-        let f = std::fs::OpenOptions::new().read(true).share_mode(1).open(old.join("license.key")).unwrap();
-        assert_eq!(take_over(&old, &new), Took::Held);
-        assert_eq!(folder(&base), old);
-        drop(f);
-        assert_eq!(take_over(&old, &new), Took::Moved);
+        let theirs = base.join("ViMP");
+        std::fs::create_dir_all(&theirs).unwrap();
+        std::fs::write(theirs.join("license.key"), "k").unwrap();
+        std::fs::write(theirs.join("server-keys.key"), "s").unwrap();
+        let what = ["license.key", "server-keys.key"];
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(theirs.join("server-keys.key")).unwrap();
+        assert!(bring(&base, &what).unwrap_err().contains("server-keys.key"));
+        assert_eq!(std::fs::read_dir(&base).unwrap().count(), 1, "nothing of ours is left behind");
+        drop(held);
+        assert_eq!(bring(&base, &what).unwrap().len(), 2);
         let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
-    fn the_players_data_in_a_layer_moves_once() {
-        let root = tmp("layer");
-        assert_eq!(layer_folder(&root), root.join("vidino"));
-        // A folder of that name that is not ours stays.
-        std::fs::create_dir_all(root.join("vimp").join("src")).unwrap();
-        assert_eq!(layer_folder(&root), root.join("vidino"));
-        assert!(root.join("vimp").join("src").is_dir());
-        std::fs::create_dir_all(root.join("vimp").join("Alex").join("data")).unwrap();
-        std::fs::write(root.join("vimp").join("Alex").join("data.made"), "from").unwrap();
-        assert_eq!(layer_folder(&root), root.join("vidino"));
-        assert!(root.join("vidino").join("Alex").join("data").is_dir() && root.join("vidino").join("Alex").join("data.made").is_file());
-        assert!(!root.join("vimp").exists());
-        let _ = std::fs::remove_dir_all(&root);
-    }
-
-    #[test]
-    fn the_in_game_settings_come_along() {
+    fn the_in_game_settings_are_copied() {
         let mods = tmp("ini");
         let example = mods.join("example.ini");
         std::fs::write(&example, "; How it works\n[vidino]\n; how big the texts are\nui_scale=1.0\nvoice=1\n").unwrap();
         let here = || std::iter::once(mods.as_path());
-        assert_eq!(take_client_ini(here(), &mods, Some(&example)), Ok(false), "nothing to take");
-        std::fs::write(mods.join("vimp.ini"), "; old words\n[vimp]\nui_scale=1.25\nnui_host=C:\\x\\vimp.exe\nempty=\n").unwrap();
-        assert_eq!(take_client_ini(here(), &mods, Some(&example)), Ok(true));
-        assert!(!mods.join("vimp.ini").exists());
+        assert_eq!(copy_client_ini(here(), &mods, Some(&example)), Ok(false), "nothing to copy");
+        let theirs = "; old words\n[vimp]\nui_scale=1.25\nnui_host=C:\\x\\vimp.exe\nempty=\n";
+        std::fs::write(mods.join("vimp.ini"), theirs).unwrap();
+        assert_eq!(copy_client_ini(here(), &mods, Some(&example)), Ok(true));
+        assert_eq!(std::fs::read_to_string(mods.join("vimp.ini")).unwrap(), theirs, "VI:MP's stays as it is");
         let ini = Ini::load(&mods.join("vidino.ini"));
         assert_eq!(ini.get("vidino", "ui_scale").as_deref(), Some("1.25"));
         assert_eq!(ini.get("vidino", "voice").as_deref(), Some("1"));
-        assert_eq!(ini.get("vidino", "nui_host").as_deref(), Some("C:\\x\\vimp.exe"));
+        assert_eq!(ini.get("vidino", "nui_host"), None, "its launcher is not ours");
         let text = std::fs::read_to_string(mods.join("vidino.ini")).unwrap();
         assert!(text.contains("; How it works") && !text.contains("old words") && !text.contains("[vimp]"), "{text}");
-        // Settings under the new name are never written over.
+        // Settings of ours are never written over.
         std::fs::write(mods.join("vimp.ini"), "[vimp]\nui_scale=3\n").unwrap();
-        assert_eq!(take_client_ini(here(), &mods, Some(&example)), Ok(false));
+        assert_eq!(copy_client_ini(here(), &mods, Some(&example)), Ok(false));
         assert_eq!(Ini::load(&mods.join("vidino.ini")).get("vidino", "ui_scale").as_deref(), Some("1.25"));
         // From the mods beside DinoLauncher's engine to DinoLauncher's own.
         let own = mods.join("own");
         std::fs::create_dir_all(&own).unwrap();
-        assert_eq!(take_client_ini([own.as_path(), &mods].into_iter(), &own, Some(&example)), Ok(true));
+        assert_eq!(copy_client_ini([own.as_path(), &mods].into_iter(), &own, Some(&example)), Ok(true));
         assert_eq!(Ini::load(&own.join("vidino.ini")).get("vidino", "ui_scale").as_deref(), Some("3"));
-        assert!(!mods.join("vimp.ini").exists());
         let _ = std::fs::remove_dir_all(&mods);
     }
 
     #[test]
-    fn the_old_client_leaves_the_mods() {
-        let mods = tmp("mods");
-        for f in ["vimp.asi", "vimp_stream.dll", "ViceHook.dll", "vimp.log"] {
-            std::fs::write(mods.join(f), f).unwrap();
-        }
-        assert_eq!(take_out_client(&mods).unwrap(), vec![mods.join("vimp.asi"), mods.join("vimp_stream.dll")]);
-        assert!(mods.join("ViceHook.dll").is_file() && mods.join("vimp.log").is_file());
-        assert_eq!(take_out_client(&mods).unwrap(), Vec::<PathBuf>::new());
+    fn its_client_is_known_by_its_plugin() {
+        let mods = tmp("client");
+        std::fs::write(mods.join("vimp.ini"), "[vimp]\n").unwrap();
+        assert!(!client_in(&mods) && !client_in(&mods.join("none")));
+        std::fs::write(mods.join("vimp.asi"), "x").unwrap();
+        assert!(client_in(&mods));
         let _ = std::fs::remove_dir_all(&mods);
-    }
-
-    #[test]
-    fn the_old_client_leaves_the_engine_s_mods_too() {
-        let mods = tmp("engine-mods");
-        let put = |names: &[&str]| names.iter().for_each(|f| std::fs::write(mods.join(f), f).unwrap());
-        // Another plugin there needs ViceHook.
-        put(&["vimp.asi", "ViceHook.dll", "other.asi"]);
-        assert_eq!(take_out_of_engine(&mods).unwrap(), vec![mods.join("vimp.asi")]);
-        // Without the old client, ViceHook.dll is not ours to take.
-        std::fs::remove_file(mods.join("other.asi")).unwrap();
-        assert_eq!(take_out_of_engine(&mods).unwrap(), Vec::<PathBuf>::new());
-        put(&["vimp.asi"]);
-        assert_eq!(take_out_of_engine(&mods).unwrap(), vec![mods.join("vimp.asi"), mods.join("ViceHook.dll")]);
-        assert_eq!(take_out_of_engine(&mods.join("none")).unwrap(), Vec::<PathBuf>::new());
-        let _ = std::fs::remove_dir_all(&mods);
-    }
-
-    #[test]
-    fn an_update_from_the_old_name_is_tidied_up() {
-        let dir = tmp("tidy");
-        for f in ["vimp.exe", "vimp-server.exe", "vimp.asi", "vimp_stream.dll", "vimp-bot.exe", "vimp.ini.example", "ViceHook.dll"] {
-            std::fs::write(dir.join(f), f).unwrap();
-        }
-        assert!(!tidy_release(&dir), "an old install is left alone");
-        assert!(dir.join("vimp.asi").is_file());
-        // The old launcher put our files in and wrote the fingerprints of the names it knew.
-        std::fs::write(dir.join("vidino.asi"), "asi").unwrap();
-        std::fs::write(dir.join("client.sha256"), format!("{}\tvimp.asi\n", "a".repeat(64))).unwrap();
-        assert!(tidy_release(&dir));
-        assert!(!dir.join("vimp.asi").exists() && !dir.join("vimp_stream.dll").exists());
-        assert!(!dir.join("vimp-bot.exe").exists() && !dir.join("vimp.ini.example").exists());
-        assert!(dir.join("vimp.exe").is_file() && dir.join("vimp-server.exe").is_file(), "ours, under the old names");
-        let sums = std::fs::read_to_string(dir.join("client.sha256")).unwrap();
-        assert!(sums.contains("\tvidino.asi\n") && sums.contains("\tViceHook.dll\n") && !sums.contains("vimp.asi"), "{sums}");
-        assert!(!tidy_release(&dir), "once");
-        let _ = std::fs::remove_dir_all(&dir);
     }
 }

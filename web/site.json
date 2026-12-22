@@ -1,17 +1,17 @@
 {
   "url": "",
   "links": {
-    "download": "https://github.com/VI-MP/VI-MP/releases/latest",
-    "releases": "https://github.com/VI-MP/VI-MP/releases",
-    "github": "https://github.com/VI-MP/VI-MP",
-    "issues": "https://github.com/VI-MP/VI-MP/issues",
-    "discord": "https://discord.gg/PAAVfqVw6M",
-    "fluxer": "https://fluxer.gg/d1mOVKb1",
+    "download": "https://github.com/PyroxSolution/VI-DINO/releases/latest",
+    "releases": "https://github.com/PyroxSolution/VI-DINO/releases",
+    "github": "https://github.com/PyroxSolution/VI-DINO",
+    "issues": "https://github.com/PyroxSolution/VI-DINO/issues",
+    "discord": "https://discord.gg/KKd2qZfa9u",
+    "vimp": "https://github.com/VI-MP/VI-MP",
     "resources": "https://resources.vimp.app",
-    "host": "https://vimp.app/host",
-    "playing": "https://github.com/VI-MP/VI-MP/blob/main/docs/PLAYING.md",
-    "scripting": "https://github.com/VI-MP/VI-MP/blob/main/docs/RESOURCES.md",
-    "security": "https://github.com/VI-MP/VI-MP/blob/main/docs/SECURITY.md",
-    "compat": "https://github.com/VI-MP/VI-MP/blob/main/docs/FIVEM-COMPAT.md"
+    "host": "https://github.com/PyroxSolution/VI-DINO/blob/main/docs/HOSTING.md",
+    "playing": "https://github.com/PyroxSolution/VI-DINO/blob/main/docs/PLAYING.md",
+    "scripting": "https://github.com/PyroxSolution/VI-DINO/blob/main/docs/RESOURCES.md",
+    "security": "https://github.com/PyroxSolution/VI-DINO/blob/main/docs/SECURITY.md",
+    "compat": "https://github.com/PyroxSolution/VI-DINO/blob/main/docs/FIVEM-COMPAT.md"
   }
 }

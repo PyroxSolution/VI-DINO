@@ -1,7 +1,7 @@
 # Public sync status verification suite
 
-This suite tracks the IDs displayed at [vimp.app/status](https://vimp.app/status). It does not write back to that
-site or change gameplay. The snapshot covers 162 rows in 14 areas. The percentages on the site are editorial;
+This suite, made for VI:MP, tracks the IDs displayed at its [vimp.app/status](https://vimp.app/status), which are those of
+[SYNC-STATUS.md](SYNC-STATUS.md). It does not write back to that site or change gameplay. The snapshot covers 162 rows in 14 areas. The percentages on the site are editorial;
 the coverage report measures test definition, implementation, and observed results separately.
 
 Use Python 3.10+ for the tooling. The bot, server and dedicated test fixture are all in this checkout.

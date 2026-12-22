@@ -77,7 +77,7 @@ main() {
         return
     fi
 
-    # The server's name in that code: vidino-server, or vimp-server in a release from when the project was VI:MP.
+    # The server's name in that code: vidino-server, or vimp-server in the commits of VI:MP that VI-DINO is based on.
     local program
     program=$(sed -n 's/^name = "\([a-z]*-server\)"$/\1/p' "$repo_dir/server/Cargo.toml" | head -n 1)
     program=${program:-vidino-server}
