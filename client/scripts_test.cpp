@@ -1966,13 +1966,15 @@ int includeTest() {
             return id
         end)lua";
     const std::string uses = "print('order: ' .. GetCurrentResourceName() .. ' has ' .. type(lib) .. ' of ' .. tostring(lib and lib.of))";
+    sendTestFile("lib", "__vidino_manifest", R"({"version":["1.2.3"]})");
     startTestFiles("lib", {{"init.lua", init}, {"resource/main.lua", "exports('ready', function() return true end)"}});
 
-    // 1. Files that lib sent, under their own name; its own by its whole name; the options of its manifest.
+    // 1. Files that lib sent, under their own name; its own by its whole name; the options of its manifest and lib's version.
     sendTestFile("shop", "client.lua", R"lua(
         assert(lib.of == 'shop' and #lib.parts == 2 and lib.parts[1] == 'locale' and lib.parts[2] == 'math' and lib.words == 'words')
         assert(GetResourceMetadata('shop', 'ox_lib', 2) == nil and GetResourceMetadata('shop', 'author', 0) == nil)
         assert(GetNumResourceMetadata('lib', 'ox_lib') == 0 and GetNumResourceMetadata('nobody', 'ox_lib') == 0)
+        assert(GetResourceMetadata('lib', 'version', 0) == '1.2.3' and GetResourceMetadata('shop', 'version', 0) == nil)
         assert(math.type(every(0, function() end)) == 'integer' and every(0, function() end) ~= every(0, function() end))
         assert(own == '@@shop/extra.lua' and debug.getinfo(1, 'S').source == '@@shop/client.lua')
         assert(not pcall(msgpack.setoption, 'no_such', true) and not pcall(msgpack.setoption, 'unsigned', 1))

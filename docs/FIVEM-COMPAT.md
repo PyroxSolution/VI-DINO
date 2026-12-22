@@ -101,7 +101,7 @@ for them, as untrusted.
 - **Files of other resources** (`@ox_lib/init.lua` in a list of scripts): only those the server sent this game for that
   resource, its client scripts and its `files`, which `LoadResourceFile` gives too. Nothing is asked of the server for
   them: any other file is `not received`, one line in the log, and that script is missing. Of a manifest the game gets
-  the entries `ox_lib` and `locales_path` and nothing else (`GAME_METADATA` in `server/src/manager.rs`).
+  the entries `ox_lib`, `locales_path` and `version` and nothing else (`GAME_METADATA` in `server/src/manager.rs`).
 - **Names and paths** (`client/script_guard.h`): a resource name is 1 to 64 of `A-Z a-z 0-9 _ -` and not a
   Windows device name (`CON`, `NUL`, `COM1`...); a blob with any other name is dropped (and said once in
   `vidino.log`). The path of a file in a resource is relative, `/`-separated, with no empty, `.` or `..` part, no
@@ -400,8 +400,8 @@ without a stamp return `0`; the server still returns `0` because it does not loa
 **Exists.** `fxmanifest.lua` and `__resource.lua`, run as Lua (`docs/RESOURCES.md`, "The manifest"), globs,
 `dependency`, `server.cfg` with `ensure`, `start`,
 `stop`, `exec`, `set`, `setr`, `sets`, `[category]` folders, sending client scripts, `LoadResourceFile`,
-`GetResourceState`, `GetResourcePath`, `GetResourceMetadata`, `GetNumResourceMetadata` (on the client only for `ox_lib`
-and `locales_path`; nil and 0 for any other key), scripts of other resources (`@resource/file.lua`) on both sides, with
+`GetResourceState`, `GetResourcePath`, `GetResourceMetadata`, `GetNumResourceMetadata` (on the client only for `ox_lib`,
+`locales_path` and `version`; nil and 0 for any other key), scripts of other resources (`@resource/file.lua`) on both sides, with
 the resources started in the server's order in the game too; on the server, KVP kept on
 disk, `SaveResourceFile` and SQL through oxmysql's calls on SQLite (`docs/RESOURCES.md`, "Saving data"). While the server runs:
 the console commands `restart`, `ensure`, `start`, `stop` and `refresh` (also through `ExecuteCommand` with the
@@ -415,7 +415,7 @@ the console commands `restart`, `ensure`, `start`, `stop` and `refresh` (also th
 | `provide` | A resource alias |
 | `dependency` constraints (`/server:5000`, `/onesync`, `/gameBuild:...`) | Accept them and answer yes where it makes sense |
 | `server_only`, `lua54`, `game`, `fx_version`, `this_is_a_map` | Accept without complaining. `game 'gta5'` must not prevent loading |
-| The rest of a resource's metadata on the client | The server sends two entries, those ox_lib asks for there. For more: the entries a client may know, not the manifest's list of server files |
+| The rest of a resource's metadata on the client | The server sends three entries, those ox_lib asks for there. For more: the entries a client may know, not the manifest's list of server files |
 | Cached, verified download | Pending |
 
 **Needs research.**
@@ -666,7 +666,7 @@ have `lib` on either side.
 - In the game: `cache` and `onCache`, the modules of `ox_libs`, `lib.locale`, `math`, `table`, `string`, `array` and
   `class`, notifications, text UI, context, list and radial menus, `lib.points`, `lib.grid`, `lib.marker`,
   `lib.addKeybind`, `lib.disableControls`, `lib.requestModel` and `lib.requestAnimDict` (with the stubs, up to saying
-  that the model does not exist), `lib.getClosestPlayer` and its kin, `lib.waitFor`, `lib.print`, `require`,
+  that the model does not exist), `lib.getClosestPlayer` and its kin, `lib.waitFor`, `lib.print`, `lib.checkDependency`, `require`,
   `lib.require`, `lib.load` and `lib.loadJson`, `SetInterval`, and callbacks to the server and from it.
 - On the server: the same shared modules, `lib.addCommand` (the older way too), callbacks to a player and from one,
   `lib.triggerClientEvent`, `lib.cron`, `lib.getFilesInDirectory`, `lib.getNearbyPlayers`, `lib.checkDependency`,
@@ -676,7 +676,7 @@ PolyZone and qb-core's `locale.lua`, included the same way, work too, PolyZone a
 
 What ox_lib needs of VI-DINO, on both sides unless it says otherwise: FiveM's names in `debug.getinfo` (which file gives
 `lib` a function, which resource asks for a module); a file of another resource as a script, and in the game only once
-the resource that sends it has started; `GetResourceMetadata` for `ox_lib` and `locales_path`, the two entries the game
+the resource that sends it has started; `GetResourceMetadata` for `ox_lib`, `locales_path` and `version`, the three entries the game
 gets; `msgpack.setoption`, `null` and `sentinel`; the number a thread's function gets, which is the id of a
 `SetInterval`; on the server, `io.readdir`, and `GetGameName()` saying `fxserver`, by which a callback tells the side it
 is on.
@@ -690,7 +690,6 @@ What does not work yet:
 | `lib.dui` | `CreateDui`: VI-DINO does not draw pages on the game's textures |
 | `lib.getVehicleProperties`, `lib.setVehicleProperties` | `GetVehicleExtraColours`, a GTA V native that is not there. In the same way `lib.showMenu` opens, but its loop that holds the player's shots back stops at `HudWeaponWheelIgnoreSelection` |
 | `lib.progressBar` and `lib.progressCircle` with a scenario and, by their code, with an object in the hand | `TaskStartScenarioInPlace` and `CreateObject`, GTA V natives that are not there |
-| `lib.checkDependency` in the game | It finds no version: the game gets only two entries of the manifests |
 
 Not tried: in 3.43.2, what it builds from TypeScript (its page, and on the server the exports `getLocaleKey` and
 `addAce`, without which `lib.locale` and `lib.addCommand` with a `restricted` stop there).

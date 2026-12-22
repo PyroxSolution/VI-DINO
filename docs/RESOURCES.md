@@ -95,8 +95,8 @@ server_script '@oxmysql/lib/MySQL.lua'
   player who joins still gets the other's files first, even when `server.cfg` starts it last; but a resource started
   while players are in finds only what already runs. The game starts the resources in the server's order, also when the
   files of the first ones take longer to arrive.
-- **What a library reads of the manifest** in the game: `GetResourceMetadata` gives the entries `ox_lib` and
-  `locales_path` there, and nil for any other.
+- **What a library reads of the manifest** in the game: `GetResourceMetadata` gives the entries `ox_lib`,
+  `locales_path` and `version` there, and nil for any other.
 
 ## The server decides: chat, player list, name tags, blips
 

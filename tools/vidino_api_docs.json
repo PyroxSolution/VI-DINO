@@ -2673,7 +2673,7 @@
         {"name": "count", "type": "integer", "desc": "Number of entries for that metadata key."}
       ],
       "summary": "Returns how many metadata entries exist for a key in a resource's fxmanifest.lua.",
-      "notes": "The client only gets the entries ox_lib and locales_path of the manifests: 0 there for any other key.",
+      "notes": "The client only gets the entries ox_lib, locales_path and version of the manifests: 0 there for any other key.",
       "example": "local n = GetNumResourceMetadata('myres', 'my_custom_key')"
     },
     {
@@ -2690,7 +2690,7 @@
         {"name": "value", "type": "string|nil", "desc": "Metadata string value, or nil if absent."}
       ],
       "summary": "Reads a metadata entry from a resource's fxmanifest.lua.",
-      "notes": "The client only gets the entries ox_lib and locales_path of the manifests: nil there for any other key.",
+      "notes": "The client only gets the entries ox_lib, locales_path and version of the manifests: nil there for any other key.",
       "example": "local ver = GetResourceMetadata(GetCurrentResourceName(), 'version', 0)"
     },
     {

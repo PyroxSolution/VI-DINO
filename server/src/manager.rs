@@ -195,9 +195,10 @@ pub const MAPS_FILE: &str = "__vimp_maps";
 /// The name of the file that gives the client the entries of the manifest it may know: `{"key":["value",...]}`
 /// (`GetResourceMetadata` in prelude_compat.lua).
 pub const MANIFEST_FILE: &str = "__vidino_manifest";
-/// Those entries: what ox_lib's `init.lua` asks for in the game, in each resource that includes it (the modules of
-/// `ox_libs { 'locale', 'math' }`, and the folder of its translations). The rest of a manifest stays on the server.
-const GAME_METADATA: [&str; 2] = ["ox_lib", "locales_path"];
+/// Those entries: what ox_lib asks for in the game. Its `init.lua` in each resource that includes it (the modules of
+/// `ox_libs { 'locale', 'math' }`, and the folder of its translations), and `lib.checkDependency` the version of any
+/// started one. The rest of a manifest stays on the server.
+const GAME_METADATA: [&str; 3] = ["ox_lib", "locales_path", "version"];
 
 pub fn is_net_dll(path: &str) -> bool {
     path.len() > 8 && path.as_bytes()[path.len() - 8..].eq_ignore_ascii_case(b".net.dll")
@@ -665,21 +666,22 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
-    /// Of its manifest, the game gets what ox_lib's init.lua asks for there, and only when it is written.
+    /// Of its manifest, the game gets what ox_lib asks for there, and only when it is written.
     #[test]
-    fn two_entries_of_the_manifest_go_to_the_client() {
+    fn three_entries_of_the_manifest_go_to_the_client() {
         let d = tmp("game-metadata");
         let of = |manifest: &str| {
             write(&d, "shop/fxmanifest.lua", manifest);
             let r = crate::resources::Resource::load("shop", &d.join("shop")).unwrap();
             let cr = client_resource(&r, &mut Vec::new());
-            assert_eq!(cr.files.iter().filter(|(_, p, _)| !p.ends_with(".lua")).count(), usize::from(manifest.contains("ox_lib")));
+            assert_eq!(cr.files.iter().filter(|(_, p, _)| !p.ends_with(".lua")).count(), usize::from(manifest.contains("\nversion")));
             cr.files.iter().find(|(_, p, _)| p == MANIFEST_FILE).map(|f| String::from_utf8(f.2.to_vec()).unwrap())
         };
-        assert_eq!(of("fx_version 'cerulean'\nauthor 'Ana'\nversion '1.0'"), None);
-        let said = of("fx_version 'cerulean'\nauthor 'Ana'\nmy_secret 'a \"token\"'\nserver_script 'server.lua'\ndependency 'ox_lib'\n\
+        assert_eq!(of("fx_version 'cerulean'\nauthor 'Ana'"), None);
+        assert_eq!(of("fx_version 'cerulean'\nauthor 'Ana'\nversion '1.0'").as_deref(), Some(r#"{"version":["1.0"]}"#));
+        let said = of("fx_version 'cerulean'\nversion '1.2.3'\nauthor 'Ana'\nmy_secret 'a \"token\"'\nserver_script 'server.lua'\ndependency 'ox_lib'\n\
                        ox_libs { 'locale', 'math' }\nox_lib 'a \"b\"'\nlocales_path 'data/words'");
-        assert_eq!(said.as_deref(), Some(r#"{"ox_lib":["locale","math","a \"b\""],"locales_path":["data/words"]}"#));
+        assert_eq!(said.as_deref(), Some(r#"{"ox_lib":["locale","math","a \"b\""],"locales_path":["data/words"],"version":["1.2.3"]}"#));
         let _ = std::fs::remove_dir_all(&d);
     }
 

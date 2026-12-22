@@ -310,7 +310,7 @@ A refused query raises an error that names `vidino_db_strict`. `set vidino_db_st
 
 ### Resources & utilities (shared)
 
-`GetCurrentResourceName()`, `GetResourceState(res)`, `GetResourcePath(res)`, `GetNumResources()`, `GetResourceByFindIndex(i)`, `GetNumResourceMetadata(res, key)`, `GetResourceMetadata(res, key, i)` *(in the game only the entries `ox_lib` and `locales_path`: 0 and `nil` for any other)*, `IsDuplicityVersion()`, `IsVidino()` *(VI-DINO extension — returns `true`)*, `GetGameName()` *(`'fxserver'` on the server and `'fivem'` in the game, as in FiveM; the convar `gamename` changes it)*, `GetGameTimer()` *(uptime in **ms**)*, `GetHashKey(s)` / `joaat(s)` *(32-bit JOAAT hash)*.
+`GetCurrentResourceName()`, `GetResourceState(res)`, `GetResourcePath(res)`, `GetNumResources()`, `GetResourceByFindIndex(i)`, `GetNumResourceMetadata(res, key)`, `GetResourceMetadata(res, key, i)` *(in the game only the entries `ox_lib`, `locales_path` and `version`: 0 and `nil` for any other)*, `IsDuplicityVersion()`, `IsVidino()` *(VI-DINO extension — returns `true`)*, `GetGameName()` *(`'fxserver'` on the server and `'fivem'` in the game, as in FiveM; the convar `gamename` changes it)*, `GetGameTimer()` *(uptime in **ms**)*, `GetHashKey(s)` / `joaat(s)` *(32-bit JOAAT hash)*.
 
 `GetVidinoServerTime()` *(VI-DINO extension)* gives the **shared clock** in ms: the server's own clock, which every
 connected client also follows. `GetGameTimer()` is each side's own uptime, so a time sent from the server means
