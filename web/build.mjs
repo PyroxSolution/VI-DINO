@@ -93,12 +93,15 @@ const whole = (html) => {
     : part.replace(/>[^<]+/g, (text) => text.replaceAll('VI-DINO', '<bdi class="nb">VI-DINO</bdi>')))).join('');
 };
 
+// GitHub's "latest release" is never a beta: the page of a beta links to that beta's own release.
+const links = version.includes('-') ? { ...site.links, download: `${site.links.releases}/tag/v${version}` } : site.links;
+
 const made = {};
 for (const c of codes) {
   const t = reader(c);
   const root = c === 'en' ? '' : '../';
   made[`${file(c)}index.html`] = whole(page({
-    t, lang: c, root, version, languages, links: site.links, head: head(c, t),
+    t, lang: c, root, version, languages, links, head: head(c, t),
     langs: codes.map((x) => ({ code: x, name: NAMES[x] || x, on: x === c, href: x === c ? '#home' : `${root}${file(x)}` || './' })),
   }));
 }

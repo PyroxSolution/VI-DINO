@@ -31,7 +31,7 @@ The name has a hyphen, where a browser may end a line: write it as it is, and th
 
 Then `node web/build.mjs`. It stops, without writing anything, if a language misses a text, a text is not used, or the
 page names a file that is not there. The version the page shows is the one of `cli/Cargo.toml`: build it again with each
-release. The Download button always goes to the latest release, so it needs no change.
+release. The Download button goes to the latest stable release or, when the version is a beta, to that beta's own release.
 
 Do not edit `public/index.html`, `public/es/`, `public/404.html`, `public/robots.txt`, `public/_headers` or
 `public/sitemap.xml`: the build writes them.
