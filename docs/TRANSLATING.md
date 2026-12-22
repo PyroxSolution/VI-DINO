@@ -90,7 +90,14 @@ saying the old thing.
 
 A line that `vidino.exe` sends (a notice, a check of the quick setup, a step of the join screen) goes with its
 key, what fills it and the same line in English (`Words` and `notice_key` in `cli/src/window.rs`): the page
-words it, and the English is for the logs. A test keeps that English and `en.json` the same.
+words it, and the English is for the logs. A test keeps that English and `en.json` the same. A notice of several
+sentences has a key for each (`notice_lines`).
 
-What is not translated yet: the rare errors `vidino.exe` sends without a key, the session log of the join
-screen, the `vidino` command line and the in-game interface (F2 menu, chat, notices).
+An error made deeper than the window (a file that cannot be written, `vidino play` that stops) comes as its English
+text alone. The ones a player can meet are in `en.json` under `err.`, with the same words as in the Rust sources and
+a `{name}` where these have a value: the page finds the line by its text, with what fills it, and says it in the
+player's language (`errorText` in `launcher/app.js`). A new error that players will see gets its `err.` line in the
+same change; one that is reworded in Rust is reworded there too, and a test says so (`cargo test -p vidino locales`).
+
+What is not translated yet: the rare errors with no `err.` line, what Windows or `curl` say inside one, the session
+log of the join screen, the `vidino` command line and the in-game interface (F2 menu, chat, notices).

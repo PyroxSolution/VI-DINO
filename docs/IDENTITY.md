@@ -111,7 +111,8 @@ look, and the web page uses the same.
 control (arrows, Enter, Ctrl K). It does nothing on its own: it talks to the program that shows it.
 
 - The program calls `window.vidino.state({ profile, game, client, vicehook, servers })`, `window.vidino.server({ id, ... })`
-  when one changes, and `window.vidino.notice({ kind: 'ok'|'bad'|'info', text, key, vars })` for a short notice. A server
+  when one changes, and `window.vidino.notice({ kind: 'ok'|'bad'|'info', text, key, vars, lines })` for a short notice
+  (`lines`: `[{ key, vars, text }]`, when it is several sentences). A server
   has: `id, name, addr, sub, place, mode, language, players, slots, ping (null: no answer), fav, recent, local, locked,
   photo, description, about, resources[], who[]`. `description` is the server's own words; `about` (`{ key, vars, text }`)
   is what the launcher says when the server gives none, and `place` (`pc`, `lan` or `internet`) is where it is.

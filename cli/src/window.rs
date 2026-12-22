@@ -1203,7 +1203,7 @@ fn check_setting(key: &str, value: &str) -> Result<Option<String>, String> {
         "language" => crate::locales::check(v).map(Some),
         "name" => Ok(Some(clean_name(v)).filter(|n| !n.is_empty())),
         "larp" if crate::is_layer(std::path::Path::new(v)) => Ok(Some(v.to_string())),
-        "larp" => Err(format!("{v} is not a game folder VI-DINO knows: no larp (or a fork of it), VIctory, VIctory Bogdy or Darner in it")),
+        "larp" => Err(format!("{v} is not a game folder VI-DINO knows: no DinoLauncher, larp (or a fork of it), VIctory, VIctory Bogdy or Darner in it")),
         "runtime" => crate::Family::parse(v).map(|f| f.map(|f| f.word().to_string())),
         "console" if v.eq_ignore_ascii_case("auto") => Ok(None),
         "console" => match v.to_ascii_lowercase().as_str() {
@@ -1265,6 +1265,30 @@ fn vars_json(vars: &[(&str, &str)]) -> String {
 /// A line for the page, whole.
 fn words_json((key, vars, text): Words) -> String {
     format!("{{\"key\":{},\"vars\":{},\"text\":{}}}", jstr(key), vars_json(vars), jstr(text))
+}
+
+/// `Words` that own what fills them: one sentence of a notice made of several (`Host::notice_lines`).
+#[derive(Debug, Clone, PartialEq)]
+struct Line {
+    key: &'static str,
+    vars: Vec<(&'static str, String)>,
+    text: String,
+}
+
+impl Line {
+    fn new(key: &'static str, vars: &[(&'static str, &str)], text: impl Into<String>) -> Line {
+        Line { key, vars: vars.iter().map(|(k, v)| (*k, v.to_string())).collect(), text: text.into() }
+    }
+
+    /// An error made somewhere else: no key, the page looks for its text (`err.` in launcher/locales).
+    fn error(text: impl Into<String>) -> Line {
+        Line::new("", &[], text)
+    }
+
+    fn json(&self) -> String {
+        let vars: Vec<(&str, &str)> = self.vars.iter().map(|(k, v)| (*k, v.as_str())).collect();
+        words_json((self.key, &vars, &self.text))
+    }
 }
 
 /// One check for the page: whether it is fine, a line for people, and more fields (each already JSON).
@@ -1628,6 +1652,8 @@ impl Host {
         let _ = self.proxy.send_event(UserEvent::Eval(js));
     }
 
+    /// A notice with no key: an error made deeper than this file, as its English text. The page has the ones a player can
+    /// meet under `err.` in launcher/locales and finds them by that text.
     fn notice(&self, kind: &str, text: &str) {
         diag::log(&format!("notice ({kind}): {text}"));
         self.eval(format!("window.vidino.notice&&window.vidino.notice({{kind:{},text:{}}})", jstr(kind), jstr(text)));
@@ -1644,6 +1670,25 @@ impl Host {
             vars_json(vars),
             jstr(text)
         ));
+    }
+
+    /// A notice of several sentences, each worded by the page.
+    fn notice_lines(&self, kind: &str, lines: &[Line]) {
+        let sentence = |s: &str| if s.ends_with(['.', '!', '?', '…']) { s.to_string() } else { format!("{s}.") };
+        let text = lines.iter().map(|l| sentence(&l.text)).collect::<Vec<_>>().join(" ");
+        diag::log(&format!("notice ({kind}): {text}"));
+        let lines: Vec<String> = lines.iter().map(Line::json).collect();
+        self.eval(format!(
+            "window.vidino.notice&&window.vidino.notice({{kind:{},lines:[{}],text:{}}})",
+            jstr(kind),
+            lines.join(","),
+            jstr(&text)
+        ));
+    }
+
+    /// The browser, or a folder in Explorer, did not open.
+    fn not_opened(&self, what: &str) {
+        self.notice_key("bad", "toast.noopen", &[("what", what)], &format!("Could not open {what}"));
     }
 
     /// Downloads the server's resources into the cache (rescache) before the game starts, with the progress in the
@@ -1821,7 +1866,7 @@ impl Host {
             "open" => {
                 let Some(url) = field(msg, "link").as_deref().and_then(link_url) else { return };
                 if !open_url(&url) {
-                    self.notice("bad", &format!("Could not open {url}"));
+                    self.not_opened(&url);
                 }
             }
             "diag" => {
@@ -1830,7 +1875,7 @@ impl Host {
             }
             "logs_open" => {
                 if !show_in_explorer(&diag::dir(), false) {
-                    self.notice("bad", &format!("Could not open {}", diag::dir().display()));
+                    self.not_opened(&diag::dir().display().to_string());
                 }
             }
             "copy" => {
@@ -1863,7 +1908,9 @@ impl Host {
                 let ctx = Ctx::load();
                 let (cfg, bad) = host_cfg_from(msg, host_cfg(&ctx));
                 if !bad.is_empty() {
-                    return self.notice("bad", &format!("Not saved. {}.", bad.join(". ")));
+                    let mut lines = vec![Line::new("toast.host.notsaved", &[], "Not saved.")];
+                    lines.extend(bad.into_iter().map(Line::error));
+                    return self.notice_lines("bad", &lines);
                 }
                 let path = host_cfg_path();
                 let wrote = path
@@ -1887,7 +1934,8 @@ impl Host {
                         let _ = me.refresh.send(());
                     });
                 } else {
-                    self.notice("ok", &format!("Saved to {}.", path.display()));
+                    let path = path.display().to_string();
+                    self.notice_key("ok", "toast.host.saved", &[("path", &path)], &format!("Saved to {path}."));
                     let _ = self.refresh.send(());
                 }
             }
@@ -2015,7 +2063,11 @@ impl Host {
                     Err(e) => self.notice("bad", &e),
                     Ok(()) if bad.is_empty() && setup => self.notice_key("ok", "su.saved", &[], "All set. Pick a server and press Connect."),
                     Ok(()) if bad.is_empty() => self.notice_key("ok", "toast.saved", &[], "Settings saved."),
-                    Ok(()) => self.notice("bad", &format!("Saved the rest. {}", bad.join(". "))),
+                    Ok(()) => {
+                        let mut lines = vec![Line::new("toast.saved.rest", &[], "Saved the rest.")];
+                        lines.extend(bad.into_iter().map(Line::error));
+                        self.notice_lines("bad", &lines);
+                    }
                 }
                 // Another channel: look again there (stable and beta can have different latest releases).
                 if update::channel(Ctx::load().get("update_channel")) != channel_was {
@@ -2125,14 +2177,14 @@ impl Host {
                 let link = self.news.lock().unwrap().list.iter().find(|i| i.id == id).and_then(|i| i.link.clone());
                 if let Some(url) = link {
                     if !open_url(&url) {
-                        self.notice("bad", &format!("Could not open {url}"));
+                        self.not_opened(&url);
                     }
                 }
             }
             "hub_install" | "hub_remove" => {
                 let Some(name) = field(msg, "name").filter(|n| hub::valid_name(n)) else { return };
                 if self.hub_busy.swap(true, Ordering::SeqCst) {
-                    return self.notice("info", "One resource at a time: wait for the one in progress.");
+                    return self.notice_key("info", "toast.hub.busy", &[], "One resource at a time: wait for the one in progress.");
                 }
                 let me = self.clone();
                 let install = cmd == "hub_install";
@@ -2140,10 +2192,10 @@ impl Host {
                     let done = if install { me.hub_install(&name) } else { me.hub_remove(&name) };
                     me.hub_busy.store(false, Ordering::SeqCst);
                     match done {
-                        Ok(t) => me.notice("ok", &t),
+                        Ok(lines) => me.notice_lines("ok", &lines),
                         Err(e) => me.notice("bad", &e),
                     }
-                    me.hub_job(&name, "", false);
+                    me.hub_job(&name, ("", &[], ""), false);
                     me.send_hub();
                     let _ = me.refresh.send(());
                 });
@@ -2151,13 +2203,13 @@ impl Host {
             "discord_link" => {
                 static BUSY: AtomicBool = AtomicBool::new(false);
                 if BUSY.swap(true, Ordering::SeqCst) {
-                    return self.notice("info", "Finish linking in the browser first.");
+                    return self.notice_key("info", "toast.discord.busy", &[], "Finish linking in the browser first.");
                 }
                 let me = self.clone();
                 std::thread::spawn(move || {
                     match crate::gamelink::link(&hub_base(), open_url) {
-                        Ok(name) if name.is_empty() => me.notice("ok", "Linked to Discord."),
-                        Ok(name) => me.notice("ok", &format!("Linked to Discord as {name}.")),
+                        Ok(name) if name.is_empty() => me.notice_key("ok", "toast.discord.linked", &[], "Linked to Discord."),
+                        Ok(name) => me.notice_key("ok", "toast.discord.as", &[("name", &name)], &format!("Linked to Discord as {name}.")),
                         Err(e) => me.notice("bad", &e),
                     }
                     BUSY.store(false, Ordering::SeqCst);
@@ -2168,7 +2220,7 @@ impl Host {
                 let me = self.clone();
                 std::thread::spawn(move || {
                     crate::gamelink::unlink(&hub_base());
-                    me.notice("ok", "This PC is no longer linked to Discord.");
+                    me.notice_key("ok", "toast.discord.unlinked", &[], "This PC is no longer linked to Discord.");
                     let _ = me.refresh.send(());
                 });
             }
@@ -2179,7 +2231,7 @@ impl Host {
                 }
                 let Some(url) = hub::page_url(&hub_base(), name.as_deref()) else { return };
                 if !open_url(&url) {
-                    self.notice("bad", &format!("Could not open {url}"));
+                    self.not_opened(&url);
                 }
             }
             "link_seen" => {
@@ -2217,7 +2269,10 @@ impl Host {
                 let n = ctx.cfg.clear(MANUAL);
                 match ctx.save() {
                     Err(e) => self.notice("bad", &e),
-                    Ok(()) if n > 0 => self.notice("ok", &format!("Removed {n} server{} you added.", if n == 1 { "" } else { "s" })),
+                    Ok(()) if n > 0 => {
+                        let text = format!("Removed {n} server{} you added.", if n == 1 { "" } else { "s" });
+                        self.notice_key("ok", "toast.cleared", &[("n", &n.to_string())], &text);
+                    }
                     Ok(()) => {}
                 }
                 let _ = self.refresh.send(());
@@ -2232,7 +2287,8 @@ impl Host {
                 };
                 match ctx.save() {
                     Err(e) => self.notice("bad", &e),
-                    Ok(()) if n > 0 => self.notice("info", if n == 1 { "Taken out of Recent." } else { "Recent is empty." }),
+                    Ok(()) if n == 1 => self.notice_key("info", "toast.recent.out", &[], "Taken out of Recent."),
+                    Ok(()) if n > 1 => self.notice_key("info", "toast.recent.empty", &[], "Recent is empty."),
                     Ok(()) => {}
                 }
                 let _ = self.refresh.send(());
@@ -2324,8 +2380,14 @@ impl Host {
         self.eval(format!("window.vidino.hubInfo&&window.vidino.hubInfo({json})"));
     }
 
-    fn hub_job(&self, name: &str, text: &str, busy: bool) {
-        self.eval(format!("window.vidino.hubJob&&window.vidino.hubJob({{name:{},text:{},busy:{busy}}})", jstr(name), jstr(text)));
+    fn hub_job(&self, name: &str, (key, vars, text): Words, busy: bool) {
+        self.eval(format!(
+            "window.vidino.hubJob&&window.vidino.hubJob({{name:{},key:{},vars:{},text:{},busy:{busy}}})",
+            jstr(name),
+            jstr(key),
+            vars_json(vars),
+            jstr(text)
+        ));
     }
 
     /// window.vidino.hub({ base, tried, error, busy, current, resdir, personal, resources: [{ name, title, kind,
@@ -2385,7 +2447,7 @@ impl Host {
 
     /// Installs (or updates) `name` and what it needs, then `ensure`s the server ones in server.cfg, what it
     /// needs first. A dependency already in the resources folder (the hub's or the user's own) stays as it is.
-    fn hub_install(&self, name: &str) -> Result<String, String> {
+    fn hub_install(&self, name: &str) -> Result<Vec<Line>, String> {
         let base = hub_base();
         if self.hub.lock().unwrap().list.is_empty() {
             self.hub_list(true);
@@ -2413,7 +2475,8 @@ impl Host {
                 mine.is_some() || at.exists() || present.contains(&e.name)
             };
             if !skip {
-                self.hub_job(name, &format!("Installing {} {}…", e.title, e.version), true);
+                let text = format!("Installing {} {}…", e.title, e.version);
+                self.hub_job(name, ("hub.installing", &[("title", &e.title), ("version", &e.version)], &text), true);
                 let done = hub::install(&base, e, &places)?;
                 got.push(format!("{} {}", e.name, e.version));
                 if let Some(b) = done.backup {
@@ -2435,26 +2498,35 @@ impl Host {
                 .and_then(|_| std::fs::write(&path, cfg.to_cfg()))
                 .map_err(|e| format!("installed, but cannot write {}: {e}", path.display()))?;
         }
-        let mut t = if got.is_empty() { format!("{} {} is already installed.", target.title, target.version) } else { format!("Installed {}.", got.join(", ")) };
+        let mut said = vec![if got.is_empty() {
+            let (title, version) = (&target.title, &target.version);
+            Line::new("toast.hub.already", &[("title", title), ("version", version)], format!("{title} {version} is already installed."))
+        } else {
+            let list = got.join(", ");
+            Line::new("toast.hub.installed", &[("list", &list)], format!("Installed {list}."))
+        }];
         if target.personal() {
-            t.push_str(" Only you see it: it is in your personal folder.");
+            said.push(Line::new("toast.hub.personal", &[], "Only you see it: it is in your personal folder."));
         } else if cfg.ensure != before {
-            t.push_str(" Added to your server's start list (Host server).");
+            said.push(Line::new("toast.hub.ensured", &[], "Added to your server's start list (Host server)."));
             if self.hosted.lock().unwrap().is_some() {
-                t.push_str(" Restart the server to start it.");
+                said.push(Line::new("toast.hub.restart", &[], "Restart the server to start it."));
             }
         }
         if !kept.is_empty() {
-            t.push_str(&format!(" The earlier version is kept in {}.", kept.join(", ")));
+            let path = kept.join(", ");
+            said.push(Line::new("toast.hub.kept", &[("path", &path)], format!("The earlier version is kept in {path}.")));
         }
         if !missing.is_empty() {
-            t.push_str(&format!(" It also needs {}, which is not on the hub: add it yourself.", missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ")));
+            let list = missing.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(", ");
+            let text = format!("It also needs {list}, which is not on the hub: add it yourself.");
+            said.push(Line::new("toast.hub.missing", &[("list", &list)], text));
         }
-        Ok(t)
+        Ok(said)
     }
 
     /// Takes away a resource the hub installed (to the backups folder), and out of server.cfg's start list.
-    fn hub_remove(&self, name: &str) -> Result<String, String> {
+    fn hub_remove(&self, name: &str) -> Result<Vec<Line>, String> {
         let ctx = Ctx::load();
         let places = hub_places(&ctx);
         let server = places.resources.join(name);
@@ -2467,7 +2539,9 @@ impl Host {
             let path = host_cfg_path();
             std::fs::write(&path, cfg.to_cfg()).map_err(|e| format!("taken away, but cannot write {}: {e}", path.display()))?;
         }
-        Ok(format!("{name} taken away. It is kept in {}.", kept.display()))
+        let path = kept.display().to_string();
+        let text = format!("{name} taken away. It is kept in {path}.");
+        Ok(vec![Line::new("toast.hub.removed", &[("name", name), ("path", &path)], text)])
     }
 
     /// The page's `update`: { status, current, latest, beta, page, notes, progress, error, mode, channel, pin, checkHealth }.
@@ -2508,7 +2582,8 @@ impl Host {
         if update::dev_build(&exe_dir()) {
             self.set_update("dev", &[]);
             if manual {
-                self.notice("info", "This vidino.exe was built from the repo, so it does not update itself. Releases do.");
+                let text = "This vidino.exe was built from the repo, so it does not update itself. Releases do.";
+                self.notice_key("info", "toast.dev.update", &[], text);
             }
             return;
         }
@@ -2537,10 +2612,8 @@ impl Host {
                 *self.release.lock().unwrap() = Some(rel);
                 self.set_update("pinned", &[]);
                 if manual {
-                    self.notice(
-                        "info",
-                        &format!("VI-DINO {tag} is out. You stay on {cur}, the version you picked: Settings > Updates > Version to play moves on."),
-                    );
+                    let text = format!("VI-DINO {tag} is out. You stay on {cur}, the version you picked: Settings > Updates > Version to play moves on.");
+                    self.notice_key("info", "toast.pinned", &[("tag", &tag), ("version", &cur)], &text);
                 }
             }
             Ok(Some(rel)) if update::newer(&rel.tag, &cur) => {
@@ -2548,7 +2621,7 @@ impl Host {
                 *self.release.lock().unwrap() = Some(rel);
                 self.set_update("available", &[]);
                 if !manual && mode == "auto" {
-                    self.notice("info", &format!("VI-DINO {tag} is out: updating..."));
+                    self.notice_key("info", "toast.updating", &[("tag", &tag)], &format!("VI-DINO {tag} is out: updating..."));
                     self.install_update();
                 }
             }
@@ -2605,7 +2678,9 @@ impl Host {
                 return self.notice("bad", &e);
             }
         }
-        self.notice("ok", &format!("VI-DINO {} is no longer pinned: updates are back on.", update::current()));
+        let version = update::current();
+        let text = format!("VI-DINO {version} is no longer pinned: updates are back on.");
+        self.notice_key("ok", "toast.unpinned", &[("version", &version)], &text);
         self.send_versions(false);
         let _ = self.refresh.send(());
         self.check_update(false);
@@ -2665,7 +2740,8 @@ impl Host {
             return;
         }
         if update::dev_build(&exe_dir()) {
-            return self.notice("info", "This vidino.exe was built from the repo, so it does not switch versions. Releases do.");
+            let text = "This vidino.exe was built from the repo, so it does not switch versions. Releases do.";
+            return self.notice_key("info", "toast.dev.switch", &[], text);
         }
         let want = match update::want(to) {
             Ok(w) => w,
@@ -2673,7 +2749,7 @@ impl Host {
         };
         let list = match self.release_list(false) {
             Ok(l) => l,
-            Err(e) => return self.notice("bad", &format!("Cannot ask GitHub for its versions: {e}")),
+            Err(e) => return self.notice_key("bad", "ver.err", &[("error", &e)], &format!("Could not get the versions: {e}")),
         };
         let rel = match update::pick(&list, &want) {
             Ok(r) => r.clone(),
@@ -2689,14 +2765,16 @@ impl Host {
         };
         if update::compare(&rel.tag, &update::current()) == std::cmp::Ordering::Equal {
             save();
-            self.notice("ok", &format!("You have VI-DINO {} already.", update::current()));
+            let version = update::current();
+            self.notice_key("ok", "toast.version.same", &[("version", &version)], &format!("You have VI-DINO {version} already."));
             *self.release.lock().unwrap() = None;
             self.send_versions(false);
             let _ = self.refresh.send(());
             // The footer and Settings follow the new channel or pin.
             return self.check_update(false);
         }
-        self.notice("info", &format!("Switching to VI-DINO {}...", rel.tag.trim_start_matches('v')));
+        let version = rel.tag.trim_start_matches('v');
+        self.notice_key("info", "toast.version.switching", &[("version", version)], &format!("Switching to VI-DINO {version}..."));
         *self.release.lock().unwrap() = Some(rel.clone());
         self.install(rel, save);
     }
@@ -2737,12 +2815,13 @@ impl Host {
                 self.acquire_client_hold();
                 if update::newer(&rel.tag, &update::current()) {
                     self.set_update("available", &[("error", jstr(&e))]);
-                    self.notice("bad", &format!("The update failed: {e}"));
+                    self.notice_key("bad", "toast.update.failed", &[("error", &e)], &format!("The update failed: {e}"));
                 } else {
                     // Going back failed: this version stays, as it was.
                     *self.release.lock().unwrap() = None;
                     self.set_update("current", &[]);
-                    self.notice("bad", &format!("Could not switch to {}: {e}", rel.tag));
+                    let text = format!("Could not switch to {}: {e}", rel.tag);
+                    self.notice_key("bad", "toast.version.failed", &[("tag", &rel.tag), ("error", &e)], &text);
                 }
             }
         }
@@ -2786,7 +2865,9 @@ impl Host {
     fn check_client(&self) {
         let lines = crate::mods_cleanup();
         if !lines.is_empty() {
-            self.notice("info", &format!("Took out what an earlier game left in the mods: {}.", lines.join("; ")));
+            let list = lines.join("; ");
+            let text = format!("Took out what an earlier game left in the mods: {list}.");
+            self.notice_key("info", "toast.mods.out", &[("list", &list)], &text);
         }
     }
 
@@ -2847,10 +2928,16 @@ impl Host {
                     match err.split_once(crate::NO_GAME_DATA) {
                         // The game was never opened with this build: what to do, in the player's language.
                         Some((build, _)) => me.notice_key("bad", "join.err.nodata", &[("build", build)], err),
-                        None => me.notice("bad", if err.is_empty() { "vidino play failed" } else { err }),
+                        None if err.is_empty() => me.notice_key(
+                            "bad",
+                            "toast.play.failed",
+                            &[],
+                            "The game did not start, and nothing said why. Settings > Save diagnostics makes a .zip with the logs to send.",
+                        ),
+                        None => me.notice("bad", err),
                     }
                 }
-                Err(e) => me.notice("bad", &format!("cannot run vidino play: {e}")),
+                Err(e) => me.notice_key("bad", "toast.play.run", &[("error", &e)], &format!("Could not start the game: {e}")),
             }
             me.stage.store(STAGE_NONE, Ordering::SeqCst);
             me.set_session(STAGE_NONE, "", "");
@@ -3069,7 +3156,7 @@ impl Host {
         summary.push_str(&format!("Running now\n{}\n", running_programs(&names)));
         let out = dir.join("diagnostics").join(format!("vidino-diagnostics-{}", diag::stamp(now_ms()).replace([' ', ':'], "-")));
         if let Err(e) = diag::gather(&out, &summary, &parts) {
-            self.notice("bad", &format!("Could not save diagnostics: {e}"));
+            self.notice_key("bad", "toast.diag.failed", &[("error", &e)], &format!("Could not save diagnostics: {e}"));
             return;
         }
         match diag::zip(&out) {
@@ -3081,7 +3168,9 @@ impl Host {
             }
             Err(e) => {
                 show_in_explorer(&out, false);
-                self.notice("info", &format!("Diagnostics saved in {} (no .zip: {e}). Send that folder.", out.display()));
+                let path = out.display().to_string();
+                let text = format!("Diagnostics saved in {path} (no .zip: {e}). Send that folder.");
+                self.notice_key("info", "toast.diag.folder", &[("path", &path), ("error", &e)], &text);
             }
         }
     }
@@ -3641,7 +3730,9 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
                 checked = true;
                 host.check_client();
                 if let Some(from) = updated_from.take() {
-                    host.notice("ok", &format!("Updated: VI-DINO {from} to {}.", update::current()));
+                    let version = update::current();
+                    let text = format!("Updated: VI-DINO {from} to {version}.");
+                    host.notice_key("ok", "toast.updated", &[("from", &from), ("version", &version)], &text);
                 }
                 let h = host.clone();
                 std::thread::spawn(move || h.check_update(false));
@@ -4141,13 +4232,20 @@ mod tests {
         // Every key named in this file is in en.json.
         let mut named = 0;
         for word in include_str!("window.rs").split('"') {
-            let Some(rest) = ["su.", "join.", "toast.", "detail."].iter().find_map(|p| word.strip_prefix(p)) else { continue };
-            if !rest.is_empty() && rest.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.') {
-                assert!(en.str(word).is_some(), "{word} is not in en.json");
+            let Some(rest) = ["su.", "join.", "toast.", "detail.", "ver.", "hub."].iter().find_map(|p| word.strip_prefix(p)) else { continue };
+            if !rest.is_empty() && !rest.ends_with("rs") && rest.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '.') {
+                assert!(en.str(word).or_else(|| en.str(&format!("{word}.other"))).is_some(), "{word} is not in en.json");
                 named += 1;
             }
         }
-        assert!(named > 40, "{named}");
+        assert!(named > 80, "{named}");
+        // And its English here is the one there, as `format!` writes it: the logs and the page say the same.
+        let own = crate::locales::rust_texts(include_str!("window.rs"));
+        for (key, text) in crate::locales::texts("en").iter().filter(|(k, _)| k.starts_with("toast.") && !k.contains(".cleared.")) {
+            if include_str!("window.rs").contains(&format!("\"{key}\"")) {
+                assert!(crate::locales::is_said(&own, text), "{key}: window.rs does not say \"{text}\"");
+            }
+        }
     }
 
     #[test]

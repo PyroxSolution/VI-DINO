@@ -251,7 +251,7 @@ impl Ctx {
         let p = match (p, want) {
             (Some(p), _) => p,
             (None, Some(Family::Custom)) => exe_dir(),
-            (None, _) => return Err("no game folder: pass --larp DIR or run `vidino config larp DIR` (larp, VIctory or Darner)".into()),
+            (None, _) => return Err("no game folder: pick it in Settings > Game (or pass --larp DIR)".into()),
         };
         Runtime::open(&p, want, self.get("runtime_command"), self.get("runtime_mods"))
     }
@@ -1048,7 +1048,7 @@ fn game_exe(ctx: &Ctx, rt: &Runtime, given: Option<String>) -> Result<PathBuf, S
     } else if let Some(g) = std::env::var_os("VIDINO_GAME").map(PathBuf::from).filter(|p| p.is_file()) {
         Ok(g)
     } else {
-        Err("game_scarlett_master.exe not found: pass --game EXE or `vidino config game EXE`".into())
+        Err("game_scarlett_master.exe not found: pick it in Settings > Game (or pass --game EXE)".into())
     }
 }
 

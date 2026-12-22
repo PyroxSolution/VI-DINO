@@ -5,7 +5,8 @@
 //   host -> window:  window.vidino.state({ profile, game, client, vicehook, clientParts: [{ name, state }], servers: [...] })
 //                    clientParts: vidino.asi, ViceHook, loader as ready|missing|other|changed|absent (the footer's word)
 //                    window.vidino.server({ id, ...fields })        one server that changed (ping, players)
-//                    window.vidino.notice({ kind: 'ok'|'bad'|'info', text, key, vars })   a short notice, top right
+//                    window.vidino.notice({ kind: 'ok'|'bad'|'info', text, key, vars, lines })   a short notice, top right;
+//                      lines: [{ key, vars, text }], when it is several sentences
 //                    A line of the host's (a notice, a check of the quick setup, a step of the join screen) that has
 //                    `key` is worded here, from launcher/locales with `vars` filled in; `text` is the same in English
 //   window -> host:  { cmd: 'play', id } | { cmd: 'direct', addr } | { cmd: 'fav', id, on, name }
@@ -70,7 +71,7 @@
 //                    { cmd: 'hub_install', name } (what it needs too, then ensured) | { cmd: 'hub_remove', name } (to a backup)
 //                    { cmd: 'hub_info', name } -> window.vidino.hubInfo({ name, error, readme, cover, screenshots, homepage }):
 //                    a resource's README and pictures, for its window. Pictures are paths on the hub, shown from `base`.
-//                    -> window.vidino.hubJob({ name, text, busy }) while it works, then a notice and window.vidino.hub(...)
+//                    -> window.vidino.hubJob({ name, key, vars, text, busy }) while it works, then a notice and window.vidino.hub(...)
 //                    { cmd: 'hub_open', name } opens its page on the hub (no name: the hub itself)
 //   News (launcher/news.json in VI-DINO's repository, cli/src/news.rs): { cmd: 'news', force } -> window.vidino.news({ off, tried, error,
 //                    items: [{ id, date, until, kind, pinned, title: { <lang>: text }, text: { ... }, link }] })
@@ -113,8 +114,38 @@
   const t = (k, v) => fill(whole(I18N.cur[k] ?? I18N.en[k] ?? k), v);
   // The same, with every {value} made safe for innerHTML (names, addresses and errors come from servers).
   const th = (k, v) => t(k, v && Object.fromEntries(Object.entries(v).map(([a, b]) => [a, esc(b)])));
-  // A line of the host's: in the player's language when it has a key, else as it came (English).
-  const said = (m) => (m && m.key && m.key in I18N.en ? t(m.key, m.vars) : whole(typeof m === 'string' ? m : (m && m.text) || ''));
+  // An error made deep in the host, or by `vidino play`, comes as its English text. The same text is in en.json under
+  // `err.`: found by it, with what fills its {placeholders}, it is said in the player's language. One that is not there
+  // stays as it came.
+  let errors = [];
+  const findError = (text) => {
+    // The one with the most words of its own first: "{path} not found" fits more than it should.
+    if (!errors.length) errors = Object.keys(I18N.en).filter((k) => k.startsWith('err.')).map((k) => {
+      const parts = I18N.en[k].split(/\{(\w+)\}/);
+      const rx = parts.map((p, i) => (i % 2 ? `(?<${p}>[^]*?)` : p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('');
+      return { k, size: parts.filter((p, i) => i % 2 === 0).join('').length, rx: new RegExp(`^${rx}$`) };
+    }).sort((x, y) => y.size - x.size);
+    for (const { k, rx } of errors) { const m = rx.exec(text); if (m) return { k, vars: m.groups }; }
+    return null;
+  };
+  // `alone`: it is the whole notice, so it starts with a capital, unless it starts with a program's or a file's name.
+  const errorText = (s, alone = false) => {
+    const text = String(s ?? ''), list = text.split('; ');
+    // Several of them joined ("removed a; removed b"): each on its own, before one of them takes the rest for its value.
+    const found = list.length > 1 && list.every(findError) ? null : findError(text);
+    if (!found) return list.length > 1 ? list.map((x) => errorText(x)).join('; ') : whole(text);
+    const line = t(found.k, inWords(found.vars)), first = I18N.cur[found.k] ?? I18N.en[found.k];
+    return alone && /^\p{Ll}[\p{L}']*[ ,]/u.test(first) && !first.startsWith('vidino') ? line[0].toUpperCase() + line.slice(1) : line;
+  };
+  // What fills a line of the host's, with the error (or the list of them) in it worded too.
+  const inWords = (v) => v && Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'error' || k === 'list' ? errorText(x) : x]));
+  // A line of the host's: in the player's language when it has a key (a plural goes by vars.n), else it is an error, or
+  // stays as it came (English).
+  const hasKey = (k) => !!k && (k in I18N.en || `${k}.other` in I18N.en);
+  const said = (m, alone = false) => {
+    if (m && hasKey(m.key)) return m.key in I18N.en ? t(m.key, inWords(m.vars)) : tn(m.key, +m.vars.n, inWords(m.vars));
+    return errorText(typeof m === 'string' ? m : (m && m.text) || '', alone);
+  };
   const tn = (k, n, v) => {
     const f = `${k}.${(I18N.plural || (I18N.plural = new Intl.PluralRules(I18N.code))).select(n)}`;
     return t(f in I18N.cur || f in I18N.en ? f : `${k}.other`, { n, ...v });
@@ -454,7 +485,7 @@
     if ((st.src || 'public') === 'public') {
       const p = st.info.publicList || {};
       if (mac) return p.errorKey ? t('mac.list_error') : t('mac.source');
-      return p.error ? t('note.public.error', { error: p.error }) : t('note.public');
+      return p.error ? t('note.public.error', { error: errorText(p.error) }) : t('note.public');
     }
     return t(`note.${['added', 'favorites', 'recent'].includes(st.src) ? st.src : 'local'}`);
   }
@@ -466,7 +497,7 @@
     if (['favorites', 'recent', 'added', 'local'].includes(st.src)) return say(st.src);
     const p = st.info.publicList || {};
     if (!p.tried) return say('loading');
-    if ((p.error || p.errorKey) && !p.count) return say('nopublic', { error: p.errorKey ? t(p.errorKey) : p.error });
+    if ((p.error || p.errorKey) && !p.count) return say('nopublic', { error: p.errorKey ? t(p.errorKey) : errorText(p.error) });
     return say('public');
   }
   // Remove all / Clear recent, asked first.
@@ -1025,7 +1056,7 @@
   }
   function drawNews() {
     const n = st.news, items = newsItems();
-    const err = n && n.error ? `<div class="hub-err">${th('news.err', { error: n.error })}${items.length ? ` ${esc(t('news.err.last'))}` : ''}</div>` : '';
+    const err = n && n.error ? `<div class="hub-err">${th('news.err', { error: errorText(n.error) })}${items.length ? ` ${esc(t('news.err.last'))}` : ''}</div>` : '';
     const story = (i) => {
       const fresh = st.newsFresh.has(i.id), text = inLang(i.text);
       const icons = { release: 'down-to', event: 'star', maintenance: 'gear' };
@@ -1063,7 +1094,7 @@
   }
   function hubButton(r) {
     const job = st.hubJob && st.hubJob.name === r.name;
-    if (job) return `<div class="btn2 busy"><i class="spin">${ico('refresh')}</i><span>${esc(st.hubJob.text || t('hub.working'))}</span></div>`;
+    if (job) return `<div class="btn2 busy"><i class="spin">${ico('refresh')}</i><span>${esc(said(st.hubJob) || t('hub.working'))}</span></div>`;
     const busy = st.hub && st.hub.busy ? ' busy' : '';
     if (r.own) return `<div class="btn2 busy" title="${th('hub.own.title', { name: r.name })}">${esc(t('hub.own'))}</div>`;
     if (r.minVimp && cmpVer(r.minVimp, (st.hub || {}).current) > 0) return `<div class="btn2 busy">${th('hub.needs', { version: r.minVimp })}</div>`;
@@ -1096,7 +1127,7 @@
     const pics = [r.cover || info.cover, ...(info.screenshots || [])].filter(Boolean).map(hubPic);
     const at = Math.min(st.hubShot || 0, Math.max(0, pics.length - 1));
     const readme = info.loading ? `<div class="hub-readme muted">${esc(t('hub.info.loading'))}</div>`
-      : info.error ? `<div class="hub-readme muted">${th('hub.info.err', { error: info.error })}</div>`
+      : info.error ? `<div class="hub-readme muted">${th('hub.info.err', { error: errorText(info.error) })}</div>`
       : info.readme ? `<div class="hub-readme">${mdLite(pickLanguage(info.readme))}</div>` : '';
     box.innerHTML = `<div class="modal-card hub-modal" role="dialog" aria-label="${esc(r.title)}">
       <div class="hub-x" data-hubclose title="${esc(t('common.close'))}">${ico('close')}</div>
@@ -1201,7 +1232,7 @@
     const k = st.hubKind || 'all', q = (st.hubQ || '').trim().toLowerCase();
     const keep = { all: () => true, official: (r) => r.official, server: (r) => !r.personal, personal: (r) => r.personal, installed: (r) => !!r.installed }[k];
     const rows = d.resources.filter(keep).filter((r) => !q || [r.name, r.title, r.summary, ...r.tags].join(' ').toLowerCase().includes(q));
-    const err = d.error ? `<div class="hub-err">${th('hub.err', { error: d.error })}${d.resources.length ? ` ${esc(t('hub.err.last'))}` : ''}</div>` : '';
+    const err = d.error ? `<div class="hub-err">${th('hub.err', { error: errorText(d.error) })}${d.resources.length ? ` ${esc(t('hub.err.last'))}` : ''}</div>` : '';
     grid.innerHTML = err + (rows.length ? rows.map((r) => `<div class="hub-card" data-hubopen="${esc(r.name)}" title="${esc(t('hub.more'))}">
         ${hubCover(r)}
         <div class="hub-body">
@@ -1423,7 +1454,7 @@
   function updNote() {
     const u = st.update; if (!u) return '';
     // upd.<status>: {cur} is upd.you, {latest} the new version.
-    const v = { current: u.current, latest: u.latest, progress: pct(u.progress), error: u.error || t('upd.noanswer') };
+    const v = { current: u.current, latest: u.latest, progress: pct(u.progress), error: u.error ? errorText(u.error) : t('upd.noanswer') };
     const cur = t('upd.you', v);
     const k = u.status === 'current' && u.pin ? 'current.pin' : u.status;
     return ['checking', 'current', 'current.pin', 'available', 'pinned', 'downloading', 'installing', 'restarting', 'updated', 'error', 'off', 'dev'].includes(k)
@@ -1489,7 +1520,7 @@
   function versionRow() {
     const v = st.versions, label = esc(t('ver.label'));
     if (!v) return row(label, `<select id="s-version" disabled><option>${esc(t('ver.asking'))}</option></select>`, '', 's-version');
-    if (!(v.list || []).length) return row(label, `<div class="btn2" id="ver-retry">${esc(t('ver.retry'))}</div>`, `<div class="hint err">${th('ver.err', { error: v.error || t('ver.err.none') })}</div>`);
+    if (!(v.list || []).length) return row(label, `<div class="btn2" id="ver-retry">${esc(t('ver.retry'))}</div>`, `<div class="hint err">${th('ver.err', { error: v.error ? errorText(v.error) : t('ver.err.none') })}</div>`);
     const pick = st.verPick || verNow(), target = verOf(pick);
     const yours = (x) => (sameVer(x, v.current) ? ` · ${t('ver.yours')}` : '');
     const opt = ([val, l]) => `<option value="${esc(val)}" ${val === pick ? 'selected' : ''}>${esc(l)}</option>`;
@@ -1528,7 +1559,7 @@
     const c = st.verConfirm && st.verConfirm.from === 'server' && sameVer(st.verConfirm.v, s.version) ? st.verConfirm : null;
     const note = (k, x) => `<span class="note">${th(k, x)}</span>`;
     const act = c ? '' : !v ? note('vm.looking')
-      : !(v.list || []).length ? note('vm.err', { error: v.error || t('upd.noanswer') })
+      : !(v.list || []).length ? note('vm.err', { error: v.error ? errorText(v.error) : t('upd.noanswer') })
       : v.dev ? note('vm.dev')
       : known ? `<div class="btn2 sm" id="srv-ver" data-v="${esc(s.version)}">${th('vm.play', { version: s.version })}</div>`
       : note('vm.unknown');
@@ -1553,7 +1584,7 @@
     bar.innerHTML = `${head(busy ? updNote() : t('updb.out', { current: u.current }))}
       ${busy ? `<div class="upd-bar"><i style="width:${u.status === 'downloading' ? pct(u.progress) : '100%'}"></i></div>`
         : `${notes.length ? `<ul>${notes.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
-        ${u.error ? `<div class="upd-err">${esc(u.error)}</div>` : ''}
+        ${u.error ? `<div class="upd-err">${esc(errorText(u.error, true))}</div>` : ''}
         <div class="upd-btns"><div class="connect" id="upd-install2">${ico('down-to')}<span>${esc(t('updb.now'))}</span></div><div class="btn2 ghost" id="upd-later">${esc(t('updb.later'))}</div></div>
         <div class="upd-foot">${esc(t(hosting() ? 'updb.foot.hosting' : 'updb.foot'))}</div>`}`;
   }
@@ -2101,9 +2132,11 @@
       drawJoin();
     },
     notice(n) {
-      // A notice with a key is worded by the page, in the player's language; the host's English text is the fallback.
-      const worded = !!n.key && (mac || n.key in I18N.en);
-      n = { ...n, text: worded ? t(n.key, n.vars) : whole(n.text || '') };
+      // A notice with a key is worded by the page, in the player's language; the host's English text is the fallback, or
+      // an error the page knows (errorText).
+      const worded = !!n.key && (mac || hasKey(n.key));
+      const sentence = (s) => (/[.!?…]$/.test(s) ? s : `${s}.`);
+      n = { ...n, text: n.lines ? n.lines.map((l) => sentence(said(l, true))).join(' ') : worded && mac ? t(n.key, n.vars) : said(n, true) };
       if (st.join) {
         if (n.kind === 'bad') return endJoin(n.text, n.key === 'join.err.nodata');
         if (n.kind === 'ok' && (worded ? n.key === 'join.launched' : /game|starting/i.test(n.text || ''))) {
@@ -2254,8 +2287,8 @@
       window.vidino.update({ status: 'current', current: v, mode: pin ? 'notify' : 'auto', channel, pin });
       window.vidino.versions(sampleVersions()); sampleState();
     };
-    if (sameVer(v, d.current)) { window.vidino.notice({ kind: 'ok', text: `You have VI-DINO ${v} already.` }); return setTimeout(done, 100); }
-    window.vidino.notice({ kind: 'info', text: `Switching to VI-DINO ${v}...` });
+    if (sameVer(v, d.current)) { window.vidino.notice({ kind: 'ok', key: 'toast.version.same', vars: { version: v } }); return setTimeout(done, 100); }
+    window.vidino.notice({ kind: 'info', key: 'toast.version.switching', vars: { version: v } });
     let p = 0;
     const tick = () => {
       p = Math.min(1, p + 0.25);
@@ -2325,14 +2358,14 @@
     }
     else if (m.cmd === 'hub_install') {
       const x = find(m.name); if (!x) return true;
-      h.busy = true; window.vidino.hubJob({ name: m.name, text: `Installing ${x.title} ${x.version}…`, busy: true });
+      h.busy = true; window.vidino.hubJob({ name: m.name, key: 'hub.installing', vars: { title: x.title, version: x.version }, busy: true });
       setTimeout(() => {
         (x.dependencies || []).forEach((n) => { const dep = find(n); if (dep && !dep.installed) { dep.installed = dep.version; dep.ensured = true; } });
         x.installed = x.version; if (!x.personal) x.ensured = true; h.busy = false;
-        window.vidino.notice({ kind: 'ok', text: `Installed ${x.name} ${x.version}.${x.personal ? ' Only you see it.' : ' Added to your server\'s start list (Host server).'}` });
+        window.vidino.notice({ kind: 'ok', lines: [{ key: 'toast.hub.installed', vars: { list: `${x.name} ${x.version}` } }, { key: x.personal ? 'toast.hub.personal' : 'toast.hub.ensured' }] });
         window.vidino.hub(h);
       }, 1200);
-    } else if (m.cmd === 'hub_remove') { const x = find(m.name); if (x) { x.installed = null; x.ensured = false; } window.vidino.notice({ kind: 'ok', text: `${m.name} taken away. It is kept in hub-backups.` }); window.vidino.hub(h); }
+    } else if (m.cmd === 'hub_remove') { const x = find(m.name); if (x) { x.installed = null; x.ensured = false; } window.vidino.notice({ kind: 'ok', key: 'toast.hub.removed', vars: { name: m.name, path: 'hub-backups' } }); window.vidino.hub(h); }
     else if (m.cmd === 'hub_open') window.open(`${h.base}${m.name ? `/#/r/${m.name}` : ''}`, '_blank', 'noopener');
     return true;
   }
@@ -2379,7 +2412,7 @@
     if (m.cmd === 'version_use') return sampleSwitch(m.to);
     // Resume updates: the pin goes, and with auto the newest of the channel installs.
     if (m.cmd === 'update_resume') {
-      window.vidino.notice({ kind: 'ok', text: `VI-DINO ${d.current} is no longer pinned: updates are back on.` });
+      window.vidino.notice({ kind: 'ok', key: 'toast.unpinned', vars: { version: d.current } });
       window.vidino.update({ ...st.update, pin: null, mode: 'auto', status: 'available' });
       return sampleSwitch((st.update || {}).channel === 'beta' ? 'staging' : 'stable');
     }

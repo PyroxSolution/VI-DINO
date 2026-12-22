@@ -148,7 +148,7 @@ impl Removed {
     pub fn lines(&self) -> Vec<String> {
         let mut v: Vec<String> = self.removed.iter().map(|p| format!("removed {}", p.display())).collect();
         v.extend(self.restored.iter().map(|p| format!("put back the one that was there before: {}", p.display())));
-        v.extend(self.held.iter().map(|p| format!("{} is still in use; it goes next time", p.display())));
+        v.extend(self.held.iter().map(|p| format!("{} is still in use: it goes next time", p.display())));
         v
     }
 
