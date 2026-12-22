@@ -316,7 +316,8 @@ pub struct Release {
 
 /// The release to install from GitHub's answer: one release (/releases/latest) or a list (/releases), for
 /// a channel. Stable never takes a pre-release; beta takes the newest version of all. Err if there is none
-/// with a Windows zip.
+/// with a Windows zip. One of VI:MP that is not newer than this version counts, as while VI-DINO only has betas: the
+/// answer is then that this one is up to date. It is never installed (`update`).
 pub fn release_from(json: &str, channel: &str) -> Result<Release, String> {
     let j = Json::parse(json).ok_or("GitHub's answer is not JSON")?;
     if let Some(m) = j.str("message") {
@@ -333,6 +334,9 @@ pub fn release_from(json: &str, channel: &str) -> Result<Release, String> {
             continue;
         }
         match release_of(r) {
+            Ok(rel) if !rel.is_ours() && newer(&rel.tag, &current()) => {
+                first_err.get_or_insert(rel.not_ours());
+            }
             Ok(rel) => {
                 if best.as_ref().map_or(true, |b| newer(&rel.tag, &b.tag)) {
                     best = Some(rel);
@@ -356,10 +360,7 @@ fn release_of(j: &Json) -> Result<Release, String> {
         _ => &[],
     };
     let named = |ours: fn(&str) -> bool| assets.iter().find(|a| a.str("name").is_some_and(|n| ours(&n.to_ascii_lowercase())));
-    let zip = named(is_our_zip).ok_or_else(|| match named(|n| n.starts_with("vi-mp-v") && n.ends_with("-windows-x64.zip")) {
-        Some(_) => format!("{tag} was published as VI:MP, before the name VI-DINO"),
-        None => format!("{tag} has no Windows zip yet"),
-    })?;
+    let zip = named(is_our_zip).or_else(|| named(is_old_zip)).ok_or_else(|| format!("{tag} has no Windows zip yet"))?;
     let sha256 = zip
         .str("digest")
         .and_then(|d| d.strip_prefix("sha256:"))
@@ -387,6 +388,21 @@ fn release_of(j: &Json) -> Result<Release, String> {
 /// Whether an asset (its name in lower case) is the Windows zip of a release of VI-DINO: `VI-DINO-v<version>-windows-x64.zip`.
 fn is_our_zip(name: &str) -> bool {
     name.starts_with("vi-dino-v") && name.ends_with("-windows-x64.zip")
+}
+
+/// The same for a release from when the project was called VI:MP: `VI-MP-v<version>-windows-x64.zip`.
+fn is_old_zip(name: &str) -> bool {
+    name.starts_with("vi-mp-v") && name.ends_with("-windows-x64.zip")
+}
+
+impl Release {
+    fn is_ours(&self) -> bool {
+        is_our_zip(&self.asset.to_ascii_lowercase())
+    }
+
+    fn not_ours(&self) -> String {
+        format!("{} was published as VI:MP, before the name VI-DINO", self.tag)
+    }
 }
 
 /// The checksum list a release carries beside its zip.
@@ -563,6 +579,7 @@ pub fn releases_from(json: &str) -> Result<Vec<Release>, String> {
     let mut out: Vec<Release> = list
         .into_iter()
         .filter_map(|r| release_of(r).ok())
+        .filter(Release::is_ours)
         .filter(|r| compare(&r.tag, OLDEST_PICK) != std::cmp::Ordering::Less)
         .collect();
     out.sort_by(|a, b| compare(&b.tag, &a.tag));
@@ -993,6 +1010,9 @@ pub fn clean_downloads() {
 /// The whole update: download, check, unzip, install into `to`. `progress` gets a line for each step and
 /// (done, total) bytes while downloading.
 pub fn update(rel: &Release, to: &Path, mut step: impl FnMut(&str), progress: impl FnMut(u64, u64)) -> Result<Installed, String> {
+    if !rel.is_ours() {
+        return Err(rel.not_ours());
+    }
     step(&format!("Downloading {} ({:.1} MB)...", rel.asset, rel.size as f64 / 1e6));
     let zip = download(rel, progress)?;
     step("Checked (SHA-256). Unzipping...");
@@ -1080,6 +1100,14 @@ mod tests {
         let l = releases_from(&list).unwrap();
         assert_eq!(l.len(), 1);
         assert!(pick(&l, &want("9.9.9").unwrap()).is_err());
+
+        // While VI-DINO only has betas, the stable release is an older VI:MP: this version is up to date, not in error.
+        let before = rel("v0.3.0", "VI-MP");
+        let r = release_from(&before, "stable").unwrap();
+        assert_eq!(r.tag, "v0.3.0");
+        assert!(!newer(&r.tag, &current()));
+        assert!(update(&r, Path::new("nowhere"), |_| {}, |_, _| {}).unwrap_err().contains("published as VI:MP"), "--force either");
+        assert!(releases_from(&format!("[{before}]")).unwrap().is_empty());
     }
 
     #[test]
