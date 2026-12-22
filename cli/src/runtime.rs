@@ -192,6 +192,8 @@ pub struct Runtime {
     pub command: Option<String>,
     /// The engine loads `mods` only when `LARP_MODS_DIR` names it: DinoLauncher keeps them apart from its engine.
     pub mods_named: bool,
+    /// The `mods` beside that engine, which it loads too. VI:MP did not know DinoLauncher and put its client there.
+    pub engine_mods: Option<PathBuf>,
     /// The DinoLauncher this engine belongs to.
     dino: Option<Dino>,
 }
@@ -579,7 +581,7 @@ impl Runtime {
             let command = command.filter(|c| !c.trim().is_empty()).ok_or("runtime custom needs runtime_command (e.g. `C:\\X\\x.exe run {game} --execute`)")?;
             let mods = mods.map(PathBuf::from).ok_or("runtime custom needs runtime_mods: the folder its mods load from")?;
             let exe = PathBuf::from(split_command(&command).first().cloned().unwrap_or_default());
-            return Ok(Runtime { family: Family::Custom, root: path.to_path_buf(), exe, mods, loader: false, command: Some(command), mods_named: false, dino: None });
+            return Ok(Runtime { family: Family::Custom, root: path.to_path_buf(), exe, mods, loader: false, command: Some(command), mods_named: false, engine_mods: None, dino: None });
         }
         let (family, root, exe) = detect(path, want)?;
         let dino = Dino::find(path).filter(|_| family == Family::Larp).map(|(d, _)| d);
@@ -587,7 +589,7 @@ impl Runtime {
         // A mods folder by the program: the one above bin\ or target\release\ (where larp's loader and ViceHook's
         // look first), else beside it.
         let by_exe = if root != exe_dir { exe_dir.parent().map(|p| p.join("mods")).unwrap_or_else(|| exe_dir.join("mods")) } else { exe_dir.join("mods") };
-        let mut mods_named = false;
+        let (mut mods_named, mut engine_mods) = (false, None);
         let (mods, loader) = match family {
             // larp 1.3 and its forks load <root>\mods themselves (LARP_NO_MODS turns that off); an older one
             // needs ViceHook's loader, which loads the same folder.
@@ -600,6 +602,7 @@ impl Runtime {
                 let own = if engine::is(&exe) { exe_dir.join("mods") } else { by_exe };
                 let apart = dino.as_ref().and_then(Dino::mods).filter(|m| !same_path(m, &own) && file_has(&exe, "LARP_MODS_DIR"));
                 mods_named = apart.is_some();
+                engine_mods = apart.is_some().then(|| own.clone());
                 (apart.unwrap_or(own), !file_has(&exe, "LARP_NO_MODS"))
             }
             Family::Darner => {
@@ -612,7 +615,12 @@ impl Runtime {
             Family::Bogdy => (by_exe, !file_has(&exe, "BOGDY_NO_MODS")),
             Family::Custom => unreachable!(),
         };
-        Ok(Runtime { family, root, exe, mods, loader, command: None, mods_named, dino })
+        Ok(Runtime { family, root, exe, mods, loader, command: None, mods_named, engine_mods, dino })
+    }
+
+    /// Every folder this layer loads mods from: `mods` first.
+    pub fn mods_loaded(&self) -> impl Iterator<Item = &Path> {
+        std::iter::once(self.mods.as_path()).chain(self.engine_mods.as_deref())
     }
 
     /// Whether the program is DinoLauncher's engine, with DinoLauncher or by itself.
@@ -1603,6 +1611,7 @@ mod tests {
             let rt = Runtime::open(&picked, None, None, None).unwrap();
             assert_eq!((rt.family, &rt.root, &rt.exe), (Family::Larp, &home, &engine), "{}", picked.display());
             assert_eq!((&rt.mods, rt.mods_named, rt.loader), (&home.join("mods"), true, false));
+            assert_eq!(rt.mods_loaded().collect::<Vec<_>>(), [home.join("mods"), home.join("motor").join("mods")]);
             assert_eq!(rt.label(), "DinoLauncher · My launcher");
             // What a person reads names DinoLauncher, never the engine's file.
             assert_eq!((rt.shown(), rt.started()), (home.join("DinoLauncher.exe"), format!("DinoLauncher's engine in {}", home.join("motor").display())));
@@ -1633,6 +1642,7 @@ mod tests {
             let _ = std::fs::remove_dir(home.join("mods"));
             let rt = Runtime::open(&home, None, None, None).unwrap();
             assert_eq!((&rt.mods, rt.mods_named), (&beside, false), "modsDir {mods:?}");
+            assert_eq!(rt.mods_loaded().collect::<Vec<_>>(), [beside.as_path()]);
         }
         let _ = std::fs::remove_dir_all(&pc);
     }
@@ -1721,7 +1731,7 @@ mod tests {
 
     #[test]
     fn command_lines() {
-        let rt = Runtime { family: Family::Larp, root: "C:\\L".into(), exe: "C:\\L\\bin\\larp.exe".into(), mods: "C:\\L\\mods".into(), loader: false, command: None, mods_named: false, dino: None };
+        let rt = Runtime { family: Family::Larp, root: "C:\\L".into(), exe: "C:\\L\\bin\\larp.exe".into(), mods: "C:\\L\\mods".into(), loader: false, command: None, mods_named: false, engine_mods: None, dino: None };
         let (exe, args) = rt.command_line(Path::new("C:\\G 6\\game_scarlett_master.exe"), "x", &["--stream-budget".into(), "4096".into()]);
         assert_eq!(exe, PathBuf::from("C:\\L\\bin\\larp.exe"));
         assert_eq!(args, "run \"C:\\G 6\\game_scarlett_master.exe\" --console series-x --execute --stream-budget 4096");

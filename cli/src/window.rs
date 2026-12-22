@@ -1091,12 +1091,12 @@ const GAME_SETTINGS: [(&str, &str); 35] = [
 
 /// The client's vidino.ini: in the mods folder of the game layer the launcher plays with.
 fn game_ini(ctx: &Ctx) -> Option<std::path::PathBuf> {
-    let mods = ctx.runtime(None, None).ok()?.mods;
+    let rt = ctx.runtime(None, None).ok()?;
     // The settings of a VI:MP that was there come along before anything reads or writes ours.
-    if let Err(e) = crate::oldname::take_client_ini(&mods, ctx.ini_example().as_deref()) {
+    if let Err(e) = crate::oldname::take_client_ini(rt.mods_loaded(), &rt.mods, ctx.ini_example().as_deref()) {
         diag::log(&e);
     }
-    Some(mods.join("vidino.ini"))
+    Some(rt.mods.join("vidino.ini"))
 }
 
 /// Checks one in-game setting; the value as it goes in vidino.ini.

@@ -396,7 +396,8 @@ fn install_parts(ctx: &Ctx, rt: &Runtime, strict: bool) -> Result<Vec<(&'static 
     let release = exe_dir();
     std::fs::create_dir_all(&mods).map_err(|e| format!("cannot make {}: {e}", mods.display()))?;
     // The client under its old name: a game never loads the two (docs/RENAME.md).
-    if let Err(held) = oldname::take_out_client(&mods) {
+    let engine = rt.engine_mods.as_deref().map_or(Ok(vec![]), oldname::take_out_of_engine);
+    if let Err(held) = oldname::take_out_client(&mods).and(engine) {
         if strict {
             return Err(format!("a game that is still open holds {}: close it, then connect again", held.display()));
         }
@@ -435,7 +436,7 @@ fn install_parts(ctx: &Ctx, rt: &Runtime, strict: bool) -> Result<Vec<(&'static 
         parts.push((name, part));
     }
     let ini = mods.join("vidino.ini");
-    if !ini.exists() && !oldname::take_client_ini(&mods, ctx.ini_example().as_deref())? {
+    if !ini.exists() && !oldname::take_client_ini(rt.mods_loaded(), &mods, ctx.ini_example().as_deref())? {
         if let Some(ex) = ctx.ini_example() {
             std::fs::copy(&ex, &ini).map_err(|e| format!("cannot copy vidino.ini: {e}"))?;
         }
@@ -690,6 +691,14 @@ fn cmd_remove(ctx: &Ctx, a: &mut Args) -> ExitCode {
         .map(|f| rt.mods.join(f))
         .collect();
     files.retain(|f| !restored.contains(f));
+    // What a VI:MP left beside DinoLauncher's engine.
+    if let Some(mods) = &rt.engine_mods {
+        match oldname::take_out_of_engine(mods) {
+            Ok(gone) => gone.iter().for_each(|p| println!("removed {}", p.display())),
+            Err(p) => return fail(format!("cannot remove {} (is the game running?)", p.display())),
+        }
+        files.push(mods.join(oldname::OLD_CLIENT_INI));
+    }
     // The loader only if it is ours (another mod may have put an xinput1_4.dll there).
     if is_our_loader(&loader_path(&rt)) {
         files.push(loader_path(&rt));

@@ -66,7 +66,7 @@ that touches them. *Until* says when one may go.
 | `vimp.exe` and `vimp-server.exe` in a Windows release: a small program that starts ours. The updater of 0.3.7-beta.1 and older looks for `vimp.exe` in the zip and opens it after updating | `cli/src/bin/vimp.rs`, `tools/package-release.ps1` | nobody updates from 0.3.7-beta.1 or older |
 | `VIMP_*` variables and `--vimp key=value`, for a launcher or script that starts the game through `vimp.exe` | `cli/src/bin/vimp.rs`, `cli/src/main.rs` | as above |
 | The `ViMP` folders and `[vimp]` settings are taken over | `cli/src/oldname.rs`, `client/oldname.h` | nobody updates from 0.3.7-beta.1 or older |
-| The old client (`vimp.asi`) is taken out of the game's `mods`; ours stays off beside it | `cli/src/modguard.rs`, `client/vidino.cpp` | as above |
+| The old client (`vimp.asi`) is taken out of the game's `mods`, and of the `mods` beside DinoLauncher's engine; ours stays off beside it | `cli/src/modguard.rs`, `client/vidino.cpp` | as above |
 | The game files check lets in a clean game of 0.3.7-beta.1 or older, if `vidino_min_client_version` does | `server/src/integrity.rs` | as above |
 | A page reads the player's state as `vidino:state` and as `vimp:state` | `client/personal.h` | pages on the hub stop using it |
 | `vidino-bot --replay` plays a recording that starts with `vimp-rec 2`, made by a server of VI:MP | `proto/src/rec.rs` | nobody has one to play |

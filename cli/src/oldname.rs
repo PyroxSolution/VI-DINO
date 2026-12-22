@@ -104,14 +104,14 @@ pub fn layer_folder(root: &Path) -> PathBuf {
     new
 }
 
-/// The player's in-game settings under the old name (`mods\vimp.ini`) become `mods\vidino.ini`: their values, on top of
-/// the example with its explanations. The old file goes once they are written, as nothing reads it any more. True if
-/// there were any.
-pub fn take_client_ini(mods: &Path, example: Option<&Path>) -> Result<bool, String> {
-    let (old, new) = (mods.join(OLD_CLIENT_INI), mods.join("vidino.ini"));
-    if new.exists() || !old.is_file() {
+/// The player's in-game settings under the old name (`vimp.ini`, in the first folder of `from` that has one) become
+/// `mods\vidino.ini`: their values, on top of the example with its explanations. The old file goes once they are
+/// written, as nothing reads it any more. True if there were any.
+pub fn take_client_ini<'a>(from: impl Iterator<Item = &'a Path>, mods: &Path, example: Option<&Path>) -> Result<bool, String> {
+    let new = mods.join("vidino.ini");
+    let Some(old) = from.map(|m| m.join(OLD_CLIENT_INI)).find(|p| p.is_file()).filter(|_| !new.exists()) else {
         return Ok(false);
-    }
+    };
     let was = Ini::load(&old);
     let mut ini = example.map(Ini::load).unwrap_or_default();
     for (k, v) in was.pairs(SECTION) {
@@ -130,6 +130,20 @@ pub fn take_out_client(mods: &Path) -> Result<Vec<PathBuf>, PathBuf> {
             return Err(p);
         }
         gone.push(p);
+    }
+    Ok(gone)
+}
+
+/// The same in the `mods` beside DinoLauncher's engine, when DinoLauncher has a folder of its own for them and ours goes
+/// there (`Runtime::engine_mods`): the engine loads both. The ViceHook.dll the old client brought leaves with it, unless
+/// another plugin (.asi) there may need it.
+pub fn take_out_of_engine(mods: &Path) -> Result<Vec<PathBuf>, PathBuf> {
+    let mut gone = take_out_client(mods)?;
+    let plugin = |e: std::fs::DirEntry| e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("asi"));
+    let hook = mods.join("ViceHook.dll");
+    if !gone.is_empty() && hook.is_file() && !std::fs::read_dir(mods).is_ok_and(|d| d.flatten().any(plugin)) {
+        std::fs::remove_file(&hook).map_err(|_| hook.clone())?;
+        gone.push(hook);
     }
     Ok(gone)
 }
@@ -227,9 +241,10 @@ mod tests {
         let mods = tmp("ini");
         let example = mods.join("example.ini");
         std::fs::write(&example, "; How it works\n[vidino]\n; how big the texts are\nui_scale=1.0\nvoice=1\n").unwrap();
-        assert_eq!(take_client_ini(&mods, Some(&example)), Ok(false), "nothing to take");
+        let here = || std::iter::once(mods.as_path());
+        assert_eq!(take_client_ini(here(), &mods, Some(&example)), Ok(false), "nothing to take");
         std::fs::write(mods.join("vimp.ini"), "; old words\n[vimp]\nui_scale=1.25\nnui_host=C:\\x\\vimp.exe\nempty=\n").unwrap();
-        assert_eq!(take_client_ini(&mods, Some(&example)), Ok(true));
+        assert_eq!(take_client_ini(here(), &mods, Some(&example)), Ok(true));
         assert!(!mods.join("vimp.ini").exists());
         let ini = Ini::load(&mods.join("vidino.ini"));
         assert_eq!(ini.get("vidino", "ui_scale").as_deref(), Some("1.25"));
@@ -239,8 +254,14 @@ mod tests {
         assert!(text.contains("; How it works") && !text.contains("old words") && !text.contains("[vimp]"), "{text}");
         // Settings under the new name are never written over.
         std::fs::write(mods.join("vimp.ini"), "[vimp]\nui_scale=3\n").unwrap();
-        assert_eq!(take_client_ini(&mods, Some(&example)), Ok(false));
+        assert_eq!(take_client_ini(here(), &mods, Some(&example)), Ok(false));
         assert_eq!(Ini::load(&mods.join("vidino.ini")).get("vidino", "ui_scale").as_deref(), Some("1.25"));
+        // From the mods beside DinoLauncher's engine to DinoLauncher's own.
+        let own = mods.join("own");
+        std::fs::create_dir_all(&own).unwrap();
+        assert_eq!(take_client_ini([own.as_path(), &mods].into_iter(), &own, Some(&example)), Ok(true));
+        assert_eq!(Ini::load(&own.join("vidino.ini")).get("vidino", "ui_scale").as_deref(), Some("3"));
+        assert!(!mods.join("vimp.ini").exists());
         let _ = std::fs::remove_dir_all(&mods);
     }
 
@@ -253,6 +274,22 @@ mod tests {
         assert_eq!(take_out_client(&mods).unwrap(), vec![mods.join("vimp.asi"), mods.join("vimp_stream.dll")]);
         assert!(mods.join("ViceHook.dll").is_file() && mods.join("vimp.log").is_file());
         assert_eq!(take_out_client(&mods).unwrap(), Vec::<PathBuf>::new());
+        let _ = std::fs::remove_dir_all(&mods);
+    }
+
+    #[test]
+    fn the_old_client_leaves_the_engine_s_mods_too() {
+        let mods = tmp("engine-mods");
+        let put = |names: &[&str]| names.iter().for_each(|f| std::fs::write(mods.join(f), f).unwrap());
+        // Another plugin there needs ViceHook.
+        put(&["vimp.asi", "ViceHook.dll", "other.asi"]);
+        assert_eq!(take_out_of_engine(&mods).unwrap(), vec![mods.join("vimp.asi")]);
+        // Without the old client, ViceHook.dll is not ours to take.
+        std::fs::remove_file(mods.join("other.asi")).unwrap();
+        assert_eq!(take_out_of_engine(&mods).unwrap(), Vec::<PathBuf>::new());
+        put(&["vimp.asi"]);
+        assert_eq!(take_out_of_engine(&mods).unwrap(), vec![mods.join("vimp.asi"), mods.join("ViceHook.dll")]);
+        assert_eq!(take_out_of_engine(&mods.join("none")).unwrap(), Vec::<PathBuf>::new());
         let _ = std::fs::remove_dir_all(&mods);
     }
 
