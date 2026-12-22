@@ -6,6 +6,8 @@ server.cfg	VI:MP	VI-DINO
 server.cfg	set vimp_	set vidino_
 server.cfg	vimp-bot	vidino-bot
 server.cfg	vimp.db	vidino.db
+# A release does not bring this one (server-resources.txt), and a server that asks for it says that it is not found.
+server.cfg	ensure vimp-appearance	#ensure vimp-appearance  # /character, not in this folder: it is in github.com/VI-MP/server-data
 resources/vimp-loadscreen/config.lua	VI:MP	VI-DINO
 resources/vimp-loadscreen/html/index.html	VI:MP server	VI-DINO server
 resources/vimp-loadscreen/html/index.html	<span class="dp"><i></i><i></i></span><span>MP</span>	<span>-DINO</span>
