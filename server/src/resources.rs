@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use mlua::{Lua, LuaOptions, StdLib, Value};
-use vidino_proto::names;
+use vidino_proto::{cfgline, names};
 
 /// One value of a manifest directive.
 #[derive(Debug, Clone, PartialEq)]
@@ -514,8 +514,10 @@ pub struct ServerCfg {
     /// name -> (value, replicated to clients). A `vimp_*` name of a cfg from before VI-DINO is here as `vidino_*`
     /// (`vidino_proto::names`).
     pub convars: BTreeMap<String, (String, bool)>,
-    /// Lines it did not understand, for the console.
+    /// Lines it did not understand, for the console. Their comments are not here.
     pub ignored: Vec<String>,
+    /// The convars left without a value because a comment starts where it would (`set sv_password #1234`).
+    pub cut: Vec<String>,
     /// The names set with `sets`: public server information (info.json), in order.
     pub info: Vec<String>,
     /// `endpoint_add_udp` / `endpoint_add_tcp` addresses, in order (FXServer listens on each; we
@@ -534,7 +536,7 @@ impl ServerCfg {
     }
 }
 
-/// Splits a cfg line into words; quotes group words.
+/// Splits a command line into words; quotes group words. A line of server.cfg is read by `vidino_proto::cfgline`.
 pub fn words(line: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
@@ -573,12 +575,8 @@ impl ServerCfg {
     fn exec(&mut self, path: &Path, depth: u32) -> Result<(), String> {
         let src = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
         let base = path.parent().unwrap_or(Path::new("."));
-        for raw in src.lines() {
-            let line = raw.trim();
-            if line.is_empty() || line.starts_with('#') || line.starts_with("//") {
-                continue;
-            }
-            let w = words(line);
+        for line in cfgline::lines(&src) {
+            let w = &line.words;
             match (w[0].to_ascii_lowercase().as_str(), w.len()) {
                 ("ensure" | "start" | "restart", n) if n >= 2 => {
                     if !self.start.contains(&w[1]) {
@@ -609,7 +607,13 @@ impl ServerCfg {
                 (k, n) if n >= 2 && k.starts_with("sv_") => {
                     self.convars.insert(w[0].clone(), (w[1..].join(" "), false));
                 }
-                _ => self.ignored.push(line.to_string()),
+                (k, n) => {
+                    let bare = n == 2 && matches!(k, "set" | "setr" | "sets") || n == 1 && k.starts_with("sv_");
+                    if bare && line.code != line.text {
+                        self.cut.push(w[n - 1].clone());
+                    }
+                    self.ignored.push(line.code.to_string());
+                }
             }
         }
         Ok(())
@@ -981,12 +985,16 @@ while true do end"), "fxmanifest.lua:2: the manifest runs for too long");
         w("resources/[voice]/voice/client/b.lua", "");
         w("resources/[voice]/voice/server/main.lua", "");
         w("resources/base/fxmanifest.lua", "fx_version 'cerulean'\nserver_script 'missing.lua'\n");
-        w("server.cfg", "# comment\nsetr voice_enableUi 0\nset sv_hostname \"VI-DINO test\"\nsv_maxclients 12\nendpoint_add_tcp \"0.0.0.0:7790\"\nendpoint_add_udp \"0.0.0.0:7790\"\nensure voice\nexec extra.cfg\nfoo bar\n");
-        w("extra.cfg", "ensure nope\n");
+        w("server.cfg", "# comment\nsetr voice_enableUi 0 # off\nset sv_hostname \"VI-DINO test\"\nsv_maxclients 12\nendpoint_add_tcp \"0.0.0.0:7790\"\nendpoint_add_udp \"0.0.0.0:7790\"#game\nensure voice\nexec extra.cfg // more\nfoo bar # secret\n");
+        w("extra.cfg", "ensure nope\nsets page https://example.com/#news # web\nset loot [\n  [\"cola #1\", 1]\n] # json\n\
+                        set color #fff\nsv_password #1234\nset name\n");
         let cfg = ServerCfg::load(&root.join("server.cfg")).unwrap();
         assert_eq!(cfg.start, vec!["voice", "nope"]);
         assert_eq!(cfg.convars["voice_enableUi"], ("0".into(), true));
-        assert_eq!(cfg.ignored, vec!["foo bar"]);
+        assert_eq!(cfg.convars["page"].0, "https://example.com/#news");
+        assert_eq!(cfg.convars["loot"].0, "[\n  [\"cola #1\", 1]\n]");
+        assert_eq!(cfg.ignored, vec!["set color", "sv_password", "set name", "foo bar"], "without their comments");
+        assert_eq!(cfg.cut, vec!["color", "sv_password"]);
         assert_eq!(cfg.var("sv_hostname"), Some("VI-DINO test"));
         assert_eq!(cfg.var("SV_MAXCLIENTS"), Some("12"));
         assert_eq!(cfg.endpoints, vec!["0.0.0.0:7790"]);

@@ -10,7 +10,8 @@ unchanged (the test case is pma-voice). `docs/FIVEM-COMPAT.md` has the full pict
 vidino-server --cfg server.cfg [--resources folder]
 ```
 
-`server.cfg`: `ensure`/`start`/`stop`, `set`/`setr`/`sets` (convars; `setr` also reaches the clients), `exec`.
+`server.cfg`: `ensure`/`start`/`stop`, `set`/`setr`/`sets` (convars; `setr` also reaches the clients), `exec`, and
+comments after any of them ([HOSTING.md](HOSTING.md#3-servercfg)).
 `[category]` folders inside `resources\` are walked as in FiveM. What you type in the server window runs as a
 command (`RegisterCommand`, source 0). `server-data\` is a small working example, with the default
 resources below; the release zip's `server\` folder is made from it. It is VI:MP's

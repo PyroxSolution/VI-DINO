@@ -2,7 +2,8 @@
 #
 # To use it: copy this file to server.cfg, edit it, and start the server with
 #     vidino-server --cfg server.cfg --bind 0.0.0.0:7788
-# Lines starting with # or // are comments. Remove the leading # to turn a line on.
+# Lines starting with # or // are comments, and so is what follows one after a space (set a 1 # like this): a value
+# that has one goes in quotes. Remove the leading # to turn a line on.
 # Command-line flags (--name, --max, --password, --range, --hz, --spawn, --bind, --resources)
 # win over this file. Same syntax as FiveM's server.cfg, so most of its habits work here.
 

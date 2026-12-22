@@ -174,7 +174,10 @@ number), and players add `:30120` to the address.
 A `server.cfg` of a VI:MP server (`vimp_*` convars) works as it is: [RENAME.md](RENAME.md#if-you-come-from-vimp).
 
 Same syntax as FiveM's: `set`/`setr`/`sets`, `ensure`/`start`, `exec`, `sv_hostname`, `sv_maxclients`,
-`sv_password`, `endpoint_add_udp`/`endpoint_add_tcp`. A good start:
+`sv_password`, `endpoint_add_udp`/`endpoint_add_tcp`. A `#` or a `//` after a space, or after a closing quote, starts
+a comment, as in FXServer, so a value that has one goes in quotes: `set sv_password "abc #1"`. An address
+(`https://example.com/#news`) needs none. A JSON value is written without quotes and may take several lines. A good
+start:
 
 ```
 endpoint_add_udp "0.0.0.0:7788"

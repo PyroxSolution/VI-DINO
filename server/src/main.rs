@@ -133,6 +133,11 @@ fn config(mut a: impl Iterator<Item = String>, check: bool, log: &dyn Fn(&str)) 
                 if let Some(pw) = cfg.var("sv_password").filter(|p| !p.is_empty()) {
                     c.password = Some(pw.to_string());
                 }
+                // Older versions took it for the password: without it the server would be open to everyone.
+                if cfg.var("sv_password").is_none() && password.is_none() && cfg.cut.iter().any(|k| k.eq_ignore_ascii_case("sv_password")) {
+                    log("server.cfg: sv_password has no value, because a # or // starts a comment. Not starting: put a password that has one in quotes, or \"\" for none");
+                    std::process::exit(2);
+                }
                 if let Some(r) = cfg.var("vidino_pvp").filter(|s| !s.trim().is_empty()) {
                     match vidino_server::pvp::Rule::parse(r) {
                         Some(rule) => c.pvp = rule,
@@ -436,6 +441,9 @@ fn load_resources(o: &Opts, core: &mut Core, public: &mut Vec<(String, String)>,
     let is_ace = |l: &str| l.split_whitespace().next().is_some_and(vidino_server::ace::Acl::is_command);
     for l in cfg.ignored.iter().filter(|l| !is_ace(l)) {
         log(&format!("server.cfg: ignored: {l}"));
+    }
+    for k in &cfg.cut {
+        log(&format!("server.cfg: {k} has no value, because a # or // starts a comment: put a value that has one in quotes"));
     }
     *public = cfg.info.iter().filter_map(|k| cfg.convars.get(k).map(|v| (k.clone(), v.0.clone()))).collect();
     let root = resource_root(o, cfg_path);

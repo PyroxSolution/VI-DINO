@@ -17,6 +17,7 @@
 
 pub mod action_trace;
 pub mod blob;
+pub mod cfgline;
 pub mod client;
 pub mod latent;
 pub mod names;
