@@ -247,6 +247,11 @@ closes the resource's Lua state, removes its commands and key mappings) and, on 
 Players who join later get the new version. A restart also restarts the resources that depend on the restarted
 one, after it.
 
+**Resources encrypted for FiveM.** Many resources sold for FiveM come with their scripts encrypted (its asset escrow:
+the file starts with `FXAP`, and the folder has a `.fxap`). Only FiveM has the key, so they work nowhere else. The
+server does not start one, and says which script it was. `vidino-server check` finds them before
+([HOSTING.md](HOSTING.md#check-a-deployment-without-starting-it)). Ask the author for a version without the escrow.
+
 **Vetoing a start.** Start the supervising resource first. Its synchronous server handler can
 reject a candidate by name, both during `server.cfg` startup and when using the console:
 

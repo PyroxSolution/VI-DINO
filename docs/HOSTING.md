@@ -76,8 +76,9 @@ The JSON form writes **one object** to stdout. Exit **0** means the local checks
 a deployment check failed, and **2** means CLI usage was invalid (usage on stderr, no JSON). As in
 startup, a cfg is only read with `--cfg`; `exec` includes and CLI overrides are respected. With no
 cfg, `config.status` is `defaults` and no resources are resolved. `resolved_resources` lists manifest
-metadata in dependency order, not running scripts. Missing dependencies, invalid manifests, cycles and
-missing declared literal files are problems; wildcard expansion follows normal startup.
+metadata in dependency order, not running scripts. Missing dependencies, invalid manifests, cycles,
+missing declared literal files and scripts encrypted for FiveM (`encrypted_script`) are problems; wildcard
+expansion follows normal startup.
 `config.notices` counts normal config diagnostics (including fallbacks); it is not an error count.
 Values from convars, passwords, script/manifest messages and raw config diagnostics are not printed.
 

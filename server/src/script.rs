@@ -1656,6 +1656,9 @@ impl Runtime {
     }
 
     fn start_impl(&mut self, r: &Resource, staged: Option<&[StagedScript]>) -> Result<(), String> {
+        if let Some(why) = r.escrowed() {
+            return Err(format!("{}: {why}", r.name));
+        }
         // The candidate must not even have a live VM when already running resources vote.
         let args = luaval_args(&r.name);
         Self::dispatch(&self.host, &self.vms, "onResourceStarting", &args, None, false, None);
@@ -1741,6 +1744,11 @@ impl Runtime {
                 };
                 (path, std::borrow::Cow::Owned(src))
             };
+            // Of another resource (`@other/config.lua`): its own ones are looked at before it starts.
+            if crate::resources::is_escrowed(&src) {
+                self.print(format!("[{}] {f}: {}", r.name, crate::resources::ESCROW_SAYS));
+                continue;
+            }
             if let Some(lang) = lang {
                 let full = path.to_string_lossy().to_string();
                 let t = timed(&self.host, &r.name, || format!("load [{f}]"));

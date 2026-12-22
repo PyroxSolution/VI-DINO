@@ -121,7 +121,10 @@ fn bad_config_and_manifests_fail_without_disclosing_values() {
         "dependency 'a'\ndependency 'missing'\nserver_script 'absent.lua'\nerror('DO_NOT_PRINT')",
     )
     .unwrap();
-    fs::write(f.0.join("server.cfg"), "ensure a").unwrap();
+    fs::create_dir_all(f.0.join("resources/locked")).unwrap();
+    fs::write(f.0.join("resources/locked/fxmanifest.lua"), "client_script 'c.lua'").unwrap();
+    fs::write(f.0.join("resources/locked/c.lua"), b"FXAP\x01\0\0\0").unwrap();
+    fs::write(f.0.join("server.cfg"), "ensure a\nensure locked").unwrap();
     let t = check(
         &lua,
         &f.0,
@@ -139,6 +142,7 @@ fn bad_config_and_manifests_fail_without_disclosing_values() {
         "resource_not_found",
         "missing_declared_file",
         "dependency_cycle",
+        "encrypted_script",
     ] {
         assert!(codes.iter().any(|s| s == code), "{codes:?}");
     }

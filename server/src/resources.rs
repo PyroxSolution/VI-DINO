@@ -460,6 +460,24 @@ impl Resource {
         expand(&self.dir, &p)
     }
 
+    /// Why it cannot run here, when its author has encrypted some of its scripts for FiveM.
+    pub fn escrowed(&self) -> Option<String> {
+        let mut locked = Vec::new();
+        for f in self.server_files().into_iter().chain(self.client_scripts()) {
+            let mut start = [0; ESCROW.len()];
+            let read = std::fs::File::open(self.dir.join(&f)).and_then(|mut file| std::io::Read::read_exact(&mut file, &mut start));
+            if read.is_ok() && is_escrowed(&start) && !locked.contains(&f) {
+                locked.push(f);
+            }
+        }
+        let scripts = match locked.len() {
+            0 => return None,
+            1 => format!("{} is", locked[0]),
+            n => format!("{} and {} more of its scripts are", locked[0], n - 1),
+        };
+        Some(format!("it only works in FiveM: {scripts} {ESCROW_SAYS}. Ask its author for a version without it"))
+    }
+
     /// What goes to each client: its scripts, then `files` (and the `ui_page` and `map` files), each once.
     pub fn client_files(&self) -> Vec<String> {
         let mut v = self.client_scripts();
@@ -620,6 +638,14 @@ impl ServerCfg {
     }
 }
 
+/// How a file starts that FiveM's asset escrow has encrypted. Its key is FiveM's: nobody else can run it.
+const ESCROW: &[u8] = b"FXAP";
+pub const ESCROW_SAYS: &str = "encrypted with FiveM's asset escrow, which only FiveM can open";
+
+pub fn is_escrowed(file: &[u8]) -> bool {
+    file.starts_with(ESCROW)
+}
+
 /// Where the file `path` of a script is, in the folder of a resource. A slash before it is nothing, as in FiveM.
 /// None: it is not in there (a `..`, another disk, a device, a link that leaves the folder), or it is the folder itself.
 pub fn file_inside(dir: &Path, path: &str) -> Option<PathBuf> {
@@ -776,6 +802,8 @@ fn resolve(cfg: &ServerCfg, root: &Path, quiet: bool, issue: &mut dyn FnMut(&str
                         l.log.push(format!("resource {name}: missing file {f}"));
                     }
                 }
+                // Its start says it too (Runtime::start).
+                if quiet && r.escrowed().is_some() { issue(name, "encrypted_script"); }
                 l.log.push(format!(
                     "resource {name}: {} server script(s), {} client file(s)",
                     r.server_files().len(),

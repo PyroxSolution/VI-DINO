@@ -580,6 +580,8 @@ serve server lists and bots. Real txAdmin is evaluated once JavaScript and NUI e
   someone from making another identity, but it is stable and makes the frameworks work. `discord:` is done and
   checked by resources.vimp.app for players who link their account ([DISCORD.md](DISCORD.md)).
 - The server licence key, the public server list, `cfx.re/join`, Tebex and the commerce functions.
+- **Resources encrypted with its asset escrow** (scripts that start with `FXAP`). The key is Cfx.re's. The server does
+  not start them and says so ([RESOURCES.md](RESOURCES.md), "Resources encrypted for FiveM").
 - Game builds (`sv_enforceGameBuild`) and GTA V's DLCs.
 
 ## What is implemented

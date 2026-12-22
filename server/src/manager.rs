@@ -133,6 +133,9 @@ impl ReloadPlan {
         let dir = m.find(name).ok_or_else(|| format!("resource {name} not found (missing manifest or folder)"))?;
         let fp = fingerprint(&dir);
         let r = Resource::load_checked(name, &dir)?;
+        if let Some(why) = r.escrowed() {
+            return Err(format!("{name}: {why}"));
+        }
         self.stack.push(name.to_string());
         for d in r.manifest.dependencies() {
             if !d.starts_with('/') {
@@ -951,6 +954,49 @@ print('new base')");
         std::fs::remove_dir_all(root).unwrap();
     }
 
+
+    /// A resource sold for FiveM with its scripts encrypted: one line that says so, not a syntax error for each.
+    #[test]
+    fn a_resource_encrypted_for_fivem_does_not_start() {
+        const LOCKED: &str = "FXAP\u{1}\0\0\0locked";
+        let root = tmp("escrow");
+        write(&root, "phone/fxmanifest.lua", "fx_version 'cerulean'\nshared_script 'config.lua'\nserver_script 'server/*.lua'\nclient_script 'c.lua'\n");
+        write(&root, "phone/config.lua", "Config = {} print('config ran')");
+        write(&root, "phone/server/a.lua", LOCKED);
+        write(&root, "phone/c.lua", LOCKED);
+        write(&root, "calls/fxmanifest.lua", "fx_version 'cerulean'\ndependency 'phone'\n");
+        write(&root, "uses/fxmanifest.lua", "fx_version 'cerulean'\nserver_scripts { '@phone/server/a.lua', 's.lua' }\n");
+        write(&root, "uses/s.lua", "print('uses ran')");
+        let mut rt = Runtime::new(HashMap::new());
+        let mut core = Core::new(Config::default());
+        let mut m = Manager::new(root.to_path_buf(), Vec::new());
+        let says = "cannot start phone: it only works in FiveM: server/a.lua and 1 more of its scripts are encrypted with FiveM's \
+                    asset escrow, which only FiveM can open. Ask its author for a version without it";
+        assert_eq!(m.run(&mut rt, &mut core, "start", Some("phone")), [says]);
+        assert_eq!(m.run(&mut rt, &mut core, "ensure", Some("calls")), [says, "cannot start calls: its dependency phone did not start"]);
+        // As server.cfg starts it.
+        let phone = Resource::load("phone", &root.join("phone")).unwrap();
+        assert_eq!(m.start_configured(&mut rt, phone).map_err(|e| format!("cannot start {e}")), Err(says.to_string()));
+        assert!(m.started().is_empty() && !rt.is_started("phone") && core.client_resource_names().is_empty());
+        assert!(prints(&mut rt).is_empty());
+        // One of its files in another resource, which goes on without it.
+        m.run(&mut rt, &mut core, "start", Some("uses"));
+        assert_eq!(prints(&mut rt), ["[uses] @phone/server/a.lua: encrypted with FiveM's asset escrow, which only FiveM can open", "[uses] uses ran"]);
+        // With the author's open version it runs; put back, the automatic restart keeps the one that works.
+        write(&root, "phone/server/a.lua", "print('server ran')");
+        write(&root, "phone/c.lua", "");
+        rt.default_convar(AUTORELOAD_CONVAR, "1");
+        assert!(m.run(&mut rt, &mut core, "start", Some("phone")).iter().any(|l| l.starts_with("started phone")));
+        assert_eq!(prints(&mut rt), ["[phone] config ran", "[phone] server ran"]);
+        let now = Instant::now();
+        m.poll(&mut rt, &mut core, now);
+        write(&root, "phone/c.lua", LOCKED);
+        m.poll(&mut rt, &mut core, now + POLL_EVERY);
+        let log = m.poll(&mut rt, &mut core, now + POLL_EVERY + SETTLE);
+        assert!(log.len() == 1 && log[0].contains("phone: kept running: phone: it only works in FiveM: c.lua is encrypted"), "{log:?}");
+        assert!(rt.is_started("phone"));
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// A script from another resource (`@lib/init.lua`): a restart that would leave the game without it, or with one that
     /// does not compile, is refused; the others go on.
