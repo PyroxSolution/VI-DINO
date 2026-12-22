@@ -28,8 +28,11 @@ pub struct HostCfg {
     pub range: u32,
     /// The resources folder; empty: `resources` beside server.cfg.
     pub resources: String,
-    /// `ensure` lines, in order.
+    /// `ensure` lines, in order: resources, and `[category]` folders of them.
     pub ensure: Vec<String>,
+    /// `stop` lines after a `[category]` of those, for what the server does not start of it, and the `ensure` that each
+    /// one follows.
+    pub stop: Vec<(String, String)>,
     /// `set key value` lines.
     pub convars: Vec<(String, String)>,
     /// Lines kept as they were (setr, sets, add_ace, exec...).
@@ -49,6 +52,7 @@ impl HostCfg {
             range: DEFAULT_RANGE as u32,
             resources: String::new(),
             ensure: Vec::new(),
+            stop: Vec::new(),
             convars: Vec::new(),
             extra: Vec::new(),
         }
@@ -56,7 +60,7 @@ impl HostCfg {
 
     /// Reads a server.cfg; what is missing keeps `defaults`.
     pub fn parse(text: &str, defaults: HostCfg) -> HostCfg {
-        let mut c = HostCfg { ensure: Vec::new(), convars: Vec::new(), extra: Vec::new(), ..defaults };
+        let mut c = HostCfg { ensure: Vec::new(), stop: Vec::new(), convars: Vec::new(), extra: Vec::new(), ..defaults };
         for line in cfgline::lines(text) {
             let w = &line.words;
             let cmd = w[0].to_ascii_lowercase();
@@ -87,6 +91,12 @@ impl HostCfg {
                 ("ensure" | "start", _) if w.len() >= 2 => {
                     if !c.ensure.contains(&w[1]) {
                         c.ensure.push(w[1].clone());
+                    }
+                }
+                ("stop", _) if w.len() >= 2 => {
+                    c.ensure.retain(|r| *r != w[1]);
+                    if let Some(after) = c.ensure.last().filter(|_| c.ensure.iter().any(|r| is_category(r))) {
+                        c.stop.push((w[1].clone(), after.clone()));
                     }
                 }
                 ("endpoint_add_udp", _) if w.len() >= 2 => {
@@ -133,7 +143,7 @@ impl HostCfg {
             bad.push(format!("Resources folder: {} does not exist", self.resources.trim()));
         }
         for r in &self.ensure {
-            if !is_word(r) {
+            if !is_word(r) && !is_category(r) {
                 bad.push(format!("Resource \"{r}\": letters, digits, - _ . only"));
             }
         }
@@ -182,9 +192,15 @@ impl HostCfg {
         }
         if !self.ensure.is_empty() {
             o.push('\n');
+            let (mut stop, mut line) = (self.stop.clone(), |verb: &str, r: &str| o.push_str(&format!("{verb} {r}\n")));
+            // Added to the list on the screen, it starts.
+            stop.retain(|(s, _)| !self.ensure.contains(s));
             for r in &self.ensure {
-                o.push_str(&format!("ensure {r}\n"));
+                line("ensure", r);
+                stop.iter().filter(|(_, after)| after == r).for_each(|(s, _)| line("stop", s));
+                stop.retain(|(_, after)| after != r);
             }
+            stop.iter().for_each(|(s, _)| line("stop", s));
         }
         o
     }
@@ -200,6 +216,11 @@ impl HostCfg {
 
 fn is_word(s: &str) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.:".contains(c))
+}
+
+/// The name of a `[category]` folder: `ensure` takes one for every resource in it, as FXServer does.
+fn is_category(s: &str) -> bool {
+    s.strip_prefix('[').and_then(|s| s.strip_suffix(']')).is_some_and(is_word)
 }
 
 /// x,y,z[,heading]
@@ -305,6 +326,19 @@ pub fn available(root: &Path) -> Vec<String> {
     out
 }
 
+/// The `[category]` folders in there with a resource in them or in the ones inside them.
+pub fn categories(root: &Path) -> Vec<String> {
+    let mut out = Vec::new();
+    for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let n = e.file_name().to_string_lossy().to_string();
+        if n.starts_with('[') && n.ends_with(']') && !available(&e.path()).is_empty() {
+            out.extend(categories(&e.path()));
+            out.push(n);
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -380,6 +414,31 @@ mod tests {
         assert_eq!(HostCfg::parse(&c.to_cfg(), HostCfg::new("x")), c);
     }
 
+    /// `ensure [category]`, and the `stop` that leaves something out of it, as the server reads them (resources.rs there).
+    #[test]
+    fn keeps_a_category_and_what_is_out_of_it() {
+        let read = |text: &str| HostCfg::parse(text, HostCfg::new("x"));
+        let mut c = read("ensure chat\nensure [jobs] # all\nstop taxi # not yet\nensure hello\nstop hello\nstop [law]\n");
+        assert_eq!(c.ensure, ["chat", "[jobs]"]);
+        assert_eq!(c.check(), Vec::<String>::new());
+        let saved = c.to_cfg();
+        assert!(saved.ends_with("\nensure chat\nensure [jobs]\nstop taxi\nstop hello\nstop [law]\n"), "{saved}");
+        assert_eq!(read(&saved), c);
+        c.ensure.push("taxi".into());
+        assert!(!c.to_cfg().contains("stop taxi"));
+        // Each where it was: one after it starts, whatever folder it is in.
+        for list in ["ensure [jobs]\nstop [law]\nensure police\n", "ensure [jobs]\nensure police\nstop [law]\n"] {
+            let mut c = read(list);
+            assert!(c.to_cfg().ends_with(&format!("\n\n{list}")), "{}", c.to_cfg());
+            c.ensure.retain(|r| r != "police");
+            assert!(c.to_cfg().ends_with("\n\nensure [jobs]\nstop [law]\n"), "{}", c.to_cfg());
+        }
+        // With no category before it, there is nothing to leave out.
+        let c = read("stop taxi\nensure taxi\nensure chat\nstop chat\nstop [jobs]\n");
+        assert_eq!((c.ensure, c.stop), (vec!["taxi".to_string()], Vec::new()));
+        assert_eq!(HostCfg { ensure: vec!["[two words]".into(), "[]".into()], ..HostCfg::new("x") }.check().len(), 2);
+    }
+
     #[test]
     fn reads_a_hand_written_fivem_cfg() {
         let text = "endpoint_add_tcp \"127.0.0.1:30120\"\nendpoint_add_udp \"127.0.0.1:30120\"\nset sv_hostname \"Leonida RP\"\nsv_maxclients 48\nstart chat\nensure chat\nsets tags \"rp\"\n";
@@ -423,11 +482,14 @@ mod tests {
     fn finds_resources_in_categories() {
         let root = std::env::temp_dir().join(format!("vidino-hostcfg-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        for (p, f) in [("chat", "fxmanifest.lua"), ("[voice]/pma-voice", "fxmanifest.lua"), ("old", "__resource.lua"), ("notone", "readme.txt")] {
+        for (p, f) in [("chat", "fxmanifest.lua"), ("[voice]/pma-voice", "fxmanifest.lua"), ("old", "__resource.lua"), ("notone", "readme.txt"), ("[a]/[b]/c", "fxmanifest.lua"), ("[a]/[d]/e", "readme.txt")] {
             std::fs::create_dir_all(root.join(p)).unwrap();
             std::fs::write(root.join(p).join(f), "").unwrap();
         }
-        assert_eq!(available(&root), vec!["chat", "old", "pma-voice"]);
+        assert_eq!(available(&root), vec!["c", "chat", "old", "pma-voice"]);
+        let mut all = categories(&root);
+        all.sort();
+        assert_eq!(all, ["[a]", "[b]", "[voice]"], "one with nothing to start is not one");
         let _ = std::fs::remove_dir_all(&root);
     }
 }

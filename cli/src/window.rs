@@ -942,7 +942,7 @@ fn host_json(ctx: &Ctx) -> String {
     let resdir = c.resources_dir(&path);
     format!(
         "{{\"name\":{},\"port\":{},\"lan\":{},\"max\":{},\"password\":{},\"spawn\":{},\"defaultSpawn\":{},\"resources\":{},\"ensure\":[{}],\
-         \"convars\":[{}],\"path\":{},\"saved\":{},\"resdir\":{},\"available\":[{}],\
+         \"convars\":[{}],\"path\":{},\"saved\":{},\"resdir\":{},\"available\":[{}],\"categories\":[{}],\
          \"tickHz\":{},\"range\":{},\"advanced\":{{\"tickHz\":[{},{},{}],\"range\":[{},{},{}]}}}}",
         jstr(&c.name),
         c.port,
@@ -958,6 +958,7 @@ fn host_json(ctx: &Ctx) -> String {
         path.is_file(),
         jstr(&resdir.display().to_string()),
         list(&hostcfg::available(&resdir)),
+        list(&hostcfg::categories(&resdir)),
         c.tick_hz,
         c.range,
         MIN_TICK_HZ,

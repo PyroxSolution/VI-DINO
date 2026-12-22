@@ -898,8 +898,9 @@
   function drawEnsure() {
     const f = st.hf;
     const avail = f.available || [];
+    const there = [...avail, ...(f.categories || [])]; // `ensure [category]`: every resource in that folder
     $('#h-ensure').innerHTML = f.ensure.length
-      ? f.ensure.map((r, i) => `<div class="res" data-i="${i}"><em>${i + 1}</em><span><b>${esc(r)}</b>${avail.includes(r) ? '' : `<span class="missing">${esc(t('host.res.missing'))}</span>`}</span>
+      ? f.ensure.map((r, i) => `<div class="res" data-i="${i}"><em>${i + 1}</em><span><b>${esc(r)}</b>${there.includes(r) ? '' : `<span class="missing">${esc(t('host.res.missing'))}</span>`}</span>
           <i data-mv="-1" title="${esc(t('host.res.up'))}">${ico('up')}</i><i data-mv="1" title="${esc(t('host.res.down'))}">${ico('down')}</i><i class="x" data-rm title="${esc(t('host.res.rm'))}">${ico('close')}</i></div>`).join('')
       : `<div class="none">${esc(t('host.res.none'))}</div>`;
     const rest = avail.filter((r) => !f.ensure.includes(r));
@@ -2061,7 +2062,7 @@
       if (st.view === 'host' && st.hf) {
         // What the folder holds may have changed (saved, or resources added by hand).
         const h = e.host || {};
-        if (($('#h-res') || {}).value === (h.resources || '')) { st.hf.available = h.available || []; st.hf.resdir = h.resdir; drawEnsure(); }
+        if (($('#h-res') || {}).value === (h.resources || '')) { st.hf.available = h.available || []; st.hf.categories = h.categories || []; st.hf.resdir = h.resdir; drawEnsure(); }
         st.hf.path = h.path;
         const btn = document.querySelector('#h-start span'); if (btn) btn.textContent = t(e.hosting && e.hosting.running ? 'host.restart' : 'host.start');
         drawHostStatus();
