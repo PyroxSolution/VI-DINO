@@ -2618,6 +2618,36 @@
       "example": "if GetResourceState('oxmysql') == 'started' then print('DB ready') end"
     },
     {
+      "name": "StartResource",
+      "category": "Resources",
+      "side": "server",
+      "origin": "fivem",
+      "params": [
+        {"name": "resourceName", "type": "string", "desc": "Name of an installed resource."}
+      ],
+      "returns": [
+        {"name": "running", "type": "boolean", "desc": "True if it runs, also when it already did. False if it is not installed, one of its dependencies does not start or onResourceStarting was cancelled."}
+      ],
+      "summary": "Starts a resource, and first the ones it depends on.",
+      "notes": "Server-only. At once: when it returns, the resource's scripts have run and its exports can be called. As in FXServer it asks for no ACE right (ExecuteCommand('start x') does). A folder that is new needs `refresh` before.",
+      "example": "if StartResource('arena') then exports.arena:open() end"
+    },
+    {
+      "name": "StopResource",
+      "category": "Resources",
+      "side": "server",
+      "origin": "fivem",
+      "params": [
+        {"name": "resourceName", "type": "string", "desc": "Name of an installed resource."}
+      ],
+      "returns": [
+        {"name": "stopped", "type": "boolean", "desc": "True if it does not run any more, also when it did not before. False if it is not installed, for the resource that calls and for spawnmanager, mapmanager, baseevents, chat, sessionmanager and monitor."}
+      ],
+      "summary": "Stops a resource, and first the ones that depend on it.",
+      "notes": "Server-only. At once, with no ACE right, as StartResource. A resource that stops one it depends on stops too, once the call that is running returns.",
+      "example": "StopResource('arena')"
+    },
+    {
       "name": "GetResourcePath",
       "category": "Resources",
       "side": "shared",

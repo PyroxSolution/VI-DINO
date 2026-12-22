@@ -233,6 +233,18 @@ function SetPlayerRoutingBucket(playerId, bucket) end
 ---@return integer #Iterator handle for FindKvp() and EndFindKvp().
 function StartFindKvp(prefix) end
 
+--- Starts a resource, and first the ones it depends on.
+--- Server-only. At once: when it returns, the resource's scripts have run and its exports can be called. As in FXServer it asks for no ACE right (ExecuteCommand('start x') does). A folder that is new needs `refresh` before.
+---@param resourceName string #Name of an installed resource.
+---@return boolean #True if it runs, also when it already did. False if it is not installed, one of its dependencies does not start or onResourceStarting was cancelled.
+function StartResource(resourceName) end
+
+--- Stops a resource, and first the ones that depend on it.
+--- Server-only. At once, with no ACE right, as StartResource. A resource that stops one it depends on stops too, once the call that is running returns.
+---@param resourceName string #Name of an installed resource.
+---@return boolean #True if it does not run any more, also when it did not before. False if it is not installed, for the resource that calls and for spawnmanager, mapmanager, baseevents, chat, sessionmanager and monitor.
+function StopResource(resourceName) end
+
 --- Temporarily bans a player for 10 minutes and disconnects them.
 --- Persisted in bans.json beside server.cfg when started with --cfg.
 ---@param playerId integer|string #Player server ID.

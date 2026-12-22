@@ -330,6 +330,18 @@ It works the same from JavaScript (`GetVidinoServerTime()`, a number, `null` whe
 (`API.GetVidinoServerTime()`, a `long?`). Not defined on older servers and clients: guard with
 `if GetVidinoServerTime then ... end`.
 
+**Starting and stopping resources** (server), with FXServer's values:
+
+| Function | `true` | `false` |
+|---|---|---|
+| `StartResource(res)` | It runs, also when it already did | It is not installed (a new folder needs `refresh` first), a dependency does not start, or `onResourceStarting` was cancelled |
+| `StopResource(res)` | It does not run any more, also when it did not before | It is not installed, it is the resource that calls, or it is one FXServer keeps: `spawnmanager`, `mapmanager`, `baseevents`, `chat`, `sessionmanager`, `monitor` |
+
+Both act at once: after `StartResource('arena')` the next line can call `exports.arena:open()`. The first starts what
+the resource depends on, the second stops what depends on it, and the console says each one. A resource that stops one
+it depends on stops with it, once the call that is running returns. As in FXServer no ACE right is asked for, because
+only the server's own scripts can call them; `ExecuteCommand('start arena')` does ask, and runs after the script returns.
+
 On the server, the resource list includes both running resources and installed resources from the last discovery
 scan, sorted by name with zero-based indexes. `GetResourceState` returns `started`, `stopped`, or `missing` and
 `GetResourcePath` also resolves installed stopped resources. Starting an installed resource can discover it before

@@ -132,6 +132,8 @@ namespace CitizenFX.Core.Native
         GET_GAME_POOL = 128,
         SET_GAME_TYPE = 129,
         SET_MAP_NAME = 130,
+        START_RESOURCE = 131,
+        STOP_RESOURCE = 132,
     }
 
     internal static class HashNames
@@ -269,6 +271,8 @@ namespace CitizenFX.Core.Native
             "GetGamePool",
             "SetGameType",
             "SetMapName",
+            "StartResource",
+            "StopResource",
         };
     }
 }

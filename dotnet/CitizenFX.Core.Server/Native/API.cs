@@ -113,6 +113,8 @@ namespace CitizenFX.Core.Native
         public static int GetNumResources() => Get<int>("GetNumResources");
         public static string GetResourceByFindIndex(int findIndex) => Get<string>("GetResourceByFindIndex", findIndex);
         public static string GetResourceState(string resourceName) => Get<string>("GetResourceState", resourceName);
+        public static bool StartResource(string resourceName) => Get<bool>("StartResource", resourceName);
+        public static bool StopResource(string resourceName) => Get<bool>("StopResource", resourceName);
         public static string GetResourcePath(string resourceName) => Get<string>("GetResourcePath", resourceName);
         public static int GetNumResourceMetadata(string resourceName, string metadataKey) => Get<int>("GetNumResourceMetadata", resourceName, metadataKey);
         public static string GetResourceMetadata(string resourceName, string metadataKey, int index) => Get<string>("GetResourceMetadata", resourceName, metadataKey, index);

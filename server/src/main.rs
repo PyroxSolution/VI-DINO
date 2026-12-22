@@ -551,6 +551,7 @@ fn handle_out_with_dropped(s: &mut Scripts, core: &mut Core, dropped: &HashSet<u
     // A resource that restarts another from its onResourceStart could go on forever.
     for _ in 0..16 {
         let mut manage = Vec::new();
+        let mut changed = false;
         for o in s.rt.take_out() {
             match o {
                 Out::Print(t) => log(&t),
@@ -644,9 +645,18 @@ fn handle_out_with_dropped(s: &mut Scripts, core: &mut Core, dropped: &HashSet<u
                     }
                 }
                 Out::Resource { verb, name } => manage.push((verb, name)),
+                Out::Started { .. } | Out::Stopped { .. } => {
+                    for l in s.mgr.follow(&s.rt, core, &o, None) {
+                        log(&l);
+                    }
+                    changed = true;
+                }
             }
         }
         if manage.is_empty() {
+            if changed {
+                sync_features(s, core, false);
+            }
             return;
         }
         for (verb, name) in manage {
@@ -1500,6 +1510,44 @@ mod resource_lifecycle_tests {
         assert!(!s.rt.command("targetcmd", 0));
         assert!(s.rt.command("probe", 0));
         assert_eq!(s.rt.convar("exported").as_deref(), Some("false"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    /// StartResource and StopResource: while server.cfg is being read, and later, with the parts that follow a resource.
+    #[test]
+    fn a_script_s_starts_and_stops_reach_the_games_and_the_features() {
+        let root = std::env::temp_dir().join(format!("vidino-script-start-{}", std::process::id()));
+        resource(&root, "boss", "", r#"
+            assert(StartResource('board'))
+            RegisterCommand('board', function(_, args)
+                local f = args[1] == 'up' and StartResource or StopResource
+                SetConvar('did', tostring(f('board')) .. ' ' .. GetResourceState('board'))
+            end, false)
+        "#);
+        resource(&root, "board", "dependency 'data'\nprovide 'playerlist'", "SetConvar('board_ran', tostring(GetConvarInt('board_ran', 0) + 1))");
+        resource(&root, "data", "", "");
+        let file = root.join("server.cfg");
+        fs::write(&file, "set vidino_db off\nensure boss\nensure board\n").unwrap();
+        let opts = Opts { json: false, resource_doctor: false, cfg: Some(ServerCfg::load(&file).unwrap()), cfg_path: Some(file.to_str().unwrap().into()), resources: None, health_port: None, master: None };
+        let mut core = Core::new(Config::default());
+        let mut s = load_resources(&opts, &mut core, &mut Vec::new(), Instant::now()).unwrap();
+        // server.cfg asks for board too: it runs once.
+        assert_eq!(s.rt.convar("board_ran").as_deref(), Some("1"));
+        assert_eq!(s.mgr.started(), ["boss", "data", "board"]);
+        assert_eq!(core.client_resource_names(), ["boss", "data", "board"]);
+        assert_eq!(s.rt.convar(features::CONVAR).as_deref(), Some("playerlist"));
+
+        for (word, did, runs, shown) in [
+            ("down", "true stopped", vec!["boss", "data"], "none"),
+            ("up", "true started", vec!["boss", "data", "board"], "playerlist"),
+        ] {
+            assert!(s.rt.command(&format!("board {word}"), 0));
+            handle_out(&mut s, &mut core);
+            assert_eq!(s.rt.convar("did").as_deref(), Some(did));
+            assert_eq!(s.mgr.started(), runs);
+            assert_eq!(core.client_resource_names(), runs);
+            assert_eq!(s.rt.convar(features::CONVAR).as_deref(), Some(shown));
+        }
         fs::remove_dir_all(root).unwrap();
     }
 }

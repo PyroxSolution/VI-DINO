@@ -7,6 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -217,6 +218,10 @@ pub enum Out {
     /// allowed by the access lists. main.rs runs it once the script that asked has returned: a
     /// resource may restart itself with ExecuteCommand, so its Lua state cannot be closed mid-call.
     Resource { verb: String, name: Option<String> },
+    /// `name` started: the manager (`Manager::follow`) sends it to the games, before what its scripts send them.
+    Started { name: String },
+    /// `name` stopped: the games stop it, after what was sent to them before.
+    Stopped { name: String },
 }
 
 /// The console commands that start and stop resources (FXServer's), allowed by `command.<verb>`.
@@ -300,6 +305,9 @@ struct Vm {
     lua: Lua,
     manifest: Manifest,
     langs: Vec<Lang>,
+    /// False once it has stopped, for who still holds its state: a script may stop another one that has not had its
+    /// turn in this event or this tick, or that has not finished loading.
+    runs: Arc<AtomicBool>,
 }
 
 #[derive(Default)]
@@ -311,6 +319,10 @@ struct Host {
     players: BTreeMap<u16, PlayerInfo>,
     /// Discovered resource folders, including those without a running VM.
     resource_catalog: BTreeMap<String, PathBuf>,
+    /// The resources being started, each for the one before it or from its handlers, and the ones being stopped: their
+    /// handlers may ask for the same again (StartResource, StopResource).
+    starting: Vec<String>,
+    stopping: HashSet<String>,
     /// Players still connecting, by their temporary id: GetPlayerName and the identifiers answer
     /// for them, GetPlayers does not list them.
     connecting: HashMap<u16, Connecting>,
@@ -624,6 +636,22 @@ impl Runtime {
         }
     }
 
+    /// Another hold of the same runtime, for a script's call that starts or stops a resource.
+    fn handle(&self) -> Runtime {
+        Runtime {
+            host: self.host.clone(),
+            vms: self.vms.clone(),
+            start: self.start,
+            clock: self.clock,
+            db: self.db.clone(),
+            js: self.js.clone(),
+            js_timer_profiling: false,
+            js_timer_start_failed: false,
+            cs: self.cs.clone(),
+            http: self.http.clone(),
+        }
+    }
+
     /// GetVidinoServerTime counts from `start`: the instant the core's clock (PONG, WELCOME, the poses' times) counts
     /// from. Before any resource starts.
     pub fn share_clock(&mut self, start: Instant) {
@@ -650,7 +678,12 @@ impl Runtime {
 
     /// Calls global `f` with `args` in every resource (`why`: what the profiler calls it); errors go to the console.
     fn broadcast(host: &Arc<Mutex<Host>>, vms: &Arc<Mutex<Vec<Vm>>>, f: &str, why: impl Fn() -> String, args: impl Fn(&Lua) -> mlua::Result<MultiValue>) {
-        for (name, lua) in Self::all_luas(vms) {
+        let all: Vec<_> = vms.lock().unwrap().iter().map(|v| (v.name.clone(), v.lua.clone(), v.runs.clone())).collect();
+        for (name, lua, runs) in all {
+            // One that had its turn before may have stopped it.
+            if !runs.load(Ordering::Relaxed) {
+                continue;
+            }
             let t = timed(host, &name, &why);
             let r = (|| -> mlua::Result<()> {
                 let func: Function = lua.globals().get(f)?;
@@ -1139,6 +1172,10 @@ impl Runtime {
                 Ok(if started { "started" } else if h.lock().unwrap().resource_catalog.contains_key(&r) { "stopped" } else { "missing" })
             })?,
         )?;
+        let rt = self.handle();
+        t.set("start_resource", lua.create_function(move |_, name: String| Ok(crate::manager::start_for_script(&mut rt.handle(), &name)))?)?;
+        let (rt, r) = (self.handle(), res.clone());
+        t.set("stop_resource", lua.create_function(move |_, name: String| Ok(crate::manager::stop_for_script(&mut rt.handle(), &r, &name)))?)?;
         let (h, v) = (host.clone(), vms.clone());
         t.set(
             "resource_path",
@@ -1648,30 +1685,40 @@ impl Runtime {
 
     /// Starts a resource: a new Lua state, the prelude, then its server scripts in order.
     pub fn start(&mut self, r: &Resource) -> Result<(), String> {
-        self.start_impl(r, None)
+        self.start_impl(r, None).map(|_| ())
     }
 
-    pub(crate) fn start_staged(&mut self, r: &Resource, scripts: &[StagedScript]) -> Result<(), String> {
-        self.start_impl(r, Some(scripts))
-    }
-
-    fn start_impl(&mut self, r: &Resource, staged: Option<&[StagedScript]>) -> Result<(), String> {
+    /// Ok: where in `Host::out` what its scripts asked for begins.
+    fn start_impl(&mut self, r: &Resource, staged: Option<&[StagedScript]>) -> Result<usize, String> {
         if let Some(why) = r.escrowed() {
             return Err(format!("{}: {why}", r.name));
         }
         // The candidate must not even have a live VM when already running resources vote.
         let args = luaval_args(&r.name);
         Self::dispatch(&self.host, &self.vms, "onResourceStarting", &args, None, false, None);
-        if self.host.lock().unwrap().was_canceled {
-            return Err(format!("{}: canceled by onResourceStarting", r.name));
-        }
+        let at = {
+            let h = self.host.lock().unwrap();
+            if h.was_canceled {
+                return Err(format!("{}: canceled by onResourceStarting", r.name));
+            }
+            h.out.len()
+        };
         for (k, def) in r.declared_convars() {
             self.default_convar(&k, &def);
         }
         // FiveM gives scripts `debug` (tracebacks); mlua leaves it out of the safe set.
         let lua = unsafe { Lua::unsafe_new_with(mlua::StdLib::ALL_SAFE | mlua::StdLib::DEBUG, mlua::LuaOptions::default()) };
         // Known before its prelude runs: the second layer reads the manifest.
-        self.vms.lock().unwrap().push(Vm { name: r.name.clone(), dir: r.dir.clone(), lua: lua.clone(), manifest: r.manifest.clone(), langs: Vec::new() });
+        let runs = Arc::new(AtomicBool::new(true));
+        self.vms.lock().unwrap().push(Vm {
+            name: r.name.clone(),
+            dir: r.dir.clone(),
+            lua: lua.clone(),
+            manifest: r.manifest.clone(),
+            langs: Vec::new(),
+            runs: runs.clone(),
+        });
+        let stopped = || format!("{}: it was stopped while it started", r.name);
         let files = staged.map_or_else(|| r.server_files(), |s| s.iter().map(|f| f.name.clone()).collect());
         let has: Vec<Lang> = Lang::ALL.into_iter().filter(|l| files.iter().any(|f| l.owns(f))).collect();
         let on: Vec<Lang> = has.iter().copied().filter(|l| self.wanted(*l)).collect();
@@ -1694,7 +1741,7 @@ impl Runtime {
             self.vms.lock().unwrap().retain(|v| v.name != r.name);
             return Err(format!("{}: prelude: {e}", r.name));
         }
-        let mut runs = Vec::new();
+        let mut langs = Vec::new();
         for lang in has {
             if !on.contains(&lang) {
                 let what = match lang {
@@ -1705,16 +1752,20 @@ impl Runtime {
                 continue;
             }
             match self.rt_start(lang, r, &lua) {
-                Ok(()) => runs.push(lang),
+                Ok(()) => langs.push(lang),
                 Err(e) => self.print(format!("[{}] its {} does not run: {e}", r.name, lang.name())),
             }
         }
         if let Some(v) = self.vms.lock().unwrap().iter_mut().find(|v| v.name == r.name) {
-            v.langs = runs.clone();
+            v.langs = langs.clone();
         }
         for (i, f) in files.into_iter().enumerate() {
+            // By another resource that one of its scripts called.
+            if !runs.load(Ordering::Relaxed) {
+                return Err(stopped());
+            }
             let lang = Lang::ALL.into_iter().find(|l| l.owns(&f));
-            if lang.is_some_and(|l| !runs.contains(&l)) {
+            if lang.is_some_and(|l| !langs.contains(&l)) {
                 continue;
             }
             let (path, src) = if let Some(staged) = staged {
@@ -1781,17 +1832,81 @@ impl Runtime {
             }
         }
         let name = r.name.clone();
-        Self::dispatch(&self.host, &self.vms, "onResourceStart", &args, None, false, Some(&name));
-        Self::dispatch(&self.host, &self.vms, "onServerResourceStart", &args, None, false, Some(&name));
+        for event in ["onResourceStart", "onServerResourceStart"] {
+            if !runs.load(Ordering::Relaxed) {
+                return Err(stopped());
+            }
+            Self::dispatch(&self.host, &self.vms, event, &args, None, false, Some(&name));
+        }
+        Ok(at)
+    }
+
+    /// `start`, and says so among what the scripts asked for (`Out::Started`): before what this resource's ask for.
+    pub(crate) fn start_and_tell(&mut self, r: &Resource, staged: Option<&[StagedScript]>) -> Result<(), String> {
+        let at = self.start_impl(r, staged)?;
+        self.host.lock().unwrap().out.insert(at, Out::Started { name: r.name.clone() });
         Ok(())
     }
 
-    fn print(&self, s: String) {
+    /// `stop`, and says so (`Out::Stopped`).
+    pub(crate) fn stop_and_tell(&mut self, name: &str) -> bool {
+        let stopped = self.stop(name);
+        if stopped {
+            self.host.lock().unwrap().out.push(Out::Stopped { name: name.to_string() });
+        }
+        stopped
+    }
+
+    /// What started and stopped since, in order: taken from what `take_out` will give.
+    pub(crate) fn take_started_and_stopped(&mut self) -> Vec<Out> {
+        let mut h = self.host.lock().unwrap();
+        let (told, rest) = std::mem::take(&mut h.out).into_iter().partition(|o| matches!(o, Out::Started { .. } | Out::Stopped { .. }));
+        h.out = rest;
+        told
+    }
+
+    /// `name` is about to be started. Err: it already is, further up; the names from there to here.
+    pub(crate) fn start_begins(&mut self, name: &str) -> Result<(), Vec<String>> {
+        let mut h = self.host.lock().unwrap();
+        match h.starting.iter().position(|n| n == name) {
+            Some(i) => Err(h.starting[i..].to_vec()),
+            None => {
+                h.starting.push(name.to_string());
+                Ok(())
+            }
+        }
+    }
+
+    pub(crate) fn start_ends(&mut self) {
+        self.host.lock().unwrap().starting.pop();
+    }
+
+    pub(crate) fn is_starting(&self, name: &str) -> bool {
+        self.host.lock().unwrap().starting.iter().any(|n| n == name)
+    }
+
+    /// A started resource, as it was read when it started.
+    pub(crate) fn started_resource(&self, name: &str) -> Option<Resource> {
+        let vms = self.vms.lock().unwrap();
+        vms.iter().find(|v| v.name == name).map(|v| Resource { name: v.name.clone(), dir: v.dir.clone(), manifest: v.manifest.clone() })
+    }
+
+    /// The started resources that depend on `name`, the latest first.
+    pub(crate) fn dependents(&self, name: &str) -> Vec<String> {
+        let vms = self.vms.lock().unwrap();
+        vms.iter().rev().filter(|v| v.name != name && v.manifest.dependencies().iter().any(|d| d == name)).map(|v| v.name.clone()).collect()
+    }
+
+    pub(crate) fn print(&self, s: String) {
         self.host.lock().unwrap().out.push(Out::Print(s));
     }
 
     pub(crate) fn resource_discovered(&mut self, name: &str, dir: &Path) {
         self.host.lock().unwrap().resource_catalog.insert(name.to_string(), dir.to_path_buf());
+    }
+
+    pub(crate) fn resource_catalog(&self) -> BTreeMap<String, PathBuf> {
+        self.host.lock().unwrap().resource_catalog.clone()
     }
 
     pub(crate) fn set_resource_catalog(&mut self, catalog: BTreeMap<String, PathBuf>) {
@@ -1811,7 +1926,7 @@ impl Runtime {
     /// handlers, threads, timers and exports with it, and its commands go. State bags and convars
     /// stay: they belong to the server, not to a resource. False if it was not started.
     pub fn stop(&mut self, name: &str) -> bool {
-        if !self.is_started(name) {
+        if !self.is_started(name) || !self.host.lock().unwrap().stopping.insert(name.to_string()) {
             return false;
         }
         let args = luaval_args(name);
@@ -1822,6 +1937,10 @@ impl Runtime {
             let i = v.iter().position(|v| v.name == name);
             i.map(|i| v.remove(i))
         };
+        self.host.lock().unwrap().stopping.remove(name);
+        if let Some(v) = &vm {
+            v.runs.store(false, Ordering::Relaxed);
+        }
         for lang in vm.as_ref().map(|v| v.langs.clone()).unwrap_or_default() {
             let bridge = self.bridge(lang);
             if bridge.running() {
@@ -5258,6 +5377,39 @@ mod tests {
         assert!(seen.iter().any(|s| s == "[j] js 20 7 2 7 175 -1.5 c0b127649d0e3347"), "{seen:#?}");
         assert!(seen.iter().any(|s| s == "[j] js2 true/1/0 0.5/-0.125/0.25 5 0.1 7 true 7"), "{seen:#?}");
         assert!(seen.iter().any(|s| s == "[j] pools 7,8,30|20,21"), "{seen:#?}");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn javascript_starts_and_stops_resources() {
+        if !node_here() {
+            return;
+        }
+        let root = tmp("jsstart");
+        let manifest = ("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 'server.js'\n");
+        let boss = r#"
+            const at = [];
+            on('onResourceStart', (r) => at.push(`start ${r}`));
+            on('onResourceStop', (r) => at.push(`stop ${r}`));
+            setImmediate(() => {
+                console.log(`up ${StartResource('other')} ${GetResourceState('other')} ${exports.other.triple(5)}`);
+                console.log(`down ${StopResource('other')} ${GetResourceState('other')} ${StopResource('nope')} ${StopResource('boss')}`);
+                console.log(`again ${StartResource('other')} ${exports.other.triple(7)} ${at.join(', ')}`);
+            });
+        "#;
+        let boss = res(&root, "boss", &[manifest, ("server.js", boss)]);
+        res(&root, "other", &[manifest, ("server.js", "exports('triple', (n) => n * 3);")]);
+        let mut rt = Runtime::new(HashMap::from([("vidino_js".to_string(), ("1".to_string(), false))]));
+        rt.set_resource_catalog(BTreeMap::from([("other".to_string(), root.join("other"))]));
+        rt.start(&boss).unwrap();
+        let (mut seen, mut out) = (Vec::new(), Vec::new());
+        run_until(&mut rt, &mut seen, &mut out, |p, _| p.iter().any(|s| s.contains("again")));
+        let said: Vec<&String> = seen.iter().filter(|s| s.starts_with("[boss]")).collect();
+        assert_eq!(
+            said,
+            ["[boss] up true started 15", "[boss] down true stopped false false", "[boss] again true 21 start boss, start other, stop other, start other"],
+            "{seen:#?}"
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 

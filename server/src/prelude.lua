@@ -1411,6 +1411,10 @@ if IS_SERVER then
 		return host.save_file(tostring(res), tostring(path), data)
 	end
 
+	-- FXServer's: at once, with the resources it depends on (or that depend on it). Whether it runs, or does not.
+	function StartResource(res) return host.start_resource(tostring(res)) end
+	function StopResource(res) return host.stop_resource(tostring(res)) end
+
 	-- VI-DINO's own SQL (SQLite; MySQL's common forms are understood). The `oxmysql` resource that comes with the
 	-- server builds FiveM's MySQL.* on these.
 	-- VidinoDbQuery(sql, params): rows (a list of tables) for a SELECT, else { affectedRows, insertId }; an error

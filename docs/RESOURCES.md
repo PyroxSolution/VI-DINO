@@ -237,7 +237,7 @@ catalog has been updated. Refresh does not start or stop resources. Server scrip
 (including stopped ones) with `GetNumResources` and `GetResourceByFindIndex`; a running resource remains listed even
 if its manifest is removed. A resource that chooses to start something from the handler can use
 `ExecuteCommand('start name')` with its existing ACE permission; the command is processed after the handler, not
-reentrantly.
+reentrantly. `StartResource('name')` starts it at once.
 
 Stopping a resource runs `onResourceStop` and `onServerResourceStop` in every resource (the stopping one too), then
 closes its Lua state: its event handlers, threads, timers and exports go with it, and so do its commands
@@ -293,6 +293,9 @@ add_ace group.admin command allow    # every command, these included
 ```
 
 The command runs once the script that asked has returned, so a resource may restart itself.
+
+`StartResource(name)` and `StopResource(name)` do it at once, give `true` or `false` and ask for no right, as in
+FXServer ([SERVER-API.md](SERVER-API.md), "Starting and stopping resources").
 
 ## Status
 

@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use crate::http;
 use crate::resources::{self, Resource};
-use crate::script::{LuaPreflight, Runtime, StagedScript};
+use crate::script::{LuaPreflight, Out, Runtime, StagedScript};
 use crate::{ClientResource, Core};
 
 /// The convar that turns on restarting resources whose files change ("1", "true", "on" or "yes").
@@ -306,8 +306,115 @@ pub fn fingerprint(dir: &Path) -> u64 {
     h.finish()
 }
 
-fn depends_on(r: &Resource, name: &str) -> bool {
-    r.manifest.dependencies().iter().any(|d| d == name)
+/// Starts `name` and, first, the dependencies that are not started. True if it runs. Among the runtime's `Out` is what
+/// started, for the games (`Manager::follow`). `find`: a resource's folder, or why there is none. `failed`: those that
+/// did not start before, not tried again.
+fn start(rt: &mut Runtime, find: &mut dyn FnMut(&str) -> Result<PathBuf, String>, name: &str, failed: &mut HashSet<String>, log: &mut Vec<String>) -> bool {
+    if rt.is_started(name) {
+        return true;
+    }
+    if failed.contains(name) {
+        return false;
+    }
+    if let Err(chain) = rt.start_begins(name) {
+        log.push(format!("resource {name}: circular dependency ({} -> {name})", chain.join(" -> ")));
+        return false;
+    }
+    let started = start_stopped(rt, find, name, failed, log);
+    rt.start_ends();
+    started
+}
+
+fn start_stopped(rt: &mut Runtime, find: &mut dyn FnMut(&str) -> Result<PathBuf, String>, name: &str, failed: &mut HashSet<String>, log: &mut Vec<String>) -> bool {
+    let dir = match find(name) {
+        Ok(dir) => dir,
+        Err(e) => {
+            log.push(e);
+            return false;
+        }
+    };
+    rt.resource_discovered(name, &dir);
+    let r = match Resource::load(name, &dir) {
+        Ok(r) => r,
+        Err(e) => {
+            log.push(format!("resource {e}"));
+            return false;
+        }
+    };
+    log.extend(r.manifest_problem());
+    for d in r.manifest.dependencies() {
+        // `/onesync`, `/server:1234`: server features, not resources.
+        if d.starts_with('/') {
+            continue;
+        }
+        if !start(rt, find, &d, failed, log) {
+            log.push(format!("cannot start {name}: its dependency {d} did not start"));
+            return false;
+        }
+    }
+    for f in r.server_files().iter().chain(r.client_files().iter()) {
+        if !f.starts_with('@') && !r.dir.join(f).is_file() {
+            log.push(format!("resource {name}: missing file {f}"));
+        }
+    }
+    // A script of a dependency may have started it.
+    if rt.is_started(name) {
+        return true;
+    }
+    if let Err(e) = rt.start_and_tell(&r, None) {
+        failed.insert(name.to_string());
+        log.push(format!("cannot start {e}"));
+        return false;
+    }
+    true
+}
+
+/// Stops `name` and, first, the started resources that depend on it (latest first). The names stopped, in order; empty
+/// if it was not started. Among the runtime's `Out` too, as with `start`.
+fn stop(rt: &mut Runtime, name: &str) -> Vec<String> {
+    if !rt.is_started(name) {
+        return Vec::new();
+    }
+    let mut stopped = Vec::new();
+    for d in rt.dependents(name) {
+        stopped.extend(stop(rt, &d));
+    }
+    if rt.stop_and_tell(name) {
+        stopped.push(name.to_string());
+    }
+    stopped
+}
+
+/// FXServer's StartResource: at once, so the script's next line may use the resource, and after the dependencies it
+/// needs. True if it runs. As there, no right is asked for: only the server's own scripts can call it.
+pub(crate) fn start_for_script(rt: &mut Runtime, name: &str) -> bool {
+    if rt.is_started(name) {
+        return true;
+    }
+    let known = rt.resource_catalog();
+    // It is starting already: this is a handler of its onResourceStarting.
+    if !known.contains_key(name) || rt.is_starting(name) {
+        return false;
+    }
+    let mut log = Vec::new();
+    let mut find = |n: &str| known.get(n).cloned().ok_or_else(|| format!("resource {n}: not found (a folder that is new needs `refresh`)"));
+    let started = start(rt, &mut find, name, &mut HashSet::new(), &mut log);
+    for l in log {
+        rt.print(l);
+    }
+    started
+}
+
+/// The resources that FXServer's StopResource does not stop.
+const NOT_BY_SCRIPTS: [&str; 6] = ["spawnmanager", "mapmanager", "baseevents", "chat", "sessionmanager", "monitor"];
+
+/// FXServer's StopResource, called by resource `by`: at once, and before it what depends on it. True if it does not run.
+pub(crate) fn stop_for_script(rt: &mut Runtime, by: &str, name: &str) -> bool {
+    if name == by || NOT_BY_SCRIPTS.contains(&name) || !(rt.is_started(name) || rt.resource_catalog().contains_key(name)) {
+        return false;
+    }
+    stop(rt, name);
+    true
 }
 
 impl Manager {
@@ -362,21 +469,65 @@ impl Manager {
         let mut log = Vec::new();
         match (verb, name) {
             ("refresh", _) => self.refresh(rt, &mut log),
-            ("start", Some(n)) if self.is_started(n) => log.push(format!("{n} is already started")),
+            ("start", Some(n)) if rt.is_started(n) => log.push(format!("{n} is already started")),
             ("start", Some(n)) => {
-                self.start(rt, core, n, &mut Vec::new(), &mut HashSet::new(), &mut log);
+                self.start(rt, n, &mut HashSet::new(), &mut log);
             }
             ("stop", Some(n)) => {
-                if self.stop(rt, core, n, &mut log).is_empty() {
+                if stop(rt, n).is_empty() {
                     log.push(format!("{n} is not started"));
                 }
             }
-            ("restart", Some(n)) if !self.is_started(n) => log.push(format!("{n} is not started: use start or ensure")),
-            ("restart" | "ensure", Some(n)) if self.is_started(n) => self.restart(rt, core, n, &mut log),
+            ("restart", Some(n)) if !rt.is_started(n) => log.push(format!("{n} is not started: use start or ensure")),
+            ("restart" | "ensure", Some(n)) if rt.is_started(n) => self.restart(rt, n, &mut log),
             ("ensure", Some(n)) => {
-                self.start(rt, core, n, &mut Vec::new(), &mut HashSet::new(), &mut log);
+                self.start(rt, n, &mut HashSet::new(), &mut log);
             }
             _ => log.push(format!("usage: {verb} <resource>")),
+        }
+        let mut told = self.follow_all(rt, core, None);
+        told.append(&mut log);
+        told
+    }
+
+    /// A resource started or stopped (`Out::Started`, `Out::Stopped`), by a command or by a script (StartResource,
+    /// StopResource): the games are told. `ready`: what they get of it, when it is not to be read again. The lines
+    /// for the console.
+    pub fn follow(&mut self, rt: &Runtime, core: &mut Core, what: &Out, ready: Option<ClientResource>) -> Vec<String> {
+        let mut log = Vec::new();
+        match what {
+            Out::Started { name } => {
+                // None: it has stopped since, which is told later.
+                let Some(r) = rt.started_resource(name) else { return log };
+                let cr = ready.unwrap_or_else(|| client_resource(&r, &mut log));
+                let bytes: usize = cr.files.iter().map(|f| f.2.len()).sum();
+                core.start_client_resource(cr);
+                log.push(format!(
+                    "started {name} ({} server script(s), {} client file(s), {:.1} KB)",
+                    r.server_files().len(),
+                    r.client_files().len(),
+                    bytes as f64 / 1024.0
+                ));
+                self.started.retain(|s| s.name != *name);
+                self.started.push(r);
+            }
+            Out::Stopped { name } => {
+                core.stop_client_resource(name);
+                self.started.retain(|r| r.name != *name);
+                self.watch.seen.remove(name);
+                log.push(format!("stopped {name}"));
+            }
+            _ => {}
+        }
+        log
+    }
+
+    /// `follow` with all that is waiting in `rt`. `ready`: what the games get of the resource with that name.
+    fn follow_all(&mut self, rt: &mut Runtime, core: &mut Core, mut ready: Option<ClientResource>) -> Vec<String> {
+        let mut log = Vec::new();
+        for o in rt.take_started_and_stopped() {
+            let its = matches!((&o, &ready), (Out::Started { name }, Some(c)) if *name == c.name);
+            log.extend(self.follow(rt, core, &o, if its { ready.take() } else { None }));
         }
         log
     }
@@ -390,96 +541,19 @@ impl Manager {
         Some(d)
     }
 
-    /// Starts `name` and, first, the dependencies that are not started. True if it runs.
-    fn start(&mut self, rt: &mut Runtime, core: &mut Core, name: &str, stack: &mut Vec<String>, failed: &mut HashSet<String>, log: &mut Vec<String>) -> bool {
-        if self.is_started(name) {
-            return true;
-        }
-        if failed.contains(name) {
-            return false;
-        }
-        if stack.iter().any(|s| s == name) {
-            log.push(format!("resource {name}: circular dependency ({} -> {name})", stack.join(" -> ")));
-            return false;
-        }
-        let Some(dir) = self.find(name) else {
-            log.push(format!("resource {name}: not found in {}", self.root.display()));
-            return false;
-        };
-        rt.resource_discovered(name, &dir);
-        let r = match Resource::load(name, &dir) {
-            Ok(r) => r,
-            Err(e) => {
-                log.push(format!("resource {e}"));
-                return false;
-            }
-        };
-        log.extend(r.manifest_problem());
-        stack.push(name.to_string());
-        for d in r.manifest.dependencies() {
-            // `/onesync`, `/server:1234`: server features, not resources.
-            if d.starts_with('/') {
-                continue;
-            }
-            if !self.start(rt, core, &d, stack, failed, log) {
-                log.push(format!("cannot start {name}: its dependency {d} did not start"));
-                stack.pop();
-                return false;
-            }
-        }
-        stack.pop();
-        for f in r.server_files().iter().chain(r.client_files().iter()) {
-            if !f.starts_with('@') && !r.dir.join(f).is_file() {
-                log.push(format!("resource {name}: missing file {f}"));
-            }
-        }
-        if let Err(e) = rt.start(&r) {
-            failed.insert(name.to_string());
-            log.push(format!("cannot start {e}"));
-            return false;
-        }
-        let cr = client_resource(&r, log);
-        let bytes: usize = cr.files.iter().map(|f| f.2.len()).sum();
-        core.start_client_resource(cr);
-        log.push(format!(
-            "started {name} ({} server script(s), {} client file(s), {:.1} KB)",
-            r.server_files().len(),
-            r.client_files().len(),
-            bytes as f64 / 1024.0
-        ));
-        self.started.push(r);
-        true
-    }
-
-    /// Stops `name` and, first, the started resources that depend on it (latest first). The
-    /// names stopped, in order; empty if it was not started.
-    fn stop(&mut self, rt: &mut Runtime, core: &mut Core, name: &str, log: &mut Vec<String>) -> Vec<String> {
-        if !self.is_started(name) {
-            return Vec::new();
-        }
-        let mut stopped = Vec::new();
-        let dependents: Vec<String> =
-            self.started.iter().rev().filter(|r| r.name != name && depends_on(r, name)).map(|r| r.name.clone()).collect();
-        for d in dependents {
-            stopped.extend(self.stop(rt, core, &d, log));
-        }
-        rt.stop(name);
-        core.stop_client_resource(name);
-        self.started.retain(|r| r.name != name);
-        self.watch.seen.remove(name);
-        log.push(format!("stopped {name}"));
-        stopped.push(name.to_string());
-        stopped
+    fn start(&mut self, rt: &mut Runtime, name: &str, failed: &mut HashSet<String>, log: &mut Vec<String>) -> bool {
+        let root = self.root.clone();
+        start(rt, &mut |n| self.find(n).ok_or_else(|| format!("resource {n}: not found in {}", root.display())), name, failed, log)
     }
 
     /// Stops `name` (and what depends on it), reads it from disk again and starts it, then starts
     /// again the dependents that stopped with it.
-    fn restart(&mut self, rt: &mut Runtime, core: &mut Core, name: &str, log: &mut Vec<String>) {
-        let stopped = self.stop(rt, core, name, log);
+    fn restart(&mut self, rt: &mut Runtime, name: &str, log: &mut Vec<String>) {
+        let stopped = stop(rt, name);
         // A dependent must not retry a vetoed start in this same restart operation.
         let mut failed = HashSet::new();
         for n in stopped.iter().rev() {
-            self.start(rt, core, n, &mut Vec::new(), &mut failed, log);
+            self.start(rt, n, &mut failed, log);
         }
     }
 
@@ -521,23 +595,23 @@ impl Manager {
         };
 
         log.push(format!("autoreload: {name} changed, restarting"));
-        self.stop(rt, core, name, log);
+        stop(rt, name);
+        log.extend(self.follow_all(rt, core, None));
         for StagedResource { resource: r, server, client } in plan {
-            if let Some(missing) = r.manifest.dependencies().iter().find(|d| !d.starts_with('/') && !self.is_started(d)) {
+            if let Some(missing) = r.manifest.dependencies().iter().find(|d| !d.starts_with('/') && !rt.is_started(d)) {
                 log.push(format!("cannot start {}: its dependency {missing} did not start", r.name));
                 continue;
             }
-            rt.resource_discovered(&r.name, &r.dir);
-            if let Err(e) = rt.start_staged(&r, &server) {
-                log.push(format!("cannot start {e}"));
+            // A script of the one before it may have started it.
+            if rt.is_started(&r.name) {
                 continue;
             }
-            let bytes: usize = client.files.iter().map(|f| f.2.len()).sum();
-            log.push(format!("started {} ({} server script(s), {} client file(s), {:.1} KB)",
-                r.name, server.len(), client.files.iter().filter(|(_, f, _)| ![UI_PAGE_FILE, MAPS_FILE, MANIFEST_FILE].contains(&f.as_str())).count(),
-                bytes as f64 / 1024.0));
-            core.start_client_resource(client);
-            self.started.push(r);
+            rt.resource_discovered(&r.name, &r.dir);
+            let started = rt.start_and_tell(&r, Some(&server));
+            log.extend(self.follow_all(rt, core, Some(client)));
+            if let Err(e) = started {
+                log.push(format!("cannot start {e}"));
+            }
         }
     }
 
@@ -609,7 +683,6 @@ impl Manager {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::script::Out;
     use crate::Config;
     use std::collections::HashMap;
 
@@ -954,6 +1027,226 @@ print('new base')");
         std::fs::remove_dir_all(root).unwrap();
     }
 
+
+    /// Resources for the tests of StartResource and StopResource: name, manifest, server script.
+    fn install(root: &Path, resources: &[(&str, &str, &str)]) -> (Manager, Runtime, Core) {
+        for (name, manifest, script) in resources {
+            write(root, &format!("{name}/fxmanifest.lua"), &format!("fx_version 'cerulean'\nserver_script 's.lua'\nclient_script 'c.lua'\n{manifest}"));
+            write(root, &format!("{name}/s.lua"), script);
+            write(root, &format!("{name}/c.lua"), "");
+        }
+        let mut rt = Runtime::new(HashMap::new());
+        let m = Manager::new(root.to_path_buf(), Vec::new());
+        m.publish_catalog(&mut rt);
+        (m, rt, Core::new(Config::default()))
+    }
+
+    /// What the runtime hands to main.rs, a line for each, followed by the manager as main.rs does.
+    fn trace(m: &mut Manager, rt: &mut Runtime, core: &mut Core) -> Vec<String> {
+        rt.take_out()
+            .into_iter()
+            .map(|o| {
+                m.follow(rt, core, &o, None);
+                match o {
+                    Out::Print(s) => s,
+                    Out::ClientEvent { name, .. } => format!("event {name}"),
+                    Out::Started { name } => format!("START {name}"),
+                    Out::Stopped { name } => format!("STOP {name}"),
+                    o => format!("{o:?}"),
+                }
+            })
+            .collect()
+    }
+
+    /// The runtime, the manager and the games must agree, in the same order.
+    fn runs(m: &Manager, rt: &Runtime, core: &Core) -> Vec<String> {
+        assert_eq!(m.started(), rt.resource_names());
+        assert_eq!(m.started(), core.client_resource_names());
+        m.started()
+    }
+
+    /// The values of FXServer's StartResource and StopResource, at once, and the games told in the script's order.
+    #[test]
+    fn scripts_start_and_stop_resources() {
+        let root = tmp("by-script");
+        let (mut m, mut rt, mut core) = install(&root, &[
+            ("base", "", "TriggerClientEvent('base:up', -1)"),
+            ("user", "dependency 'base'", r#"
+                exports('ready', function() return 'ready' end)
+                AddEventHandler('onResourceStop', function(r) if r == 'user' then TriggerClientEvent('user:bye', -1) end end)
+            "#),
+            ("orphan", "dependency 'missing'", "print('orphan ran')"),
+            ("vetoed", "", "print('vetoed ran')"),
+            ("chat", "", ""),
+            ("boss", "", r#"
+                local seen = {}
+                AddEventHandler('onResourceStarting', function(r) if r == 'vetoed' then CancelEvent() end end)
+                AddEventHandler('onResourceStart', function(r) seen[#seen + 1] = 'start ' .. r end)
+                AddEventHandler('onResourceStop', function(r) seen[#seen + 1] = 'stop ' .. r end)
+                RegisterCommand('up', function()
+                    print(StartResource('user'), GetResourceState('base'), GetResourceState('user'), exports.user:ready())
+                    TriggerClientEvent('boss:up', -1)
+                    print(StartResource('user'), StartResource('boss'), StartResource('nope'), table.concat(seen, ', '))
+                    print(StartResource('orphan'), StartResource('vetoed'), GetResourceState('vetoed'))
+                end, false)
+                RegisterCommand('down', function()
+                    seen = {}
+                    TriggerClientEvent('boss:down', -1)
+                    print(StopResource('base'), GetResourceState('base'), GetResourceState('user'), (pcall(function() return exports.user:ready() end)))
+                    print(StopResource('base'), StopResource('vetoed'), StopResource('nope'), table.concat(seen, ', '))
+                    print(StopResource('chat'), GetResourceState('chat'), StopResource('boss'), GetResourceState('boss'))
+                end, false)
+            "#),
+        ]);
+        m.run(&mut rt, &mut core, "start", Some("chat"));
+        m.run(&mut rt, &mut core, "start", Some("boss"));
+        assert!(prints(&mut rt).is_empty());
+
+        assert!(rt.command("up", 0));
+        assert_eq!(trace(&mut m, &mut rt, &mut core), [
+            "START base",
+            "event base:up",
+            "START user",
+            "[boss] true started started ready",
+            "event boss:up",
+            "[boss] true true false start boss, start base, start user",
+            "resource missing: not found (a folder that is new needs `refresh`)",
+            "cannot start orphan: its dependency missing did not start",
+            "cannot start vetoed: canceled by onResourceStarting",
+            "[boss] false false stopped",
+        ]);
+        assert_eq!(runs(&m, &rt, &core), ["chat", "boss", "base", "user"]);
+
+        assert!(rt.command("down", 0));
+        assert_eq!(trace(&mut m, &mut rt, &mut core), [
+            "event boss:down",
+            "event user:bye",
+            "STOP user",
+            "STOP base",
+            "[boss] true stopped stopped false",
+            "[boss] true true false stop user, stop base",
+            "[boss] false started false started",
+        ]);
+        assert_eq!(runs(&m, &rt, &core), ["chat", "boss"]);
+        // The console stops what a script may not.
+        assert_eq!(m.run(&mut rt, &mut core, "stop", Some("chat")), ["stopped chat"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Handlers that ask again for what is being done, and resources stopped in the middle of something.
+    #[test]
+    fn scripts_stop_resources_that_are_busy() {
+        let root = tmp("by-script-busy");
+        let (mut m, mut rt, mut core) = install(&root, &[
+            // Never one inside the other without end.
+            ("echo", "", r#"
+                AddEventHandler('onResourceStarting', function(r) print('starting', r, StartResource(r), StopResource(r)) end)
+                AddEventHandler('onResourceStop', function(r) print('stopping', r, StopResource(r), StartResource(r)) end)
+            "#),
+            ("boss", "", r#"
+                exports('stop', function(r) return StopResource(r) end)
+                AddEventHandler('ping', function() print('ping', StopResource('second')) end)
+                RegisterCommand('start', function() end, false)
+                RegisterCommand('try', function(_, args) print(args[1], StartResource(args[1]), GetResourceState(args[1])) end, false)
+                RegisterCommand('ping', function() TriggerEvent('ping') end, false)
+            "#),
+            // It has not had its turn in the event when it is stopped.
+            ("second", "", "AddEventHandler('ping', function() print('ping after its stop') end)"),
+            // Stopped by the one its first script calls: the rest of it does not load.
+            ("late", "server_script 'more.lua'", "print('late', exports.boss:stop('late'), GetResourceState('late'))"),
+            // It stops what it depends on, and so itself: it goes on until it returns.
+            ("user", "dependency 'base'", "RegisterCommand('leave', function() print('leave', StopResource('base'), GetResourceState('user')) print('still here') end, false)"),
+            ("base", "", ""),
+        ]);
+        write(&root, "late/more.lua", "print('late went on')");
+        for n in ["echo", "boss", "second"] {
+            m.run(&mut rt, &mut core, "start", Some(n));
+        }
+        prints(&mut rt);
+
+        assert!(rt.command("try user", 0));
+        assert_eq!(trace(&mut m, &mut rt, &mut core), [
+            "[echo] starting base false true",
+            "START base",
+            "[echo] starting user false true",
+            "START user",
+            "[boss] user true started",
+        ]);
+        assert_eq!(runs(&m, &rt, &core), ["echo", "boss", "second", "base", "user"]);
+
+        assert!(rt.command("leave", 0));
+        assert_eq!(trace(&mut m, &mut rt, &mut core), [
+            "[echo] stopping user true true",
+            "STOP user",
+            "[echo] stopping base true true",
+            "STOP base",
+            "[user] leave true stopped",
+            "[user] still here",
+        ]);
+        assert_eq!(runs(&m, &rt, &core), ["echo", "boss", "second"]);
+        assert!(!rt.command("leave", 0));
+
+        assert!(rt.command("ping", 0));
+        assert_eq!(trace(&mut m, &mut rt, &mut core), ["[echo] stopping second true true", "STOP second", "[boss] ping true"]);
+
+        assert!(rt.command("try late", 0));
+        assert_eq!(trace(&mut m, &mut rt, &mut core), [
+            "[echo] starting late false true",
+            "[echo] stopping late true true",
+            "STOP late",
+            "[late] late true stopped",
+            "cannot start late: it was stopped while it started",
+            "[boss] late false stopped",
+        ]);
+        assert_eq!(runs(&m, &rt, &core), ["echo", "boss"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Scripts that start and stop in the middle of a restart: what runs, what the manager knows and what the games
+    /// have stay the same.
+    #[test]
+    fn scripts_and_commands_start_the_same_resources() {
+        let root = tmp("by-script-restart");
+        let (mut m, mut rt, mut core) = install(&root, &[
+            ("base", "", "if GetConvar('base', '') == 'up' then print('base', StartResource('user'), StopResource('user')) end"),
+            ("user", "dependency 'base'", "print('user up')"),
+            // It puts one before the other: `onResourceStarting` is before the start.
+            ("boss", "", r#"
+                AddEventHandler('onResourceStarting', function(r) if r == 'needy' then StartResource('needed') end end)
+                AddEventHandler('onResourceStop', function(r) if r == 'needy' then StopResource('needed') end end)
+            "#),
+            ("needed", "", ""),
+            ("needy", "", ""),
+        ]);
+        m.run(&mut rt, &mut core, "start", Some("user"));
+        assert_eq!(runs(&m, &rt, &core), ["base", "user"]);
+        prints(&mut rt);
+        rt.default_convar("base", "up");
+        let log = m.run(&mut rt, &mut core, "restart", Some("base"));
+        assert_eq!(
+            log.iter().map(|l| l.split(' ').take(2).collect::<Vec<_>>().join(" ")).collect::<Vec<_>>(),
+            ["stopped user", "stopped base", "started base", "started user", "stopped user", "started user"]
+        );
+        assert_eq!(prints(&mut rt), ["[user] user up", "[base] base true true", "[user] user up"]);
+        assert_eq!(runs(&m, &rt, &core), ["base", "user"]);
+
+        // The automatic one, with a dependent that a script has started already.
+        rt.default_convar(AUTORELOAD_CONVAR, "1");
+        let now = Instant::now();
+        m.poll(&mut rt, &mut core, now);
+        write(&root, "base/s.lua", "print('base, the next one', StartResource('user'))");
+        m.poll(&mut rt, &mut core, now + POLL_EVERY);
+        let log = m.poll(&mut rt, &mut core, now + POLL_EVERY + SETTLE);
+        assert_eq!(prints(&mut rt), ["[user] user up", "[base] base, the next one true"], "{log:#?}");
+        assert_eq!(runs(&m, &rt, &core), ["base", "user"]);
+
+        m.run(&mut rt, &mut core, "start", Some("boss"));
+        m.run(&mut rt, &mut core, "start", Some("needy"));
+        assert_eq!(runs(&m, &rt, &core), ["base", "user", "boss", "needed", "needy"]);
+        m.run(&mut rt, &mut core, "stop", Some("needy"));
+        assert_eq!(runs(&m, &rt, &core), ["base", "user", "boss"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     /// A resource sold for FiveM with its scripts encrypted: one line that says so, not a syntax error for each.
     #[test]
