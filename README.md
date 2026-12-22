@@ -116,6 +116,7 @@ blips, admin...) live in [server-data](https://github.com/VI-MP/server-data).
 | [`proto/`](proto/) | The wire protocol both sides share ([docs/PROTOCOL.md](docs/PROTOCOL.md)) | Rust |
 | [`cli/`](cli/) | `vidino.exe`: the launcher window, the `vidino` command line and the updater | Rust |
 | [`launcher/`](launcher/) | The launcher's page, shown by `vidino.exe` in WebView2 | HTML, JS |
+| [`web/`](web/README.md) | A web page that presents VI-DINO, with the launcher's look: a folder ready to upload | HTML, JS |
 | [`bot/`](bot/) | `vidino-bot`, fake players for testing on one PC | Rust |
 | [`server-data/`](https://github.com/VI-MP/server-data) | Example server and default resources (git submodule) | Lua |
 | [`dotnet/`](dotnet/) | The C# API for resources | C# |

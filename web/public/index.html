@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VI-DINO · Multiplayer for GTA VI on PC</title>
+<meta name="description" content="Play GTA VI on PC with your people: dedicated servers, voice chat and FiveM-style scripts. Free and open source. A fan project.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#1f1e1d">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="VI-DINO">
+<meta property="og:title" content="VI-DINO · Multiplayer for GTA VI on PC">
+<meta property="og:description" content="Play GTA VI on PC with your people: dedicated servers, voice chat and FiveM-style scripts. Free and open source. A fan project.">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="icon-32.png" sizes="32x32" type="image/png">
+<link rel="icon" href="icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preload" href="fonts/figtree-800.ttf" as="font" type="font/ttf" crossorigin>
+<link rel="preload" href="fonts/inter-400.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js');try{var l=localStorage.getItem('vidino-lang')||(navigator.languages||[navigator.language])[0].slice(0,2).toLowerCase();if(["es"].indexOf(l)>=0)location.replace(l+'/'+(/^http/.test(location.protocol)?'':'index.html')+location.hash)}catch(e){}</script>
+<link rel="stylesheet" href="site.css?v=5e0e882d18">
+<script src="site.js?v=7f2a25ab0b" defer></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true"><symbol id="i-home" viewBox="0 0 24 24"><path d="M3.5 10.5 12 4l8.5 6.500V19a1.500 1.500 0 0 1-1.500 1.500h-4.500v-6h-5v6H5A1.500 1.500 0 0 1 3.500 19z"/></symbol><symbol id="i-window" viewBox="0 0 24 24"><rect x="3" y="4.500" width="18" height="15" rx="2"/><path d="M3 9h18M6 6.800h.01M8.600 6.800h.01"/></symbol><symbol id="i-pad" viewBox="0 0 24 24"><rect x="2.500" y="7" width="19" height="10.500" rx="5.200"/><path d="M7.500 10.200v4.200M5.400 12.300h4.200"/><circle cx="15.600" cy="11.200" r=".6" fill="currentColor"/><circle cx="17.800" cy="13.400" r=".6" fill="currentColor"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7.500 4.800v14.400a.8.8 0 0 0 1.200.7l11.400-7.200a.8.8 0 0 0 0-1.400L8.700 4.100a.8.8 0 0 0-1.200.7z" fill="currentColor" stroke="none"/></symbol><symbol id="i-keys" viewBox="0 0 24 24"><rect x="2.500" y="6" width="19" height="12" rx="2"/><path d="M6.500 10h.01M10 10h.01M14 10h.01M17.500 10h.01M7.500 14h9"/></symbol><symbol id="i-server" viewBox="0 0 24 24"><rect x="3.500" y="4" width="17" height="7" rx="1.800"/><rect x="3.500" y="13" width="17" height="7" rx="1.800"/><path d="M7.500 7.500h.01M7.500 16.500h.01M11 7.500h5M11 16.500h5"/></symbol><symbol id="i-box" viewBox="0 0 24 24"><path d="m12 2.800 8.200 4.500v9.400L12 21.200l-8.200-4.500V7.300z"/><path d="M3.800 7.300 12 11.800l8.200-4.500M12 11.800v9.400"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.200 19.500 6v5.600c0 4.500-3.100 8-7.500 9.400-4.400-1.400-7.500-4.900-7.500-9.400V6z"/><path d="m8.800 12.200 2.200 2.200 4.400-4.500"/></symbol><symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.200"/><path d="M9.600 9.400a2.500 2.500 0 0 1 4.900.7c0 1.700-2.500 2.200-2.500 3.800"/><circle cx="12" cy="17" r=".7" fill="currentColor" stroke="none"/></symbol><symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.500" r="3.500"/><path d="M2.800 19.500a6.200 6.200 0 0 1 12.400 0M15.800 5.400a3.500 3.500 0 0 1 0 6.200M17.600 14.400a6.200 6.200 0 0 1 3.600 5.100"/></symbol><symbol id="i-get" viewBox="0 0 24 24"><path d="M12 3.500v11.500M7 10.500l5 5 5-5M4.500 20h15"/></symbol><symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a13.500 13.500 0 0 1 0 18M12 3a13.500 13.500 0 0 0 0 18"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5.500 6.500 6.500L9 18.500"/></symbol><symbol id="i-down" viewBox="0 0 24 24"><path d="m5.500 9 6.500 6.500L18.500 9"/></symbol><symbol id="i-out" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-8.500 8.500M18 13.500V18a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4.500"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.500" y="8.500" width="11.500" height="11.500" rx="2"/><path d="M15.500 8.500V6A1.500 1.500 0 0 0 14 4.500H6A1.500 1.500 0 0 0 4.500 6v8A1.500 1.500 0 0 0 6 15.500h2.500"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M6.500 6.500l11 11M17.500 6.500l-11 11"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol><symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.800"/><path d="m20 20-4-4M11 8v6M8 11h6"/></symbol><symbol id="i-wand" viewBox="0 0 24 24"><path d="m12 3.500 1.700 4.900 4.900 1.700-4.900 1.700L12 16.700l-1.700-4.900-4.900-1.700 4.900-1.700z"/><path d="m18.500 15 .7 1.900 1.900.7-1.900.7-.7 1.900-.7-1.900-1.900-.7 1.900-.7z"/></symbol><symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h3.500l2.500-7 5 14 2.500-7H21"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 6.500A2.500 2.500 0 0 1 6.500 4h11A2.500 2.500 0 0 1 20 6.500v7a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 4v-4A2.500 2.500 0 0 1 4 13.500z"/><path d="M8.500 10h.01M12 10h.01M15.500 10h.01"/></symbol><symbol id="i-windows" viewBox="0 0 24 24"><path d="M4 5.900 11 4.900v6.500H4zM12.500 4.700 20 3.600v7.800h-7.500zM4 12.900h7v6.500l-7-1zM12.500 12.900H20v7.800l-7.500-1.100z" fill="currentColor" stroke="none"/></symbol><symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .3a12 12 0 0 0-3.800 23.380c.6.120.830-.260.830-.570L9 21.070c-3.340.720-4.040-1.610-4.040-1.610-.550-1.390-1.340-1.760-1.340-1.760-1.080-.740.090-.730.090-.730 1.200.090 1.830 1.240 1.830 1.240 1.080 1.830 2.810 1.300 3.500 1 .1-.780.420-1.310.760-1.610-2.670-.3-5.470-1.330-5.470-5.930 0-1.310.470-2.380 1.240-3.220-.140-.3-.540-1.520.1-3.180 0 0 1.010-.320 3.300 1.230a11.500 11.500 0 0 1 6 0c2.280-1.550 3.290-1.230 3.290-1.230.640 1.660.240 2.880.120 3.180a4.650 4.650 0 0 1 1.230 3.220c0 4.610-2.800 5.620-5.480 5.920.420.360.810 1.100.810 2.220l-.010 3.290c0 .310.2.690.820.570A12 12 0 0 0 12 .3z" transform="translate(1.200 1.200) scale(.9)"/></symbol><symbol id="i-discord" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M19.600 5.300a16.600 16.600 0 0 0-4.100-1.300l-.5 1a15.400 15.400 0 0 0-4.600 0l-.5-1a16.500 16.500 0 0 0-4.100 1.300C3.200 9.200 2.500 13 2.900 16.800a16.700 16.700 0 0 0 5 2.500l1.100-1.700a10.800 10.800 0 0 1-1.700-.8l.4-.3a11.900 11.900 0 0 0 10.200 0l.4.3c-.5.3-1.100.6-1.700.8l1.100 1.700a16.600 16.600 0 0 0 5-2.500c.5-4.400-.7-8.200-3.100-11.500zM9 14.500c-1 0-1.800-.9-1.800-2s.8-2 1.800-2 1.800.9 1.800 2-.8 2-1.800 2zm6 0c-1 0-1.800-.9-1.800-2s.8-2 1.800-2 1.800.9 1.800 2-.8 2-1.800 2z"/></symbol></svg>
+<a class="skip" href="#main">Skip to the content</a>
+<div class="shell" id="shell">
+
+<aside class="side" id="side">
+  <div class="brand"><a href="#home" class="brand-link"><span class="mark"><img src="art/logo.webp" width="38" height="38" alt=""></span><span class="brand-text"><b>VI-<em>DINO</em></b><span>Multiplayer</span></span></a><span class="ver">v0.3.7-beta.1</span>
+    <button type="button" class="ib side-close" data-menu="close" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="side-body">
+    <a class="get-card" href="https://github.com/VI-MP/VI-MP/releases/latest" target="_blank" rel="noopener"><span class="av"><svg class="ico" aria-hidden="true"><use href="#i-get"/></svg></span><span class="get-text"><b>Download <bdi class="nb">VI-DINO</bdi></b><span>Windows 10 and 11 · free</span></span><svg class="ico" aria-hidden="true"><use href="#i-right"/></svg><span class="sr"> (opens another site)</span></a>
+    <nav aria-label="Sections of the page">
+      <small><bdi class="nb">VI-DINO</bdi></small>
+      <a href="#home" data-at="home" aria-current="true"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
+      <a href="#launcher" data-at="launcher" ><svg class="ico" aria-hidden="true"><use href="#i-window"/></svg><span>The launcher</span></a>
+      <a href="#features" data-at="features" ><svg class="ico" aria-hidden="true"><use href="#i-pad"/></svg><span>In the game</span></a>
+      <small>Play</small>
+      <a href="#start" data-at="start" ><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg><span>Get started</span></a>
+      <a href="#keys" data-at="keys" ><svg class="ico" aria-hidden="true"><use href="#i-keys"/></svg><span>Keys</span></a>
+      <small>Your server</small>
+      <a href="#host" data-at="host" ><svg class="ico" aria-hidden="true"><use href="#i-server"/></svg><span>Host a server</span></a>
+      <a href="#resources" data-at="resources" ><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg><span>Resources</span></a>
+      <small>Help</small>
+      <a href="#security" data-at="security" ><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg><span>Security</span></a>
+      <a href="#questions" data-at="questions" ><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg><span>Questions</span></a>
+      <a href="#community" data-at="community" ><svg class="ico" aria-hidden="true"><use href="#i-users"/></svg><span>Community</span></a>
+    </nav>
+  </div>
+  <div class="side-foot">
+    <section class="pc" id="pc" aria-label="Your PC" hidden data-texts="{&quot;windows&quot;:&quot;Compatible&quot;,&quot;mac&quot;:&quot;Test build&quot;,&quot;linux&quot;:&quot;Server only&quot;,&quot;phone&quot;:&quot;Open it on your PC&quot;,&quot;other&quot;:&quot;Windows needed&quot;,&quot;phone.name&quot;:&quot;Phone or tablet&quot;,&quot;other.name&quot;:&quot;Unknown&quot;}">
+      <div class="pc-head"><span>Your PC</span><b id="pc-state"><i></i><span>Not checked</span></b></div>
+      <div class="pc-row"><i></i><span>System</span><b id="pc-system">–</b></div>
+      <div class="pc-row"><i class="own"></i><span>GTA VI</span><b>your own copy</b></div>
+      <p>Your browser says it here; nothing is sent.</p>
+    </section>
+    <div class="side-links"><a href="https://discord.gg/PAAVfqVw6M" class="" target="_blank" rel="noopener">Discord<span class="sr"> (opens another site)</span></a><a href="https://fluxer.gg/d1mOVKb1" class="" target="_blank" rel="noopener">Fluxer<span class="sr"> (opens another site)</span></a><a href="https://github.com/VI-MP/VI-MP" class="" target="_blank" rel="noopener">GitHub<span class="sr"> (opens another site)</span></a></div>
+    <p class="fan">Fan project, not affiliated with Rockstar Games or Take-Two</p>
+  </div>
+</aside>
+<div class="veil" data-menu="close"></div>
+
+<div class="column">
+<header class="top">
+  <button type="button" class="ib top-menu" data-menu="open" aria-label="Open the menu" aria-controls="side" aria-expanded="false"><svg class="ico" aria-hidden="true"><use href="#i-menu"/></svg></button>
+  <a href="#home" class="top-brand"><img src="art/logo.webp" width="32" height="32" alt="VI-DINO"></a>
+  <div class="crumbs" aria-hidden="true"><span class="crumb-ico" id="crumb-ico"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg></span><span><bdi class="nb">VI-DINO</bdi></span><svg class="ico" aria-hidden="true"><use href="#i-right"/></svg><b id="crumb">Home</b></div>
+  <div class="top-end"><div class="langs" role="group" aria-label="Language"><a href="#home" hreflang="en" lang="en" data-lang="en" aria-current="true" title="English">EN</a><a href="es/" hreflang="es" lang="es" data-lang="es"  title="Español">ES</a></div><span class="sep"></span>
+    <a href="https://discord.gg/PAAVfqVw6M" class="ib" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg><span class="sr">Discord</span><span class="sr"> (opens another site)</span></a><a href="https://github.com/VI-MP/VI-MP" class="ib" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-github"/></svg><span class="sr">GitHub</span><span class="sr"> (opens another site)</span></a>
+    <a href="https://github.com/VI-MP/VI-MP/releases/latest" class="btn primary small" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-get"/></svg><span>Download</span><span class="sr"> (opens another site)</span></a></div>
+</header>
+
+<main id="main">
+
+<section class="hero" id="home" data-section aria-labelledby="home-t">
+  <div class="hero-text">
+    <p class="eyebrow"><i></i><i></i><span>Multiplayer for GTA VI on PC</span></p>
+    <h1 id="home-t">GTA VI on PC, <em>with your people</em></h1>
+    <p class="hero-sub"><bdi class="nb">VI-DINO</bdi> adds dedicated servers, voice chat and scripts to your game. Pick a server in the launcher, press Connect and you land in freeroam with everyone else.</p>
+    <ul class="chips"><li class="ok"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg>Free and open source</li><li><svg class="ico" aria-hidden="true"><use href="#i-windows"/></svg>Windows 10 and 11</li><li class="warn"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg>In development: expect bugs</li></ul>
+    <div class="btns"><a href="https://github.com/VI-MP/VI-MP/releases/latest" class="btn primary big shine" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-get"/></svg><span>Download <bdi class="nb">VI-DINO</bdi></span><span class="sr"> (opens another site)</span></a><a class="btn ghost big" href="#start"><span>How to start</span><svg class="ico" aria-hidden="true"><use href="#i-right"/></svg></a></div>
+  </div>
+  <div class="hero-art"><img src="art/hero.webp" width="1100" height="773" alt="A little orange dinosaur in sunglasses driving a convertible with its friends, with palm trees and the sun behind them" decoding="async" fetchpriority="high"></div>
+</section>
+
+<ul class="facts">
+  <li data-in><b>5</b><span>languages in the launcher</span></li>
+  <li data-in style="--i:1"><b>3</b><span>script languages: Lua, JavaScript and C#</span></li>
+  <li data-in style="--i:2"><b>1</b><span>port to open on your server: 7788</span></li>
+  <li data-in style="--i:3"><b>0</b><span>changes to your story: you play in a folder apart</span></li>
+</ul>
+
+<section id="launcher" data-section aria-labelledby="launcher-t">
+  <header class="head"><div><p class="eyebrow"><i></i><i></i><span>The launcher</span></p><h2 id="launcher-t">Everything in one window</h2><p>Real pictures of the window, with sample servers.</p></div></header>
+  <div class="show" data-show>
+    <div class="show-bar"><div class="seg" role="tablist" aria-label="Pages of the launcher"><a href="shots/servers.en.webp" role="tab" id="tab-servers" aria-controls="shot" aria-selected="true"  data-text="Public, saved and local servers, with their players, region and ping. Select one to see who is playing, then press Connect.">Servers</a><a href="shots/host.en.webp" role="tab" id="tab-host" aria-controls="shot" aria-selected="false" tabindex="-1" data-text="The name, password, port and resources of your own server. Save it and start it without opening a file.">Host server</a><a href="shots/resources.en.webp" role="tab" id="tab-resources" aria-controls="shot" aria-selected="false" tabindex="-1" data-text="Scripts, HUDs and themes from the resource hub, installed with one click.">Resources</a><a href="shots/settings.en.webp" role="tab" id="tab-settings" aria-controls="shot" aria-selected="false" tabindex="-1" data-text="Your game, the updates, your microphone and your keys, each with its explanation.">Settings</a></div></div>
+    <figure id="shot" role="tabpanel" aria-labelledby="tab-servers" data-in>
+      <a class="frame" href="shots/servers.en.webp" data-zoom aria-label="See it larger"><img src="shots/servers.en.webp" width="2160" height="1290" alt="Servers. Public, saved and local servers, with their players, region and ping. Select one to see who is playing, then press Connect." loading="lazy" decoding="async"><span class="frame-zoom"><svg class="ico" aria-hidden="true"><use href="#i-zoom"/></svg></span></a>
+      <figcaption aria-live="polite"><b>Servers</b><span>Public, saved and local servers, with their players, region and ping. Select one to see who is playing, then press Connect.</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="start" data-section aria-labelledby="start-t">
+  <header class="head"><div><p class="eyebrow"><i></i><i></i><span>Three steps</span></p><h2 id="start-t">From the download to freeroam</h2></div><a href="https://github.com/VI-MP/VI-MP/blob/main/docs/PLAYING.md" class="btn ghost small" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-out"/></svg><span>Guide for players</span><span class="sr"> (opens another site)</span></a></header>
+  <ol class="grid three">
+    <li class="card step" data-in style="--i:0"><div class="mini"><img src="art/download.webp" width="508" height="560" alt="" decoding="async" loading="lazy"></div>
+      <h3><small>STEP 1</small>Download and install</h3><p>Open the installer: it asks for no administrator rights. Prefer a plain folder? There is a .zip too.</p><ul class="chips"><li><svg class="ico" aria-hidden="true"><use href="#i-windows"/></svg>About 8 MB</li></ul></li>
+    <li class="card step" data-in style="--i:1"><div class="mini"><img src="art/resources.webp" width="460" height="560" alt="" decoding="async" loading="lazy"></div>
+      <h3><small>STEP 2</small>Set it up once</h3><p>Quick setup looks for the build you play with, checks your game and asks for your name. Each thing it finds gets a tick.</p><ul class="chips"><li><svg class="ico" aria-hidden="true"><use href="#i-wand"/></svg>Quick setup</li></ul></li>
+    <li class="card step" data-in style="--i:2"><div class="mini"><img src="art/join.webp" width="560" height="522" alt="" decoding="async" loading="lazy"></div>
+      <h3><small>STEP 3</small>Pick a server and connect</h3><p>Choose one from the list or type its IP. The launcher puts <bdi class="nb">VI-DINO</bdi> in the game and opens it in freeroam.</p><ul class="chips"><li><svg class="ico" aria-hidden="true"><use href="#i-play"/></svg>Or press Enter</li></ul></li>
+  </ol>
+  <div class="card needs" data-in>
+    <div class="card-head"><span class="card-ico"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg></span><div><h3>What you need</h3><p><bdi class="nb">VI-DINO</bdi> brings neither the game nor the build that runs it.</p></div></div>
+    <ul><li><span class="round"><svg class="ico" aria-hidden="true"><use href="#i-pad"/></svg></span><div><b>Your own copy of GTA VI</b><span>Version 1.0.2.1.</span></div></li><li><span class="round"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg></span><div><b>A build that already runs it on your PC</b><span>DinoLauncher and larp are the tested ones. VIctory, Darner and others should work too.</span></div></li><li><span class="round"><svg class="ico" aria-hidden="true"><use href="#i-windows"/></svg></span><div><b>Windows 10 or 11, 64-bit</b><span>With WebView2, which Windows already has.</span></div></li></ul>
+  </div>
+</section>
+
+<section id="features" data-section aria-labelledby="features-t">
+  <header class="head"><div><p class="eyebrow"><i></i><i></i><span>In the game</span></p><h2 id="features-t">What you can do today</h2><p><bdi class="nb">VI-DINO</bdi> is in development: new things arrive with each version, and some still break.</p></div></header>
+  <ul class="grid three">
+    <li class="card feature" data-in style="--i:0"><div class="mini"><img src="art/together.webp" width="560" height="375" alt="" decoding="async" loading="lazy"></div><h3>Play with the others</h3><p>They walk, drive, aim and shoot in your game, with their name over their head. The people in the streets near you are shared too.</p></li>
+    <li class="card feature" data-in style="--i:1"><div class="mini"><img src="art/voice.webp" width="560" height="481" alt="" decoding="async" loading="lazy"></div><h3>Talk or write</h3><p>Voice for those nearby, with a key or an open microphone, and a text chat. Each server decides which ones it has.</p></li>
+    <li class="card feature" data-in style="--i:2"><div class="mini"><img src="art/servers.webp" width="560" height="534" alt="" decoding="async" loading="lazy"></div><h3>Get in, there is room</h3><p>Drive your car or get in someone else's as a passenger with G. Scripts can bring cars of their own.</p></li>
+    <li class="card feature" data-in style="--i:0"><div class="mini"><img src="art/world.webp" width="457" height="560" alt="" decoding="async" loading="lazy"></div><h3>A server for each group</h3><p>Open to everyone, with a password or only on your own network. The list shows players and ping.</p></li>
+    <li class="card feature" data-in style="--i:1"><div class="mini"><img src="art/scripts.webp" width="555" height="560" alt="" decoding="async" loading="lazy"></div><h3>Scripts like FiveM's</h3><p>The same fxmanifest.lua, server.cfg, events and exports. Lua is always there; JavaScript and C#, when the server turns them on.</p></li>
+    <li class="card feature" data-in style="--i:2"><div class="mini"><img src="art/update.webp" width="418" height="420" alt="" decoding="async" loading="lazy"></div><h3>Always up to date</h3><p>It updates itself, and checks every download with SHA-256 before installing it. Want new things first? Switch to Beta.</p></li>
+  </ul>
+  <div class="card keys" id="keys" data-section data-in>
+    <div class="card-head"><span class="card-ico"><svg class="ico" aria-hidden="true"><use href="#i-keys"/></svg></span><div><h3>The keys you will use</h3><p>You can change them in the launcher's Settings.</p></div></div>
+    <dl><div><dt><kbd>Enter</kbd></dt><dd>Text chat</dd></div><div><dt><kbd>N</kbd></dt><dd>Hold to talk</dd></div><div><dt><kbd>G</kbd></dt><dd>Get in as a passenger</dd></div><div><dt><kbd>F2</kbd></dt><dd><bdi class="nb">VI-DINO</bdi> menu</dd></div><div><dt><kbd>F3</kbd></dt><dd>Player list</dd></div><div><dt><kbd>F8</kbd></dt><dd>Console</dd></div></dl>
+  </div>
+</section>
+
+<section id="host" data-section aria-labelledby="host-t">
+  <header class="head"><div><p class="eyebrow"><i></i><i></i><span>Your server</span></p><h2 id="host-t">Set up your own server</h2><p>From the launcher in a couple of clicks, or on a machine that is always on.</p></div><a href="https://vimp.app/host" class="btn ghost small" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-out"/></svg><span>Hosting guide</span><span class="sr"> (opens another site)</span></a></header>
+  <div class="split">
+    <div class="card glow" data-in>
+      <div class="mini big"><img src="art/host.webp" width="490" height="560" alt="" decoding="async" loading="lazy"></div>
+      <h3>From the launcher</h3><p>Host server writes the settings, starts the server and shows you who comes in. It runs while the window is open.</p>
+      <ul class="points"><li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>One port to open: 7788, UDP and TCP</span></li><li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>Password, admins, kick and ban</span></li><li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>The PC that hosts does not need the game</span></li><li><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><span>In the public list only if you want</span></li></ul>
+    </div>
+    <div class="stack" data-in style="--i:1">
+      <div class="code" data-tabs>
+      <div class="code-head"><span class="dots"><i></i><i></i><i></i></span><div class="code-tabs" role="tablist" aria-label="Examples to run a server"><button type="button" role="tab" aria-selected="true" >server.cfg</button><button type="button" role="tab" aria-selected="false" tabindex="-1">Windows</button><button type="button" role="tab" aria-selected="false" tabindex="-1">Linux</button></div>
+        <button type="button" class="copy" data-copy data-done="Copied"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+      <pre role="tabpanel" aria-label="server.cfg" tabindex="0" ><code><i class="c"># Who can come in: everyone, on port 7788</i>
+<i class="k">endpoint_add_udp</i> <i class="s">&quot;0.0.0.0:7788&quot;</i>
+<i class="k">endpoint_add_tcp</i> <i class="s">&quot;0.0.0.0:7788&quot;</i>
+
+<i class="k">set</i> sv_hostname <i class="s">&quot;My VI-DINO server&quot;</i>
+<i class="k">set</i> sv_maxclients 32
+<i class="k">sets</i> tags <i class="s">&quot;freeroam, english&quot;</i>
+<i class="k">set</i> vidino_pvp <i class="s">&quot;opt-in&quot;</i>
+
+<i class="c"># What it has</i>
+<i class="k">ensure</i> chat
+<i class="k">ensure</i> playerlist
+<i class="k">ensure</i> playernames
+<i class="k">ensure</i> voice
+<i class="k">ensure</i> admin</code></pre><pre role="tabpanel" aria-label="Windows" tabindex="0" data-off><code><i class="c"># The .zip of VI-DINO has an example in server\</i>
+vidino-server --cfg server\server.cfg --bind 0.0.0.0:7788</code></pre><pre role="tabpanel" aria-label="Linux" tabindex="0" data-off><code><i class="k">curl</i> -LO https://github.com/VI-MP/VI-MP/releases/download/v0.3.7-beta.1/VI-DINO-server-v0.3.7-beta.1-linux-x64.tar.gz
+<i class="k">tar</i> xzf VI-DINO-server-v0.3.7-beta.1-linux-x64.tar.gz
+<i class="k">cd</i> VI-DINO-server-v0.3.7-beta.1-linux-x64
+./start.sh</code></pre>
+    </div>
+      <div class="card row-card"><span class="card-ico"><svg class="ico" aria-hidden="true"><use href="#i-server"/></svg></span><div><h3>Always on</h3><p>The server also comes alone, for Windows and Linux: for a VPS or a panel such as Pterodactyl.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="resources" data-section aria-labelledby="resources-t">
+  <header class="head"><div><p class="eyebrow"><i></i><i></i><span>Resources</span></p><h2 id="resources-t">Make it yours with scripts</h2><p>A resource is a folder with its fxmanifest.lua and its scripts. Install one from the launcher, or write yours.</p></div><a href="https://github.com/VI-MP/VI-MP/blob/main/docs/RESOURCES.md" class="btn ghost small" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-out"/></svg><span>Scripting guide</span><span class="sr"> (opens another site)</span></a></header>
+  <div class="split flip">
+    <div class="stack" data-in style="--i:1"><div class="code" data-tabs>
+      <div class="code-head"><span class="dots"><i></i><i></i><i></i></span><div class="code-tabs" role="tablist" aria-label="Example of a resource"><button type="button" role="tab" aria-selected="true" >server.lua</button><button type="button" role="tab" aria-selected="false" tabindex="-1">fxmanifest.lua</button></div>
+        <button type="button" class="copy" data-copy data-done="Copied"><svg class="ico" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy</span></button></div>
+      <pre role="tabpanel" aria-label="server.lua" tabindex="0" ><code><i class="k">local</i> <i class="k">function</i> say(to, text)
+    TriggerClientEvent(<i class="s">'chat:addMessage'</i>, to, { args = { <i class="s">'Server'</i>, text } })
+<i class="k">end</i>
+
+<i class="c">-- Someone joins: everyone reads it in the chat.</i>
+AddEventHandler(<i class="s">'playerJoining'</i>, <i class="k">function</i>()
+    say(-1, GetPlayerName(source) .. <i class="s">' just arrived'</i>)
+<i class="k">end</i>)
+
+<i class="c">-- /hello answers only whoever typed it.</i>
+RegisterCommand(<i class="s">'hello'</i>, <i class="k">function</i>(source)
+    say(source, <i class="s">'Hi, '</i> .. GetPlayerName(source) .. <i class="s">'!'</i>)
+<i class="k">end</i>)</code></pre><pre role="tabpanel" aria-label="fxmanifest.lua" tabindex="0" data-off><code><i class="k">fx_version</i> <i class="s">'cerulean'</i>
+<i class="k">game</i> <i class="s">'common'</i>
+
+<i class="k">server_script</i> <i class="s">'server.lua'</i></code></pre>
+    </div>
+      <div class="card chat"><h3><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg>What the chat shows when Ana comes in</h3><ul><li><b>Server</b>Ana just arrived</li><li class="typed">/hello</li><li><b>Server</b>Hi, Ana!</li></ul></div></div>
+    <div class="card glow" data-in>
+      <div class="mini big"><img src="art/resources.webp" width="460" height="560" alt="" decoding="async" loading="lazy"></div>
+      <h3>The basics, ready</h3><p>The example server brings these. Each one is a line of server.cfg: take away the ones you do not want.</p>
+      <ul class="tags"><li>chat</li><li>playerlist</li><li>playernames</li><li>playerblips</li><li>voice</li><li>pvp</li><li>admin</li><li>sessionmanager</li><li>spawnmanager</li><li>oxmysql</li><li>mysql-async</li></ul>
+      <div class="btns"><a href="https://resources.vimp.app" class="btn ink" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-box"/></svg><span>See the resources</span><span class="sr"> (opens another site)</span></a></div>
+    </div>
+  </div>
+</section>
+
+<section id="security" data-section aria-labelledby="security-t">
+  <div class="band" data-in>
+    <div class="band-text"><p class="eyebrow"><i></i><i></i><span>Security</span></p><h2 id="security-t">Open, so you can check it</h2><p>The code is public, and one page says what <bdi class="nb">VI-DINO</bdi> writes on your PC and who it talks to.</p>
+      <ul class="four"><li class="ok"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><div><b>No administrator rights</b><span>The installer and the launcher run as any other program of yours.</span></div></li><li class="ok"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><div><b>Checked downloads</b><span>Each update is compared with its SHA-256 before it is installed.</span></div></li><li class="ok"><svg class="ico" aria-hidden="true"><use href="#i-check"/></svg><div><b>Your story, apart</b><span>On a server you play from a folder of <bdi class="nb">VI-DINO</bdi>'s own. Your saves stay as they are.</span></div></li><li class="warn"><svg class="ico" aria-hidden="true"><use href="#i-windows"/></svg><div><b>Windows may warn you</b><span><bdi class="nb">VI-DINO</bdi> is not signed yet, so SmartScreen may stop it: More info &gt; Run anyway.</span></div></li></ul>
+      <div class="btns"><a href="https://github.com/VI-MP/VI-MP/blob/main/docs/SECURITY.md" class="btn ghost" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-shield"/></svg><span>Read the security page</span><span class="sr"> (opens another site)</span></a></div></div>
+    <div class="band-art"><img src="art/security.webp" width="420" height="417" alt="" decoding="async" loading="lazy"></div>
+  </div>
+</section>
+
+<section id="questions" data-section aria-labelledby="questions-t">
+  <header class="head"><div><p class="eyebrow"><i></i><i></i><span>Questions</span></p><h2 id="questions-t">What people ask</h2></div></header>
+  <div class="faq" data-in>
+    <details name="faq" open><summary><span>Do I need to have GTA VI?</span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></summary><div><p>Yes: your own copy, and a build that already runs it on your PC, such as DinoLauncher or larp. <bdi class="nb">VI-DINO</bdi> includes neither of them.</p></div></details>
+    <details name="faq" ><summary><span>Is it official?</span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></summary><div><p>No. It is a fan project, not affiliated with Rockstar Games or Take-Two Interactive, and it contains no files from the game.</p></div></details>
+    <details name="faq" ><summary><span>Is it free?</span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></summary><div><p>Yes. It is free software under the GPL-3.0 license: you can read its code, change it and share it.</p></div></details>
+    <details name="faq" ><summary><span>Will I lose my story?</span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></summary><div><p>No. On a server you start in freeroam from a folder of <bdi class="nb">VI-DINO</bdi>'s own, so your story stays as you left it. It is still an early project: keep a copy of your saves.</p></div></details>
+    <details name="faq" ><summary><span>Do my FiveM scripts work?</span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></summary><div><p>Some do and some do not. Manifests, events, exports and permissions work as in FiveM, but GTA VI is another game and has only some of GTA V's functions. <a href="https://github.com/VI-MP/VI-MP/blob/main/docs/FIVEM-COMPAT.md">The compatibility page</a> says what works.</p></div></details>
+    <details name="faq" ><summary><span>Can I play on a Mac or on Linux?</span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></summary><div><p>For now you need Windows to play. There is a test build of the launcher for Macs with Apple silicon, and the server does run on Linux.</p></div></details>
+    <details name="faq" ><summary><span>My friend cannot get into my server. What do I do?</span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></summary><div><p>Open port 7788, UDP and TCP, in your router and in the firewall, and choose “Network and internet” in Host server. If your provider uses CGNAT, you need a VPS or a network such as Tailscale, ZeroTier or Radmin VPN.</p></div></details>
+    <details name="faq" ><summary><span>How do I remove it?</span><svg class="ico" aria-hidden="true"><use href="#i-down"/></svg></summary><div><p>In Windows: Settings > Apps > <bdi class="nb">VI-DINO</bdi>. If you use the .zip, run <code>vidino remove</code> and delete the folder.</p></div></details>
+  </div>
+</section>
+
+<section id="community" data-section aria-labelledby="community-t">
+  <div class="band night" data-in>
+    <div class="band-text"><p class="eyebrow"><i></i><i></i><span>Community</span></p><h2 id="community-t">Come in, there is room for you</h2><p>Find people to play with, ask for help, tell us what breaks or send your own code.</p>
+      <div class="btns"><a href="https://discord.gg/PAAVfqVw6M" class="btn ink big" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg><span>Join the Discord</span><span class="sr"> (opens another site)</span></a><a href="https://fluxer.gg/d1mOVKb1" class="btn glass big" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-chat"/></svg><span>Fluxer</span><span class="sr"> (opens another site)</span></a><a href="https://github.com/VI-MP/VI-MP" class="btn glass big" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-github"/></svg><span>GitHub</span><span class="sr"> (opens another site)</span></a></div></div>
+    <div class="band-art"><img src="art/community.webp" width="553" height="560" alt="" decoding="async" loading="lazy"></div>
+  </div>
+</section>
+
+</main>
+
+<div class="dock">
+  <div class="dock-what"><span class="light"></span><div><b><bdi class="nb">VI-DINO</bdi> v0.3.7-beta.1</b><small>Windows 10 and 11 · free</small></div></div>
+  <dl><div><dt>Installer</dt><dd>about 8 MB</dd></div><div><dt>Price</dt><dd>Free</dd></div><div><dt>License</dt><dd>GPL-3.0</dd></div></dl>
+  <div class="dock-btns"><a href="https://discord.gg/PAAVfqVw6M" class="btn glass" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-discord"/></svg><span>Discord</span><span class="sr"> (opens another site)</span></a><a href="https://github.com/VI-MP/VI-MP/releases/latest" class="btn primary" target="_blank" rel="noopener"><svg class="ico" aria-hidden="true"><use href="#i-get"/></svg><span>Download</span><span class="sr"> (opens another site)</span></a></div>
+</div>
+
+<footer class="foot">
+  <div class="foot-about"><a href="#home" class="brand-link"><span class="mark"><img src="art/logo.webp" width="38" height="38" alt=""></span><span class="brand-text"><b>VI-<em>DINO</em></b><span>Multiplayer</span></span></a><p>Community multiplayer for GTA VI on PC. Free and open source.</p></div>
+  <div><h2><bdi class="nb">VI-DINO</bdi></h2><ul><li><a href="#launcher">The launcher</a></li><li><a href="#start">Get started</a></li><li><a href="#questions">Questions</a></li><li><a href="https://github.com/VI-MP/VI-MP/releases" class="" target="_blank" rel="noopener">All versions<span class="sr"> (opens another site)</span></a></li></ul></div>
+  <div><h2>Guides</h2><ul><li><a href="https://github.com/VI-MP/VI-MP/blob/main/docs/PLAYING.md" class="" target="_blank" rel="noopener">How to play<span class="sr"> (opens another site)</span></a></li><li><a href="https://vimp.app/host" class="" target="_blank" rel="noopener">Host a server<span class="sr"> (opens another site)</span></a></li><li><a href="https://github.com/VI-MP/VI-MP/blob/main/docs/RESOURCES.md" class="" target="_blank" rel="noopener">Write resources<span class="sr"> (opens another site)</span></a></li><li><a href="https://github.com/VI-MP/VI-MP/blob/main/docs/SECURITY.md" class="" target="_blank" rel="noopener">Security<span class="sr"> (opens another site)</span></a></li></ul></div>
+  <div><h2>Community</h2><ul><li><a href="https://discord.gg/PAAVfqVw6M" class="" target="_blank" rel="noopener">Discord<span class="sr"> (opens another site)</span></a></li><li><a href="https://fluxer.gg/d1mOVKb1" class="" target="_blank" rel="noopener">Fluxer<span class="sr"> (opens another site)</span></a></li><li><a href="https://github.com/VI-MP/VI-MP" class="" target="_blank" rel="noopener">GitHub<span class="sr"> (opens another site)</span></a></li><li><a href="https://github.com/VI-MP/VI-MP/issues" class="" target="_blank" rel="noopener">Report a bug<span class="sr"> (opens another site)</span></a></li></ul></div>
+  <div class="foot-legal"><p><bdi class="nb">VI-DINO</bdi> is a fan project. It is not affiliated with Rockstar Games or Take-Two Interactive, nor endorsed by them. Grand Theft Auto and Rockstar Games are trademarks of Take-Two Interactive. It contains no game files.</p><p>© 2026 <bdi class="nb">VI-DINO</bdi> contributors · GPL-3.0</p></div>
+</footer>
+</div>
+</div>
+
+<dialog class="zoom" id="zoom" aria-label="See it larger"><button type="button" class="ib" data-close aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-close"/></svg></button><img alt="" width="2160" height="1290"></dialog>
+</body>
+</html>

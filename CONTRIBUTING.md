@@ -22,7 +22,7 @@ Thanks for helping. This page is everything you need to get a change merged.
 | Send screenshots | Real captures from a running game or launcher (never renders or generated images), in a pull request to `design/screenshots/` |
 | Share what you found out about a native | Add a note on [vimp.app/natives](https://vimp.app/natives) through [VI-MP/natives](https://github.com/VI-MP/natives#contribute-what-you-found), without sharing your script. Natives whose effect other players should see are what VI-DINO needs to sync |
 | Share a resource | Publish it on [resources.vimp.app](https://resources.vimp.app); default resources live in [VI-MP/server-data](https://github.com/VI-MP/server-data) |
-| Change the website, the server list or the hub | They are other repositories: [web](https://github.com/VI-MP/web), [masterlist](https://github.com/VI-MP/masterlist), [resources](https://github.com/VI-MP/resources) |
+| Change the website, the server list or the hub | They are other repositories: [web](https://github.com/VI-MP/web), [masterlist](https://github.com/VI-MP/masterlist), [resources](https://github.com/VI-MP/resources). The page that presents VI-DINO is here, in [`web/`](web/README.md) |
 | Change VI-DINO itself | Read on |
 
 ## The short version

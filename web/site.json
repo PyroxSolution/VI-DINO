@@ -1,0 +1,17 @@
+{
+  "url": "",
+  "links": {
+    "download": "https://github.com/VI-MP/VI-MP/releases/latest",
+    "releases": "https://github.com/VI-MP/VI-MP/releases",
+    "github": "https://github.com/VI-MP/VI-MP",
+    "issues": "https://github.com/VI-MP/VI-MP/issues",
+    "discord": "https://discord.gg/PAAVfqVw6M",
+    "fluxer": "https://fluxer.gg/d1mOVKb1",
+    "resources": "https://resources.vimp.app",
+    "host": "https://vimp.app/host",
+    "playing": "https://github.com/VI-MP/VI-MP/blob/main/docs/PLAYING.md",
+    "scripting": "https://github.com/VI-MP/VI-MP/blob/main/docs/RESOURCES.md",
+    "security": "https://github.com/VI-MP/VI-MP/blob/main/docs/SECURITY.md",
+    "compat": "https://github.com/VI-MP/VI-MP/blob/main/docs/FIVEM-COMPAT.md"
+  }
+}
