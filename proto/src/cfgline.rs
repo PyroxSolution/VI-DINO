@@ -26,6 +26,14 @@ pub fn lines(mut src: &str) -> impl Iterator<Item = Line<'_>> {
     })
 }
 
+/// `value` as it goes in a line, for `lines` to read it back: JSON as it is, the rest in double quotes.
+pub fn quoted(value: &str) -> String {
+    if json_end(value) == Some(value.len()) {
+        return value.to_string();
+    }
+    format!("\"{}\"", value.replace(['\r', '\n'], " ").replace('"', "\\\""))
+}
+
 /// The first line of `src`, and what comes after it.
 ///
 /// - A comment is a `#` or a `//` where a word starts: after a space, or right after a closing quote. Inside quotes, or
@@ -238,6 +246,29 @@ mod tests {
         assert_eq!(all[0].words[2], "[\r\n    [\"cola\", 1, 1], \r\n    [\"money #2\", 1, 50]\r\n]");
         assert!(all[0].code.ends_with(']') && all[0].text.ends_with("# note"));
         assert_eq!((all[1].code, all[2].code, all[3].code), ("ensure chat", "set d [", "ensure voice"));
+    }
+
+    #[test]
+    fn a_value_is_read_back_as_it_was() {
+        for value in [
+            "", "plain", " two  words ", "#1234", "a # b // c", "'single'", "¿Qué? ñ", r#"hunter "2""#, "\"",
+            // A backslash before a quote, before the end, and both.
+            r#"a\"b"#, r"D:\my server\", r#"a"b\"#, r#"a\""#,
+            r##"{ "a": "#1", "b": [1, true] }"##, "[1,\n 2]", "[]", "[qb]", r#"{"a": 1} and more"#,
+        ] {
+            let line = format!("set a {}", quoted(value));
+            assert_eq!(words(&line), ["set", "a", value], "{line}");
+        }
+        assert_eq!(quoted("two\nlines"), "\"two lines\"");
+        // Whatever is in it: all the values of up to five of these.
+        let mut all = vec![String::new()];
+        for _ in 0..5 {
+            let longer = |v: &String| ["a", " ", "\"", "'", "\\", "#", "//", "[", "]", "{", "}"].map(|p| format!("{v}{p}"));
+            all = all.iter().flat_map(longer).collect();
+            for value in &all {
+                assert_eq!(words(&format!("set a {}", quoted(value))), ["set", "a", value]);
+            }
+        }
     }
 
     #[test]

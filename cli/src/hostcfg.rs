@@ -5,7 +5,7 @@
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use vidino_proto::{names, DEFAULT_PORT, DEFAULT_RANGE, DEFAULT_TICK_HZ, MAX_RANGE, MAX_TICK_HZ, MIN_RANGE, MIN_TICK_HZ};
+use vidino_proto::{cfgline, names, DEFAULT_PORT, DEFAULT_RANGE, DEFAULT_TICK_HZ, MAX_RANGE, MAX_TICK_HZ, MIN_RANGE, MIN_TICK_HZ};
 
 /// Where a hosted server puts freeroam players unless told otherwise: a beach in Vice City.
 pub const DEFAULT_SPAWN: &str = "-2283.9,-5936.5,2.9,0";
@@ -57,18 +57,19 @@ impl HostCfg {
     /// Reads a server.cfg; what is missing keeps `defaults`.
     pub fn parse(text: &str, defaults: HostCfg) -> HostCfg {
         let mut c = HostCfg { ensure: Vec::new(), convars: Vec::new(), extra: Vec::new(), ..defaults };
-        for raw in text.lines() {
-            let line = raw.trim();
-            if line.is_empty() || line.starts_with('#') || line.starts_with("//") {
-                continue;
-            }
-            let w = words(line);
+        for line in cfgline::lines(text) {
+            let w = &line.words;
             let cmd = w[0].to_ascii_lowercase();
             // `set sv_hostname x` and `sv_hostname x` are the same convar, and so are `vimp_range` and `vidino_range`
             // (names.rs): saving gives it the name of today.
             let name = w.get(1).map(|n| names::convar(n).into_owned()).unwrap_or_default();
+            // `sv_password #1234`: a comment, for the server too. Older versions took it for the value, so the screen
+            // shows it, and saving puts it in quotes.
+            let said = line.text.strip_prefix(line.code).unwrap_or_default().trim();
             let (key, val) = match (cmd.as_str(), w.len()) {
+                ("set", 2) if !said.is_empty() => (name.to_ascii_lowercase(), said.to_string()),
                 ("set", n) if n >= 3 => (name.to_ascii_lowercase(), w[2..].join(" ")),
+                (k, 1) if k.starts_with("sv_") && !said.is_empty() => (k.to_string(), said.to_string()),
                 (k, n) if n >= 2 && k.starts_with("sv_") => (k.to_string(), w[1..].join(" ")),
                 _ => (String::new(), String::new()),
             };
@@ -80,7 +81,9 @@ impl HostCfg {
                 (_, "vidino_resources") => c.resources = val,
                 (_, "vidino_tick_hz") => c.tick_hz = val.trim().parse().unwrap_or(c.tick_hz),
                 (_, "vidino_range") => c.range = val.trim().parse::<f32>().map(|r| r.round() as u32).unwrap_or(c.range),
-                ("set", _) => c.convars.push((name, val)),
+                // JSON may take several lines, and the screen has one for a value: only blanks are lost.
+                ("set", _) if val.contains('\n') => c.convars.push((name, val.lines().map(str::trim).collect::<Vec<_>>().join(" "))),
+                ("set", _) if w.len() >= 3 => c.convars.push((name, val)),
                 ("ensure" | "start", _) if w.len() >= 2 => {
                     if !c.ensure.contains(&w[1]) {
                         c.ensure.push(w[1].clone());
@@ -93,7 +96,7 @@ impl HostCfg {
                     }
                 }
                 ("endpoint_add_tcp", _) => {}
-                _ => c.extra.push(line.to_string()),
+                _ => c.extra.push(line.text.replace("\r\n", "\n")),
             }
         }
         c
@@ -144,7 +147,7 @@ impl HostCfg {
 
     pub fn to_cfg(&self) -> String {
         let ip = if self.lan { "0.0.0.0" } else { "127.0.0.1" };
-        let q = |s: &str| format!("\"{}\"", s.replace('"', "'").replace(['\r', '\n'], " "));
+        let q = cfgline::quoted;
         let mut o = String::new();
         o.push_str("# VI-DINO server, written by the window's Host server screen (it keeps lines it does not know).\n");
         o.push_str("# Start it with: vidino host --cfg <this file>, or vidino-server --cfg <this file>\n\n");
@@ -208,35 +211,6 @@ pub fn spawn(s: &str) -> Option<[f32; 4]> {
     Some([n[0], n[1], n[2], n.get(3).copied().unwrap_or(0.0)])
 }
 
-/// A cfg line's words; quotes group words (as vidino-server reads them).
-pub fn words(line: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut quote: Option<char> = None;
-    let mut had = false;
-    for c in line.chars() {
-        match quote {
-            Some(q) if c == q => quote = None,
-            Some(_) => cur.push(c),
-            None if c == '"' || c == '\'' => {
-                quote = Some(c);
-                had = true;
-            }
-            None if c.is_whitespace() => {
-                if had || !cur.is_empty() {
-                    out.push(std::mem::take(&mut cur));
-                    had = false;
-                }
-            }
-            None => cur.push(c),
-        }
-    }
-    if had || !cur.is_empty() {
-        out.push(cur);
-    }
-    out
-}
-
 /// Parts of VI-DINO that moved out of the core into a resource of the example server: (resource, the release that
 /// moved it, other resources that do the same job). A server.cfg from before has no `ensure` for it, so the
 /// part would go off after an update; [`add_moved`] adds the line once (main.rs, migrate_server_cfg).
@@ -255,7 +229,7 @@ fn moved_mentions(
     for raw in text.lines() {
         let line = raw.trim();
         let commented = line.starts_with(['#', '/']);
-        let words = words(line.trim_start_matches(['#', '/']).trim());
+        let words = cfgline::lines(line.trim_start_matches(['#', '/'])).next().map(|l| l.words).unwrap_or_default();
         let [command, name, ..] = words.as_slice() else { continue };
         match command.to_ascii_lowercase().as_str() {
             "ensure" | "start" | "stop" | "restart" => { mentioned.insert(name.to_ascii_lowercase()); }
@@ -371,8 +345,39 @@ mod tests {
         assert!(text.contains("sv_maxclients 12"));
         assert!(text.contains("set vidino_tick_hz 30") && text.contains("set vidino_range 500"), "{text}");
         assert!(!HostCfg::new("x").to_cfg().contains("vidino_tick_hz"), "defaults are not written");
-        let back = HostCfg::parse(&text, HostCfg::new("x"));
-        assert_eq!(back, HostCfg { password: "hunter '2'".into(), ..c });
+        assert_eq!(HostCfg::parse(&text, HostCfg::new("x")), c);
+    }
+
+    /// Comments after a value and JSON, as the server reads them (cfgline.rs).
+    #[test]
+    fn saving_changes_no_value() {
+        let text = "sv_hostname \"Leonida #1\" # the name\r\nsv_maxclients 48 # places\r\nset sv_password abc#1 // friends\r\n\
+                    set vidino_range 250 # metres\r\nendpoint_add_udp \"0.0.0.0:7790\" # all\r\nensure chat # first\r\n\
+                    set jobs [\"police\", \"sheriff\"] # both\r\nset items {\r\n    \"cola #2\": 1,\r\n    \"bread\": 2\r\n}\r\n\
+                    set colour #ff0000\r\nsetr volume 0.3 # default\r\nsetr shop [\r\n    1\r\n]\r\nadd_ace group.admin command allow # all\r\n";
+        let c = HostCfg::parse(text, HostCfg::new("x"));
+        assert_eq!((c.name.as_str(), c.max, c.password.as_str(), c.range), ("Leonida #1", 48, "abc#1", 250));
+        assert_eq!((c.port, c.lan, c.ensure.as_slice()), (7790, true, ["chat".to_string()].as_slice()));
+        let set = |k: &str, v: &str| (k.to_string(), v.to_string());
+        assert_eq!(c.convars, [set("jobs", r#"["police", "sheriff"]"#), set("items", r#"{ "cola #2": 1, "bread": 2 }"#)]);
+        assert_eq!(c.extra, ["set colour #ff0000", "setr volume 0.3 # default", "setr shop [\n    1\n]", "add_ace group.admin command allow # all"]);
+        assert_eq!(HostCfg::parse(&c.to_cfg(), HostCfg::new("x")), c);
+
+        // Without quotes, from a version that took them for the value.
+        let old = HostCfg::parse("sv_hostname #1 in town\nset sv_password #1234\nsv_maxclients\nset vidino_spawn", HostCfg::new("x"));
+        assert_eq!((old.name.as_str(), old.password.as_str(), old.max), ("#1 in town", "#1234", 32));
+        assert_eq!(old.extra, ["sv_maxclients", "set vidino_spawn"], "nothing to read there");
+        let saved = old.to_cfg();
+        assert!(saved.contains("sv_hostname \"#1 in town\"\n") && saved.contains("set sv_password \"#1234\"\n"), "{saved}");
+
+        // Whatever a value has in it.
+        let mut c = HostCfg::new("x");
+        let mut all = vec![String::new()];
+        for _ in 0..4 {
+            all = all.iter().flat_map(|v| ["a", " ", "\"", "'", "\\", "#", "//"].map(|p| format!("{v}{p}"))).collect();
+            c.convars.extend(all.iter().map(|v| ("k".to_string(), v.clone())));
+        }
+        assert_eq!(HostCfg::parse(&c.to_cfg(), HostCfg::new("x")), c);
     }
 
     #[test]
