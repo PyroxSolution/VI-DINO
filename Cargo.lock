@@ -2249,7 +2249,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vidino"
-version = "0.3.7-beta.1"
+version = "0.4.0-beta.1"
 dependencies = [
  "embed-resource",
  "tao",
@@ -2262,7 +2262,7 @@ dependencies = [
 
 [[package]]
 name = "vidino-bot"
-version = "0.3.7-beta.1"
+version = "0.4.0-beta.1"
 dependencies = [
  "embed-resource",
  "vidino-proto",
@@ -2279,11 +2279,11 @@ dependencies = [
 
 [[package]]
 name = "vidino-proto"
-version = "0.3.7-beta.1"
+version = "0.4.0-beta.1"
 
 [[package]]
 name = "vidino-server"
-version = "0.3.7-beta.1"
+version = "0.4.0-beta.1"
 dependencies = [
  "embed-resource",
  "mlua",
