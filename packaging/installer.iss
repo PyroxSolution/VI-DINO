@@ -2,9 +2,11 @@
 ;   iscc /DVersion=0.3.0 /DNumVersion=0.3.0.0 /DSrc=dist\VI-DINO-v0.3.0-windows-x64 /DOutDir=dist packaging\installer.iss
 ; -> dist\VI-DINO-Setup-v0.3.0-windows-x64.exe
 ;
-; - Setup asks: only for me (no admin, %LOCALAPPDATA%\Programs\VI-DINO, the default) or for everyone (admin,
-;   Program Files). vidino.exe updates itself in that folder (cli/src/update.rs), so for everyone the folder is
-;   made writable by the PC's users ([Dirs]). Settings > Apps follows the version for a per-user install (link.rs).
+; - One window with one button, Install: Setup asks nothing. It speaks the language of Windows, installs for this user
+;   (no admin, %LOCALAPPDATA%\Programs\VI-DINO), puts the shortcuts and opens VI-DINO. Anything else goes on the command
+;   line: /ALLUSERS (for everyone: admin, Program Files), /DIR="D:\VI-DINO", /LANG=en, /VERYSILENT.
+; - vidino.exe updates itself in that folder (cli/src/update.rs), so for everyone the folder is made writable by the PC's
+;   users ([Dirs]). Settings > Apps follows the version for a per-user install (link.rs).
 ; - Start menu and desktop shortcuts, an uninstaller, and vidino:// links (cli/src/link.rs; vidino.exe also
 ;   registers them on every start, so zip copies get them too).
 ; - A VI:MP on the same PC (docs/RENAME.md) is another program: its own AppId, folder, shortcuts and vimp:// links. This
@@ -47,11 +49,14 @@ VersionInfoDescription=VI-DINO installer
 AppCopyright=Copyright (C) 2026 VI-DINO contributors, VI:MP contributors
 DefaultDirName={autopf}\VI-DINO
 DefaultGroupName=VI-DINO
+; The one window is the Ready page. Setup closes when it ends, and [Run] opens VI-DINO.
+ShowLanguageDialog=no
 DisableProgramGroupPage=yes
-DisableDirPage=auto
-DisableReadyPage=yes
+DisableDirPage=yes
+DisableReadyMemo=yes
+DisableFinishedPage=yes
 PrivilegesRequired=lowest
-PrivilegesRequiredOverridesAllowed=dialog
+PrivilegesRequiredOverridesAllowed=commandline
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -74,9 +79,6 @@ UsedUserAreasWarning=no
 Name: "en"; MessagesFile: "compiler:Default.isl"
 Name: "es"; MessagesFile: "compiler:Languages\Spanish.isl"
 
-[Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-
 [Dirs]
 ; For everyone (Program Files): the updater, run by any user, must be able to replace vidino.exe and the rest.
 Name: "{app}"; Permissions: users-modify; Check: IsAdminInstallMode
@@ -93,10 +95,10 @@ Root: HKA; Subkey: "Software\Classes\vidino\shell\open\command"; ValueType: stri
 
 [Icons]
 Name: "{autoprograms}\VI-DINO"; Filename: "{app}\vidino.exe"; Comment: "VI-DINO: GTA VI multiplayer"
-Name: "{autodesktop}\VI-DINO"; Filename: "{app}\vidino.exe"; Comment: "VI-DINO: GTA VI multiplayer"; Tasks: desktopicon
+Name: "{autodesktop}\VI-DINO"; Filename: "{app}\vidino.exe"; Comment: "VI-DINO: GTA VI multiplayer"
 
 [Run]
-Filename: "{app}\vidino.exe"; Description: "{cm:LaunchProgram,VI-DINO}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\vidino.exe"; Flags: nowait runasoriginaluser skipifsilent
 
 [UninstallDelete]
 ; What updates put in after this installer (newer files, the old ones they moved aside); never server\.

@@ -6,9 +6,11 @@ Every release carries `VI-DINO-Setup-v<version>-windows-x64.exe` beside the zip.
 builds it with Inno Setup from the same folder as the zip (`packaging/installer.iss`), and
 [VI-DINO's page](https://dinolauncher.lat/vi-dino/) hands it out.
 
-- Asks first: only for me (no admin rights, `%LOCALAPPDATA%\Programs\VI-DINO`, the default) or for everyone on the PC
-  (admin, `Program Files\VI-DINO`; that folder is made writable for the PC's users so updates need no admin).
-- Start menu shortcut, a desktop shortcut (a checkbox, on by default), VI-DINO opens at the end.
+- One window with one button, **Install**: it asks nothing else, puts VI-DINO in the Start menu and on the desktop, and
+  opens it at the end. It speaks Spanish on a Windows in Spanish, and English on any other.
+- Installs for the user who opens it: no admin rights, `%LOCALAPPDATA%\Programs\VI-DINO`. For another folder, or for
+  everyone on the PC, start it from a terminal: `/DIR="D:\VI-DINO"`, or `/ALLUSERS` (admin, `Program Files\VI-DINO`; that
+  folder is made writable for the PC's users so updates need no admin).
 - Registers `vidino://` links (below).
 - Settings > Apps > VI-DINO uninstalls it. `server\` (the example server, perhaps edited) is kept; config.ini
   lives in `%APPDATA%\VI-DINO` and is kept too.

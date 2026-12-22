@@ -24,9 +24,9 @@ what VI-DINO does on your PC see [SECURITY.md](SECURITY.md).
 
 Pick one, from [Releases](https://github.com/PyroxSolution/VI-DINO/releases):
 
-- **Installer (easiest):** `VI-DINO-Setup-v<version>-windows-x64.exe`. It needs no administrator rights, adds a Start
-  menu shortcut and registers `vidino://` links, so an invite to a server opens the launcher
-  ([INSTALLER.md](INSTALLER.md)).
+- **Installer (easiest):** `VI-DINO-Setup-v<version>-windows-x64.exe`. Open it and press **Install**: VI-DINO opens when it
+  ends. It needs no administrator rights, adds the shortcuts and registers `vidino://` links, so an invite to a server
+  opens the launcher ([INSTALLER.md](INSTALLER.md)).
 - **Zip:** `VI-DINO-v<version>-windows-x64.zip`. Unzip it anywhere, for example `C:\Games\VI-DINO`, keep the files
   together and double-click `vidino.exe`.
 
