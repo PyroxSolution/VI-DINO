@@ -363,7 +363,7 @@ MySQL.update('UPDATE users SET money = ? WHERE id = ?', { money + 50, id }, func
   them (`'C:\\'` is `C:\`, `\'`, `\n`, `\t`; `\%` and `\_` keep their backslash, and so does `\0`, since SQLite's SQL
   cannot hold a NUL), and the functions `NOW()`, `CURDATE()`, `UNIX_TIMESTAMP()`, `RAND()`, `DATABASE()`.
   What SQLite does not understand otherwise fails with SQLite's message: MySQL-only functions, stored procedures,
-  `ALTER TABLE ... MODIFY`, `SHOW TABLES`, `SHOW COLUMNS`.
+  `INTERVAL`, `ALTER TABLE ... MODIFY`, `SHOW TABLES`, `SHOW COLUMNS`.
 - `AUTO_INCREMENT` on a column that is not the primary key, like `id` in qb-core's `players` (its key is `citizenid`):
   SQLite only counts up a table's primary key, so `id` is made that and `citizenid` is `UNIQUE`. A table like that made
   by an older version refuses every new row (`NOT NULL constraint failed`): drop it and make it again.
@@ -382,6 +382,9 @@ database that `mysql_connection_string` names. So it needs two things:
 2. Its tables. Run its `qbcore.sql` once, from a server script of a resource that starts after it, then restart
    `qb-core`: `VidinoDbQuery(LoadResourceFile('qb-core', 'qbcore.sql'))`. The same goes for any resource that comes with
    a `.sql`.
+
+ox_inventory (checked with 2.47.9) does not work this way, and turns every player away: it asks for oxmysql 2.7.3 or
+newer, and then for `SHOW COLUMNS`. A server with it needs MariaDB or MySQL, below.
 
 VI-DINO's own names, without oxmysql: `VidinoDbQuery(sql, params)` (rows, then the column names; or
 `{ affectedRows, insertId }`; an error raises) and `VidinoDbTransaction({ { sql, params }, ... })` (true, or false and
