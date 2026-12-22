@@ -467,7 +467,9 @@ impl Manager {
     /// The lines for the console. What the scripts asked for meanwhile stays in `rt` for the caller.
     pub fn run(&mut self, rt: &mut Runtime, core: &mut Core, verb: &str, name: Option<&str>) -> Vec<String> {
         let mut log = Vec::new();
+        let category = name.filter(|_| matches!(verb, "start" | "stop" | "ensure")).and_then(|n| resources::category(&self.root, n));
         match (verb, name) {
+            (_, Some(n)) if category.is_some() => self.run_category(rt, verb, n, &category.unwrap_or_default(), &mut log),
             ("refresh", _) => self.refresh(rt, &mut log),
             ("start", Some(n)) if rt.is_started(n) => log.push(format!("{n} is already started")),
             ("start", Some(n)) => {
@@ -479,7 +481,9 @@ impl Manager {
                 }
             }
             ("restart", Some(n)) if !rt.is_started(n) => log.push(format!("{n} is not started: use start or ensure")),
-            ("restart" | "ensure", Some(n)) if rt.is_started(n) => self.restart(rt, n, &mut log),
+            ("restart" | "ensure", Some(n)) if rt.is_started(n) => {
+                self.restart(rt, n, &mut log);
+            }
             ("ensure", Some(n)) => {
                 self.start(rt, n, &mut HashSet::new(), &mut log);
             }
@@ -488,6 +492,28 @@ impl Manager {
         let mut told = self.follow_all(rt, core, None);
         told.append(&mut log);
         told
+    }
+
+    /// `start`, `stop` or `ensure` with a `[category]`: each of its resources, in order. What one did to another (started
+    /// what it needs, stopped what needs it) is not done again.
+    fn run_category(&mut self, rt: &mut Runtime, verb: &str, name: &str, all: &[String], log: &mut Vec<String>) {
+        if all.is_empty() {
+            return log.push(resources::no_category(&self.root, name));
+        }
+        let ran: Vec<&String> = all.iter().filter(|n| rt.is_started(n)).collect();
+        if verb != "ensure" && ran.len() == if verb == "stop" { 0 } else { all.len() } {
+            return log.push(format!("{name}: nothing to {verb}"));
+        }
+        let (mut failed, mut again) = (HashSet::new(), HashSet::new());
+        for n in all {
+            if verb == "stop" {
+                stop(rt, n);
+            } else if verb == "start" || !ran.contains(&n) {
+                self.start(rt, n, &mut failed, log);
+            } else if !again.contains(n) {
+                again.extend(self.restart(rt, n, log));
+            }
+        }
     }
 
     /// A resource started or stopped (`Out::Started`, `Out::Stopped`), by a command or by a script (StartResource,
@@ -547,14 +573,15 @@ impl Manager {
     }
 
     /// Stops `name` (and what depends on it), reads it from disk again and starts it, then starts
-    /// again the dependents that stopped with it.
-    fn restart(&mut self, rt: &mut Runtime, name: &str, log: &mut Vec<String>) {
+    /// again the dependents that stopped with it. The names of all of them.
+    fn restart(&mut self, rt: &mut Runtime, name: &str, log: &mut Vec<String>) -> Vec<String> {
         let stopped = stop(rt, name);
         // A dependent must not retry a vetoed start in this same restart operation.
         let mut failed = HashSet::new();
         for n in stopped.iter().rev() {
             self.start(rt, n, &mut failed, log);
         }
+        stopped
     }
 
 
@@ -815,6 +842,42 @@ mod tests {
         assert!(p.iter().any(|s| s == "[base] base v2") && p.iter().any(|s| s == "[user] user up"), "{p:#?}");
         // The new version is what clients get.
         assert_eq!(m.started(), vec!["base", "user"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// The commands with a `[category]`, as FXServer takes them.
+    #[test]
+    fn start_stop_and_ensure_take_a_category() {
+        let root = tmp("category");
+        for (dir, more) in [("[game]/a-needs-m", "dependency 'm'"), ("[game]/[in]/m", ""), ("[game]/z-needs-m", "dependency 'm'"), ("[game]/bad", "dependency 'nothing'"), ("other", "")] {
+            write(&root, &format!("{dir}/fxmanifest.lua"), &format!("fx_version 'cerulean'\nserver_script 's.lua'\n{more}"));
+            write(&root, &format!("{dir}/s.lua"), "");
+        }
+        let (mut rt, mut core) = (Runtime::new(HashMap::new()), Core::new(Config::default()));
+        let mut m = Manager::new(root.clone(), Vec::new());
+        let mut run = |verb: &str, name: &str| {
+            let log = m.run(&mut rt, &mut core, verb, Some(name));
+            (log.iter().map(|l| l.split(" (").next().unwrap().to_string()).collect::<Vec<_>>(), m.started().join(" "))
+        };
+        let bad = [format!("resource nothing: not found in {}", root.display()), "cannot start bad: its dependency nothing did not start".to_string()];
+        // One that does not start does not stop the others, and each starts once.
+        let (log, runs) = run("ensure", "[game]");
+        assert_eq!(log, [["started m", "started a-needs-m", "started z-needs-m"].map(String::from).as_slice(), &bad].concat());
+        assert_eq!(runs, "m a-needs-m z-needs-m");
+        assert_eq!(run("stop", "[in]").0, ["stopped z-needs-m", "stopped a-needs-m", "stopped m"]);
+        assert_eq!(run("stop", "[in]").0, ["[in]: nothing to stop"]);
+        assert_eq!(run("start", "[in]"), (vec!["started m".to_string()], "m".into()));
+        assert_eq!(run("start", "[in]").0, ["[in]: nothing to start"]);
+        // `ensure` restarts what was running, with what stops with it, and starts the rest.
+        assert_eq!(run("start", "z-needs-m").1, "m z-needs-m");
+        let (log, runs) = run("ensure", "[game]");
+        assert_eq!(log[..5], ["started a-needs-m", "stopped a-needs-m", "stopped z-needs-m", "stopped m", "started m"].map(String::from));
+        assert_eq!(log.iter().filter(|l| *l == "started z-needs-m").count(), 1, "{log:?}");
+        assert_eq!(runs.split(' ').count(), 3, "{runs}");
+        assert_eq!(run("stop", "[game]").1, "");
+        assert_eq!(run("ensure", "[nope]").0, [resources::no_category(&root, "[nope]")]);
+        // FXServer's restart takes no category.
+        assert_eq!(run("restart", "[game]").0, ["[game] is not started: use start or ensure"]);
         let _ = std::fs::remove_dir_all(&root);
     }
 

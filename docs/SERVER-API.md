@@ -385,10 +385,10 @@ Commands typed in the `vidino-server` window run with `source = 0` and full perm
 
 | Command | Arguments | What it does |
 |---|---|---|
-| `start <resource>` | resource name | Starts resource (and missing dependencies first). |
-| `stop <resource>` | resource name | Stops resource (and dependents first), closes Lua state on server & clients. |
+| `start <resource>` | resource name or `[category]` folder | Starts resource (and missing dependencies first). |
+| `stop <resource>` | resource name or `[category]` folder | Stops resource (and dependents first), closes Lua state on server & clients. |
 | `restart <resource>` | resource name | Hot-reloads files and `fxmanifest.lua` from disk without disconnecting players. |
-| `ensure <resource>` | resource name | Starts if stopped, restarts if running. |
+| `ensure <resource>` | resource name or `[category]` folder | Starts if stopped, restarts if running. |
 | `refresh` | — | Re-scans `resources/` for newly added folders. |
 | `profiler` | `record <frames>` \| `record start` \| `record stop` \| `view` \| `save <name>` | Records what each resource's scripts run, tick by tick ([profiler](CONSOLE.md#profiler)). |
 | `resmon` | — | Prints CPU time (**ms/s**, peak **ms**) and Lua memory (**KB/MB**) per resource. |
@@ -452,7 +452,7 @@ deny on any principal or inherited group overrides all matching allows, includin
 
 A `vimp_*` name, from a `server.cfg` of [VI:MP](RENAME.md), is the `vidino_*` one here.
 
-Directives: `ensure <res>`, `start <res>`, `stop <res>`, `set <k> <v>` (server only), `setr <k> <v>` (replicated to clients), `sets <k> <v>` (public server list metadata), `exec <file.cfg>`, `endpoint_add_udp "0.0.0.0:7788"`.
+Directives: `ensure <res>`, `start <res>`, `stop <res>` (or a `[category]` folder), `set <k> <v>` (server only), `setr <k> <v>` (replicated to clients), `sets <k> <v>` (public server list metadata), `exec <file.cfg>`, `endpoint_add_udp "0.0.0.0:7788"`.
 
 ### General, identity & masterlist
 

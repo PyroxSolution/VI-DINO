@@ -528,7 +528,8 @@ impl Resource {
 /// What `server.cfg` says: which resources to start, in order, and the convars.
 #[derive(Debug, Default, Clone)]
 pub struct ServerCfg {
-    pub start: Vec<String>,
+    /// What it starts (true) and stops (false), in order: resources, and `[category]` folders of them.
+    pub start: Vec<(String, bool)>,
     /// name -> (value, replicated to clients). A `vimp_*` name of a cfg from before VI-DINO is here as `vidino_*`
     /// (`vidino_proto::names`).
     pub convars: BTreeMap<String, (String, bool)>,
@@ -596,12 +597,7 @@ impl ServerCfg {
         for line in cfgline::lines(&src) {
             let w = &line.words;
             match (w[0].to_ascii_lowercase().as_str(), w.len()) {
-                ("ensure" | "start" | "restart", n) if n >= 2 => {
-                    if !self.start.contains(&w[1]) {
-                        self.start.push(w[1].clone());
-                    }
-                }
-                ("stop", n) if n >= 2 => self.start.retain(|r| r != &w[1]),
+                (verb @ ("ensure" | "start" | "restart" | "stop"), n) if n >= 2 => self.start.push((w[1].clone(), verb != "stop")),
                 (k @ ("set" | "sets"), n) if n >= 3 => {
                     let name = names::convar(&w[1]).into_owned();
                     self.convars.insert(name.clone(), (w[2..].join(" "), false));
@@ -686,6 +682,21 @@ pub fn find_resource(root: &Path, name: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// The resources in the `[category]` folder `name`, and in the ones inside it, by name: what FXServer's `start`, `ensure`
+/// and `stop` take it for. None: it is not the name of one.
+pub fn category(root: &Path, name: &str) -> Option<Vec<String>> {
+    if !(name.starts_with('[') && name.ends_with(']')) {
+        return None;
+    }
+    let inside = |dir: &Path| dir.strip_prefix(root).is_ok_and(|p| p.components().any(|c| *c.as_os_str() == *name));
+    Some(crate::manager::scan(root).into_iter().filter(|(_, dir)| inside(dir)).map(|(n, _)| n).collect())
+}
+
+/// For the console, when `category` finds nothing.
+pub fn no_category(root: &Path, name: &str) -> String {
+    format!("category {name}: no folder of that name with resources in {}", root.display())
 }
 
 /// The started resources, in start order (dependencies first), and the convars.
@@ -814,7 +825,20 @@ fn resolve(cfg: &ServerCfg, root: &Path, quiet: bool, issue: &mut dyn FnMut(&str
             Err(e) => { issue(name, "unreadable_manifest"); l.log.push(format!("resource {e}")); }
         }
     }
-    for name in &cfg.start {
+    let mut wanted: Vec<String> = Vec::new();
+    for (name, on) in &cfg.start {
+        let names = category(root, name).unwrap_or_else(|| vec![name.clone()]);
+        if names.is_empty() {
+            issue(name, "resource_not_found");
+            l.log.push(no_category(root, name));
+        }
+        // `ensure [jobs]`, `stop taxi`: all of them but that one.
+        wanted.retain(|n| *on || !names.contains(n));
+        if *on {
+            wanted.extend(names);
+        }
+    }
+    for name in &wanted {
         add(name, root, &mut l, &mut stack, quiet, issue);
     }
     l
@@ -1041,7 +1065,7 @@ while true do end"), "fxmanifest.lua:2: the manifest runs for too long");
         w("extra.cfg", "ensure nope\nsets page https://example.com/#news # web\nset loot [\n  [\"cola #1\", 1]\n] # json\n\
                         set color #fff\nsv_password #1234\nset name\n");
         let cfg = ServerCfg::load(&root.join("server.cfg")).unwrap();
-        assert_eq!(cfg.start, vec!["voice", "nope"]);
+        assert_eq!(cfg.start, [("voice".to_string(), true), ("nope".to_string(), true)]);
         assert_eq!(cfg.convars["voice_enableUi"], ("0".into(), true));
         assert_eq!(cfg.convars["page"].0, "https://example.com/#news");
         assert_eq!(cfg.convars["loot"].0, "[\n  [\"cola #1\", 1]\n]");
@@ -1058,6 +1082,45 @@ while true do end"), "fxmanifest.lua:2: the manifest runs for too long");
         assert_eq!(voice.server_files(), vec!["shared.lua", "server/main.lua"]);
         assert!(l.log.iter().any(|s| s.contains("base: missing file missing.lua")));
         assert!(l.log.iter().any(|s| s.contains("nope: not found")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// `ensure [category]`, as in the server.cfg of a QBCore server.
+    #[test]
+    fn a_category_is_every_resource_in_its_folder() {
+        let root = std::env::temp_dir().join(format!("vidino-category-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        for (folder, manifest) in [
+            ("[jobs]/taxi", "dependency 'core'"),
+            ("[jobs]/[law]/police", ""),
+            ("[jobs]/bus", ""),
+            ("[jobs]/notes", "nothing"),
+            ("[tools]/core", ""),
+            ("[tools]/menu", ""),
+            ("alone", ""),
+        ] {
+            let dir = root.join("resources").join(folder);
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(if manifest == "nothing" { "readme.txt" } else { "fxmanifest.lua" }), manifest).unwrap();
+        }
+        std::fs::create_dir_all(root.join("resources/[empty]")).unwrap();
+        let of = |cfg: &str| {
+            std::fs::write(root.join("server.cfg"), cfg).unwrap();
+            let l = load(&ServerCfg::load(&root.join("server.cfg")).unwrap(), &root.join("resources"));
+            let lost: Vec<String> = l.log.iter().filter(|m| m.contains("no folder of that name") || m.contains("not found")).map(|m| m.split(':').next().unwrap().to_string()).collect();
+            (l.resources.into_iter().map(|r| r.name).collect::<Vec<_>>().join(" "), lost)
+        };
+        let none: Vec<String> = Vec::new();
+        // By name, with the folders inside, and what one needs before it.
+        assert_eq!(of("ensure [jobs] # all of them\n"), ("bus police core taxi".into(), none.clone()));
+        assert_eq!(of("start [law]\nensure alone\nensure [tools]\nensure [jobs]"), ("police alone core menu bus taxi".into(), none.clone()));
+        // One of them out, by its name; and a whole folder.
+        assert_eq!(of("ensure [jobs]\nstop taxi\n"), ("bus police".into(), none.clone()));
+        assert_eq!(of("ensure [jobs]\nensure alone\nstop [law]\nstop [jobs]"), ("alone".into(), none));
+        assert_eq!(of("stop bus\nensure bus\nensure bus").0, "bus");
+        // Nothing there: the rest starts, and the console says it.
+        let lost = ["category [nope]", "category [empty]", "category [JOBS]", "resource jobs"].map(String::from).to_vec();
+        assert_eq!(of("ensure [nope]\nensure [empty]\nensure [JOBS]\nensure jobs\nensure alone"), ("alone".into(), lost));
         let _ = std::fs::remove_dir_all(&root);
     }
 

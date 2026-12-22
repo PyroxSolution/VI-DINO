@@ -246,7 +246,8 @@ Your own resources read their own convars: `set` is server-only, `setr` also rea
 also shown in the server list.
 
 The console takes `start`/`stop`/`restart`/`ensure <resource>`, `refresh`, `say <text>`, `players`, and the kick
-and ban commands below.
+and ban commands below. `ensure [category]`, here or in `server.cfg`, starts every resource in that folder
+([RESOURCES.md](RESOURCES.md#changing-resources-while-the-server-runs)).
 
 ## 4. Password, admins, kick and ban
 

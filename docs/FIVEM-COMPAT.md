@@ -402,7 +402,7 @@ without a stamp return `0`; the server still returns `0` because it does not loa
 **Exists.** `fxmanifest.lua` and `__resource.lua`, run as Lua (`docs/RESOURCES.md`, "The manifest"), globs,
 `dependency`, `server.cfg` with `ensure`, `start`,
 `stop`, `exec`, `set`, `setr`, `sets`, comments after a value and values of JSON (`proto/src/cfgline.rs`),
-`[category]` folders, sending client scripts, `LoadResourceFile`,
+`[category]` folders (`ensure [category]` too), sending client scripts, `LoadResourceFile`,
 `GetResourceState`, `GetResourcePath`, `GetResourceMetadata`, `GetNumResourceMetadata` (on the client only for `ox_lib`,
 `locales_path` and `version`; nil and 0 for any other key), scripts of other resources (`@resource/file.lua`) on both sides, with
 the resources started in the server's order in the game too; on the server, KVP kept on

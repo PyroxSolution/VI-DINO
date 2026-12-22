@@ -12,7 +12,8 @@ vidino-server --cfg server.cfg [--resources folder]
 
 `server.cfg`: `ensure`/`start`/`stop`, `set`/`setr`/`sets` (convars; `setr` also reaches the clients), `exec`, and
 comments after any of them ([HOSTING.md](HOSTING.md#3-servercfg)).
-`[category]` folders inside `resources\` are walked as in FiveM. What you type in the server window runs as a
+`[category]` folders inside `resources\` are walked as in FiveM, and `ensure [category]` starts every resource in one
+([below](#changing-resources-while-the-server-runs)). What you type in the server window runs as a
 command (`RegisterCommand`, source 0). `server-data\` is a small working example, with the default
 resources below; the release zip's `server\` folder is made from it. It is VI:MP's
 [VI-MP/server-data](https://github.com/VI-MP/server-data) repo, included here as a git submodule: change the
@@ -231,6 +232,10 @@ Edit a script and restart its resource from the server window; the server keeps 
 | `start <resource>` | Starts it, and first its dependencies that are not running |
 | `stop <resource>` | Stops it, and first the started resources that depend on it |
 | `refresh` | Scans `resources\` again, updates the server script catalog, and fires `onResourceListRefresh` |
+
+`ensure`, `start` and `stop` also take a `[category]` folder, here and in `server.cfg`: every resource in it and in the
+folders inside it, by name, each after what it needs. One that does not start does not stop the others. In `server.cfg`,
+`stop <resource>` after `ensure [category]` leaves that one out. As in FXServer, `restart` takes no category.
 
 Each explicit refresh fires the server-side `onResourceListRefresh()` event once, with no arguments, after the
 catalog has been updated. Refresh does not start or stop resources. Server scripts can enumerate installed resources
