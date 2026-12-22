@@ -1,0 +1,11 @@
+# What the example server of a release says where its own files, which come from VI:MP's server-data, name VI:MP: its
+# server.cfg, and the loading screen its players see. One a line: the file in server/, what it says, what a release says,
+# with a tab between them. Read by tools/package-release.ps1 and tools/package-server.sh, which stop if a file no longer
+# says it.
+server.cfg	VI:MP	VI-DINO
+server.cfg	set vimp_	set vidino_
+server.cfg	vimp-bot	vidino-bot
+server.cfg	vimp.db	vidino.db
+resources/vimp-loadscreen/config.lua	VI:MP	VI-DINO
+resources/vimp-loadscreen/html/index.html	VI:MP server	VI-DINO server
+resources/vimp-loadscreen/html/index.html	<span class="dp"><i></i><i></i></span><span>MP</span>	<span>-DINO</span>

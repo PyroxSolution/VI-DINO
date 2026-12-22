@@ -116,6 +116,14 @@ foreach ($resource in $resources) {
     Write-Crlf $_.FullName $to
   }
 }
+# What those files say of VI:MP, in VI-DINO's name (packaging\server-names.txt, shared with tools/package-server.sh).
+foreach ($line in Get-Content "$root\packaging\server-names.txt" -Encoding UTF8 | Where-Object { $_ -and -not $_.StartsWith('#') }) {
+  $file, $from, $to = $line.Split("`t")
+  $path = Join-Path "$dir\server" $file
+  $text = [IO.File]::ReadAllText($path)
+  if (-not $text.Contains($from)) { throw "packaging\server-names.txt: server\$file does not say '$from'" }
+  [IO.File]::WriteAllText($path, $text.Replace($from, $to), (New-Object Text.UTF8Encoding $false))
+}
 
 # Fingerprints for the client files the launcher copies into a game (cli/src/client_digest.rs).
 $digestLines = @('# VI-DINO: SHA-256 of client files beside vidino.exe. Checked before Connect; do not edit.')

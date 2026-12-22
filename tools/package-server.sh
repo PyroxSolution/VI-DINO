@@ -56,6 +56,14 @@ done < <(sed 's/\r$//' "$root/packaging/server-resources.txt")
 # Text files as Linux tools expect them (a checkout on Windows may have CRLF).
 find "$dir" -type f \( -name '*.lua' -o -name '*.cfg' -o -name '*.md' -o -name '*.txt' -o -name '*.json' -o -name '*.js' \
     -o -name '*.html' -o -name '*.css' -o -name '*.sql' -o -name '*.example' -o -name 'LICENSE' \) -exec sed -i 's/\r$//' {} +
+# What those files say of VI:MP, in VI-DINO's name (packaging/server-names.txt).
+while IFS=$'\t' read -r file from to; do
+    case "$file" in '' | '#'*) continue ;; esac
+    text=$(cat "$dir/server/$file")
+    [[ $text == *"$from"* ]] || { echo "packaging/server-names.txt: server/$file does not say '$from'" >&2; exit 1; }
+    text=${text//"$from"/"$to"}
+    printf '%s\n' "$text" > "$dir/server/$file"
+done < <(sed 's/\r$//' "$root/packaging/server-names.txt")
 
 (cd "$out" && tar --owner=0 --group=0 --numeric-owner -czf "$name.tar.gz" "$name")
 
