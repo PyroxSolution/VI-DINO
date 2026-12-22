@@ -33,6 +33,9 @@ int loadText(lua_State* L) {
 
 // The chunks of VI-DINO's own Lua start with this (scripts.cpp: prelude.lua, prelude_compat.lua, prelude_runtimes.lua).
 constexpr std::string_view kOurChunks = "@vidino/prelude";
+
+bool isOurs(std::string_view chunk) { return chunk.compare(0, kOurChunks.size(), kOurChunks) == 0; }
+
 // What FiveM calls its own there. Scripts that look for who called them skip that name, some by comparing it whole.
 constexpr std::string_view kFiveMRuntime = "citizen:/scripting/lua/scheduler.lua";
 
@@ -49,15 +52,19 @@ void pushShortName(lua_State* L, std::string_view name) {
     lua_concat(L, 2);
 }
 
-// `debug.getinfo(level [, what])` that says only where the code at a stack level is: `source` and `short_src` ('S'),
-// `currentline` ('l') and `namewhat` ('n', how it was called: "method", "local"...). FiveM's libraries ask for these
-// as they load (ox_lib). The other letters of Lua's own are taken and give nothing. `func` ('f') must never be given:
-// the original load is on the stack while a reader function runs, and it takes binary chunks. Nor is a function or a
-// coroutine taken in place of the level: what can be asked about is the calls of the coroutine that asks.
+// `debug.getinfo(level [, what])` that says where the code at a stack level is, `source` and `short_src` ('S') and
+// `currentline` ('l'), how it was called, `namewhat` ('n': "method", "local"...), and which function it is, `func` ('f').
+// FiveM's libraries ask for these (ox_lib: the first ones as it loads, `func` to know a class's own methods). The other
+// letters of Lua's own are taken and give nothing.
+// `func` is only for the functions of what this resource's scripts loaded, which they made themselves. Never one in C:
+// the original load is on the stack while a reader function runs, and it takes binary chunks. Never one of our own Lua
+// (loadOurs): they are called with what the host gives and were written for our callers only.
+// Nor is a function or a coroutine taken in place of the level: what can be asked about is the calls of the coroutine
+// that asks.
 // Upvalue 1: "@resource/", the start of the names of this resource's files.
 int getinfo(lua_State* L) {
     const lua_Integer level = luaL_checkinteger(L, 1);
-    const char* what = luaL_optstring(L, 2, "Sln");
+    const char* what = luaL_optstring(L, 2, "Slnf");
     if (what[std::strspn(what, "SlnrutLf")] != '\0') return luaL_argerror(L, 2, "invalid option");
     lua_Debug d;
     if (level < 0 || level > INT_MAX || !lua_getstack(L, static_cast<int>(level), &d)) {
@@ -65,15 +72,21 @@ int getinfo(lua_State* L) {
         return 1;
     }
     lua_getinfo(L, "Sln", &d);
-    lua_createtable(L, 0, 4);
+    const std::string_view source(d.source, d.srclen);
+    lua_createtable(L, 0, 5);
+    if (std::strchr(what, 'f') && !isOurs(source)) {
+        lua_getinfo(L, "f", &d);  // pushes it
+        if (lua_iscfunction(L, -1)) lua_pop(L, 1);
+        else lua_setfield(L, -2, "func");
+    }
     if (std::strchr(what, 'S')) {
         size_t n = 0;
         const char* own = lua_tolstring(L, lua_upvalueindex(1), &n);
-        const std::string_view source(d.source, d.srclen), files(own, n);
+        const std::string_view files(own, n);
         // FiveM's name, without the '@' that starts it, where ours is another: a resource's file is
         // "@@resource/file" there and "@resource/file" here (so our errors and tracebacks say "resource/file:12").
         std::string_view name;
-        if (source.compare(0, kOurChunks.size(), kOurChunks) == 0) name = kFiveMRuntime;
+        if (isOurs(source)) name = kFiveMRuntime;
         else if (source.compare(0, files.size(), files) == 0) name = source;
         if (name.empty()) {
             lua_pushlstring(L, source.data(), source.size());
@@ -152,6 +165,12 @@ void open(lua_State* L, const char* resource) {
     lua_getglobal(L, "load");
     lua_pushcclosure(L, loadText, 1);
     lua_setglobal(L, "load");
+}
+
+int loadOurs(lua_State* L, const char* text, const char* name) {
+    if (isOurs(name)) return luaL_loadbuffer(L, text, std::strlen(text), name);
+    lua_pushfstring(L, "%s: our own Lua has a name that starts with %s", name, kOurChunks.data());
+    return LUA_ERRSYNTAX;
 }
 
 }  // namespace script_sandbox

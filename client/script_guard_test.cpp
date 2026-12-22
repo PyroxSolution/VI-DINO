@@ -183,13 +183,22 @@ void untyped() {
     check(arenaPlace(static_cast<size_t>(-8), 1u << 20, 1) == static_cast<size_t>(-1), "arena: no overflow");
 }
 
+// VI-DINO's own Lua, as the preludes are: what a script can call, and behind it a function it must never have. No tail
+// calls, so each stays on the stack while it runs the script's function.
+constexpr const char* kOurs = R"lua(
+    local function hidden(f, ...) local r = table.pack(f(...)) return table.unpack(r, 1, r.n) end
+    function Run(f, ...) local r = table.pack(hidden(f, ...)) return table.unpack(r, 1, r.n) end
+    function Thread(f, ...) return coroutine.wrap(function(...) local r = table.pack(hidden(f, ...)) return table.unpack(r, 1, r.n) end)(...) end
+    function Index(t, k) local v = t[k] return v end)lua";
+
 // Runs `code` in the sandboxed state of resource "shop", as the file `chunk` ("@shop/client.lua": how scripts.cpp
-// names a resource's files); true when it returns true.
+// names a resource's files), with the file's own function as its argument; true when it returns true.
 bool lua(const std::string& code, const std::string& chunk = "@shop/client.lua") {
     lua_State* L = luaL_newstate();
     script_sandbox::open(L, "shop");
+    if (script_sandbox::loadOurs(L, kOurs, "@vidino/prelude.lua") != LUA_OK || lua_pcall(L, 0, 0, 0) != LUA_OK) check(false, lua_tostring(L, -1));
     bool ok = false;
-    if (luaL_loadbuffer(L, code.data(), code.size(), chunk.c_str()) == LUA_OK && lua_pcall(L, 0, 1, 0) == LUA_OK) ok = lua_toboolean(L, -1) != 0;
+    if (luaL_loadbuffer(L, code.data(), code.size(), chunk.c_str()) == LUA_OK && (lua_pushvalue(L, -1), lua_pcall(L, 1, 1, 0)) == LUA_OK) ok = lua_toboolean(L, -1) != 0;
     else printf("  lua: %s\n", lua_tostring(L, -1));
     lua_close(L);
     return ok;
@@ -236,12 +245,12 @@ std::string said(const char* code, const std::string& chunk, const char* resourc
     return text;
 }
 
-// debug.getinfo: where the code at a stack level is, with FiveM's names for the files.
+// debug.getinfo: where the code at a stack level is, with FiveM's names for the files. Its func: getinfoFunc.
 void getinfo() {
     check(lua("local i = debug.getinfo(1, 'Sl')\n"
               "return i.source == '@@shop/client.lua' and i.short_src == '@shop/client.lua' and i.currentline == 1 and i.namewhat == nil"),
           "getinfo: a file of the resource by FiveM's name");
-    check(lua("local i = debug.getinfo(1) return i.source and i.short_src and i.currentline and i.namewhat and true"), "getinfo: all four unasked");
+    check(lua("local i = debug.getinfo(1) return i.source and i.short_src and i.currentline and i.namewhat and i.func and true"), "getinfo: all five unasked");
     check(lua("return select(2, pcall(error, 'x')) == 'x' and select(2, pcall(function() error('x') end)) == 'shop/client.lua:1: x' "
               "and debug.traceback():find('\\tshop/client.lua:1:', 1, true) ~= nil"),
           "getinfo: errors and tracebacks keep our names");
@@ -306,50 +315,163 @@ void getinfo() {
     check(lua("for _, n in ipairs({ -1, 50, 0x7fffffff, 0x80000000, 0x100000000, 0x100000001, math.maxinteger, math.mininteger }) do "
               "if debug.getinfo(n) ~= nil then return false end end return true"),
           "getinfo: no such level");
-    check(lua("return next(debug.getinfo(1, '')) == nil and next(debug.getinfo(1, 'fLurt')) == nil"), "getinfo: the letters that give nothing");
+    check(lua("return next(debug.getinfo(1, '')) == nil and next(debug.getinfo(1, 'Lurt')) == nil"), "getinfo: the letters that give nothing");
     check(lua("return not pcall(debug.getinfo, 1, 'x') and not pcall(debug.getinfo, 1, '>S') and not pcall(debug.getinfo, 1, 'S>') "
               "and not pcall(debug.getinfo, 1, {}) and not pcall(debug.getinfo) and not pcall(debug.getinfo, 'a') and not pcall(debug.getinfo, 1.5)"),
           "getinfo: wrong arguments refused");
     check(lua("local f = function() end return not pcall(debug.getinfo, f) and not pcall(debug.getinfo, f, 'S') "
               "and not pcall(debug.getinfo, coroutine.create(f), 0) and not pcall(debug.getinfo, coroutine.running(), 1, 'S') "
-              "and not pcall(debug.getinfo, _G) and not pcall(debug.getinfo, print, 'f')"),
+              "and not pcall(debug.getinfo, _G) and not pcall(debug.getinfo, print, 'f') and not pcall(debug.getinfo, f, 'f') "
+              "and not pcall(debug.getinfo, f, '>f') and not pcall(debug.getinfo, setmetatable({}, { __call = f, __index = f }), 'f')"),
           "getinfo: takes no function, coroutine or table");
     check(lua("debug.getinfo(1).source = 'x' return debug.getinfo(1).source == '@@shop/client.lua' and getmetatable(debug.getinfo(1)) == nil"),
           "getinfo: a table of its own each time");
+}
 
-    // Whatever is on the stack, by any letters: four plain values, never a function, a table or anything else to hold.
-    // Under a reader function is the original load, which would take binary chunks.
+// Its func: the functions that this resource's scripts made, and no other.
+void getinfoFunc() {
     check(lua(R"lua(
+        local main = ...
+        local function me() return debug.getinfo(1, 'f').func, debug.getinfo(1).func, debug.getinfo(2, 'Sf').func end
+        local a, b, c = me()
+        local shop = {}
+        function shop:read() local i = debug.getinfo(1, 'f') return i.func == shop.read and next(i) == 'func' and next(i, 'func') == nil end
+        local file = load("local i = debug.getinfo(1, 'f') return i.func", '@@lib/imports/x.lua')
+        return a == me and b == me and c == main and shop:read() and file() == file)lua"),
+          "getinfo: func is the function at that level");
+    // What ox_lib's class asks from 3.34 on: is one of the callers a method of the class? It stops at the first without one.
+    check(lua(R"lua(
+        local shop, kept = {}, { stock = 3 }
+        local private = setmetatable({}, { __index = function(_, key)
+            local level = 2
+            while true do
+                local at = debug.getinfo(level, 'f')
+                if not (at and at.func) then return nil end
+                for _, method in pairs(shop) do if method == at.func then return kept[key] end end
+                level = level + 1
+            end
+        end })
+        local function read() local n = private.stock return n end
+        function shop:count() local n = private.stock return n end
+        function shop:through() local n = read() return n end
+        return shop:count() == 3 and shop:through() == 3 and read() == nil and private.stock == nil
+            and select(2, pcall(shop.count)) == 3 and Run(shop.count) == 3 and Thread(shop.through) == 3 and Run(read) == nil)lua"),
+          "getinfo: a method of the class asks for a private field");
+
+    // Wherever the script's function is called from, by any letters: plain values, and of functions only those it made
+    // itself. Under a reader function is the original load, which would take binary chunks.
+    check(lua(R"lua(
+        local mine, looks, given, kept, deepest = { [(...)] = true }, 0, 0, 0, 0
+        local function own(f) mine[f] = true return f end
         local kinds = { source = 'string', short_src = 'string', currentline = 'number', namewhat = 'string' }
-        local seen, deepest = 0, 0
-        local function look()
-            for _, what in ipairs({ 'S', 'l', 'n', 'f', 'L', 'u', 'r', 't', 'SlnrutLf', 'fS', 'unasked' }) do
+        local look = own(function()
+            for _, what in ipairs({ 'S', 'l', 'n', 'L', 'u', 'r', 't', 'f', 'SlnrutLf', 'fS', 'unasked' }) do
                 local level = 0
                 while true do
                     local i
                     if what == 'unasked' then i = debug.getinfo(level) else i = debug.getinfo(level, what) end
                     if not i then break end
-                    for k, v in pairs(i) do assert(type(v) == kinds[k], k) end
+                    for k, v in pairs(i) do
+                        if k == 'func' then assert(mine[v], 'a function that is not of the script, at level ' .. level)
+                        else assert(type(v) == kinds[k], k) end
+                    end
+                    if i.source and what ~= 'S' then  -- those in C and ours have none, and all others have it
+                        local others = i.source == '=[C]' or i.source == '@citizen:/scripting/lua/scheduler.lua'
+                        assert((i.func == nil) == others, i.source)
+                        if others then kept = kept + 1 else given = given + 1 end
+                    end
                     level = level + 1
                 end
                 deepest = math.max(deepest, level)
             end
-            seen = seen + 1
+            looks = looks + 1
+        end)
+        local function says(value) return own(function() look() return value end) end
+        local before, wrong = 0, {}
+        local function at(where, times)  -- it was called there: the check above is no good if it never ran
+            if looks - before ~= (times or 1) then wrong[#wrong + 1] = where .. ' ' .. looks - before end
+            before = looks
         end
-        look()
-        pcall(look)
-        xpcall(error, look)
-        coroutine.wrap(look)()
-        load(look)
-        table.sort({ 2, 1 }, function(a, b) look() return a < b end)
-        string.gsub('x', 'x', look)
-        local _ = setmetatable({}, { __index = look, __close = look }).x
-        do local c <close> = setmetatable({}, { __close = look }) end
-        for _ in look do end
-        setmetatable({}, { __gc = look })
-        collectgarbage()
-        return seen >= 11 and deepest >= 5)lua"),
-          "getinfo: nothing to hold, wherever it is asked");
+        look() at('here')
+        assert(pcall(look)) at('pcall')
+        xpcall(error, look) at('a handler, over error')
+        xpcall(own(function() local x = nil + 1 end), look) at('a handler, over the script')
+        xpcall(Run, look, error, 'x') at('a handler, over ours')
+        coroutine.wrap(look)() at('a coroutine')
+        assert(coroutine.resume(coroutine.create(look))) at('a coroutine resumed')
+        Run(look) at('ours')
+        Thread(look) at('ours, in a coroutine')
+        assert(Run(pcall, look)) at('ours and pcall')
+        Run(coroutine.wrap(look)) at('ours and a coroutine')
+        Run(own(function() Run(look) end)) at('ours twice')
+        load(look) at('a reader function')
+        Run(load, look) at('ours and a reader function')
+        table.sort({ 2, 1 }, says(false)) at('sort', looks - before)
+        string.gsub('xx', 'x', look) at('gsub', 2)
+        for _ in look do end at('an iterator')
+        local meta = { __index = look, __newindex = look, __call = look, __close = look, __pairs = look, __metatable = false }
+        for _, name in ipairs({ 'add', 'sub', 'mul', 'div', 'mod', 'pow', 'unm', 'idiv', 'band', 'bor', 'bxor', 'shl', 'shr', 'bnot', 'concat', 'eq', 'lt', 'le' }) do
+            meta['__' .. name] = look
+        end
+        meta.__len, meta.__tostring = says(1), says('x')
+        local t, u = setmetatable({}, meta), setmetatable({}, meta)
+        local _ = t.x at('__index')
+        t.x = 1 at('__newindex')
+        t() at('__call')
+        do local c <close> = t end at('__close')
+        pcall(own(function() local c <close> = t error('x') end)) at('__close, over an error')
+        local w = coroutine.create(own(function() local c <close> = t coroutine.yield() end))
+        coroutine.resume(w) coroutine.close(w) at('__close, of a coroutine')
+        _ = pairs(t) at('__pairs')
+        _ = { t + 1, t - 1, t * 1, t / 1, t % 1, t ^ 1, -t, t // 1, t & 1, t | 1, t ~ 1, t << 1, t >> 1, ~t, t .. 'x', t == u, t < u, t <= u } at('the operators', 18)
+        _ = #t at('__len')
+        _ = tostring(t) at('__tostring')
+        _ = ('%s'):format(t) at('format')
+        local list = setmetatable({}, { __index = says('1'), __len = own(function() return 1 end), __newindex = look })
+        _ = table.concat(list) at('concat')
+        _ = table.unpack(list, 1, 1) at('unpack')
+        table.insert(list, 'x') at('insert')
+        table.move(list, 1, 1, 2) at('move', 2)
+        _ = ipairs(list)(list, 0) at('ipairs')
+        _ = os.time(setmetatable({}, { __index = own(function(_, k) look() return k == 'year' and 2026 or 1 end) })) at('os.time', 7)
+        _ = Index(t, 'x') at('ours, __index')
+        setmetatable({}, { __gc = look }) collectgarbage() at('__gc')
+        assert(#wrong == 0, table.concat(wrong, ', '))
+        return looks > 60 and given > 200 and kept > 200 and deepest >= 7)lua"),
+          "getinfo: only the script's own functions, wherever it is asked");
+
+    // getinfo as the function that C or ours call: level 1 is who calls it.
+    check(lua(R"lua(
+        local main = ...
+        local _, byPcall = pcall(debug.getinfo, 1, 'f')
+        local _, itself = pcall(debug.getinfo, 0, 'f')
+        local _, thrower = xpcall(error, debug.getinfo, 1)
+        local _, above = xpcall(error, debug.getinfo, 3)
+        local alone = coroutine.wrap(debug.getinfo)(0, 'f')
+        local hidden, run, past = Run(debug.getinfo, 1, 'f'), Run(debug.getinfo, 2, 'f'), Run(debug.getinfo, 3, 'f')
+        for _, i in ipairs({ byPcall, itself, thrower, alone, hidden, run }) do assert(type(i) == 'table' and i.func == nil) end
+        return above.func == main and past.func == main)lua"),
+          "getinfo: func of who calls it");
+    check(lua(R"lua(
+        local main = ...
+        getmetatable('').__index = debug.getinfo  -- ('1').f asks for the function that has the text
+        local here, ours = ('1').f, Index('1', 'f')
+        return here.func == main and type(ours) == 'table' and ours.func == nil)lua"),
+          "getinfo: func through the metatable of strings");
+    // A script that calls its own code by our name only loses what it had.
+    check(lua(R"lua(
+        local ask = "local i = debug.getinfo(1, 'fS') return i.func, i.source"
+        for _, name in ipairs({ '@vidino/prelude.lua', '@vidino/prelude_compat.lua', '@vidino/prelude' }) do
+            local func, source = load(ask, name)()
+            if func ~= nil or source ~= '@citizen:/scripting/lua/scheduler.lua' then return false end
+        end
+        return true)lua"),
+          "getinfo: code by our name has no func");
+    lua_State* L = luaL_newstate();
+    check(script_sandbox::loadOurs(L, "return 1", "@vidino/prelude_new.lua") == LUA_OK && lua_isfunction(L, -1), "our own Lua: by a name of ours");
+    for (const char* name : {"@vidino/other.lua", "@citizen:/scripting/lua/scheduler.lua", "@shop/client.lua", "vidino/prelude.lua", "=ours", ""})
+        check(script_sandbox::loadOurs(L, "return 1", name) != LUA_OK && lua_isstring(L, -1), (std::string("our own Lua: not by the name ") + name).c_str());
+    lua_close(L);
 }
 
 }  // namespace
@@ -364,6 +486,7 @@ int main() {
     untyped();
     sandbox();
     getinfo();
+    getinfoFunc();
     if (g_failed) {
         printf("%d check(s) failed\n", g_failed);
         return 1;

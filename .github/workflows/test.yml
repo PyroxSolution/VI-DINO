@@ -354,6 +354,8 @@ jobs:
           if ($LASTEXITCODE) { throw "Client pointer natives test failed" }
           & "build/client/Release/scripts_test.exe" --library-test
           if ($LASTEXITCODE) { throw "Client script library test failed" }
+          & "build/client/Release/scripts_test.exe" --func-test
+          if ($LASTEXITCODE) { throw "Client script sandbox test failed" }
           & "build/client/Release/scripts_test.exe" --include-test
           if ($LASTEXITCODE) { throw "Client scripts of other resources test failed" }
           & "build/client/Release/scripts_test.exe" --blip-name-test

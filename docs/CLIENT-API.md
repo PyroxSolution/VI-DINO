@@ -25,7 +25,7 @@ For server-side scripting, events, console commands, and `server.cfg`, see [SERV
 
 Client scripts are downloaded from whichever server a player joins, so `vidino.asi` runs each resource in an isolated, sandboxed **CfxLua (Lua 5.4 + LuaGLM)** state:
 
-- **Allowed standard libraries:** base, `coroutine`, `table`, `string`, `math`, `utf8`; `os` (`clock`, `date`, `time`, `difftime` only); `debug` (`traceback`, and a `getinfo(level [, what])` that gives only `source`, `short_src`, `currentline` and `namewhat`: [FIVEM-COMPAT.md](FIVEM-COMPAT.md#what-client-scripts-can-reach)).
+- **Allowed standard libraries:** base, `coroutine`, `table`, `string`, `math`, `utf8`; `os` (`clock`, `date`, `time`, `difftime` only); `debug` (`traceback`, and a `getinfo(level [, what])` that gives only `source`, `short_src`, `currentline`, `namewhat` and, for the resource's own functions, `func`: [FIVEM-COMPAT.md](FIVEM-COMPAT.md#what-client-scripts-can-reach)).
 - **Blocked:** `io`, `package`, `require`, `dofile`, `loadfile`, `string.dump`, FFI, and binary Lua bytecode chunks (`load` enforces text mode `'t'`).
 - **Scripts of other resources:** `client_script '@other/file.lua'` runs a file of another resource, only one that the server has sent for it (its client scripts and its `files`): [RESOURCES.md](RESOURCES.md#scripts-of-other-resources).
 - **Path & name guards:** resource names must be 1–64 chars of `A-Z a-z 0-9 _ -` (no Windows device names); resource file paths must be relative `/`-separated with no `..`, `\`, or `:`.

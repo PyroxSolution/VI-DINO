@@ -3506,14 +3506,14 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
     lua_pushvalue(L, -1);
     int hostRef = luaL_ref(L, LUA_REGISTRYINDEX);  // the prelude takes __host away; the second layer gets it again
     lua_setglobal(L, "__host");
-    if (luaL_loadbuffer(L, kPreludeLua, strlen(kPreludeLua), "@vidino/prelude.lua") != LUA_OK || lua_pcall(L, 0, 0, 0) != LUA_OK) {
+    if (script_sandbox::loadOurs(L, kPreludeLua, "@vidino/prelude.lua") != LUA_OK || lua_pcall(L, 0, 0, 0) != LUA_OK) {
         reportError(name, std::string("prelude: ") + (lua_tostring(L, -1) ? lua_tostring(L, -1) : "?"));
         lua_close(L);
         return false;
     }
     lua_rawgeti(L, LUA_REGISTRYINDEX, hostRef);
     lua_setglobal(L, "__host");
-    if (luaL_loadbuffer(L, kPreludeCompatLua, strlen(kPreludeCompatLua), "@vidino/prelude_compat.lua") != LUA_OK || lua_pcall(L, 0, 0, 0) != LUA_OK) {
+    if (script_sandbox::loadOurs(L, kPreludeCompatLua, "@vidino/prelude_compat.lua") != LUA_OK || lua_pcall(L, 0, 0, 0) != LUA_OK) {
         reportError(name, std::string("prelude_compat: ") + (lua_tostring(L, -1) ? lua_tostring(L, -1) : "?"));
         lua_close(L);
         return false;
@@ -3529,7 +3529,7 @@ bool startResource(const std::string& name, const std::vector<std::string>& scri
     if ((hasJs && js::ready()) || csHere) {
         lua_rawgeti(L, LUA_REGISTRYINDEX, hostRef);
         lua_setglobal(L, "__host");
-        if (luaL_loadbuffer(L, kPreludeRuntimesLua, strlen(kPreludeRuntimesLua), "@vidino/prelude_runtimes.lua") != LUA_OK ||
+        if (script_sandbox::loadOurs(L, kPreludeRuntimesLua, "@vidino/prelude_runtimes.lua") != LUA_OK ||
             lua_pcall(L, 0, 0, 0) != LUA_OK) {
             reportError(name, std::string("prelude_runtimes: ") + (lua_tostring(L, -1) ? lua_tostring(L, -1) : "?"));
             lua_pop(L, 1);

@@ -1889,11 +1889,37 @@ int libraryTest() {
                     local at = debug.getinfo(level)
                     if not at then break end
                     names[#names + 1] = at.short_src
-                    for _, value in pairs(at) do assert(type(value) == 'string' or type(value) == 'number') end
+                    -- Its own function and, of those of the runtime and in C that called it, none.
+                    assert(at.func == (level == 1 and tools.asked or nil), at.short_src)
                     level += 1
                 end
                 return table.concat(names, ' ')
             end
+            -- A class whose private fields only its methods reach: they are looked for among those who are asking.
+            local Clock, times = {}, setmetatable({}, { __mode = 'k' })
+            Clock.__index = Clock
+            local function private(self)
+                local function method()
+                    local level = 3
+                    while true do
+                        local at = debug.getinfo(level, 'f')
+                        if not (at and at.func) then return false end
+                        for _, fn in pairs(Clock) do if fn == at.func then return true end end
+                        level += 1
+                    end
+                end
+                return setmetatable({}, {
+                    __index = function(_, key) return method() and times[self][key] or nil end,
+                    __newindex = function(_, key, value) if not method() then error('private', 2) end times[self][key] = value end,
+                })
+            end
+            function Clock.new() local self = setmetatable({}, Clock) times[self], self.private = {}, private(self) self:set(0) return self end
+            function Clock:set(n) self.private.n = n end
+            function Clock:get() return self.private.n end
+            function Clock:run(n) for _ = 1, n do Wait(0) self:set(self:get() + 1) end print('library: the clock says ' .. self:get()) end
+            local clock = Clock.new()
+            assert(clock:get() == 0 and clock.private.n == nil and not pcall(function() clock.private.n = 5 end) and clock:get() == 0)
+            CreateThread(function() clock:run(2) end)
             assert(tools.count() == 1 and tools.count() == 2)  -- a module, loaded when it was first asked for
             CreateThread(function() Wait(0) assert(need 'settings' == settings) print('library: a thread asked') end)
             AddEventHandler('toolbox:ask', function() assert(need 'settings' == settings) print('library: an event asked') end))lua"},
@@ -1920,16 +1946,157 @@ int libraryTest() {
         assert(t.x == nil and t.f ~= nil)
         print('library assertions passed')
     )lua");
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < 4; ++i) {
         Sleep(2);
         scripts::tick();
     }
     expectLines(g_shownLines, "library assertions passed", 1);
     expectLines(g_shownLines, "library: a thread asked", 1);
     expectLines(g_shownLines, "library: an event asked", 1);
+    expectLines(g_shownLines, "library: the clock says 2", 1);
     scripts::reset();
     std::printf(g_errors ? "library test failed: %d\n" : "library test passed\n", g_errors);
     return g_errors ? 1 : 0;
+}
+
+// debug.getinfo's func in the whole environment (script_guard_test has it with the sandbox alone): everything that the
+// environment offers a script is called with functions, and with tables whose metamethods are functions, that look at who
+// is above them. Every function they are given there has to be one that the script made.
+int funcTest() {
+    static std::vector<std::string> said;
+    scripts::Env env;
+    env.log = [](const char* line) {
+        const char* at = std::strstr(line, "func: ");
+        if (!at) return;  // most of those calls make no sense, and end in an error of theirs
+        std::printf("%s\n", line);
+        said.push_back(at + std::strlen("func: "));
+    };
+    namespace fs = std::filesystem;
+    const fs::path data = fs::temp_directory_path() / ("vidino-func-test-" + std::to_string(GetCurrentProcessId()));
+    std::error_code ec;
+    fs::create_directories(data, ec);
+    scripts::init(env, data.string());
+    startTestResource("neighbour", R"lua(
+        exports('call', function(f, ...) local r = table.pack(f(...)) return table.unpack(r, 1, r.n) end)
+        exports('later', function(f) Wait(1) f() return true end)
+        exports('back', function() local r = exports.looker:look() return r end)
+        AddEventHandler('look', function(f) f() end)
+    )lua");
+    startTestResource("looker", R"lua(
+        local getinfo, unpack, pcall, thread, wait, say = debug.getinfo, table.unpack, pcall, CreateThreadNow, Wait, print
+        local mine, taken, place, looks, kept = { [getinfo(1, 'f').func] = true }, {}, '', 0, 0
+        local function own(f) mine[f] = true return f end
+        local look = own(function()
+            looks += 1
+            local level = 1
+            while true do
+                local i = getinfo(level, 'fS')
+                if not i then return end
+                if i.func == nil then kept += 1
+                elseif not mine[i.func] then taken[place .. ' <- ' .. i.source] = true end
+                level += 1
+            end
+        end)
+
+        -- 1. The ways in which it calls a script's functions.
+        local function way(name, f)
+            place = name
+            local before = looks
+            f()
+            wait(3)
+            if looks == before then say('func: never called by ' .. name) end
+        end
+        mine[way] = true
+        AddEventHandler('look', look)
+        exports('look', look)
+        exports('getinfo', getinfo)
+        RegisterCommand('look', look, false)
+        AddStateBagChangeHandler(nil, nil, look)
+        thread(own(function()
+            way('an event', own(function() TriggerEvent('look', look) end))
+            way('its own export', own(function() exports.looker:look() end))
+            way('a function given to another resource', own(function() exports.neighbour:call(look) end))
+            way('one that is called later', own(function() exports.neighbour:later(look) end))
+            way('there and back', own(function() exports.neighbour:back() end))
+            way('a command', own(function() ExecuteCommand('look') end))
+            way('a thread', own(function() CreateThread(look) end))
+            way('a thread at once', own(function() CreateThreadNow(look) end))
+            way('a timer', own(function() SetTimeout(0, look) end))
+            way('a promise', own(function() local p = promise.new() p:next(look) p:resolve(1) end))
+            way('a state bag', own(function() LocalPlayer.state:set('look', 1, false) end))
+            way('a page', own(function() RegisterNUICallback('look', look) __vidino_nui_call('look', '', 1) end))
+            for level = 0, 9 do  -- getinfo itself, called by the runtime and by another resource
+                place = 'getinfo as an export'
+                for _, i in ipairs({ exports.looker:getinfo(level, 'fS'), exports.neighbour:call(getinfo, level, 'fS') }) do
+                    if type(i.func) == 'function' and not mine[i.func] then taken[place .. ' <- ' .. i.source] = true end
+                end
+            end
+
+            -- 2. All it offers, by whatever arguments.
+            local offered, seen = {}, {}
+            local function walk(v, name)
+                if seen[v] or mine[v] then return end
+                if type(v) == 'function' then
+                    seen[v] = name
+                    offered[#offered + 1] = v
+                elseif type(v) == 'table' then
+                    seen[v] = name
+                    for k, x in next, v do walk(x, name .. '.' .. tostring(k)) end
+                    walk(getmetatable(v), name .. ':')
+                end
+            end
+            walk(_G, '_G')
+            walk(getmetatable(''), "('')")
+            table.sort(offered, function(a, b) return seen[a] < seen[b] end)
+            local function thing(value)
+                local meta = {}
+                for name in ('newindex close gc unm bnot add sub mul div mod pow idiv band bor bxor shl shr concat eq lt le'):gmatch('%a+') do meta['__' .. name] = look end
+                for name in ('index call len tostring pairs pack unpack'):gmatch('%a+') do meta['__' .. name] = own(function() look() return value end) end
+                return setmetatable({}, meta)
+            end
+            local n, s, f = thing(1), thing('x'), thing(look)
+            local ways = {
+                { look, look, look, look }, { 'look', look, look, look }, { 1, look, look, look }, { look, 1, look, 'x' }, { 'x', 'x', look, look },
+                { n, n, n, n, n, n }, { s, s, s, s }, { f, f, f, f }, { 1, n, n, n }, { 'x', s, s, s }, { look, f, n }, { { n, s, look }, { x = n, y = look }, look },
+                { '1', 'f' }, { 1, 'f' }, { 2, 'f' }, { getinfo, 1, 'f' }, { getinfo, 2, 'f' }, { 'x', getinfo, 1, 'f' },
+            }
+            local called = 0
+            local collect, next, sort, concat = collectgarbage, next, table.sort, table.concat
+            for i, fn in ipairs(offered) do
+                if fn ~= say and fn ~= collect then
+                    for _, args in ipairs(ways) do
+                        called += 1
+                        thread(own(function()
+                            place = seen[fn]
+                            local r = table.pack(pcall(fn, unpack(args)))
+                            for j = 2, r.n do  -- a table of getinfo's, given back
+                                local got = type(r[j]) == 'table' and rawget(r[j], 'func')
+                                if type(got) == 'function' and not mine[got] then taken['given back by ' .. place] = true end
+                            end
+                        end))
+                    end
+                end
+                if i % 20 == 0 then wait(0) end
+            end
+            wait(20)
+            collect()
+            local list = {}
+            for where in next, taken do list[#list + 1] = where end
+            sort(list)
+            for i = 1, #list do say('func: taken from ' .. list[i]) end
+            if #offered < 400 or called < 7000 or looks < 500 or kept < 1000 then say(('func: too few: %d, %d, %d, %d'):format(#offered, called, looks, kept)) end
+            say('func: done')
+        end))
+    )lua");
+    for (int i = 0; i < 3000 && (said.empty() || said.back() != "done"); ++i) {
+        Sleep(1);
+        scripts::tick();
+    }
+    scripts::reset();
+    fs::remove_all(data, ec);
+    const bool ok = said.size() == 1 && said[0] == "done";
+    std::printf(ok ? "func test passed\n" : "func test failed\n");
+    return ok ? 0 : 1;
 }
 
 // Scripts of another resource (`client_script '@lib/init.lua'`): which ones a resource gets, by which name, and the order
@@ -2340,6 +2507,7 @@ int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--outfit-test") == 0) return outfitReadTest();
     if (argc > 1 && std::strcmp(argv[1], "--error-test") == 0) return errorTest();
     if (argc > 1 && std::strcmp(argv[1], "--library-test") == 0) return libraryTest();
+    if (argc > 1 && std::strcmp(argv[1], "--func-test") == 0) return funcTest();
     if (argc > 1 && std::strcmp(argv[1], "--include-test") == 0) return includeTest();
     if (argc > 1 && std::strcmp(argv[1], "--marker-test") == 0) return markerTest();
     if (argc > 1 && std::strcmp(argv[1], "--plate-test") == 0) return plateTest();

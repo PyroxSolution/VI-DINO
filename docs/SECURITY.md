@@ -184,8 +184,12 @@ Server resources can send Lua scripts and HTML pages to the players' games, as i
   message the server sends, not only the ones it would run.
 - Client scripts run in a Lua sandbox: no `io`, no `package`, `require`, `dofile` or `loadfile`, no binary chunks
   (`load` takes text only, `string.dump` is gone), `os` reduced to the clock and date, and `debug` reduced to
-  `traceback` and a `getinfo` of VI-DINO's own that says where code is (a file of a resource and a line). It never
-  gives a function, a local variable or anything of another resource.
+  `traceback` and a `getinfo` of VI-DINO's own that says where code is (a file of a resource and a line) and which
+  function is at a level of the stack, only when it is one that the resource's own scripts made. It never gives a
+  function of VI-DINO's or in C (the `load` that takes binary chunks is one of those that can be on the stack), a local
+  variable or anything of another resource, and it takes a level, not a function. VI-DINO's own Lua is told apart by its
+  name, which `script_sandbox::loadOurs` checks when it is compiled. `scripts_test --func-test` calls everything the
+  environment offers with functions that look at who is above them, and fails if one gets a function that is not its own.
 - A client script may be a file of another resource (`@ox_lib/init.lua`). It is taken only from what the server sends
   every player for that resource (its client scripts and its `files`), which a script can read with
   `LoadResourceFile` too; for any other file the server's copy stays on the server, and `vidino.log` says it was not

@@ -91,13 +91,15 @@ for them, as untrusted.
   only `clock`, `date`, `time` and `difftime`; `debug` with only `traceback` and the `getinfo` below. No `io`,
   `package`, `require`, `dofile`, `loadfile`, `string.dump` or FFI. `load` reads text only: a binary chunk is refused
   whatever mode is asked for.
-- **`debug.getinfo(level [, what])`** is VI-DINO's own, and says only where the code at a stack level is: `source` and
-  `short_src` (`S`), `currentline` (`l`) and `namewhat` (`n`). Lua's other letters are taken and give nothing, so there
-  is never a `func`: while a function given to `load` runs, Lua's own `load`, which takes binary chunks, is on the
-  stack. The first argument is a level of the coroutine that asks, not a function or another coroutine, and a level
-  past the last one gives nil. A resource's files have FiveM's names there, `@@resource/file` (`@resource/file` in
-  `short_src`), while errors and tracebacks still say `resource/file:line`. VI-DINO's own Lua goes by the name of
-  FiveM's, `citizen:/scripting/lua/scheduler.lua`, which libraries look for.
+- **`debug.getinfo(level [, what])`** is VI-DINO's own, and says where the code at a stack level is, `source` and
+  `short_src` (`S`) and `currentline` (`l`), how it was called, `namewhat` (`n`), and which function it is, `func` (`f`).
+  Lua's other letters are taken and give nothing. `func` is there only for the Lua functions of what the resource's
+  scripts loaded: its files, those of other resources among them (`@ox_lib/init.lua`), and what they pass to `load`. A
+  level that is VI-DINO's own Lua or a function in C has none: while a function given to `load` runs, Lua's own `load`,
+  which takes binary chunks, is on the stack. The first argument is a level of the coroutine that asks, not a function
+  or another coroutine, and a level past the last one gives nil. A resource's files have FiveM's names there,
+  `@@resource/file` (`@resource/file` in `short_src`), while errors and tracebacks still say `resource/file:line`.
+  VI-DINO's own Lua goes by the name of FiveM's, `citizen:/scripting/lua/scheduler.lua`, which libraries look for.
 - **Files of other resources** (`@ox_lib/init.lua` in a list of scripts): only those the server sent this game for that
   resource, its client scripts and its `files`, which `LoadResourceFile` gives too. Nothing is asked of the server for
   them: any other file is `not received`, one line in the log, and that script is missing. Of a manifest the game gets
@@ -656,20 +658,24 @@ ours that use it as others do. None of its code is in this repository. Before, e
 a function stopped at `debug.getinfo`, its exports were not registered on the server, and so no other resource could
 have `lib` on either side.
 
-| Version | Its client scripts that load | Client functions other resources can call, of 43 | In the game, private fields of `lib.class`, and `lib.timer` |
-|---|---|---|---|
-| 3.30.0 | 19 of 19 | 43 | work |
-| 3.32.3, CommunityOx's | 19 of 19 | 43 | work |
-| 3.38.0 | 19 of 19 | 43 | do not |
-| 3.43.2, its Lua files only, with the `require` resource 1.0.2 | 19 of 19 | 43 | do not |
+| Version | Its client scripts that load | Client functions other resources can call, of 43 |
+|---|---|---|
+| 3.30.0 | 19 of 19 | 43 |
+| 3.32.3, CommunityOx's | 19 of 19 | 43 |
+| 3.38.0 | 19 of 19 | 43 |
+| 3.43.2, its Lua files only, with the `require` resource 1.0.2 | 19 of 19 | 43 |
 
 **In other resources**, with `shared_script '@ox_lib/init.lua'` and `ox_libs`, these ran without errors in the four:
 
 - In the game: `cache` and `onCache`, the modules of `ox_libs`, `lib.locale`, `math`, `table`, `string`, `array` and
   `class`, notifications, text UI, context, list and radial menus, `lib.points`, `lib.grid`, `lib.marker`,
   `lib.addKeybind`, `lib.disableControls`, `lib.requestModel` and `lib.requestAnimDict` (with the stubs, up to saying
-  that the model does not exist), `lib.getClosestPlayer` and its kin, `lib.waitFor`, `lib.print`, `lib.checkDependency`, `require`,
-  `lib.require`, `lib.load` and `lib.loadJson`, `SetInterval`, and callbacks to the server and from it.
+  that the model does not exist), `lib.getClosestPlayer` and its kin, `lib.waitFor`, `lib.print`, `lib.checkDependency`,
+  `require`, `lib.require`, `lib.load` and `lib.loadJson`, `SetInterval`, and callbacks to the server and from it.
+- On both sides, what keeps private fields: classes of `lib.class`, `lib.timer` and, in the versions that have them,
+  `lib.heap`, `lib.lru`, `lib.map`, `lib.set`, `lib.ringbuffer` and `lib.selector`; in the game also the entity, ped,
+  prop, vehicle and player classes (in 3.43.2 the vehicle's is `Vehicle`: its older name `lib.vehicle` stops in ox_lib's
+  own code, on the server too).
 - On the server: the same shared modules, `lib.addCommand` (the older way too), callbacks to a player and from one,
   `lib.triggerClientEvent`, `lib.cron`, `lib.getFilesInDirectory`, `lib.getNearbyPlayers`, `lib.checkDependency`,
   `lib.timer`, and private fields of `lib.class`. `lib.logger` loads; nothing was sent with it.
@@ -677,17 +683,18 @@ have `lib` on either side.
 PolyZone and qb-core's `locale.lua`, included the same way, work too, PolyZone also when `server.cfg` starts it last.
 
 What ox_lib needs of VI-DINO, on both sides unless it says otherwise: FiveM's names in `debug.getinfo` (which file gives
-`lib` a function, which resource asks for a module); a file of another resource as a script, and in the game only once
-the resource that sends it has started; `GetResourceMetadata` for `ox_lib`, `locales_path` and `version`, the three entries the game
-gets; `msgpack.setoption`, `null` and `sentinel`; the number a thread's function gets, which is the id of a
-`SetInterval`; on the server, `io.readdir`, and `GetGameName()` saying `fxserver`, by which a callback tells the side it
-is on.
+`lib` a function, which resource asks for a module) and its `func` (which method asks for a private field); a file of
+another resource as a script, and in the game only once the resource that sends it has started; `GetResourceMetadata`
+for `ox_lib`, `locales_path` and `version`, the three entries the game gets; `msgpack.setoption`, `null` and `sentinel`;
+the number a thread's function gets, which is the id of a `SetInterval`; on the server, `io.readdir`, and
+`GetGameName()` saying `fxserver`, by which a callback tells the side it is on.
 
 What does not work yet:
 
 | What | Why |
 |---|---|
-| In the game, private fields of `lib.class` from 3.34 on, and what uses them: `lib.timer` stops with an error; by their code, also `lib.scaleform`, `lib.heap`, `lib.lru`, `lib.map`, `lib.set`, `lib.ringbuffer`, `lib.selector` and the vehicle, ped, prop and player classes | They look for the method that is asking with `getinfo`'s `func`, which the sandbox never gives |
+| In the game, from 3.34 on, a private field of `lib.class` that a method reads inside a function that it passes to `pcall`, `table.sort` or an export: nil there. ox_lib's own modules never do | The search for the method, level by level, stops at the first one without `func`, and those in C have none |
+| `lib.scaleform` | `RequestScaleformMovie`, a GTA V native that is not there |
 | `lib.zones`, `lib.raycast`, `lib.getRelativeCoords` | They need the `glm` library, which VI-DINO leaves out |
 | `lib.dui` | `CreateDui`: VI-DINO does not draw pages on the game's textures |
 | `lib.getVehicleProperties`, `lib.setVehicleProperties` | `GetVehicleExtraColours`, a GTA V native that is not there. In the same way `lib.showMenu` opens, but its loop that holds the player's shots back stops at `HudWeaponWheelIgnoreSelection` |
