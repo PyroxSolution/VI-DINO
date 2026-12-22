@@ -500,9 +500,12 @@ inline std::string jsonNumber(double v, int decimals) {
     return b;
 }
 
-inline std::string stateJson(const State& s) {
+// Pages made before VI-DINO wait for a message of this type (docs/RENAME.md): they are told the same under it.
+constexpr const char* kOldStateType = "vimp:state";
+
+inline std::string stateJson(const State& s, const char* type = "vidino:state") {
     std::string w = weatherName(s.weatherHash);
-    std::string o = "{\"type\":\"vidino:state\",\"version\":1";
+    std::string o = "{\"type\":\"" + std::string(type) + "\",\"version\":1";
     o += ",\"alive\":" + std::string(s.alive ? "true" : "false");
     o += ",\"health\":" + std::to_string(s.health) + ",\"maxHealth\":" + std::to_string(s.maxHealth);
     o += ",\"position\":[" + jsonNumber(s.x, 2) + "," + jsonNumber(s.y, 2) + "," + jsonNumber(s.z, 2) + "]";

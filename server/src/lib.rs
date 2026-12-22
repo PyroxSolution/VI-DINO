@@ -73,11 +73,18 @@ struct Kicked {
     until: u64,
 }
 
+/// A player's identifiers by the name they picked: `vidino:<name>`, and the same one as it was written before the
+/// project was VI-DINO, `vimp:<name>`: access lists, ban lists and resources' databases out there have that one
+/// (docs/RENAME.md).
+pub fn name_identifiers(name: &str) -> [String; 2] {
+    [format!("vidino:{name}"), format!("vimp:{name}")]
+}
+
 /// What the ban list may know a client by, as GetPlayerIdentifiers gives them: `license:` of its
-/// install key, `vidino:<name>` and `ip:`.
+/// install key, `name_identifiers` and `ip:`.
 fn identifiers_of(from: SocketAddr, name: &str, license: Option<&str>) -> Vec<String> {
     let mut v: Vec<String> = license.iter().map(|l| format!("license:{l}")).collect();
-    v.push(format!("vidino:{name}"));
+    v.extend(name_identifiers(name));
     v.push(format!("ip:{}", from.ip()));
     v
 }

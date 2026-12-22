@@ -1,5 +1,6 @@
-// vidino.exe's Windows resources: icon (cli/vidino.ico, resource 1: also the window's and the taskbar's, see
-// cli/src/window.rs), application manifest (asInvoker) and VERSIONINFO. See packaging/winres.rs.
+// The Windows resources of vidino.exe, and of vimp.exe (src/bin/vimp.rs): icon (cli/vidino.ico, resource 1: also the
+// window's and the taskbar's, see cli/src/window.rs), application manifest (asInvoker) and VERSIONINFO. See
+// packaging/winres.rs.
 include!("../packaging/winres.rs");
 
 fn main() {
@@ -9,6 +10,12 @@ fn main() {
         description: "VI-DINO launcher (server list, host, updates)",
         icon: Some("vidino.ico"),
         gui: true,
+    });
+    winres::embed(winres::Exe {
+        file: "vimp.exe",
+        description: "Starts VI-DINO under the name it had before",
+        icon: Some("vidino.ico"),
+        gui: false,
     });
 }
 

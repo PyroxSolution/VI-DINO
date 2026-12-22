@@ -9,6 +9,8 @@ use crate::{Pose, ENTITY_PLAYER, EVENT_ENTER_VEHICLE, EVENT_JUMP, EVENT_LEAVE_VE
 
 /// The first word of a server recording's first line.
 pub const MAGIC: &str = "vidino-rec 2";
+/// The same in a recording made by a server of VI:MP (docs/RENAME.md).
+const OLD_MAGIC: &str = "vimp-rec 2";
 
 /// What a server recording holds, at `ms` from its start.
 #[derive(Debug, Clone, PartialEq)]
@@ -79,7 +81,7 @@ impl Recording {
     /// comes on). None: neither, or nothing in it.
     pub fn parse(text: &str) -> Option<Recording> {
         let first = text.lines().next()?.trim();
-        if !first.starts_with(MAGIC) {
+        if !first.starts_with(MAGIC) && !first.starts_with(OLD_MAGIC) {
             let (rows, model) = parse(text);
             if rows.is_empty() {
                 return None;
@@ -250,6 +252,8 @@ mod tests {
         let r = Recording::parse(&text).unwrap();
         assert_eq!((r.player, r.name.as_str(), r.t0, r.len_ms()), (7, "Benja_Min", 123_456, 30));
         assert_eq!(r.lines, lines);
+        // One made by a server of VI:MP (docs/RENAME.md).
+        assert_eq!(Recording::parse(&text.replacen(MAGIC, OLD_MAGIC, 1)), Some(r));
     }
 
     #[test]

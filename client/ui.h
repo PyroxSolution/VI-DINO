@@ -199,13 +199,7 @@ void askServerVersion(bool version = true) {
                     char buf[2048];
                     int n;
                     while (body.size() < 32768 && (n = recv(sk, buf, sizeof buf, 0)) > 0) body.append(buf, n);
-                    const std::string key = "\"server\":\"VI-DINO ";
-                    size_t at = body.find(key);
-                    if (at != std::string::npos) {
-                        at += key.size();
-                        for (; at < body.size() && body[at] != '"' && ver.size() < 24; ++at)
-                            if (static_cast<unsigned char>(body[at]) >= 0x20) ver += body[at];
-                    }
+                    ver = oldname::serverVersion(body);
                     answered = body.find("\r\n\r\n") != std::string::npos;
                     chat = chatcmd::serverChat(body);
                 }

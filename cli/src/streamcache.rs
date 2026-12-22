@@ -60,7 +60,7 @@ pub fn base() -> PathBuf {
         return PathBuf::from(d);
     }
     let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    local.join("VI-DINO").join("cache").join("stream")
+    crate::oldname::folder(&local).join("cache").join("stream")
 }
 
 /// A server's folder: a short key of its address (the game's paths are at most 250 bytes).

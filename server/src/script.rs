@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use mlua::{FromLua, Function, Lua, MultiValue, Value};
+use vidino_proto::names;
 
 use crate::ace::{self, Acl};
 use crate::db::{self, Db};
@@ -910,7 +911,7 @@ impl Runtime {
         let h = host.clone();
         t.set(
             "get_convar",
-            lua.create_function(move |_, name: String| Ok(h.lock().unwrap().convars.get(&name).map(|c| c.0.clone())))?,
+            lua.create_function(move |_, name: String| Ok(h.lock().unwrap().convars.get(&*names::convar(&name)).map(|c| c.0.clone())))?,
         )?;
         for (slot, (native, name)) in BROWSER_LABELS.into_iter().enumerate() {
             let (h, v) = (host.clone(), vms.clone());
@@ -933,6 +934,7 @@ impl Runtime {
         t.set(
             "set_convar",
             lua.create_function(move |_, (name, value, rep): (String, String, bool)| {
+                let name = names::convar(&name).into_owned();
                 {
                     let sync_var = crate::resources::is_client_sync_convar(&name);
                     let rep = rep || sync_var;
@@ -1838,14 +1840,14 @@ impl Runtime {
 
     /// A convar a manifest declares (convar_category), if nothing set it yet.
     pub fn default_convar(&mut self, name: &str, value: &str) {
-        self.host.lock().unwrap().convars.entry(name.to_string()).or_insert((value.to_string(), false));
+        self.host.lock().unwrap().convars.entry(names::convar(name).into_owned()).or_insert((value.to_string(), false));
     }
 
     /// What a player is for the access lists: `player.<id>` and `identifier.<each identifier>`.
     fn principals(h: &Host, id: u16) -> Vec<String> {
         let mut v = vec![format!("player.{id}")];
         if let Some(p) = h.who(id) {
-            v.push(format!("identifier.vidino:{}", p.name));
+            v.extend(crate::name_identifiers(&p.name).map(|i| format!("identifier.{i}")));
             if let Ok(a) = p.endpoint.parse::<std::net::SocketAddr>() {
                 v.push(format!("identifier.ip:{}", a.ip()));
             }
@@ -3019,6 +3021,70 @@ mod tests {
             db::Outcome::Rows(r) if r[0][0].1 == db::Cell::Int(150)));
     }
 
+    /// A resource and a server.cfg written while the project was VI:MP (docs/RENAME.md) work as they are.
+    #[test]
+    fn the_names_from_before_vi_dino_still_work() {
+        let root = tmp("oldnames");
+        let r = res(
+            &root,
+            "older",
+            &[
+                ("fxmanifest.lua", "fx_version 'cerulean'\nserver_script 's.lua'\n"),
+                (
+                    "s.lua",
+                    r#"
+                    assert(IsVimp() and IsVidino())
+                    for _, f in ipairs({ 'VimpDbQuery', 'VimpDbTransaction', 'VimpPvpCommand', 'VimpSetGlobalBlips', 'VimpModeratePlayerChat', 'VimpAllowTeleport', 'GetVimpServerTime' }) do
+                        assert(_G[f] and _G[f] == _G[f:gsub('Vimp', 'Vidino')], f)
+                    end
+                    VimpDbQuery('CREATE TABLE t (x INTEGER)')
+                    print('db', VimpDbQuery('INSERT INTO t VALUES (?)', { 7 }).affectedRows, VidinoDbQuery('SELECT x FROM t')[1].x)
+                    -- One convar under two names, both ways.
+                    print('range', GetConvar('vimp_range', 'none'), GetConvar('vidino_range', 'none'), GetConvarInt('vimp_range', 0))
+                    AddConvarChangeListener('vimp_*', function(name) print('older hears ' .. name .. ' ' .. GetConvar(name, '')) end)
+                    AddConvarChangeListener('vidino_*', function(name) print('newer hears ' .. name) end)
+                    AddConvarChangeListener(nil, function(name) print('anyone hears ' .. name) end)
+                    SetConvarReplicated('vimp_weather', 'clear')
+                    RegisterCommand('who', function(src)
+                        print('who', GetPlayerIdentifierByType(src, 'vimp'), GetPlayerIdentifierByType(src, 'vidino'), IsPlayerAceAllowed(src, 'vip'))
+                    end, false)
+                    "#,
+                ),
+            ],
+        );
+        let mut rt = Runtime::new(HashMap::from([("vidino_range".to_string(), ("250".to_string(), false))]));
+        assert!(rt.command("add_ace group.vip vip allow", 0));
+        assert!(rt.command("add_principal identifier.vimp:Ana group.vip", 0));
+        rt.start(&r).unwrap();
+        rt.default_convar("vimp_range", "1");
+        rt.player_joined(7, "Ana", "127.0.0.1:1", None);
+        rt.player_joined(8, "Eva", "127.0.0.1:2", None);
+        assert!(rt.command("who", 7) && rt.command("who", 8));
+        for _ in 0..3 {
+            rt.tick();
+        }
+        let out = rt.take_out();
+        let p: Vec<String> = out.iter().filter_map(|o| if let Out::Print(s) = o { Some(s.clone()) } else { None }).collect();
+        for line in [
+            "[older] db 1 7",
+            "[older] range 250 250 250",
+            "[older] older hears vimp_weather clear",
+            "[older] newer hears vidino_weather",
+            "[older] anyone hears vidino_weather",
+            "[older] who vimp:Ana vidino:Ana true",
+            "[older] who vimp:Eva vidino:Eva false",
+        ] {
+            assert!(p.iter().any(|x| x == line), "{line}: {p:#?}");
+        }
+        assert!(p.iter().any(|x| x.contains("identifier.vimp:Ana is a name, which any player can type")), "{p:#?}");
+        // The core acts on the name of today, and tells the players under it (the wire's own name is proto's).
+        assert!(out.iter().any(|o| matches!(o, Out::World { name, .. } if name == "vidino_weather")));
+        assert!(out.iter().any(|o| matches!(o, Out::Convar { name, .. } if name == "vidino_weather")));
+        assert_eq!(rt.convar("vidino_range").as_deref(), Some("250"), "a manifest's default does not replace it");
+        assert_eq!(rt.replicated_convars(), vec![("vidino_weather".to_string(), "clear".to_string())]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
     #[test]
     fn chat_add_message_from_a_script_reaches_the_chat() {
         let root = tmp("chat");
@@ -3510,8 +3576,8 @@ mod tests {
         assert!(has("[consumer] same object 2"), "{p:#?}");
         assert!(has("[consumer] cfxlua 3 5 nil 5 nil true 5.0 7.0 vector3"), "{p:#?}");
         assert!(has(r#"[consumer] vectors vector3 true true quat 1.0 {"p":{"x":3,"y":4,"z":0}} vector3"#), "{p:#?}");
-        assert!(has("[consumer] ids license:00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff license:00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff 4 fivem true"), "{p:#?}");
-        assert!(has("[consumer] ids nil vidino:Eva 2 fivem true"), "{p:#?}");
+        assert!(has("[consumer] ids license:00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff license:00ff00ff00ff00ff00ff00ff00ff00ff00ff00ff 5 fivem true"), "{p:#?}");
+        assert!(has("[consumer] ids nil vidino:Eva 3 fivem true"), "{p:#?}");
         assert!(has("[bridge] convar changed voice_x = yes") && !has("convar changed other_thing"), "{p:#?}");
         assert!(has("[consumer] commands of bridge 2"), "{p:#?}");
         // A resource's ExecuteCommand runs as the resource: it may not use another's restricted command.

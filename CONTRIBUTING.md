@@ -110,6 +110,8 @@ the full text of each.
   a `HELLO_<feature>` handshake.
 - **The updater's trusted repositories** in `cli/src/update.rs` are never removed.
 - **The installer's `AppId`** in `packaging/installer.iss` never changes.
+- **The old names that still work** (the project was VI:MP up to 0.3.7-beta.1) stay as
+  [docs/RENAME.md](docs/RENAME.md) lists them.
 
 ## Releases
 

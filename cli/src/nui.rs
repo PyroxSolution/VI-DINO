@@ -49,7 +49,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::io::{Read, Write};
 use std::net::TcpStream;
-use std::path::PathBuf;
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -694,7 +694,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     let files: ResourceStore = Arc::new(Mutex::new(HashMap::new()));
     let personal: PersonalStore = Arc::new(Mutex::new(HashMap::new()));
     let served_personal = personal.clone();
-    let data = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("VI-DINO").join("nui"));
+    let data = std::env::var_os("LOCALAPPDATA").map(|d| crate::oldname::folder(Path::new(&d)).join("nui"));
     let mut web = WebContext::new(data);
     let served = files.clone();
     let cfx_files = files.clone();

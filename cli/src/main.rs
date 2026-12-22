@@ -33,6 +33,7 @@ mod locales;
 mod masterlist;
 mod modguard;
 mod news;
+mod oldname;
 mod rescache;
 mod streamcache;
 mod runtime;
@@ -155,7 +156,7 @@ fn config_path() -> PathBuf {
         return beside;
     }
     match std::env::var_os("APPDATA") {
-        Some(a) => PathBuf::from(a).join("VI-DINO").join("config.ini"),
+        Some(a) => oldname::folder(Path::new(&a)).join("config.ini"),
         None => beside,
     }
 }
@@ -394,6 +395,12 @@ fn install_parts(ctx: &Ctx, rt: &Runtime, strict: bool) -> Result<Vec<(&'static 
     let mods = rt.mods.clone();
     let release = exe_dir();
     std::fs::create_dir_all(&mods).map_err(|e| format!("cannot make {}: {e}", mods.display()))?;
+    // The client under its old name: a game never loads the two (docs/RENAME.md).
+    if let Err(held) = oldname::take_out_client(&mods) {
+        if strict {
+            return Err(format!("a game that is still open holds {}: close it, then connect again", held.display()));
+        }
+    }
     let mut parts = Vec::new();
     for (name, src, dst) in client_targets(ctx, rt) {
         let part = match src {
@@ -428,7 +435,7 @@ fn install_parts(ctx: &Ctx, rt: &Runtime, strict: bool) -> Result<Vec<(&'static 
         parts.push((name, part));
     }
     let ini = mods.join("vidino.ini");
-    if !ini.exists() {
+    if !ini.exists() && !oldname::take_client_ini(&mods, ctx.ini_example().as_deref())? {
         if let Some(ex) = ctx.ini_example() {
             std::fs::copy(&ex, &ini).map_err(|e| format!("cannot copy vidino.ini: {e}"))?;
         }
@@ -477,8 +484,7 @@ fn mods_guard() -> modguard::Guard {
 /// older VI-DINO, or `vidino install`), else it is another mod's and is kept aside until the game ends. Another
 /// multiplayer client in the same mods (`modguard::OTHER_CLIENTS`) is kept aside too.
 fn client_wants(ctx: &Ctx, rt: &Runtime, guard: &modguard::Guard) -> Vec<modguard::Want> {
-    let asi = rt.mods.join("vidino.asi");
-    let old_install = asi.is_file() && !guard.records(&asi);
+    let old_install = ["vidino.asi", oldname::OLD_CLIENT[0]].iter().map(|f| rt.mods.join(f)).any(|asi| asi.is_file() && !guard.records(&asi));
     client_targets(ctx, rt)
         .into_iter()
         .map(|(name, _, dst)| {
@@ -675,7 +681,12 @@ fn cmd_remove(ctx: &Ctx, a: &mut Args) -> ExitCode {
         }
         Err(e) => return fail(e),
     };
-    let mut files: Vec<PathBuf> = ["ViceHook.dll", "vidino.asi", "vidino.ini", STREAM_DLL].iter().map(|f| rt.mods.join(f)).collect();
+    let mut files: Vec<PathBuf> = ["ViceHook.dll", "vidino.asi", "vidino.ini", STREAM_DLL]
+        .iter()
+        .chain(&oldname::OLD_CLIENT)
+        .chain(&[oldname::OLD_CLIENT_INI])
+        .map(|f| rt.mods.join(f))
+        .collect();
     files.retain(|f| !restored.contains(f));
     // The loader only if it is ours (another mod may have put an xinput1_4.dll there).
     if is_our_loader(&loader_path(&rt)) {
@@ -1049,7 +1060,7 @@ const OLD_PLAY_OPTIONS: [&str; 7] = ["--resolution", "--fps", "--upscaler", "--q
 fn too_old_for(info: &str, cur: &str) -> Option<(String, String)> {
     let j = update::Json::parse(info.trim())?;
     let min = j.str("minClient")?;
-    let version = j.str("server").and_then(|s| s.strip_prefix("VI-DINO ")).unwrap_or(min);
+    let version = j.str("server").and_then(vidino_proto::names::server_version).unwrap_or(min);
     // Both go in a message and one is installed: only what reads as a version counts.
     vidino_proto::version_cmp(version, "0.0.0")?;
     (vidino_proto::version_cmp(cur, min)? == std::cmp::Ordering::Less).then(|| (version.to_string(), min.to_string()))
@@ -1133,7 +1144,8 @@ fn cmd_play(ctx: &Ctx, a: &mut Args) -> ExitCode {
             None => return fail(format!("--set {kv}: KEY=VALUE")),
         }
     }
-    while let Some(kv) = a.opt("--vidino") {
+    // `--vimp`: the option's name before VI-DINO.
+    while let Some(kv) = a.opt("--vidino").or_else(|| a.opt("--vimp")) {
         match kv.split_once('=') {
             Some((k, v)) => vidino.push((format!("VIDINO_{}", k.trim().to_uppercase()), v.trim().to_string())),
             None => return fail(format!("--vidino {kv}: key=value")),
@@ -2302,7 +2314,7 @@ fn main() -> ExitCode {
         // No command: the window (a double click in Explorer lands here).
         return open_window(true);
     };
-    if cmd.get(..7).is_some_and(|p| p.eq_ignore_ascii_case("vidino:")) {
+    if link::is_link(&cmd) {
         // A vidino:// link (link.rs): Windows passes it as the only argument.
         return open_link(&cmd);
     }

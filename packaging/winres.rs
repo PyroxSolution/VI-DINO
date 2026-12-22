@@ -13,7 +13,7 @@ mod winres {
     use std::path::{Path, PathBuf};
 
     pub struct Exe<'a> {
-        /// The file name, as shipped (OriginalFilename).
+        /// The file name, as shipped (OriginalFilename): the crate's program with this name gets the resources.
         pub file: &'a str,
         /// What it is, in a few words (FileDescription: Task Manager and the UAC dialog show it).
         pub description: &'a str,
@@ -140,7 +140,7 @@ END
         s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
     }
 
-    /// Writes the manifest and the .rc to OUT_DIR and links them into the crate's programs (Windows only).
+    /// Writes the manifest and the .rc to OUT_DIR and links them into that program of the crate (Windows only).
     pub fn embed(exe: Exe) {
         println!("cargo:rerun-if-changed=../packaging/winres.rs");
         if let Some(i) = exe.icon {
@@ -154,10 +154,11 @@ END
         let man = out.join(format!("{}.manifest", exe.file));
         std::fs::write(&man, manifest(&exe)).expect("write the manifest");
         let icon = exe.icon.map(|i| dir.join(i));
-        let rc_file = out.join("winres.rc");
+        let bin = exe.file.trim_end_matches(".exe");
+        let rc_file = out.join(format!("{bin}.rc"));
         std::fs::write(&rc_file, rc(&exe, &man, icon.as_deref())).expect("write the .rc");
         // A release (CI) must carry them; a local build without the Windows SDK's rc.exe goes on without.
-        match embed_resource::compile(&rc_file, embed_resource::NONE) {
+        match embed_resource::compile_for(&rc_file, [bin], embed_resource::NONE) {
             embed_resource::CompilationResult::NotAttempted(why) if std::env::var_os("CI").is_none() => {
                 println!("cargo:warning=no Windows resources in {} (no manifest, no version): {why}", exe.file)
             }

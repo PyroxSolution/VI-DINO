@@ -170,6 +170,8 @@ number), and players add `:30120` to the address.
 
 ## 3. server.cfg
 
+A `server.cfg` of a VI:MP server (`vimp_*` convars) works as it is: [RENAME.md](RENAME.md#if-you-come-from-vimp).
+
 Same syntax as FiveM's: `set`/`setr`/`sets`, `ensure`/`start`, `exec`, `sv_hostname`, `sv_maxclients`,
 `sv_password`, `endpoint_add_udp`/`endpoint_add_tcp`. A good start:
 

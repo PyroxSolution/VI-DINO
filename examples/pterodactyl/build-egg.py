@@ -64,7 +64,7 @@ EGG = {
     "startup": "bash start.sh",
     "config": {
         "files": "{}",
-        "startup": json.dumps({"done": 'VI-DINO server "'}),
+        "startup": json.dumps({"done": ['VI-DINO server "', 'VI:MP server "']}),
         "logs": "{}",
         "stop": "^C",
     },

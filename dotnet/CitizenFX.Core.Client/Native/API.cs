@@ -51,6 +51,8 @@ namespace CitizenFX.Core.Native
             List<object> r = Resource.Current.Call("GetVidinoServerTime");
             return r.Count > 0 && r[0] != null ? Convert.ToInt64(r[0]) : null;
         }
+        /// <summary>GetVidinoServerTime by the name it had before VI-DINO, for assemblies built then.</summary>
+        public static long? GetVimpServerTime() => GetVidinoServerTime();
         public static void ProfilerEnterScope(string scopeName) => Run("ProfilerEnterScope", scopeName);
         public static void ProfilerExitScope() => Run("ProfilerExitScope");
         public static bool ProfilerIsRecording() => Get<bool>("ProfilerIsRecording");
@@ -125,6 +127,9 @@ namespace CitizenFX.Core.Native
             }, once: true);
             return Get<uint>("TakeVidinoScreenshot", options, done.AsDelegate());
         }
+        /// <summary>TakeVidinoScreenshot by the name it had before VI-DINO, for assemblies built then.</summary>
+        public static uint TakeVimpScreenshot(Action<string, string> callback, int width = 1280, double quality = 0.92) =>
+            TakeVidinoScreenshot(callback, width, quality);
 
         public static int GetRenderingCam() => Get<int>("GetRenderingCam");
         public static void SetControlNormal(int padIndex, int control, float amount) => Run("SetControlNormal", padIndex, control, amount);

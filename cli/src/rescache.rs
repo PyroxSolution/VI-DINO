@@ -75,7 +75,7 @@ pub fn dir() -> PathBuf {
         return PathBuf::from(d);
     }
     let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    base.join("VI-DINO").join("cache").join("files")
+    crate::oldname::folder(&base).join("cache").join("files")
 }
 
 /// Where a file of hash `sha` is kept.

@@ -68,34 +68,30 @@ play_client_version=""
 client=""
 sums=""
 if [[ -n ${VIDINO_MACOS_PLAY_ZIP:-} || -n ${VIDINO_MACOS_PLAY_VERSION:-} || -n ${VIDINO_MACOS_PLAY_SHA256SUMS:-} ]]; then
-  if [[ -n ${VIDINO_MACOS_PLAY_BETA8_ZIP:-} || -z ${VIDINO_MACOS_PLAY_ZIP:-} ||
-        -z ${VIDINO_MACOS_PLAY_VERSION:-} || -z ${VIDINO_MACOS_PLAY_SHA256SUMS:-} ]]; then
-    echo "Provide the version, ZIP and SHA256SUMS together, without the legacy beta.8 variable." >&2
+  if [[ -z ${VIDINO_MACOS_PLAY_ZIP:-} || -z ${VIDINO_MACOS_PLAY_VERSION:-} || -z ${VIDINO_MACOS_PLAY_SHA256SUMS:-} ]]; then
+    echo "Provide the version, ZIP and SHA256SUMS together." >&2
     exit 1
   fi
   play_client_version=$VIDINO_MACOS_PLAY_VERSION
   client=$VIDINO_MACOS_PLAY_ZIP
   sums=$VIDINO_MACOS_PLAY_SHA256SUMS
-elif [[ -n ${VIDINO_MACOS_PLAY_BETA8_ZIP:-} ]]; then
-  play_client_version=0.3.5-beta.8
-  client=$VIDINO_MACOS_PLAY_BETA8_ZIP
 fi
 if [[ -n "$client" ]]; then
+  # The official Windows ZIPs that may be bundled, by their SHA-256. Pin a release once it is out, with its row of
+  # SHA256SUMS.txt:   0.4.0) pinned=<64 hex digits> ;;
+  # Never one of 0.3.7-beta.1 or older: those are VI:MP's (docs/RENAME.md), with vimp.asi in them, and this launcher
+  # starts vidino.asi.
   case "$play_client_version" in
-    0.3.5-beta.8) pinned=6cd52af808c29b4421509c594d512a2cb6a014728dacbd97461785d74fc630ec ;;
-    0.3.5-beta.9) pinned=d16b62248034bacc8cfc2278e72369c234c722252563fc93dc2aca3224baf316 ;;
-    *) echo "No official Windows ZIP hash is pinned for $play_client_version." >&2; exit 1 ;;
+    *) echo "No official Windows ZIP hash is pinned for $play_client_version (0.3.7-beta.1 and older are VI:MP's: they cannot be)." >&2; exit 1 ;;
   esac
   prefix="VI-DINO-v$play_client_version-windows-x64"
   if [[ ! -f "$client" || $(file_sha256 "$client") != "$pinned" ]]; then
     echo "The local Windows ZIP does not match the pinned hash for $play_client_version." >&2
     exit 1
   fi
-  if [[ -n "$sums" ]]; then
-    if [[ ! -f "$sums" || ${client##*/} != "$prefix.zip" || $(manifest_sha256 "$sums" "$prefix.zip") != "$pinned" ]]; then
-      echo "The Windows ZIP name/version does not have one matching entry in the supplied SHA256SUMS." >&2
-      exit 1
-    fi
+  if [[ ! -f "$sums" || ${client##*/} != "$prefix.zip" || $(manifest_sha256 "$sums" "$prefix.zip") != "$pinned" ]]; then
+    echo "The Windows ZIP name/version does not have one matching entry in the supplied SHA256SUMS." >&2
+    exit 1
   fi
   echo "Verified the pinned local Windows client $play_client_version."
 fi
@@ -192,16 +188,13 @@ ditto "$root/assets/fonts" "$ui/assets/fonts"
 if [[ -n "$client" ]]; then
   play="$app/Contents/Resources/PlayClient"
   mkdir -p "$play"
-  parts=(ViceHook.dll vidino.asi vidino.exe)
-  if [[ "$play_client_version" == 0.3.5-beta.9 ]]; then parts+=(vidino_stream.dll); fi
+  parts=(ViceHook.dll vidino.asi vidino.exe vidino_stream.dll)
   for part in "${parts[@]}"; do
     unzip -j -q "$client" "$prefix/$part" -d "$play"
-    if [[ -n "$sums" ]]; then
-      expected=$(manifest_sha256 "$sums" "$part") || expected=""
-      if [[ -z "$expected" || ! -s "$play/$part" || $(file_sha256 "$play/$part") != "$expected" ]]; then
-        echo "Windows client file $part does not match the supplied SHA256SUMS." >&2
-        exit 1
-      fi
+    expected=$(manifest_sha256 "$sums" "$part") || expected=""
+    if [[ -z "$expected" || ! -s "$play/$part" || $(file_sha256 "$play/$part") != "$expected" ]]; then
+      echo "Windows client file $part does not match the supplied SHA256SUMS." >&2
+      exit 1
     fi
   done
   mkdir -p "$tmp/base"

@@ -8,6 +8,7 @@ Start with the row that describes you. Every document is listed once, under the 
 | Host a server | [HOSTING.md](HOSTING.md) |
 | Write a resource (scripts) for a server | [RESOURCES.md](RESOURCES.md) |
 | Change VI-DINO itself | [../CONTRIBUTING.md](../CONTRIBUTING.md), then [BUILDING.md](BUILDING.md) |
+| Move a VI:MP player, server or resource over | [RENAME.md](RENAME.md#if-you-come-from-vimp) |
 | See what changed in a version | [releases/](releases/) |
 
 ## Players
@@ -70,6 +71,7 @@ Rules first: [../CONTRIBUTING.md](../CONTRIBUTING.md).
 | [TRANSLATING.md](TRANSLATING.md) | Adding or fixing a launcher language |
 | [UPDATES.md](UPDATES.md) | The updater, the Stable and Beta channels, how a release is made |
 | [INSTALLER.md](INSTALLER.md) | The Windows installer and `vidino://` links |
+| [RENAME.md](RENAME.md) | VI:MP became VI-DINO: what changed, which old names still work and why |
 | [NEWS.md](NEWS.md) | The launcher's News tab and where its items come from |
 | [notes/](notes/README.md) | Design notes and research. Dated, not kept up to date |
 
@@ -81,7 +83,8 @@ Rules first: [../CONTRIBUTING.md](../CONTRIBUTING.md).
 - **Generated files are not edited by hand:** `NATIVES.md`, `natives-named.json` and `natives-unnamed.json` come
   from `tools/gen_docs_catalog.py`, and `FIVEM-NATIVES.md` from `tools/compat_report.py`.
 - **`releases/` is history.** One file per version, read by the release workflow as the release's notes. Never
-  edit the notes of a version that is already out.
+  edit the notes of a version that is already out. (Those up to 0.3.7-beta.1 came out as VI:MP, and keep
+  that name: [RENAME.md](RENAME.md).)
 - **Notes that explain a past decision** go to [notes/](notes/README.md), not here. A note nobody needs any more
   is deleted: git keeps it.
 - Everything is in English.

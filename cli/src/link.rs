@@ -1,20 +1,34 @@
 //! `vidino://` links: a web page (the server list on vimp.app) opens VI-DINO on a server with
 //! `vidino://connect/<host>:<port>`. Windows starts `vidino.exe "<link>"` (the command under
 //! HKCU\Software\Classes\vidino, put there by the installer and by every start of the window); the window opens on
-//! that server. A public server (masterlist) with no password, room and a version no newer than ours is joined at once; any other
-//! waits for the player's Connect, as any page can open a link (launcher/app.js findLink).
+//! that server. `vimp://` links, from before the project had its name, open it too: pages out there still have them
+//! (docs/RENAME.md). A public server (masterlist) with no password, room and a version no newer than ours is joined at
+//! once; any other waits for the player's Connect, as any page can open a link (launcher/app.js findLink).
 //!
 //! When a window is already open (it holds the mutex `VI-DINO-window`, which the installer also checks before it
 //! replaces files), the new vidino.exe leaves the server in `%LOCALAPPDATA%\VI-DINO\link.txt` and quits; the open
 //! window takes it from there and comes to the front.
+
+/// How a link starts: ours, and the one from before the name.
+const SCHEMES: [&str; 2] = ["vidino", "vimp"];
+
+/// What follows `vidino:` or `vimp:`; None for anything else.
+fn after_scheme(link: &str) -> Option<&str> {
+    let (scheme, rest) = link.split_once(':')?;
+    SCHEMES.iter().any(|s| scheme.eq_ignore_ascii_case(s)).then_some(rest)
+}
+
+/// Whether an argument is a link (Windows passes it as the only one).
+pub fn is_link(arg: &str) -> bool {
+    after_scheme(arg.trim()).is_some()
+}
 
 /// The server a link names, as `host:port` (port 7788 when the link has none). Accepted:
 /// `vidino://connect/1.2.3.4:7788`, `vidino://join/play.example.com`, `vidino://1.2.3.4:7788/`, `vidino:connect/...`.
 /// Anything else (a path, a query, odd characters, a bad port) is refused.
 pub fn server(link: &str) -> Option<String> {
     let link = link.trim().trim_matches('"');
-    let rest = link.get(..7).filter(|s| s.eq_ignore_ascii_case("vidino:")).map(|_| &link[7..])?;
-    let rest = rest.trim_start_matches('/');
+    let rest = after_scheme(link)?.trim_start_matches('/');
     let rest = rest.split(['?', '#']).next().unwrap_or("");
     let mut parts = rest.split('/').filter(|p| !p.is_empty());
     let first = parts.next()?;
@@ -125,20 +139,24 @@ mod win {
         r == 0
     }
 
-    /// Makes `vidino://` open this vidino.exe, for this Windows user (no admin). Only writes when something differs,
-    /// so a copy that was moved, or a second copy started last, takes the links over. Errors are only logged:
-    /// links are a nicety.
+    /// Makes `vidino://` (and the old `vimp://`) open this vidino.exe, for this Windows user (no admin). Only writes when
+    /// something differs, so a copy that was moved, or a second copy started last, takes the links over. Errors are
+    /// only logged: links are a nicety.
     pub fn register(exe: &Path) {
         let exe = exe.display().to_string();
         let command = format!("\"{exe}\" \"%1\"");
-        if get(r"Software\Classes\vidino\shell\open\command", "").as_deref() == Some(command.as_str()) {
-            return;
-        }
-        let r = set(r"Software\Classes\vidino", &[("", "URL:VI-DINO"), ("URL Protocol", "")])
-            .and_then(|()| set(r"Software\Classes\vidino\DefaultIcon", &[("", &format!("\"{exe}\",0"))]))
-            .and_then(|()| set(r"Software\Classes\vidino\shell\open\command", &[("", &command)]));
-        if let Err(e) = r {
-            eprintln!("vidino: could not register vidino:// links: {e}");
+        for scheme in super::SCHEMES {
+            let class = format!(r"Software\Classes\{scheme}");
+            let open = format!(r"{class}\shell\open\command");
+            if get(&open, "").as_deref() == Some(command.as_str()) {
+                continue;
+            }
+            let r = set(&class, &[("", "URL:VI-DINO"), ("URL Protocol", "")])
+                .and_then(|()| set(&format!(r"{class}\DefaultIcon"), &[("", &format!("\"{exe}\",0"))]))
+                .and_then(|()| set(&open, &[("", &command)]));
+            if let Err(e) = r {
+                eprintln!("vidino: could not register {scheme}:// links: {e}");
+            }
         }
     }
 
@@ -166,7 +184,7 @@ mod win {
     }
 
     fn mailbox() -> Option<PathBuf> {
-        std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("VI-DINO").join("link.txt"))
+        std::env::var_os("LOCALAPPDATA").map(|d| crate::oldname::folder(Path::new(&d)).join("link.txt"))
     }
 
     /// Hands a server to the window that is open. True once that window took it (within 3 s).
@@ -207,7 +225,7 @@ mod win {
 
 #[cfg(test)]
 mod tests {
-    use super::server;
+    use super::{is_link, server};
 
     #[test]
     fn links_name_one_server() {
@@ -217,6 +235,17 @@ mod tests {
         assert_eq!(server("vidino://1.2.3.4:7799").as_deref(), Some("1.2.3.4:7799"));
         assert_eq!(server("vidino:connect/1.2.3.4:7799?from=web").as_deref(), Some("1.2.3.4:7799"));
         assert_eq!(server("\"vidino://connect/1.2.3.4:7788\"").as_deref(), Some("1.2.3.4:7788"));
+        // From before the project had its name.
+        assert_eq!(server("vimp://connect/1.2.3.4:7788").as_deref(), Some("1.2.3.4:7788"));
+        assert_eq!(server("VIMP:join/play.example.com").as_deref(), Some("play.example.com:7788"));
+    }
+
+    #[test]
+    fn a_link_is_told_from_a_command() {
+        assert!(is_link("vidino://connect/1.2.3.4") && is_link("Vidino:x") && is_link("vimp://"));
+        for no in ["vidino", "vimp", "play", "vidinos://x", "http://vidino:80", "xvimp:1", ""] {
+            assert!(!is_link(no), "{no}");
+        }
     }
 
     #[test]

@@ -248,6 +248,10 @@ target_compile_options(mapper_test PRIVATE /W4 /EHsc /utf-8)
 add_executable(map_preview EXCLUDE_FROM_ALL ../tools/map_preview.cpp)
 target_compile_options(map_preview PRIVATE /W4 /EHsc /utf-8)
 
+# oldname_test: oldname.h (folders, convars and servers from before the project was VI-DINO), no game.
+add_executable(oldname_test oldname_test.cpp)
+target_compile_options(oldname_test PRIVATE /W4 /EHsc /utf-8)
+
 # serverkeys_test: serverkeys.h (per-server keys: HMAC-SHA256, the key for a server, what HELLO says), no game.
 add_executable(serverkeys_test serverkeys_test.cpp)
 target_compile_options(serverkeys_test PRIVATE /W4 /EHsc /utf-8)

@@ -47,7 +47,11 @@ struct ServerDetails: Decodable, Sendable {
 
     var description: String { Self.clean(vars?["sv_projectDesc"] ?? "", 400) }
     var names: [String] { (resources ?? []).prefix(200).map { Self.clean($0, 48) }.filter { !$0.isEmpty } }
-    var release: String? { server.flatMap { $0.hasPrefix("VI-DINO ") ? Self.clean(String($0.dropFirst(8)), 24) : nil } }
+    /// Its version: "VI-DINO 0.4.0", or "VI:MP 0.3.6" from a server of VI:MP.
+    var release: String? {
+        guard let server, let name = ["VI-DINO ", "VI:MP "].first(where: { server.hasPrefix($0) }) else { return nil }
+        return Self.clean(String(server.dropFirst(name.count)), 24)
+    }
 
     private func regionCode(_ s: String) -> String {
         let code = String(s.split(whereSeparator: { $0 == "-" || $0 == "_" }).last ?? "").uppercased()

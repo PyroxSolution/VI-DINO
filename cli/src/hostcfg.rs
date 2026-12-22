@@ -5,7 +5,7 @@
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use vidino_proto::{DEFAULT_PORT, DEFAULT_RANGE, DEFAULT_TICK_HZ, MAX_RANGE, MAX_TICK_HZ, MIN_RANGE, MIN_TICK_HZ};
+use vidino_proto::{names, DEFAULT_PORT, DEFAULT_RANGE, DEFAULT_TICK_HZ, MAX_RANGE, MAX_TICK_HZ, MIN_RANGE, MIN_TICK_HZ};
 
 /// Where a hosted server puts freeroam players unless told otherwise: a beach in Vice City.
 pub const DEFAULT_SPAWN: &str = "-2283.9,-5936.5,2.9,0";
@@ -64,9 +64,11 @@ impl HostCfg {
             }
             let w = words(line);
             let cmd = w[0].to_ascii_lowercase();
-            // `set sv_hostname x` and `sv_hostname x` are the same convar.
+            // `set sv_hostname x` and `sv_hostname x` are the same convar, and so are `vimp_range` and `vidino_range`
+            // (names.rs): saving gives it the name of today.
+            let name = w.get(1).map(|n| names::convar(n).into_owned()).unwrap_or_default();
             let (key, val) = match (cmd.as_str(), w.len()) {
-                ("set", n) if n >= 3 => (w[1].to_ascii_lowercase(), w[2..].join(" ")),
+                ("set", n) if n >= 3 => (name.to_ascii_lowercase(), w[2..].join(" ")),
                 (k, n) if n >= 2 && k.starts_with("sv_") => (k.to_string(), w[1..].join(" ")),
                 _ => (String::new(), String::new()),
             };
@@ -78,7 +80,7 @@ impl HostCfg {
                 (_, "vidino_resources") => c.resources = val,
                 (_, "vidino_tick_hz") => c.tick_hz = val.trim().parse().unwrap_or(c.tick_hz),
                 (_, "vidino_range") => c.range = val.trim().parse::<f32>().map(|r| r.round() as u32).unwrap_or(c.range),
-                ("set", _) => c.convars.push((w[1].clone(), val)),
+                ("set", _) => c.convars.push((name, val)),
                 ("ensure" | "start", _) if w.len() >= 2 => {
                     if !c.ensure.contains(&w[1]) {
                         c.ensure.push(w[1].clone());
@@ -381,6 +383,18 @@ mod tests {
         assert_eq!(c.ensure, vec!["chat"]);
         assert_eq!(c.extra, vec!["sets tags \"rp\""]);
         assert_eq!(c.spawn, DEFAULT_SPAWN);
+    }
+
+    /// A server.cfg from before VI-DINO (docs/RENAME.md): read as it is, saved with the names of today.
+    #[test]
+    fn reads_a_cfg_from_before_vi_dino() {
+        let text = "set vimp_spawn \"1,2,3\"\nset vimp_tick_hz 30\nset VIMP_range 250.4\nset vimp_time real\nset mine vimp_x\nsetr vimp_builtin_ui 0\n";
+        let c = HostCfg::parse(text, HostCfg::new("x"));
+        assert_eq!((c.spawn.as_str(), c.tick_hz, c.range), ("1,2,3", 30, 250));
+        assert_eq!(c.convars, vec![("vidino_time".to_string(), "real".to_string()), ("mine".to_string(), "vimp_x".to_string())]);
+        assert_eq!(c.extra, vec!["setr vimp_builtin_ui 0"], "a line it does not know is not touched");
+        let saved = c.to_cfg();
+        assert!(saved.contains("vidino_time") && saved.contains("vidino_tick_hz") && !saved.contains("vimp_time"), "{saved}");
     }
 
     #[test]

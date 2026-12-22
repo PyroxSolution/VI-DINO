@@ -86,8 +86,11 @@ The same zip can be built by hand: `tools\build.cmd <ViceHook folder>`, then
 
 ## What a release needs
 
-- One asset named `*-windows-x64.zip`, with `vidino.exe` at its root or inside one folder (as
+- One asset named `VI-DINO-v<version>-windows-x64.zip`, with `vidino.exe` at its root or inside one folder (as
   `VI-DINO-v0.2.3-windows-x64/`), and `SHA256SUMS.txt` beside it (the workflow uploads both).
+- In that zip, `vimp.exe` too: the updater of 0.3.7-beta.1 and older, when the project was VI:MP, looks for it and opens
+  it after updating. It only starts `vidino.exe` (`cli/src/bin/vimp.rs`, [RENAME.md](RENAME.md)). The other way round, a
+  release of VI:MP is never installed by this updater: there is no `vidino.exe` in it.
 - On exact `-beta.N` releases, an experimental `VI-DINO-Launcher-v<version>-macos-universal-preview.zip`
   may be published with its own SHA-256 row. It bundles the own-source NUI helpers, is ad-hoc signed and not notarized.
   Apple silicon gets experimental Play with a separate compatible VODKA and Windows client; Intel is browse-only.

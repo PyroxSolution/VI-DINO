@@ -23,8 +23,11 @@ What is in this zip
   vidino-server.exe   the server (the window's "Host server" runs it for you)
   server.cfg.example  every server setting with its default, commented: copy it to server.cfg
   vidino-bot.exe      test players for a server
-  server\           an example server.cfg with the default resources (player blips, admin commands, hardcap...)
-                    and two optional ones, off in server.cfg (a speedometer, and hello, an example)
+  vimp.exe, vimp-server.exe
+                      the names vidino.exe and vidino-server.exe had when this was VI:MP: they only start them,
+                      for old shortcuts, links and scripts
+  server\             an example server.cfg with the default resources (player blips, admin commands, hardcap...)
+                      and two optional ones, off in server.cfg (a speedometer, and hello, an example)
   licenses\, LICENSE, THIRD_PARTY.md   licences
 
 Play (join a friend's server)

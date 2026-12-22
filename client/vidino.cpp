@@ -50,6 +50,7 @@
 #include "gamehud.h"
 #include "screenproj.h"
 #include "serverui.h"
+#include "oldname.h"
 #include "serverlist.h"
 #include "chatedit.h"
 #include "chatcmd.h"
@@ -718,7 +719,7 @@ void loadInstallKey() {
         return;
     }
     got = GetEnvironmentVariableA("LOCALAPPDATA", buf, sizeof buf);
-    std::string dir = got > 0 && got < sizeof buf ? std::string(buf) + "\\VIDINO\\" : g_dir;
+    std::string dir = got > 0 && got < sizeof buf ? oldname::folder(buf) + "\\" : g_dir;
     CreateDirectoryA(dir.c_str(), nullptr);
     std::string file = dir + "license.key";
     if (FILE* f = std::fopen(file.c_str(), "rb")) {
@@ -757,7 +758,7 @@ std::string keyDir() {
     if (g_keyDir.empty()) {
         char buf[MAX_PATH] = {};
         DWORD got = GetEnvironmentVariableA("LOCALAPPDATA", buf, sizeof buf);
-        g_keyDir = got > 0 && got < sizeof buf ? std::string(buf) + "\\VIDINO\\" : g_dir;
+        g_keyDir = got > 0 && got < sizeof buf ? oldname::folder(buf) + "\\" : g_dir;
         CreateDirectoryA(g_keyDir.c_str(), nullptr);
     }
     return g_keyDir;
@@ -9769,8 +9770,11 @@ void personalStep(Ped me, uint64_t now) {
     st.voiceMode = voice::modeName(g_cfg.voiceMode);
     st.voiceRange = voice::scripted().proximity;
     st.paused = pausekeep::menuUp();
-    std::string json = personal::stateJson(st);
-    for (auto& n : g_personal.names) nui::personalMessage(n, json);
+    const std::string json = personal::stateJson(st), old = personal::stateJson(st, personal::kOldStateType);
+    for (auto& n : g_personal.names) {
+        nui::personalMessage(n, json);
+        nui::personalMessage(n, old);
+    }
 }
 
 void tickBody();
@@ -10617,6 +10621,11 @@ bool remove(int id) {
 }  // namespace worldmarker
 
 void scriptMain() {
+    // The launcher takes the old file out before it starts a game; one that was put back by hand is running already.
+    if (oldname::twin()) {
+        logf("off: vimp.asi, VI-DINO under its old name, is in the mods folder too. Take it out and start the game again");
+        while (true) WAIT(1000);
+    }
     loadSettings();
     loadTheme();
     {

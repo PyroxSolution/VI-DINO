@@ -355,7 +355,7 @@ fn clean(s: &str, max: usize) -> String {
 /// What a server says of itself in its info.json, beyond its UDP answer.
 #[derive(Debug, Clone, Default, PartialEq)]
 struct HttpInfo {
-    /// Its VI-DINO version (`"server":"VI-DINO 0.2.7"`), "" when it did not say.
+    /// Its VI-DINO version (`"server":"VI-DINO 0.4.0"`, or `VI:MP 0.3.6` from before), "" when it did not say.
     version: String,
     /// The resources it runs.
     resources: Vec<String>,
@@ -407,7 +407,7 @@ fn mode_of(gametype: &str, tags: &str) -> String {
 
 fn parse_info(body: &str) -> HttpInfo {
     let Some(j) = update::Json::parse(body.trim()) else { return HttpInfo::default() };
-    let version = j.str("server").and_then(|s| s.strip_prefix("VI-DINO ")).map(|v| clean(v, 24)).unwrap_or_default();
+    let version = j.str("server").and_then(vidino_proto::names::server_version).map(|v| clean(v, 24)).unwrap_or_default();
     let resources = match j.get("resources") {
         Some(update::Json::Arr(a)) => a
             .iter()
@@ -1068,7 +1068,12 @@ const GAME_SETTINGS: [(&str, &str); 35] = [
 
 /// The client's vidino.ini: in the mods folder of the game layer the launcher plays with.
 fn game_ini(ctx: &Ctx) -> Option<std::path::PathBuf> {
-    ctx.runtime(None, None).ok().map(|rt| rt.mods.join("vidino.ini"))
+    let mods = ctx.runtime(None, None).ok()?.mods;
+    // The settings of a VI:MP that was there come along before anything reads or writes ours.
+    if let Err(e) = crate::oldname::take_client_ini(&mods, ctx.ini_example().as_deref()) {
+        diag::log(&e);
+    }
+    Some(mods.join("vidino.ini"))
 }
 
 /// Checks one in-game setting; the value as it goes in vidino.ini.
@@ -3415,12 +3420,19 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
     let updated_from = std::env::var("VIDINO_UPDATED_FROM").ok();
     std::env::remove_var("VIDINO_UPDATED_FROM");
     std::env::remove_var("VIDINO_WAIT_PID");
+    // What a VI:MP left on this PC gets the new name first (docs/RENAME.md): everything below reads it.
+    let renamed = if crate::oldname::may_move() { crate::oldname::move_folders() } else { Vec::new() };
+    let tidied = !update::dev_build(&exe_dir()) && crate::oldname::tidy_release(&exe_dir());
     diag::rotate(&diag::launcher_log());
     diag::log(&format!(
         "VI-DINO {} opened: {}",
         update::current(),
         std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default()
     ));
+    renamed.iter().for_each(|l| diag::log(l));
+    if tidied {
+        diag::log("took out the files this version has under another name");
+    }
     let event_loop = EventLoopBuilder::<UserEvent>::with_user_event().build();
     let proxy = event_loop.create_proxy();
     let window = WindowBuilder::new()
@@ -3535,7 +3547,7 @@ pub fn run(from_explorer: bool, link: Option<String>) -> Result<(), String> {
         });
     }
 
-    let data = std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("VI-DINO").join("webview"));
+    let data = std::env::var_os("LOCALAPPDATA").map(|d| crate::oldname::folder(Path::new(&d)).join("webview"));
     let mut web = WebContext::new(data);
     let ipc_host = host.clone();
     let webview = WebViewBuilder::new_with_web_context(&mut web)

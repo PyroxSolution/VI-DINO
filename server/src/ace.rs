@@ -8,8 +8,9 @@
 //! Who is who: a player is `player.<id>` and `identifier.<each identifier>`; the server's console
 //! is `system.console`, allowed every `command`; a resource is `resource.<name>`.
 //!
-//! `identifier.vidino:<name>` is the name a player picks and `identifier.ip:<address>` is shared by everyone behind
-//! one router: giving either a right gives it to whoever takes that name or address, so the console says so.
+//! `identifier.vidino:<name>` (or `identifier.vimp:<name>`, its old form) is the name a player picks and
+//! `identifier.ip:<address>` is shared by everyone behind one router: giving either a right gives it to whoever takes
+//! that name or address, so the console says so.
 
 use std::collections::BTreeSet;
 
@@ -19,7 +20,7 @@ pub const CONSOLE: &str = "system.console";
 /// What the console says when a right is given to a principal anyone can take (see the top of this file).
 fn weak_principal(principal: &str) -> Option<String> {
     let p = principal.to_ascii_lowercase();
-    let kind = if p.starts_with("identifier.vidino:") {
+    let kind = if p.starts_with("identifier.vidino:") || p.starts_with("identifier.vimp:") {
         "a name, which any player can type"
     } else if p.starts_with("identifier.ip:") {
         "an address, which everyone on that network shares"
@@ -180,6 +181,8 @@ mod tests {
         let mut a = Acl::default();
         let w = cmd(&mut a, "add_principal identifier.vidino:Ana group.admin");
         assert!(w.len() == 1 && w[0].contains("any player can type"), "{w:?}");
+        let w = cmd(&mut a, "add_principal identifier.vimp:Ana group.admin");
+        assert!(w.len() == 1 && w[0].contains("any player can type"), "its old form: {w:?}");
         assert!(cmd(&mut a, "add_ace identifier.ip:1.2.3.4 command.kick allow")[0].contains("network shares"));
         assert!(cmd(&mut a, "add_ace identifier.ip:1.2.3.4 command.kick deny").is_empty(), "a deny takes nothing away from anyone");
         assert!(cmd(&mut a, "add_principal identifier.license:0123456789abcdef group.admin").is_empty());

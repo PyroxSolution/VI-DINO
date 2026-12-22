@@ -19,6 +19,7 @@ pub mod action_trace;
 pub mod blob;
 pub mod client;
 pub mod latent;
+pub mod names;
 pub mod rec;
 pub mod replay;
 pub mod seal;

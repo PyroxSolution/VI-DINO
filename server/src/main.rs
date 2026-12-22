@@ -410,6 +410,17 @@ fn config(mut a: impl Iterator<Item = String>, check: bool, log: &dyn Fn(&str)) 
     (bind.unwrap_or_else(|| format!("127.0.0.1:{DEFAULT_PORT}")), c, o)
 }
 
+/// The database of a server whose cfg names none: vidino.db beside server.cfg, or the vimp.db that a server from
+/// before VI-DINO already has there, with everything its players own (docs/RENAME.md).
+fn default_db(dir: &std::path::Path) -> std::path::PathBuf {
+    let (new, old) = (dir.join("vidino.db"), dir.join("vimp.db"));
+    if !new.exists() && old.is_file() {
+        old
+    } else {
+        new
+    }
+}
+
 fn resource_root(o: &Opts, cfg_path: &std::path::Path) -> std::path::PathBuf {
     o.resources.as_ref().map(std::path::PathBuf::from).unwrap_or_else(|| {
         cfg_path.parent().unwrap_or(std::path::Path::new(".")).join("resources")
@@ -452,14 +463,14 @@ fn load_resources(o: &Opts, core: &mut Core, public: &mut Vec<(String, String)>,
     core.script_chat = true;
     let mut rt = Runtime::new(loaded.convars.clone());
     rt.share_clock(clock);
-    // What the resources keep (server KVP, VidinoDbQuery, oxmysql): vidino.db beside server.cfg, or vidino_db's file;
-    // "off": in memory, nothing kept past this run.
+    // What the resources keep (server KVP, VidinoDbQuery, oxmysql): vidino.db beside server.cfg (`default_db`), or
+    // vidino_db's file; "off": in memory, nothing kept past this run.
     let want = loaded.convars.get("vidino_db").map(|c| c.0.trim().to_string()).unwrap_or_default();
     if matches!(want.to_ascii_lowercase().as_str(), "off" | "0" | "memory" | "none") {
         log("database: in memory (vidino_db off): what resources save is gone when the server stops");
     } else {
         let base = cfg_path.parent().unwrap_or(std::path::Path::new("."));
-        let file = if want.is_empty() { base.join("vidino.db") } else { base.join(&want) };
+        let file = if want.is_empty() { default_db(base) } else { base.join(&want) };
         match vidino_server::db::Db::open(Some(&file)) {
             Ok(db) => {
                 log(&format!("database: {} (SQLite; server KVP, VidinoDbQuery and the oxmysql resource)", file.display()));
@@ -721,7 +732,8 @@ fn handle_in_batch(scripts: Option<&mut Scripts>, core: &mut Core, ins: Vec<Scri
                 rt.command(&line, from);
             }
             ScriptIn::Devtools { from } => {
-                let may = rt.player_may(from, "vidino.nui_devtools");
+                // The second name is from before VI-DINO: a server.cfg out there gives that one (docs/RENAME.md).
+                let may = rt.player_may(from, "vidino.nui_devtools") || rt.player_may(from, "vimp.nui_devtools");
                 core.send_blob(from as i32, blob::KIND_DEVTOOLS, &[may as u8]);
             }
             ScriptIn::Resmon { from } => {
@@ -1868,6 +1880,25 @@ mod server_log_tests {
         assert!(off.line("[15:32:00] early").is_none());
         assert!(off.open(None).is_none());
         assert!(off.early.is_empty() && off.line("[15:32:01] later").is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod default_db_tests {
+    use super::default_db;
+
+    /// What players own is in it: a server from before VI-DINO keeps its vimp.db (docs/RENAME.md).
+    #[test]
+    fn a_server_keeps_the_database_it_has() {
+        let dir = std::env::temp_dir().join(format!("vidino-default-db-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(default_db(&dir), dir.join("vidino.db"));
+        std::fs::write(dir.join("vimp.db"), "old").unwrap();
+        assert_eq!(default_db(&dir), dir.join("vimp.db"));
+        std::fs::write(dir.join("vidino.db"), "new").unwrap();
+        assert_eq!(default_db(&dir), dir.join("vidino.db"), "one the owner renamed, or made since");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

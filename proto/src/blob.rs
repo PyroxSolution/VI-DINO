@@ -718,15 +718,16 @@ pub fn read_state(b: &[u8]) -> Option<(String, String, Vec<u8>)> {
     read_file(b)
 }
 
+/// The name goes out as every version of the game knows it (names.rs), and comes back as it is now.
 pub fn convar(name: &str, value: &str) -> Vec<u8> {
     let mut v = Vec::new();
-    put_str(&mut v, name);
+    put_str(&mut v, &crate::names::convar_on_the_wire(name));
     put_str(&mut v, value);
     v
 }
 
 pub fn read_convar(mut b: &[u8]) -> Option<(String, String)> {
-    Some((take_str(&mut b)?.to_string(), take_str(&mut b)?.to_string()))
+    Some((crate::names::convar(take_str(&mut b)?).into_owned(), take_str(&mut b)?.to_string()))
 }
 
 pub fn start(resource: &str, scripts: &[String]) -> Vec<u8> {
@@ -1203,6 +1204,15 @@ mod tests {
         assert_eq!(read_hello_integrity(&[INTEGRITY_LAYER, 0xFF]) & INTEGRITY_LAYER, INTEGRITY_LAYER, "later bytes are not read");
         let upper = vec![IntegrityFile { place: PLACE_MODS, flags: 0, sha256: [0; 32], name: "Trainer.ASI".into() }];
         assert_eq!(read_integrity(&integrity(&upper)).unwrap()[0].name, "trainer.asi");
+    }
+
+    /// Every version of the game knows a convar by the name it had before VI-DINO (names.rs).
+    #[test]
+    fn a_convar_travels_under_its_old_name() {
+        let b = convar("vidino_pose_hz", "30");
+        assert_eq!(&b[2..14], b"vimp_pose_hz");
+        assert_eq!(read_convar(&b), Some(("vidino_pose_hz".to_string(), "30".to_string())));
+        assert_eq!(read_convar(&convar("voice_x", "yes")), Some(("voice_x".to_string(), "yes".to_string())));
     }
 
     #[test]

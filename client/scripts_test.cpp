@@ -791,6 +791,10 @@ int drawingTest() {
         std::printf("screenshots: %d answers, 2 expected\n", g_shotAnswers);
         ++g_errors;
     }
+    // A server says its convars by the names they had before VI-DINO (proto/src/names.rs); a script reads them by either.
+    scripts::onBlob(7, std::vector<uint8_t>{11, 0, 'v', 'i', 'm', 'p', '_', 't', 'e', 's', 't', '_', 'x', 3, 0, 'y', 'e', 's'});
+    startTestResource("convars", "assert(GetConvar('vidino_test_x', '') == 'yes' and GetConvar('vimp_test_x', '') == 'yes')");
+    if (scripts::serverConvar("vidino_test_x") != "yes") ++g_errors;
     scripts::reset();
     std::printf(g_errors ? "drawing test failed: %d\n" : "drawing test passed\n", g_errors);
     return g_errors ? 1 : 0;

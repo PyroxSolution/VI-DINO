@@ -343,7 +343,13 @@ fn take_out(m: &mut Manifest) -> Removed {
 // ---- following the game -------------------------------------------------------------------------
 
 /// Programs a game's process tree may start that are not the game: they do not keep the client in.
-const NOT_THE_GAME: &[&str] = &["vidino.exe", "conhost.exe", "werfault.exe", "werfaultsecure.exe"];
+const NOT_THE_GAME: &[&str] = &["vidino.exe", "vimp.exe", "conhost.exe", "werfault.exe", "werfaultsecure.exe"];
+
+/// Whether a program of this name runs now.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn runs(name: &str) -> bool {
+    sys::processes().iter().any(|p| p.name.eq_ignore_ascii_case(name))
+}
 
 /// Waits until the process `root` and everything it started (a larp that hands the game on, VODKA's
 /// injector...) are gone. `game_name` (game_scarlett_master.exe) is looked for too once they are, in case the

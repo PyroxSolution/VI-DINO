@@ -3,6 +3,8 @@
 
 use std::path::Path;
 
+use crate::oldname::{OLD_SECTION, SECTION};
+
 #[derive(Default, Debug, Clone)]
 pub struct Ini {
     lines: Vec<String>,
@@ -28,8 +30,15 @@ impl Ini {
         Ini::parse(&text)
     }
 
+    /// A file saved before the project had its name (docs/RENAME.md) has its settings under the old section: they are
+    /// read, and written the next time, under the new one.
     pub fn parse(text: &str) -> Ini {
-        Ini { lines: text.lines().map(str::to_string).collect() }
+        let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+        let named = |lines: &[String], name: &str| lines.iter().position(|l| section_of(l).is_some_and(|s| s.eq_ignore_ascii_case(name)));
+        if let (None, Some(old)) = (named(&lines, SECTION), named(&lines, OLD_SECTION)) {
+            lines[old] = format!("[{SECTION}]");
+        }
+        Ini { lines }
     }
 
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
@@ -134,6 +143,18 @@ mod tests {
         assert_eq!(i.pairs("servers"), vec![("Friend".to_string(), "5.6.7.8".to_string())]);
         assert!(i.lines[0].starts_with("; hello"));
         assert_eq!(i.get("nueva", "a").as_deref(), Some("1"));
+    }
+
+    #[test]
+    fn settings_from_before_the_name_are_read() {
+        let mut i = Ini::parse("; hello\n[vimp]\nname=Alex\n\n[servers]\nHome=1.2.3.4:7788\n");
+        assert_eq!(i.get("vidino", "name").as_deref(), Some("Alex"));
+        i.set("vidino", "larp", "D:\\Game");
+        assert_eq!(i.lines[..4], ["; hello", "[vidino]", "name=Alex", "larp=D:\\Game"]);
+        // With both there, the new one counts and the old one is left alone.
+        let i = Ini::parse("[vimp]\nname=Old\n[vidino]\nname=New\n");
+        assert_eq!(i.get("vidino", "name").as_deref(), Some("New"));
+        assert_eq!(i.get("vimp", "name").as_deref(), Some("Old"));
     }
 
     #[test]

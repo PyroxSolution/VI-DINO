@@ -614,7 +614,7 @@ impl Runtime {
     /// source builds need a profile outside the workspace because newer larp/VODKA rejects data in it.
     pub fn vidino_data(&self, player: &str) -> Result<PathBuf, String> {
         if self.family == Family::Larp && !in_source_tree(&self.root) {
-            return Ok(self.root.join("vidino").join(player).join("data"));
+            return Ok(crate::oldname::layer_folder(&self.root).join(player).join("data"));
         }
         let app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
         #[cfg(target_os = "macos")]
@@ -625,7 +625,7 @@ impl Runtime {
         #[cfg(not(target_os = "macos"))]
         {
             Ok(app_data
-                .map(|l| l.join("VI-DINO").join(self.family.word()))
+                .map(|l| crate::oldname::folder(&l).join(self.family.word()))
                 .unwrap_or_else(|| self.root.join("vidino"))
                 .join(player)
                 .join("data"))
@@ -1073,7 +1073,9 @@ mod tests {
         assert!(in_source_tree(&rt.root));
         let data = rt.vidino_data("Alex").unwrap();
         assert!(!data.starts_with(&repo), "{}", data.display());
-        assert!(data.ends_with(Path::new("VI-DINO").join("larp").join("Alex").join("data")), "{}", data.display());
+        // VI-DINO's folder, or the one a VI:MP left on this PC while the window has not moved it (oldname.rs).
+        let ours = data.ancestors().nth(3).and_then(|d| d.file_name()).unwrap().to_string_lossy().to_string();
+        assert!(data.ends_with(Path::new("larp").join("Alex").join("data")) && (ours == "VI-DINO" || ours == "ViMP"), "{}", data.display());
 
         // A git checkout without a workspace file at its top counts too.
         let git = tmp("larp-git");

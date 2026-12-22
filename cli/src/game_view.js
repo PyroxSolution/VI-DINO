@@ -204,6 +204,7 @@
     }
 
     const api = window.Vidino ??= {};
+    window.Vimp ??= api; // its name before VI-DINO (docs/RENAME.md)
     api.createGameView = (canvas, options) => create(canvas.getContext('webgl2', { alpha: false, antialias: false }), canvas, options);
     api.createGameTexture = (gl, options) => create(gl, null, options);
 })();

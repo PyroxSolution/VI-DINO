@@ -177,22 +177,26 @@ Entity = wrapper('entity:')
 if not IS_SERVER then LocalPlayer = Player(-1) end
 
 -- ---- convars ----------------------------------------------------------------------------------------
--- AddConvarChangeListener(filter, fn(name, reserved)): filter is a name, with * as a wildcard, or nil.
+-- AddConvarChangeListener(filter, fn(name, reserved)): filter is a name, with * as a wildcard, or nil. One that asks by
+-- a name from before VI-DINO (vimp_*, the same convar as vidino_*) hears it by that name.
 local listeners, nextListener = {}, 0
 local function pattern(filter)
 	if filter == nil or filter == '' then return '^.*$' end
 	return '^' .. tostring(filter):gsub('[%^%$%(%)%%%.%[%]%+%-%?]', '%%%0'):gsub('%*', '.*') .. '$'
 end
 function AddConvarChangeListener(filter, fn)
+	local old = type(filter) == 'string' and filter:find('^vimp_') ~= nil
+	if old then filter = 'vidino_' .. filter:sub(#'vimp_' + 1) end
 	nextListener = nextListener + 1
-	listeners[nextListener] = { pat = pattern(filter), fn = fn }
+	listeners[nextListener] = { pat = pattern(filter), fn = fn, old = old }
 	return nextListener
 end
 function RemoveConvarChangeListener(id) listeners[id] = nil end
 function __vidino_convar(name)
 	for _, l in pairs(listeners) do
 		if name:match(l.pat) then
-			CreateThread(function() l.fn(name, nil) end)
+			local said = l.old and name:gsub('^vidino_', 'vimp_') or name
+			CreateThread(function() l.fn(said, nil) end)
 		end
 	end
 end

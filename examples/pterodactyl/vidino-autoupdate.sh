@@ -3,8 +3,8 @@
 # a branch, the newest stable release or the newest beta) has a commit they do not run yet. The restart
 # is the update: the egg's start.sh fetches and builds at every start.
 #
-# For every server of the VI-DINO egg on this node with Auto update = 1, running, whose built commit
-# (.vidino-built) differs from the target: with players on it, it says so in the chat and waits
+# For every server of the VI-DINO egg (or of the VI:MP one, its name before) on this node with Auto update = 1,
+# running, whose built commit (.vidino-built) differs from the target: with players on it, it says so in the chat and waits
 # VIDINO_WARN_SECS; then it restarts the server through Wings. A target whose restart did not end in that
 # commit (a failed build) is not tried again until there is a newer one.
 #
@@ -49,7 +49,7 @@ rows=$(mysql -N -B "$PANEL_DB" -e "
     JOIN allocations a ON a.id = s.allocation_id
     JOIN egg_variables ev ON ev.egg_id = e.id
     LEFT JOIN server_variables sv ON sv.server_id = s.id AND sv.variable_id = ev.id
-    WHERE e.name = '${EGG_NAME//\'/}' AND n.uuid = '${NODE_UUID//\'/}' AND s.status IS NULL
+    WHERE e.name IN ('${EGG_NAME//\'/}', 'VI:MP') AND n.uuid = '${NODE_UUID//\'/}' AND s.status IS NULL
     ORDER BY s.id")
 declare -A var=() addr=()
 order=()
@@ -75,7 +75,9 @@ for uuid in "${order[@]}"; do
         echo "$tag: cannot read ${v[UPDATE_FROM]:-branch} from ${v[GIT_REPO]:-?}; skipped"
         continue
     fi
-    have=$(head -c 64 "$DATA/$uuid/.vidino-built" 2> /dev/null | tr -cd '0-9a-f')
+    built="$DATA/$uuid/.vidino-built"
+    [ -f "$built" ] || built="$DATA/$uuid/.vimp-built" # an egg of VI:MP that was not reinstalled yet
+    have=$(head -c 64 "$built" 2> /dev/null | tr -cd '0-9a-f')
     [ "$want" = "$have" ] && continue
     if [ "$(cat "$STATE/$uuid" 2> /dev/null)" = "$want" ]; then
         if [ -n "$(find "$STATE/$uuid" -mmin -10 2> /dev/null)" ]; then

@@ -51,6 +51,9 @@ struct MasterlistTests {
         precondition(!Art.banner.accepts(pngHeader(1920, 700)))
         let info = try JSONDecoder().decode(ServerDetails.self, from: Data(#"{"iconVersion":"ab12","bannerVersion":"../bad","vars":{"locale":"en-GB","gametype":"Roleplay"}}"#.utf8))
         precondition(info.version(.icon) == "ab12" && info.version(.banner) == nil && info.region == "GB" && info.mode == "rp")
+        let ours = try JSONDecoder().decode(ServerDetails.self, from: Data(#"{"server":"VI-DINO 0.4.0-beta.1"}"#.utf8))
+        let theirs = try JSONDecoder().decode(ServerDetails.self, from: Data(#"{"server":"VI:MP 0.3.6"}"#.utf8))
+        precondition(ours.release == "0.4.0-beta.1" && theirs.release == "0.3.6" && info.release == nil)
         print("macOS masterlist, address, HTTP and picture checks passed")
     }
 }

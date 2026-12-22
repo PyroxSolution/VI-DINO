@@ -150,6 +150,8 @@ namespace CitizenFX.Core.Native
             List<object> r = Resource.Current.Call("GetVidinoServerTime");
             return r.Count > 0 && r[0] != null ? Convert.ToInt64(r[0]) : null;
         }
+        /// <summary>GetVidinoServerTime by the name it had before VI-DINO, for assemblies built then.</summary>
+        public static long? GetVimpServerTime() => GetVidinoServerTime();
         public static void ProfilerEnterScope(string scopeName) => Run("ProfilerEnterScope", scopeName);
         public static void ProfilerExitScope() => Run("ProfilerExitScope");
         public static bool ProfilerIsRecording() => Get<bool>("ProfilerIsRecording");

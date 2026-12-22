@@ -471,7 +471,8 @@ function vidinoJs(env) {
 	]);
 
 	function nativeFn(res, n) {
-		if (!SERVER && n === 'TakeVidinoScreenshot') {
+		// The second name is from before VI-DINO (docs/RENAME.md).
+		if (!SERVER && (n === 'TakeVidinoScreenshot' || n === 'TakeVimpScreenshot')) {
 			// A fresh reference per request lets two captures share a callback without retaining it after delivery.
 			return (options, cb) => {
 				if (typeof options === 'function') {

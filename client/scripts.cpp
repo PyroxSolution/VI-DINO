@@ -60,6 +60,7 @@ extern "C" {
 }
 
 #include "main.h"
+#include "oldname.h"
 #include "prelude_lua.h"  // kPreludeLua: server/src/prelude.lua, made by CMake
 #include "prelude_compat_lua.h"  // kPreludeCompatLua: server/src/prelude_compat.lua
 #include "prelude_runtimes_lua.h"
@@ -1856,8 +1857,8 @@ int h_register_command(lua_State* L) { g_commands[luaL_checkstring(L, 1)] = vmOf
 int h_execute(lua_State* L) { runCommand(luaL_checkstring(L, 1)); return 0; }
 
 int h_get_convar(lua_State* L) {
-    const char* name = luaL_checkstring(L, 1);
-    if (g_env.clientConvar && !std::strncmp(name, "vidino_client_", 14)) {
+    const std::string name = oldname::convar(luaL_checkstring(L, 1));
+    if (g_env.clientConvar && name.rfind("vidino_client_", 0) == 0) {
         std::string v = g_env.clientConvar(name);
         if (!v.empty()) { lua_pushstring(L, v.c_str()); return 1; }
     }
@@ -3932,7 +3933,7 @@ void onBlob(uint8_t kind, const std::vector<uint8_t>& body) {
     }
     case KIND_CONVAR: {
         std::string name, value;
-        if (takeStr(p, n, name) && takeStr(p, n, value)) g_convars[name] = value;
+        if (takeStr(p, n, name) && takeStr(p, n, value)) g_convars[oldname::convar(name)] = value;
         break;
     }
     default: break;
@@ -4136,7 +4137,7 @@ std::vector<std::string> profiler(const std::vector<std::string>& words) {
     auto folder = [] {
         wchar_t buf[MAX_PATH];
         const DWORD got = GetEnvironmentVariableW(L"LOCALAPPDATA", buf, MAX_PATH);
-        return got > 0 && got < MAX_PATH ? fs::path(std::wstring(buf, got)) / L"VI-DINO" / L"profiles" : fs::path();
+        return got > 0 && got < MAX_PATH ? fs::path(oldname::folder(std::wstring(buf, got))) / L"profiles" : fs::path();
     };
     auto write = [](const fs::path& p, const std::string& text) {
         std::error_code ec;
@@ -4188,11 +4189,12 @@ std::vector<std::string> profiler(const std::vector<std::string>& words) {
     const auto trace = [] { return g_lastProfileNui ? nuiframe::profileJson() : g_prof.json("client"); };
     const fs::path dir = folder();
     if (dir.empty()) return {"profiler: LOCALAPPDATA is not set"};
-    if (!view) return {write(dir / a.file, trace()) ? "Saved: %LOCALAPPDATA%\\VI-DINO\\profiles\\" + a.file : "profiler save: the file cannot be written"};
+    const std::string where = "%LOCALAPPDATA%\\" + dir.parent_path().filename().string() + "\\profiles";
+    if (!view) return {write(dir / a.file, trace()) ? "Saved: " + where + "\\" + a.file : "profiler save: the file cannot be written"};
     std::string json;
     if (saved) {
         std::ifstream f(dir / a.file, std::ios::binary);
-        if (!f) return {"profiler view: no " + a.file + " in %LOCALAPPDATA%\\VI-DINO\\profiles"};
+        if (!f) return {"profiler view: no " + a.file + " in " + where};
         json.assign(std::istreambuf_iterator<char>(f), {});
     } else {
         json = trace();
@@ -4201,7 +4203,7 @@ std::vector<std::string> profiler(const std::vector<std::string>& words) {
     if (!write(page, prof::page(kProfilerHtml, std::move(json)))) return {"profiler view: the page cannot be written"};
     // Off this thread: starting a browser takes a moment, and the game waits for this one.
     std::thread([page] { ShellExecuteW(nullptr, L"open", page.c_str(), nullptr, nullptr, SW_SHOWNORMAL); }).detach();
-    return {"Opening the recording in your browser (%LOCALAPPDATA%\\VI-DINO\\profiles\\view.html)"};
+    return {"Opening the recording in your browser (" + where + "\\view.html)"};
 }
 
 bool command(const std::string& line) {

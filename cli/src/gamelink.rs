@@ -13,7 +13,7 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::update::{self, Json};
@@ -22,7 +22,7 @@ use crate::update::{self, Json};
 const LINK_WAIT: Duration = Duration::from_secs(300);
 
 fn file() -> Option<PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("VIDINO").join("discord-link.txt"))
+    std::env::var_os("LOCALAPPDATA").map(|d| crate::oldname::folder(Path::new(&d)).join("discord-link.txt"))
 }
 
 fn hex64(s: &str) -> bool {

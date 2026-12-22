@@ -6,7 +6,9 @@
 ;   Program Files). vidino.exe updates itself in that folder (cli/src/update.rs), so for everyone the folder is
 ;   made writable by the PC's users ([Dirs]). Settings > Apps follows the version for a per-user install (link.rs).
 ; - Start menu and desktop shortcuts, an uninstaller, and vidino:// links (cli/src/link.rs; vidino.exe also
-;   registers them on every start, so zip copies get them too).
+;   registers them on every start, so zip copies get them too), and vimp://, their name while the project was VI:MP.
+; - Over a VI:MP (up to 0.3.7-beta.1; docs/RENAME.md) it installs in the same folder: its shortcuts and the files that
+;   have another name now go ([InstallDelete]).
 ; - server\ (the example server) is only put in when missing and is kept on uninstall: it is the player's.
 ; - The AppId below must never change: Windows knows the installed copy by it (and so does link.rs).
 
@@ -61,8 +63,9 @@ UninstallDisplayName=VI-DINO
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
-; The window holds this mutex (cli/src/link.rs): Setup asks to close VI-DINO before it replaces files.
-AppMutex=VI-DINO-window
+; The window holds this mutex (cli/src/link.rs): Setup asks to close VI-DINO before it replaces files. The second one is
+; a VI:MP's.
+AppMutex=VI-DINO-window,ViMP-window
 CloseApplications=yes
 RestartApplications=no
 ChangesAssociations=yes
@@ -79,6 +82,15 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 ; For everyone (Program Files): the updater, run by any user, must be able to replace vidino.exe and the rest.
 Name: "{app}"; Permissions: users-modify; Check: IsAdminInstallMode
 
+[InstallDelete]
+; What a VI:MP put in under names that are not ours. vimp.exe and vimp-server.exe are: they start VI-DINO.
+Type: files; Name: "{app}\vimp.asi"
+Type: files; Name: "{app}\vimp_stream.dll"
+Type: files; Name: "{app}\vimp-bot.exe"
+Type: files; Name: "{app}\vimp.ini.example"
+Type: files; Name: "{autoprograms}\VI-MP.lnk"
+Type: files; Name: "{autodesktop}\VI-MP.lnk"
+
 [Files]
 Source: "{#Src}\*"; DestDir: "{app}"; Excludes: "\server\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#Src}\server\*"; DestDir: "{app}\server"; Flags: onlyifdoesntexist uninsneveruninstall recursesubdirs createallsubdirs
@@ -88,6 +100,10 @@ Root: HKA; Subkey: "Software\Classes\vidino"; ValueType: string; ValueName: ""; 
 Root: HKA; Subkey: "Software\Classes\vidino"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
 Root: HKA; Subkey: "Software\Classes\vidino\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\vidino.exe"",0"
 Root: HKA; Subkey: "Software\Classes\vidino\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\vidino.exe"" ""%1"""
+Root: HKA; Subkey: "Software\Classes\vimp"; ValueType: string; ValueName: ""; ValueData: "URL:VI-DINO"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\vimp"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKA; Subkey: "Software\Classes\vimp\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: """{app}\vidino.exe"",0"
+Root: HKA; Subkey: "Software\Classes\vimp\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\vidino.exe"" ""%1"""
 
 [Icons]
 Name: "{autoprograms}\VI-DINO"; Filename: "{app}\vidino.exe"; Comment: "VI-DINO: GTA VI multiplayer"

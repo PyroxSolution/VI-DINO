@@ -211,6 +211,7 @@ jobs:
             target/release/vidino.exe
             target/release/vidino-server.exe
             target/release/vidino-bot.exe
+            target/release/vimp.exe
           if-no-files-found: error
 
   # Every Rust test on Windows, with the release's flags. Nothing is published unless it passes (publish needs it),
@@ -409,7 +410,7 @@ jobs:
         if: vars.WINDOWS_SIGNING == 'true'
         run: |
           $files = @(
-            'target/release/vidino.exe', 'target/release/vidino-server.exe', 'target/release/vidino-bot.exe',
+            'target/release/vidino.exe', 'target/release/vidino-server.exe', 'target/release/vidino-bot.exe', 'target/release/vimp.exe',
             'build/client/Release/vidino.asi', 'build/client/Release/vidino_stream.dll',
             "$env:VICEHOOK_DIR/build/Release/ViceHook.dll", "$env:VICEHOOK_DIR/build/Release/xinput1_4.dll"
           )

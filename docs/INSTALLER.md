@@ -15,6 +15,9 @@ builds it with Inno Setup from the same folder as the zip (`packaging/installer.
 - Updates keep coming from the updater (docs/UPDATES.md), into the same folder: the installer is only for the
   first time. Running a newer Setup over an install also works (it asks to close VI-DINO first). After an
   update, vidino.exe writes its version into the installer's entry in Settings > Apps (`cli/src/link.rs`).
+- Over a VI:MP (up to 0.3.7-beta.1, [RENAME.md](RENAME.md)) it is the same program for Windows (the `AppId` did not
+  change): it goes into that folder, takes out the old shortcuts and the files that have another name now, and Settings > Apps shows
+  one VI-DINO.
 - Not signed yet: SmartScreen says "Windows protected your PC" (More info > Run anyway), as for the zip.
   Turning signing on (release.yml) must sign the Setup as well.
 
@@ -28,6 +31,7 @@ list has a Join button with one for each server.
 
 - Windows runs `vidino.exe "<link>"` (`HKCU\Software\Classes\vidino`). The installer registers it, and so does every
   start of the window (any copy, a zip folder too; the last one started gets the links). Dev builds do not.
+  `vimp://`, the links of VI:MP, are registered and opened the same way.
 - A public server (on the masterlist, as vimp.app's Join buttons are) with no password, room and a version no newer than yours
   is joined at once, as its Connect button would. Any other server opens selected, with its Connect button: any
   web page can open a link, so only servers anyone could pick in the Public tab join by themselves. A server not

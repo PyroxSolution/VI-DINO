@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use mlua::{Lua, LuaOptions, StdLib, Value};
+use vidino_proto::names;
 
 /// One value of a manifest directive.
 #[derive(Debug, Clone, PartialEq)]
@@ -493,7 +494,8 @@ impl Resource {
 #[derive(Debug, Default, Clone)]
 pub struct ServerCfg {
     pub start: Vec<String>,
-    /// name -> (value, replicated to clients)
+    /// name -> (value, replicated to clients). A `vimp_*` name of a cfg from before VI-DINO is here as `vidino_*`
+    /// (`vidino_proto::names`).
     pub convars: BTreeMap<String, (String, bool)>,
     /// Lines it did not understand, for the console.
     pub ignored: Vec<String>,
@@ -568,14 +570,15 @@ impl ServerCfg {
                 }
                 ("stop", n) if n >= 2 => self.start.retain(|r| r != &w[1]),
                 (k @ ("set" | "sets"), n) if n >= 3 => {
-                    self.convars.insert(w[1].clone(), (w[2..].join(" "), false));
-                    self.info.retain(|x| x != &w[1]);
+                    let name = names::convar(&w[1]).into_owned();
+                    self.convars.insert(name.clone(), (w[2..].join(" "), false));
+                    self.info.retain(|x| *x != name);
                     if k == "sets" {
-                        self.info.push(w[1].clone());
+                        self.info.push(name);
                     }
                 }
                 ("setr", n) if n >= 3 => {
-                    self.convars.insert(w[1].clone(), (w[2..].join(" "), true));
+                    self.convars.insert(names::convar(&w[1]).into_owned(), (w[2..].join(" "), true));
                 }
                 ("exec", n) if n >= 2 && depth < 8 => self.exec(&base.join(&w[1]), depth + 1)?,
                 ("load_server_icon", n) if n >= 2 => self.icon = Some(base.join(&w[1])),
@@ -978,6 +981,32 @@ while true do end"), "fxmanifest.lua:2: the manifest runs for too long");
         assert_eq!(voice.server_files(), vec!["shared.lua", "server/main.lua"]);
         assert!(l.log.iter().any(|s| s.contains("base: missing file missing.lua")));
         assert!(l.log.iter().any(|s| s.contains("nope: not found")));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A server.cfg from before VI-DINO (docs/RENAME.md): its settings are the ones of today, and the last one said wins
+    /// whichever name it has.
+    #[test]
+    fn convars_of_a_cfg_from_before_vi_dino() {
+        let root = std::env::temp_dir().join(format!("vidino-old-cfg-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(
+            root.join("server.cfg"),
+            "set vimp_range 250\nset vidino_tick_hz 20\nset vimp_tick_hz 30\nsets vimp_note hi\nsetr vimp_builtin_ui 0\nset vimp_traffic_radius 120\nset my_vimp 1\n",
+        )
+        .unwrap();
+        let cfg = ServerCfg::load(&root.join("server.cfg")).unwrap();
+        let has = |k: &str, v: &str, rep: bool| assert_eq!(cfg.convars.get(k), Some(&(v.to_string(), rep)), "{k}");
+        has("vidino_range", "250", false);
+        has("vidino_tick_hz", "30", false);
+        has("vidino_builtin_ui", "0", true);
+        has("my_vimp", "1", false);
+        assert!(!cfg.convars.keys().any(|k| k.starts_with("vimp_")));
+        assert_eq!(cfg.info, vec!["vidino_note"]);
+        assert_eq!(cfg.var("vidino_range"), Some("250"));
+        let l = load(&cfg, &root.join("resources"));
+        assert_eq!(l.convars.get("vidino_traffic_radius"), Some(&("120".to_string(), true)));
         let _ = std::fs::remove_dir_all(&root);
     }
 

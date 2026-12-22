@@ -32,7 +32,7 @@ pub fn base() -> PathBuf {
         return PathBuf::from(d);
     }
     let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(std::env::temp_dir);
-    local.join("VI-DINO").join("cache").join("loadscreen")
+    crate::oldname::folder(&local).join("cache").join("loadscreen")
 }
 
 /// A server's folder: a short key of its address.

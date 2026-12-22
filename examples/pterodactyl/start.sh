@@ -77,13 +77,18 @@ main() {
         return
     fi
 
+    # The server's name in that code: vidino-server, or vimp-server in a release from when the project was VI:MP.
+    local program
+    program=$(sed -n 's/^name = "\([a-z]*-server\)"$/\1/p' "$repo_dir/server/Cargo.toml" | head -n 1)
+    program=${program:-vidino-server}
+
     local want have
     want=$(git_ rev-parse HEAD)
     have=$(cat .vidino-built 2> /dev/null)
     if [ ! -x "$bin" ] || [ "$want" != "$have" ]; then
         echo "[vidino] building vidino-server at ${want:0:7} (the first build takes a few minutes)"
-        if (cd "$repo_dir" && CARGO_TARGET_DIR=$root/.target cargo build --release --locked -p vidino-server); then
-            cp "$root/.target/release/vidino-server" "$bin.new" && mv -f "$bin.new" "$bin" && echo "$want" > .vidino-built
+        if (cd "$repo_dir" && CARGO_TARGET_DIR=$root/.target cargo build --release --locked -p "$program"); then
+            cp "$root/.target/release/$program" "$bin.new" && mv -f "$bin.new" "$bin" && echo "$want" > .vidino-built
         elif [ -x "$bin" ]; then
             echo "[vidino] the build failed: starting the previous build ($(cut -c1-7 .vidino-built 2> /dev/null))"
         else

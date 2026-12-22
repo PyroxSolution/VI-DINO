@@ -14,7 +14,8 @@ What you need
 
 What is in it
 -------------
-  vidino-server         the server (vidino-server.exe on Windows)
+  vidino-server       the server (vidino-server.exe on Windows; vimp-server.exe there only starts it, for scripts
+                      from when this was VI:MP)
   start.sh, start.bat starts it with server/server.cfg
   server/             server.cfg and the default resources (chat, player list and names, blips, voice, pvp,
                       admin...), plus two optional ones, off in server.cfg (a speedometer, and hello, an example)

@@ -206,7 +206,7 @@ impl Info {
                     .map(|(id, name, ping)| {
                         format!(
                             "{{\"endpoint\":\"127.0.0.1\",\"id\":{id},\"identifiers\":[{}],\"name\":{},\"ping\":{ping}}}",
-                            esc(&format!("vidino:{name}")),
+                            crate::name_identifiers(name).map(|i| esc(&i)).join(","),
                             esc(name)
                         )
                     })
@@ -680,7 +680,7 @@ mod tests {
         assert!(min.respond("/info.json").unwrap().contains(r#","minClient":"0.4.0","resources":"#));
         assert_eq!(
             i.respond("/players.json?x=1").unwrap(),
-            r#"[{"endpoint":"127.0.0.1","id":1,"identifiers":["vidino:Ana"],"name":"Ana","ping":42},{"endpoint":"127.0.0.1","id":2,"identifiers":["vidino:Eva \"the boss\""],"name":"Eva \"the boss\"","ping":0}]"#
+            r#"[{"endpoint":"127.0.0.1","id":1,"identifiers":["vidino:Ana","vimp:Ana"],"name":"Ana","ping":42},{"endpoint":"127.0.0.1","id":2,"identifiers":["vidino:Eva \"the boss\"","vimp:Eva \"the boss\""],"name":"Eva \"the boss\"","ping":0}]"#
         );
         assert_eq!(
             i.respond("/dynamic.json").unwrap(),

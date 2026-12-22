@@ -595,10 +595,12 @@ if IS_SERVER then
 		if not p then return vector3(0.0, 0.0, 0.0) end
 		return vector3(p[1], p[2], p[3])
 	end
+	-- By the name a player picked. The second is the first as it was written before VI-DINO: resources out there keep
+	-- players in their databases under it (docs/RENAME.md).
 	function GetPlayerIdentifiers(id)
 		local n = GetPlayerName(id)
 		if not n then return {} end
-		return { 'vidino:' .. n }
+		return { 'vidino:' .. n, 'vimp:' .. n }
 	end
 	function GetPlayerIdentifier(id, i) return GetPlayerIdentifiers(id)[(i or 0) + 1] end
 	function GetNumPlayerIdentifiers(id) return #GetPlayerIdentifiers(id) end

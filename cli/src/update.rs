@@ -1,10 +1,11 @@
 //! Updates from the GitHub releases of VI-DINO (github.com/VI-MP/VI-MP, which was github.com/bcortezf/VI-MP).
 //!
 //! vidino.exe asks for the latest release, and when it is newer than itself, downloads its
-//! `*-windows-x64.zip` and puts the files beside vidino.exe. A running vidino.exe (or vidino-server.exe) cannot be
-//! overwritten on Windows but can be renamed: the old file becomes `<name>.old`, the new one takes its
-//! place, and the `.old` files go at the next start. What the user made is never touched: config.ini,
-//! vidino.ini, and the server folder's files that are already there (server.cfg, resources).
+//! `VI-DINO-*-windows-x64.zip` and puts the files beside vidino.exe. A release without one is from when the project
+//! was called VI:MP (docs/RENAME.md): it has no vidino.exe in it, so it is never installed over this one. A running
+//! vidino.exe (or vidino-server.exe) cannot be overwritten on Windows but can be renamed: the old file becomes
+//! `<name>.old`, the new one takes its place, and the `.old` files go at the next start. What the user made is never
+//! touched: config.ini, vidino.ini, and the server folder's files that are already there (server.cfg, resources).
 //!
 //! Std only: Windows' own curl.exe and tar.exe download and unzip (HTTPS only, and only release files of
 //! github.com/VI-MP/VI-MP, or of the names it had: `trusted_url`). Nothing is installed unless its SHA-256 (worked out here, `Sha256`) matches what
@@ -20,14 +21,16 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// The repo this version asks for its releases: the VI-DINO organization's, where it has lived since the move.
+/// The repo this version asks for its releases: the organization's (github.com/VI-MP), where it has lived since the
+/// move. The repo still has the project's old name. A repo with the new one comes here only once it exists and is
+/// ours: whoever owns a name in this list can put programs on every player's PC (docs/RENAME.md).
 pub const REPO: &str = "VI-MP/VI-MP";
 /// Where the repo was before (github.com/bcortezf/VI-MP). GitHub sends that name's API and release files to REPO,
 /// and versions made before the move still ask there: its release files stay trusted, so that a release page that
 /// still gives the old name, or a redirect, never stops an update. Never create a new repo with this name: it
 /// would take the redirect over (AGENTS.md).
 pub const REPO_OLD: &str = "bcortezf/VI-MP";
-/// Where the repo moved (the VI-DINO organization): the same as REPO since the move. Versions made before it trust
+/// Where the repo moved (the organization): the same as REPO since the move. Versions made before it trust
 /// this name to keep updating once their old address redirects here.
 pub const REPO_MOVED: &str = "VI-MP/VI-MP";
 /// A name the repo was going to take in the organization (VI-MP/vimp). It kept VI-MP/VI-MP, but versions out
@@ -352,11 +355,11 @@ fn release_of(j: &Json) -> Result<Release, String> {
         Some(Json::Arr(a)) => a.as_slice(),
         _ => &[],
     };
-    let zip = assets
-        .iter()
-        .find(|a| a.str("name").is_some_and(|n| n.to_ascii_lowercase().ends_with("-windows-x64.zip")))
-        .or_else(|| assets.iter().find(|a| a.str("name").is_some_and(|n| n.to_ascii_lowercase().ends_with(".zip"))))
-        .ok_or_else(|| format!("{tag} has no Windows zip yet"))?;
+    let named = |ours: fn(&str) -> bool| assets.iter().find(|a| a.str("name").is_some_and(|n| ours(&n.to_ascii_lowercase())));
+    let zip = named(is_our_zip).ok_or_else(|| match named(|n| n.starts_with("vi-mp-v") && n.ends_with("-windows-x64.zip")) {
+        Some(_) => format!("{tag} was published as VI:MP, before the name VI-DINO"),
+        None => format!("{tag} has no Windows zip yet"),
+    })?;
     let sha256 = zip
         .str("digest")
         .and_then(|d| d.strip_prefix("sha256:"))
@@ -379,6 +382,11 @@ fn release_of(j: &Json) -> Result<Release, String> {
         date: j.str("published_at").map(|d| d.chars().take(10).collect()).unwrap_or_default(),
         tag,
     })
+}
+
+/// Whether an asset (its name in lower case) is the Windows zip of a release of VI-DINO: `VI-DINO-v<version>-windows-x64.zip`.
+fn is_our_zip(name: &str) -> bool {
+    name.starts_with("vi-dino-v") && name.ends_with("-windows-x64.zip")
 }
 
 /// The checksum list a release carries beside its zip.
@@ -542,7 +550,7 @@ pub fn want(s: &str) -> Result<Want, String> {
 }
 
 /// The releases in GitHub's answer that can be picked, the newest version first: no drafts, none without a
-/// Windows zip, none older than OLDEST_PICK.
+/// Windows zip of VI-DINO (so none from before the name), none older than OLDEST_PICK.
 pub fn releases_from(json: &str) -> Result<Vec<Release>, String> {
     let j = Json::parse(json).ok_or("GitHub's answer is not JSON")?;
     if let Some(m) = j.str("message") {
@@ -1041,6 +1049,7 @@ mod tests {
         let api = r###"{"url":"x","html_url":"https://github.com/bcortezf/VI-MP/releases/tag/v0.2.2","tag_name":"v0.2.2",
           "draft":false,"prerelease":false,"body":"## What's new\r\n- auto-update",
           "assets":[{"name":"notes.txt","size":3,"browser_download_url":"https://x/notes.txt"},
+            {"name":"VI-DINO-runtimes-v0.2.2-x64.zip","size":5,"browser_download_url":"https://x/runtimes.zip"},
             {"name":"VI-DINO-v0.2.2-windows-x64.zip","size":4020616,"digest":"sha256:ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
              "browser_download_url":"https://github.com/bcortezf/VI-MP/releases/download/v0.2.2/VI-DINO-v0.2.2-windows-x64.zip"}]}"###;
         let r = release_from(api, "stable").unwrap();
@@ -1052,6 +1061,25 @@ mod tests {
         assert!(!r.prerelease);
         assert!(release_from(r#"{"tag_name":"v1","assets":[]}"#, "stable").unwrap_err().contains("no Windows zip"));
         assert!(release_from(r#"{"message":"Not Found"}"#, "stable").unwrap_err().contains("Not Found"));
+    }
+
+    /// A release published while the project was called VI:MP has vimp.exe in its zip and no vidino.exe: it is no update
+    /// of this program, however new its number, and cannot be picked.
+    #[test]
+    fn a_release_from_before_the_name_is_no_update() {
+        let rel = |tag: &str, name: &str| {
+            format!(
+                r#"{{"tag_name":"{tag}","prerelease":false,"draft":false,"html_url":"h","body":"",
+                "assets":[{{"name":"{name}-{tag}-windows-x64.zip","size":1,"browser_download_url":"https://x/{tag}.zip"}}]}}"#
+            )
+        };
+        let old = rel("v9.9.9", "VI-MP");
+        assert!(release_from(&old, "stable").unwrap_err().contains("published as VI:MP"));
+        let list = format!("[{old},{}]", rel("v0.4.0", "VI-DINO"));
+        assert_eq!(release_from(&list, "beta").unwrap().tag, "v0.4.0");
+        let l = releases_from(&list).unwrap();
+        assert_eq!(l.len(), 1);
+        assert!(pick(&l, &want("9.9.9").unwrap()).is_err());
     }
 
     #[test]
@@ -1332,7 +1360,7 @@ mod tests {
         let r = release_from(api, "stable").unwrap();
         assert_eq!(r.sums_url.as_deref(), Some("https://github.com/bcortezf/VI-MP/releases/download/v0.2.5/SHA256SUMS.txt"));
         assert_eq!(r.sha256, None);
-        assert_eq!(release_from(r#"{"tag_name":"v1","assets":[{"name":"a-windows-x64.zip","browser_download_url":"u"}]}"#, "stable").unwrap().sums_url, None);
+        assert_eq!(release_from(r#"{"tag_name":"v1","assets":[{"name":"VI-DINO-v1-windows-x64.zip","browser_download_url":"u"}]}"#, "stable").unwrap().sums_url, None);
     }
 
     #[test]

@@ -72,6 +72,7 @@ function canvasFixture() {
 test('a dedicated canvas zooms before drawing and follows the game aspect ratio across resizes', () => {
     const f = canvasFixture();
     const { canvas, draws } = f;
+    assert.equal(f.window.Vimp, f.window.Vidino, 'pages made before VI-DINO find it too');
     const view = f.window.Vidino.createGameView(canvas);
     assert.throws(() => view.setZoom(NaN), /finite/);
     for (const [w, h, factor] of [[2, 1], [2, 1, 2], [1, 2]]) {

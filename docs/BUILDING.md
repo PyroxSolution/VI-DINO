@@ -62,6 +62,7 @@ tools\install.cmd C:\larp C:\vicehook
   tools\build.cmd <ViceHook folder>
      |
      +-- cargo build --release ........ target\release\vidino.exe, vidino-server.exe, vidino-bot.exe
+     |                                  and vimp.exe, which starts them under their old names (RENAME.md)
      +-- cargo test --release
      +-- cmake client\ (x64) .......... build\client\Release\vidino.asi
 ```

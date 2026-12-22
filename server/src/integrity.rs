@@ -30,8 +30,10 @@ use vidino_proto::blob::{IntegrityFile, FILE_LOADED, FILE_SIGNED, FILE_UNREAD, P
 /// known to pass, the server only writes to its log what it would refuse (`integrity: ... would be refused`).
 pub const PUTS_OUT: bool = false;
 
+/// The client itself in a layer's mods: its name, and the one it had up to 0.3.7-beta.1 (docs/RENAME.md).
+const CLIENT: [&str; 2] = ["vidino.asi", "vimp.asi"];
 /// The client's own files, by the name they have in the game (lower case).
-pub const CLIENT_FILES: [&str; 3] = ["vidino.asi", "vicehook.dll", "xinput1_4.dll"];
+pub const CLIENT_FILES: [&str; 4] = [CLIENT[0], CLIENT[1], "vicehook.dll", "xinput1_4.dll"];
 /// A client of this server's version or newer has this long after it joined to send its first report.
 pub const REPORT_MS: u64 = 120_000;
 /// How long an answer about a release is used before it is asked again (a release's files can be replaced).
@@ -114,9 +116,10 @@ pub fn parse_sums(text: &str) -> Option<Official> {
         let Some((hash, path)) = line.trim().split_once(char::is_whitespace) else { continue };
         let Some(h) = hex32(&hash.to_ascii_lowercase()) else { continue };
         let path = path.trim().replace('\\', "/").to_lowercase();
-        // The release's own copies only: vidino.asi and ViceHook.dll at its root, the loader in loader/.
+        // The release's own copies only: the client and ViceHook.dll at its root, the loader in loader/.
         let name = match path.as_str() {
-            "vidino.asi" | "vicehook.dll" => path.as_str(),
+            "vicehook.dll" => path.as_str(),
+            p if CLIENT.contains(&p) => p,
             "loader/xinput1_4.dll" => "xinput1_4.dll",
             _ => continue,
         };
@@ -270,7 +273,7 @@ pub fn judge(files: &[IntegrityFile], version: &str, official: &Official, lists:
             continue;
         }
         let is_client = CLIENT_FILES.contains(&f.name.as_str()) && f.place != PLACE_OTHER;
-        if f.name == "vidino.asi" && f.place == PLACE_MODS && f.flags & FILE_LOADED != 0 {
+        if CLIENT.contains(&f.name.as_str()) && f.place == PLACE_MODS && f.flags & FILE_LOADED != 0 {
             has_client = true;
         }
         if lists.allowed.iter().any(|r| r.fits(f)) {
@@ -407,6 +410,19 @@ mod tests {
         // No vidino.asi in the report: not a report of our client.
         let f: Vec<_> = clean().into_iter().skip(1).collect();
         assert!(!judge(&f, "1.0.0", &release(), &Lists::default(), true).ok());
+    }
+
+    /// A player with a version from before the name VI-DINO: vimp.asi, and the release's hashes under that name.
+    #[test]
+    fn a_client_from_before_vi_dino_is_taken() {
+        let sums = format!("{}  ViceHook.dll\n{}  loader/xinput1_4.dll\n{}  vimp.asi\n", hex(&[2; 32]), hex(&[3; 32]), hex(&[1; 32]));
+        let old = parse_sums(&sums).unwrap();
+        let mut f = clean();
+        f[0].name = "vimp.asi".into();
+        let v = judge(&f, "0.3.6", &old, &Lists::default(), true);
+        assert!(v.ok(), "{:?}", v.problems);
+        f[0].sha256 = [99; 32];
+        assert!(!judge(&f, "0.3.6", &old, &Lists::default(), true).ok(), "and still checked");
     }
 
     /// One game layer as it is on a player's PC: the modules a game of VI-DINO loads there besides the client's own

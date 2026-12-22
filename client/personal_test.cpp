@@ -79,6 +79,8 @@ int main() {
                   parsed.get("heading")->n == 90 && parsed.get("camHeading")->n == 180.5,
               "the feed's values");
         check(j.find("players") == std::string::npos && j.find("remote") == std::string::npos, "nothing about other players");
+        check(parseJson(stateJson(s, kOldStateType), parsed) && parsed.str("type") == "vimp:state" && parsed.get("kmh")->n == 36,
+              "the same for a page from before VI-DINO");
         s.inVehicle = false;
         s.x = std::nanf("");
         check(parseJson(stateJson(s), parsed) && parsed.get("vehicle")->type == Json::NUL, "on foot, and a NaN stays JSON");

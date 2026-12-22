@@ -21,6 +21,9 @@ bash VI-DINO/examples/pterodactyl/install-autoupdate.sh
 
 The image name is not published yet: Wings cannot pull it and uses the copy built on the node.
 
+A node with the VI:MP egg ([the project's name before](../../docs/RENAME.md)): run the third line again, import the new egg
+over the old one and reinstall its servers, which keeps their files. Until then they go on with the version they have.
+
 ## Add the egg and servers
 
 1. Admin → Nests → Import Egg: `egg-vi-dino.json`, in any nest.

@@ -177,7 +177,8 @@ another one), and the game shows what is installed there (`client/personal.h`):
   degrees from 0 to 360, the game's way (in GTA V 90 is west; the official compass checks it against how you move).
   Clients up to 0.3.0-beta.3 sent `heading` in radians and no `camHeading`: a page can tell them apart by that.
   `vehicle` is `null` on foot; `weather` is `null` for a weather not in the trainer's list (`weatherHash` is the
-  game's). A page reads it with `addEventListener('message', e => { if (e.data.type === 'vidino:state') ... })`.
+  game's). A page reads it with `addEventListener('message', e => { if (e.data.type === 'vidino:state') ... })`. The same
+  message also comes with the type `vimp:state`, for pages from before [the rename](RENAME.md).
   A server turns them off for its players with `setr vidino_personal 0`; you with `personal_pages=0` in vidino.ini.
 - **A theme** (kind `theme`) changes the colours of VI-DINO's own interface (name tags, chat, player list, notices).
   `theme.json` names them, `#RRGGBB` each, any left out stay as they are:
