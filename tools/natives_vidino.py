@@ -8,6 +8,9 @@ tools/gen_fivem_natives.py and tools/gen_docs_catalog.py so both see the same na
   confidence "community" with "by" (the contributor), "from" and "via" (the projects in "sources" the name comes from)
   and "source_confidence", and keep their unnamed name as "unnamed_alias", so scripts that call them as N_0x<hash>
   still work.
+- "param_types": natives whose name is right and whose argument types are not. The new types take the same number
+  of the game's cells (an entity or a vector3 takes two); "packed" says that this client puts them in the cells
+  itself (callTyped in client/scripts.cpp), because the game reads a structure there.
 """
 import json
 import pathlib
@@ -83,4 +86,12 @@ def apply(natives, src_name, ours=None):
                 entry[k] = v[k]
         entry["unnamed_alias"] = old
         natives[v["name"]] = entry
+    for name, override in ours.get("param_types", {}).items():
+        entry = natives.get(name)
+        if entry is None or int(entry["id"], 16) != int(override["id"], 16):
+            raise SystemExit(f"natives_vidino_names.json: argument types for {name} do not match {src_name}")
+        cells = sum(2 if p in ("entity", "vector3") else 1 for p in override["params"])
+        if cells != entry["args"] and not override.get("packed"):
+            raise SystemExit(f"natives_vidino_names.json: {name} takes {entry['args']} cells, its argument types {cells}")
+        natives[name] = dict(entry, params=override["params"])
     return natives

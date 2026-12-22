@@ -6,7 +6,7 @@
 AddAudioSubmixOutput = function(...) end
 
 --- Invokes a GTA VI game native directly by its 64-bit hash.
---- Security sandbox: only IDs present in client/natives_fivem.inc are allowed (unknown IDs raise a Lua error). Plain numbers passed to untyped ('any') arguments are checked against committed process memory and truncated to 32 bits; strings are copied into a guarded arena. Use Citizen.PointerValueInt/Float/Vector and Citizen.ResultAsString() where needed.
+--- Security sandbox: only IDs present in client/natives_fivem.inc are allowed (unknown IDs raise a Lua error). Leave output arguments out, as in FiveM: what the game wrote comes back as extra results. Natives that take a list or a structure of the game's, or whose arguments are not known, raise a Lua error (docs/NATIVES.md lists them). Natives without a name need Citizen.PointerValueInt/Float/Vector/Entity where they write: there, plain numbers passed to untyped ('any') arguments are checked against committed process memory and truncated to 32 bits. Strings are copied into a guarded arena.
 ---@param hash integer #64-bit GTA VI native ID from the client native table.
 ---@param ... any #Native arguments (plus optional Citizen.PointerValue* and Citizen.ResultAs* markers).
 ---@return any #Native return value (and any output pointer values as additional return values).
@@ -21,7 +21,7 @@ Citizen.PointerValueFloat = function(...) end
 Citizen.PointerValueFloatInitialized = function(...) end
 
 --- Creates a safe host-owned out-parameter pointer for game natives that write through pointers.
---- Up to 8 pointer arguments may be passed in a single native call; their values after the call are appended to the Lua return values in order.
+--- Their values after the call are appended to the Lua return values in order. A named native does not need them: leave its output arguments out, as in FiveM. A native without a name (N_0x...) does.
 ---@param initialValue? number #Initial value for *Initialized variants (default 0).
 ---@return userdata #Host-owned output pointer argument whose written value is returned as an extra Lua result.
 function Citizen.PointerValueInt(initialValue) end

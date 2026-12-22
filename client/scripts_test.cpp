@@ -17,6 +17,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <map>
 
 #include "main.h"
 #include "native_prompts.h"
@@ -36,7 +37,7 @@ namespace {
 uint64_t g_nativeId = 0;
 uint64_t g_cells[16];
 int g_nativeCalls = 0;
-uint64_t g_pushed[16];
+uint64_t g_pushed[32];                // as many as ViceHook takes
 int g_pushedN = 0;
 int g_blipsAdded = 0, g_blipsRemoved = 0;
 int g_failedRemoval = 0;
@@ -116,6 +117,137 @@ bool pointerNative() {
     g_cells[0] = 1;
     return true;
 }
+
+// The natives, and what the untyped arguments of the named ones are, as scripts.cpp has them.
+struct NativeRow {
+    const char* name;
+    uint64_t id;
+    char ret;
+    const char* args;
+};
+const NativeRow kNatives[] = {
+#include "natives_fivem.inc"
+};
+struct AnyRow {
+    const char* name;
+    uint64_t id;
+    const char* kinds;
+};
+const AnyRow kAnyArgs[] = {
+#include "natives_any.inc"
+};
+
+// While `on`, the game is one that looks at what each native of kAnyArgs is handed: every address has to be memory it
+// may write, and it writes there. The k-th untyped argument gets 1000 + k (an int), k + 0.5 (a float), k, k + 1, k + 2
+// (a vector) or the player's ped (an entity); a reference that a native clears is cleared.
+struct Walk {
+    bool on = false;
+    bool whole = false;  // the script gave every argument its due (kWholeCalls): the other cells are looked at too
+    std::map<uint64_t, int> calls;
+    std::vector<std::string> wrong;
+    int32_t lastNumber = 0;  // the last blip or sequence it read through an address
+} g_walk;
+uint64_t g_watchedNative = 0;           // the cells of the last call of this one are kept
+std::vector<uint64_t> g_watched;
+
+int cellsOf(const char* args) {
+    int n = 0;
+    for (; *args; ++args) n += *args == 'e' || *args == 'v' ? 2 : 1;
+    return n;
+}
+
+bool writableAt(uint64_t at, size_t n) {
+    MEMORY_BASIC_INFORMATION m{};
+    if (at < 0x10000 || !VirtualQuery(reinterpret_cast<const void*>(at), &m, sizeof m)) return false;
+    return m.State == MEM_COMMIT && (m.Protect & (PAGE_READWRITE | PAGE_WRITECOPY)) && !(m.Protect & PAGE_GUARD) &&
+           at + n <= reinterpret_cast<uint64_t>(m.BaseAddress) + m.RegionSize;
+}
+
+bool walkNative() {
+    if (g_watchedNative && g_nativeId == g_watchedNative) g_watched.assign(g_pushed, g_pushed + g_pushedN);
+    if (!g_walk.on) return false;
+    static const std::map<uint64_t, std::pair<const AnyRow*, const char*>> rows = [] {
+        std::map<uint64_t, std::pair<const AnyRow*, const char*>> out;
+        for (const AnyRow& a : kAnyArgs)
+            for (const NativeRow& n : kNatives)
+                if (n.id == a.id) out[a.id] = {&a, n.args};
+        return out;
+    }();
+    const auto row = rows.find(g_nativeId);
+    if (row == rows.end()) return false;
+    const auto [any, args] = row->second;
+    const auto wrong = [name = any->name](int k, const std::string& what) {
+        g_walk.wrong.push_back(std::string(name) + (k ? ", untyped argument " + std::to_string(k) : "") + ": " + what);
+    };
+    ++g_walk.calls[g_nativeId];
+    if (std::strchr("#?!", any->kinds[0])) {
+        wrong(0, "the game was asked, and it is one that may not be");
+        return true;
+    }
+    if (g_pushedN != cellsOf(args)) wrong(0, std::to_string(g_pushedN) + " cells, not " + std::to_string(cellsOf(args)));
+    const Entity ped{0x1111, 0x2222};  // PLAYER_PED_ID's
+    int cell = 0, k = 0;
+    for (const char* a = args; *a; cell += *a == 'e' || *a == 'v' ? 2 : 1, ++a) {
+        const uint64_t v = g_pushed[cell];
+        if (*a != 'a') {
+            const float given[4] = {1, 2, 3, 0};
+            const float f = 1.5f;
+            const bool same = *a == 'e' ? !memcmp(&g_pushed[cell], &ped, sizeof ped)
+                            : *a == 'v' ? !memcmp(&g_pushed[cell], given, sizeof given)
+                            : *a == 'f' ? !memcmp(&v, &f, sizeof f) && !(v >> 32)
+                                        : v == (*a == 'b' ? 1u : 3u);
+            if (g_walk.whole && !same) wrong(0, std::string("cell ") + std::to_string(cell) + " (" + *a + ") is not what the script gave");
+            continue;
+        }
+        const char kind = any->kinds[k++];
+        if (kind == '0') {
+            if (v) wrong(k, "not 0");
+            continue;
+        }
+        if (kind == 'a') {  // what the script gave: the text's copy, or a number
+            if (g_walk.whole ? !writableAt(v, 1) || std::strcmp(reinterpret_cast<const char*>(v), "text")
+                             : v > 0xFFFFFFFFull && !writableAt(v, 1)) wrong(k, "not what the script gave");
+            continue;
+        }
+        if (!writableAt(v, kind == 's' ? 1 : 16)) {
+            wrong(k, "the address names nothing");
+            continue;
+        }
+        void* at = reinterpret_cast<void*>(v);
+        switch (kind) {
+        case 'I':
+            memcpy(&g_walk.lastNumber, at, sizeof g_walk.lastNumber);
+            if (g_walk.whole && g_walk.lastNumber != 55) wrong(k, "it holds " + std::to_string(g_walk.lastNumber) + ", not what the script gave");
+            [[fallthrough]];
+        case 'i': {
+            const int32_t out = 1000 + k;
+            memcpy(at, &out, sizeof out);
+            break;
+        }
+        case 'f': {
+            const float out = static_cast<float>(k) + 0.5f;
+            memcpy(at, &out, sizeof out);
+            break;
+        }
+        case 'v': {
+            const float out[4] = {static_cast<float>(k), static_cast<float>(k + 1), static_cast<float>(k + 2), 0};
+            memcpy(at, out, sizeof out);
+            break;
+        }
+        case 'e': memcpy(at, &ped, sizeof ped); break;
+        case 'E':
+            if (memcmp(at, &ped, sizeof ped)) wrong(k, "it does not hold the entity's reference");
+            memset(at, 0, sizeof ped);
+            break;
+        case 's':
+            if (g_walk.whole && std::strcmp(static_cast<const char*>(at), "text")) wrong(k, "not the text the script gave");
+            break;
+        default: wrong(k, "natives_any.inc has a letter this test does not know");
+        }
+    }
+    g_cells[0] = 1;
+    return true;
+}
 }  // namespace
 
 VH_API void nativeInit(uint64_t id) {
@@ -124,11 +256,11 @@ VH_API void nativeInit(uint64_t id) {
     ++g_nativeCalls;
 }
 VH_API void nativePush64(uint64_t v) {
-    if (g_pushedN < 16) g_pushed[g_pushedN++] = v;
+    if (g_pushedN < 32) g_pushed[g_pushedN++] = v;
 }
 VH_API uint64_t* nativeCall() {
     memset(g_cells, 0, sizeof g_cells);
-    if (pointerNative()) return g_cells;
+    if (walkNative() || pointerNative()) return g_cells;
     if (g_nativeId == 0x6471F11FF69D8A77ull) {  // PLAYER_PED_ID
         g_cells[0] = 0x1111;
         g_cells[1] = 0x2222;
@@ -1066,6 +1198,296 @@ int pedTest() {
     return g_errors ? 1 : 0;
 }
 
+// natives_any.inc against the native table: every named native with an untyped argument has its row, and its row fits it.
+void anyTableTest() {
+    const auto wrong = [](const char* name, const char* what) {
+        std::printf("FAIL: %s: %s\n", name, what);
+        ++g_errors;
+    };
+    std::map<uint64_t, const AnyRow*> rows;
+    for (const AnyRow& a : kAnyArgs)
+        if (!rows.emplace(a.id, &a).second) wrong(a.name, "two rows in natives_any.inc");
+    std::map<uint64_t, const NativeRow*> named;
+    for (const NativeRow& n : kNatives)
+        if (std::strncmp(n.name, "N_0x", 4)) named[n.id] = &n;
+    size_t classified = 0, refused = 0;
+    for (const NativeRow& n : kNatives) {
+        if (!std::strncmp(n.name, "N_0x", 4)) {
+            const auto same = named.find(n.id);  // what it was called before a contributor named it
+            if (same != named.end() && std::strcmp(same->second->args, n.args)) wrong(n.name, "not the arguments it has under its name");
+            continue;
+        }
+        const auto f = rows.find(n.id);
+        const size_t untyped = static_cast<size_t>(std::count(n.args, n.args + std::strlen(n.args), 'a'));
+        if (f == rows.end()) {
+            // A new one: look its signature up and say what it is there, or refuse it with '?'. Do not guess.
+            if (untyped) wrong(n.name, "an untyped argument (`a`) and no row in natives_any.inc");
+            continue;
+        }
+        const AnyRow& a = *f->second;
+        rows.erase(f);
+        if (std::strcmp(a.name, n.name)) wrong(a.name, "natives_fivem.inc has another name for its id");
+        const std::string kinds = a.kinds;
+        if (kinds == "#" || kinds == "?" || kinds == "!") {
+            ++refused;
+            continue;
+        }
+        classified += untyped;
+        if (kinds.size() != untyped) wrong(a.name, "not one letter for each untyped argument");
+        if (kinds.empty() || kinds.find_first_not_of("ifveIEs0a") != std::string::npos) wrong(a.name, "a letter that means nothing");
+        // callTyped looks at these before it builds the call, so they are the first argument.
+        for (size_t k = 0; k < kinds.size(); ++k)
+            if ((kinds[k] == 'E' || kinds[k] == 'I') && (k || n.args[0] != 'a')) wrong(a.name, "E and I are for a first argument");
+    }
+    for (const auto& [id, a] : rows) wrong(a->name, "its id is not in natives_fivem.inc");
+    std::printf("untyped arguments of the named natives: %zu known, %zu natives refused\n", classified, refused);
+}
+
+// The rows of natives_any.inc for a script.
+std::string anyRowsForLua() {
+    std::string out = "local natives = {\n";
+    for (const AnyRow& a : kAnyArgs)
+        for (const NativeRow& n : kNatives)
+            if (!std::strcmp(n.name, a.name)) {
+                char row[256];
+                std::snprintf(row, sizeof row, "{ name = '%s', id = 0x%016llX, ret = '%c', args = '%s', kinds = '%s' },\n", a.name,
+                              static_cast<unsigned long long>(a.id), n.ret, n.args, a.kinds);
+                out += row;
+            }
+    return out + "}\n";
+}
+
+// Calls a native of natives_any.inc and compares what comes back with what the game of the test (Walk) writes.
+const char* const kCheckedCall = R"lua(
+    local ped, failed = PlayerPedId(), {}
+    local function fail(n, how, what) failed[#failed + 1] = ('%s, %s: %s'):format(n.name, how, what) end
+    local function call(n, how, count, args)
+        local got = table.pack(pcall(Citizen.InvokeNative, n.id, table.unpack(args, 1, count)))
+        if n.kinds:find('^[#?!]') then
+            if got[1] or not tostring(got[2]):find(n.name .. ' is not available: ', 1, true) then
+                fail(n, how, 'no clear error, but ' .. tostring(got[2]))
+            end
+            return
+        end
+        if not got[1] then return fail(n, how, tostring(got[2])) end
+        local want = {}
+        for k = 1, #n.kinds do
+            local kind = n.kinds:sub(k, k)
+            if kind == 'i' or kind == 'I' then want[#want + 1] = 1000 + k
+            elseif kind == 'f' then want[#want + 1] = k + 0.5
+            elseif kind == 'v' then want[#want + 1] = vector3(k, k + 1, k + 2)
+            elseif kind == 'e' then want[#want + 1] = ped
+            elseif kind == 'E' then want[#want + 1] = 0 end
+        end
+        local before = n.ret == '-' and 1 or 2
+        if got.n ~= before + #want then return fail(n, how, ('%d results, not %d'):format(got.n - 1, before - 1 + #want)) end
+        for k, w in ipairs(want) do
+            if got[before + k] ~= w then fail(n, how, ('result %d is %s, not %s'):format(before + k - 1, got[before + k], w)) end
+        end
+    end
+    local function done(calls)
+        assert(#failed == 0, ('%d wrong:\n%s'):format(#failed, table.concat(failed, '\n', 1, math.min(#failed, 12))))
+        print(('%d natives, %d ways each'):format(#natives, calls))
+    end
+)lua";
+
+// Whatever a script gives, no address handed to the game is one that names nothing.
+const char* const kAnythingCalls = R"lua(
+    local numbers = {}
+    for i = 1, 24 do numbers[i] = i end
+    local ways = { nothing = {}, numbers = numbers }
+    for how, v in pairs { yes = true, no = false, zero = 0, minus = -1, ped = ped, text = 'text', float = 0.5, list = {},
+                          big = 0x7FFFFFFF, whole = 0x7FF712345678, vector = vector3(1, 2, 3) } do
+        ways[how] = {}
+        for i = 1, 24 do ways[how][i] = v end
+    end
+    local count = 0
+    for how, args in pairs(ways) do
+        count = count + 1
+        for _, n in ipairs(natives) do call(n, how, #args, args) end
+    end
+    done(count)
+)lua";
+
+// Every argument its due, in the ways a script can give them: the outputs left out, as FiveM's scripts do, with the
+// place as a vector or as three numbers; or each with a Citizen.PointerValue* of its type, or of an int, which is what
+// FiveM's scripts use for an entity.
+const char* const kWholeCalls = R"lua(
+    local plain = { i = 3, h = 3, f = 1.5, b = true, e = ped, v = vector3(1, 2, 3) }
+    local markers = { i = Citizen.PointerValueInt, f = Citizen.PointerValueFloat, v = Citizen.PointerValueVector, e = Citizen.PointerValueEntity }
+    local ways = { 'left out', 'left out, numbers', 'markers', 'int markers' }
+    for _, how in ipairs(ways) do
+        for _, n in ipairs(natives) do
+            local args, k = {}, 0
+            local function give(v) args[#args + 1] = v end
+            for c in n.args:gmatch('.') do
+                if c == 'v' and how == 'left out, numbers' then give(1.0) give(2.0) give(3)
+                elseif c ~= 'a' then give(plain[c])
+                else
+                    k = k + 1
+                    local kind = n.kinds:sub(k, k)
+                    local marked = how == 'markers' or how == 'int markers'
+                    if kind == 's' or kind == 'a' then give('text')
+                    elseif kind == '0' then give(9)
+                    elseif kind == 'I' then give(marked and Citizen.PointerValueIntInitialized(55) or 55)
+                    elseif kind == 'E' then give(marked and Citizen.PointerValueIntInitialized(ped) or ped)
+                    elseif marked and markers[kind] then
+                        give((how == 'int markers' and kind == 'e' and Citizen.PointerValueInt or markers[kind])())
+                    end
+                end
+            end
+            call(n, how, #args, args)
+        end
+    end
+    done(#ways)
+)lua";
+
+void everyAnyTest() {
+    const std::string rows = anyRowsForLua();
+    g_walk = {};
+    g_walk.on = true;
+    startTestResource("any_given_anything", rows + kCheckedCall + kAnythingCalls);
+    g_walk.whole = true;
+    startTestResource("any_given_its_due", rows + kCheckedCall + kWholeCalls);
+    g_walk.on = g_walk.whole = false;
+    for (const AnyRow& a : kAnyArgs)
+        if (!std::strchr("#?!", a.kinds[0]) && !g_walk.calls[a.id]) g_walk.wrong.push_back(std::string(a.name) + ": the game was never asked");
+    for (size_t i = 0; i < g_walk.wrong.size() && i < 12; ++i) std::printf("FAIL: %s\n", g_walk.wrong[i].c_str());
+    if (!g_walk.wrong.empty()) std::printf("FAIL: %zu wrong arguments in all\n", g_walk.wrong.size());
+    g_errors += static_cast<int>(g_walk.wrong.size());
+}
+
+// A native that a contributor named answers to the N_0x<hash> it had too: what natives_any.inc says is of both.
+void bothNamesTest() {
+    g_walk = {};
+    g_walk.on = true;
+    startTestResource("both_names", R"lua(
+        for _, name in ipairs { 'GetShapeTestResultIncludingMaterial', 'N_0xcb8bc0376085add5' } do
+            assert(select('#', _G[name](1)) == 6, name .. ' does not give what the game wrote')
+        end
+        for _, name in ipairs { 'ClonePed', 'N_0xf6bf758c39719d5a' } do
+            local ok, err = pcall(_G[name], PlayerPedId())
+            assert(not ok and tostring(err):find(' is not available: ', 1, true), name .. ' is not refused')
+        end
+    )lua");
+    if (g_walk.calls[0xCB8BC0376085ADD5ull] != 2 || !g_walk.wrong.empty()) {
+        std::printf("FAIL: a native with two names: %s\n", g_walk.wrong.empty() ? "not asked twice" : g_walk.wrong[0].c_str());
+        ++g_errors;
+    }
+    g_walk = {};
+}
+
+// The natives that FiveM's scripts give a handle and the game a reference to clear, sequences, and the one whose cells
+// are a structure (gostraight.h).
+void handlesTest() {
+    const auto expect = [](bool ok, const char* what) {
+        if (ok) return;
+        std::printf("FAIL: %s\n", what);
+        ++g_errors;
+    };
+    constexpr uint64_t kEntity = 0xE9D4698BB68E2D07ull, kPed = 0xC9AB631CDA6A22BDull, kVehicle = 0xBE729DC69D64058Bull, kObject = 0xA45A5C19C51DD214ull;
+    g_walk = {};
+    g_walk.on = true;
+    startTestResource("no_longer_needed", R"lua(
+        local ped = PlayerPedId()
+        for _, forget in ipairs { SetEntityAsNoLongerNeeded, SetPedAsNoLongerNeeded, SetVehicleAsNoLongerNeeded, SetObjectAsNoLongerNeeded } do
+            assert(forget(ped) == 0)
+            assert(forget(0) == 0 and forget() == 0 and forget(987654) == 0 and forget(-1) == 0 and forget(true) == 0 and forget('x') == 0)
+        end
+    )lua");
+    for (uint64_t id : {kEntity, kPed, kVehicle, kObject}) expect(g_walk.calls[id] == 1, "the game is asked for an entity, and not for what is none");
+    g_goneEntity = 0x1111;
+    startTestResource("no_longer_there", "assert(SetEntityAsNoLongerNeeded(PlayerPedId()) == 0)");
+    g_goneEntity = 0;
+    expect(g_walk.calls[kEntity] == 1, "the game is not asked for an entity that is gone");
+    // A scenario point has a reference as an entity has, and DOES_ENTITY_EXIST knows nothing of it.
+    constexpr uint64_t kPointDelete = 0xB0A5FD7C7E6B7201ull, kPointCreate = 0xBE24A75E6B48BA31ull, kPointType = 0x5197855056DBAF4Aull, kPointFlag = 0xD047F9AF7A963C72ull;
+    g_goneEntity = 0x1111;
+    startTestResource("scenario_point", R"lua(
+        assert(DeleteScenarioPoint(PlayerPedId()) == 0 and DeleteScenarioPoint(0) == 0 and DeleteScenarioPoint() == 0)
+        assert(Citizen.InvokeNative(0xB0A5FD7C7E6B7201, PlayerPedId()) == 0)
+    )lua");
+    g_goneEntity = 0;
+    expect(g_walk.calls[kPointDelete] == 2, "a scenario point is deleted by its name and by its hash, and one that is none is not");
+    const auto cellsGiven = [](uint64_t native, const char* script) {
+        g_watched.clear();
+        g_watchedNative = native;
+        startTestResource("scenario_cells", script);
+        return g_watched;
+    };
+    const std::vector<uint64_t> point{0x1111, 0x2222};
+    expect(cellsGiven(kPointType, "GetScenarioPointType(PlayerPedId())") == point, "both halves of the scenario point's reference");
+    expect(cellsGiven(kPointFlag, "IsScenarioPointFlagSet(PlayerPedId(), 3)") == std::vector<uint64_t>{0x1111, 0x2222, 3}, "the reference, and the flag");
+    const auto made = cellsGiven(kPointCreate, "CreateScenarioPointHash(PlayerPedId(), 7, 1.0, 2.0, 3.0, 90.0, 0, 0.0, true)");
+    expect(made.size() == 9 && made[2] == 7 && !made[6] && made[8] == 1, "a scenario point is made with what the script gives");
+    g_watchedNative = 0;
+    g_watched.clear();
+    startTestResource("sequences", R"lua(
+        local sequence = OpenSequenceTask(0)
+        assert(sequence == 1001)
+        assert(ClearSequenceTask(sequence) == 1001)
+    )lua");
+    expect(g_walk.lastNumber == 1001, "the sequence to clear is the one the script gave");
+    expect(g_walk.wrong.empty(), g_walk.wrong.empty() ? "" : g_walk.wrong[0].c_str());
+    g_walk = {};
+
+    // Refused although the table gives them no untyped argument: it hides an address behind another type.
+    const int calls = g_nativeCalls;
+    startTestResource("refused", R"lua(
+        for name, why in pairs { SetAmmoInClip = 'it hangs or closes the game', StatIdSetBool = 'it takes the address of',
+                                 GetPedWeaponGuidAtAttachPoint = 'it takes the address of', InventoryGetFullInventoryItemData = 'it takes the address of',
+                                 GetNthClosestVehicleNodeFavourDirection = 'what its arguments are', TaskConfront = 'what its arguments are' } do
+            local ok, err = pcall(_G[name], 1, 2, 3)
+            assert(not ok and err:find(name .. ' is not available: ' .. why, 1, true), name .. ': ' .. tostring(err))
+        end
+    )lua");
+    expect(g_nativeCalls == calls, "the game is not asked for a native that is refused");
+
+    g_watchedNative = 0xB0E190742894A84Bull;  // TASK_GO_STRAIGHT_TO_COORD
+    startTestResource("go_straight", R"lua(
+        assert(select('#', TaskGoStraightToCoord(PlayerPedId(), 10.5, -20.25, 30.0, 2.0, 15000, 90.0, 0.5)) == 0)
+    )lua");
+    struct Go { float at[4]; float speed; int32_t timeout; uint32_t flag; float slide, heading; uint32_t rest[11]; } go{};
+    static_assert(sizeof go == 80, "the structure is ten cells");
+    expect(g_watched.size() == 12, "the ped, and ten cells");
+    if (g_watched.size() == 12) {
+        expect(g_watched[0] == 0x1111 && g_watched[1] == 0x2222, "it is the script's ped that goes");
+        memcpy(&go, &g_watched[2], sizeof go);
+        expect(go.at[0] == 10.5f && go.at[1] == -20.25f && go.at[2] == 30.0f && go.at[3] == 0, "where to");
+        expect(go.speed == 2.0f && go.timeout == 15000 && go.slide == 0.5f && go.heading == 90.0f, "how fast, how long, and how it stops");
+        expect(!go.flag && std::all_of(std::begin(go.rest), std::end(go.rest), [](uint32_t v) { return !v; }), "nobody to face");
+    }
+    g_watched.clear();
+    startTestResource("go_straight_vector", "TaskGoStraightToCoord(PlayerPedId(), vector3(10.5, -20.25, 30.0), 2.0, 15000, 90.0, 0.5)");
+    Go again{};
+    if (g_watched.size() == 12) memcpy(&again, &g_watched[2], sizeof again);
+    expect(!memcmp(&go, &again, sizeof go), "a vector3 is the same as three numbers");
+
+    g_watchedNative = 0x4BFEB469A5C1A308ull;  // REMOVE_IPL: a 64-bit hash
+    startTestResource("ipl", R"lua(
+        RemoveIpl('some_ipl')
+    )lua");
+    expect(g_watched.size() == 1 && g_watched[0] == 0x4D2C3CACu, "a hash given as a text is its hash, not its address");
+    startTestResource("ipl_whole", "RemoveIpl(0x0123456789ABCDEF)");
+    expect(g_watched.size() == 1 && g_watched[0] == 0x0123456789ABCDEFull, "a 64-bit hash goes whole");
+
+    // More pointers than any named native has. A native without a name gets what the script gives.
+    g_watchedNative = 0x2B0F9CBA8D1367CDull;
+    startTestResource("many", R"lua(
+        local markers = {}
+        for i = 1, 21 do markers[i] = i < 21 and Citizen.PointerValueInt() or Citizen.PointerValueVector() end
+        markers[22] = 5
+        local results = table.pack(Citizen.InvokeNative(0x2B0F9CBA8D1367CD, table.unpack(markers)))
+        assert(results.n == 22 and type(results[22]) == 'vector3')
+    )lua");
+    expect(g_watched.size() == 22 && g_watched[21] == 5, "the native has its 22 cells");
+    std::sort(g_watched.begin(), g_watched.end());
+    for (size_t i = 1; i < g_watched.size(); ++i)
+        expect(g_watched[i] >= 0x10000 && g_watched[i] != g_watched[i - 1], "each pointer has a place of its own");
+    g_watchedNative = 0;
+    g_watched.clear();
+}
+
 // Natives that write through a pointer, called as FiveM's scripts call them: the pointer left out, or a flag where it
 // goes. That flag was the address: GetCurrentPedWeapon(ped, true) wrote at address 1 and the game froze (2026-12-21).
 int pointerTest() {
@@ -1146,6 +1568,11 @@ int pointerTest() {
     )lua");
     expect(g_blipsRemoved == 2 && g_lastRemoved == 102, "both blips were removed");
     expect(scripts::running() == 5, "the five resources ran");
+    g_pointerNatives = false;
+    anyTableTest();
+    everyAnyTest();
+    bothNamesTest();
+    handlesTest();
     scripts::reset();
     std::printf(g_errors ? "pointer test failed: %d (%d faults)\n" : "pointer test passed\n", g_errors, g_pointerFaults);
     return g_errors ? 1 : 0;

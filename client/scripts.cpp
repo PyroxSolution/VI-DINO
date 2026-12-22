@@ -70,6 +70,7 @@ extern "C" {
 #include "latent.h"
 #include "bodynames.h"
 #include "colshape.h"
+#include "gostraight.h"
 #include "mapper.h"
 #include "keyheld.h"
 
@@ -109,6 +110,16 @@ const NativeDef kNatives[] = {
 #include "natives_fivem.inc"
 };
 constexpr size_t kNativeCount = sizeof kNatives / sizeof kNatives[0];
+
+// What the untyped (`a`) arguments of the named natives are; the file says what each letter means.
+struct AnyArgs {
+    const char* name;
+    uint64_t id;
+    const char* kinds;
+};
+constexpr AnyArgs kAnyArgs[] = {
+#include "natives_any.inc"
+};
 
 struct BlipOptions {
     blip_legend::Membership legend;
@@ -840,7 +851,8 @@ const NativeDef* findNative(const char* name) {
 const NativeDef* findNativeById(uint64_t id) {
     static std::map<uint64_t, const NativeDef*> byId;
     if (byId.empty())
-        for (size_t i = 0; i < kNativeCount; ++i) byId[kNatives[i].id] = &kNatives[i];
+        for (size_t i = 0; i < kNativeCount; ++i)  // one that a contributor named has two rows: the one with its name
+            if (strncmp(kNatives[i].name, "N_0x", 4) || !byId.count(kNatives[i].id)) byId[kNatives[i].id] = &kNatives[i];
     auto f = byId.find(id);
     return f == byId.end() ? nullptr : f->second;
 }
@@ -1010,14 +1022,6 @@ char resultMarker(lua_State* L, int from) {
     return 0;
 }
 
-// Calls native `d` with Lua arguments from `first` on.
-//
-// An `a` (any) argument may be an integer, a pointer or a string: the native table cannot say which.
-// So a pointer is only ever one this host made: a string (copied first into g_strArena, with 4 KB to
-// spare and no heap after it) or a Citizen.PointerValue* marker. A plain number is a value, cut to its
-// low 32 bits, so that it cannot name the game's memory above 4 GB as an address; one that names
-// memory the process has below 4 GB is not handed over at all (the native gets 0). Where the argument is
-// known to be a pointer (kPointerParams), a script that gives none gets one of this host's.
 // Natives that set the clock or weather: a script calling one owns the world for a while (worldTouchedAgoMs).
 std::atomic<uint64_t> g_worldTouchedAt{0};
 bool setsWorld(const char* name) {
@@ -1031,57 +1035,83 @@ bool setsWorld(const char* name) {
 
 // TASK_START_SCENARIO_IN_PLACE_HASH and TASK_START_SCENARIO_AT_POSITION: both take the ped, then the scenario's hash.
 constexpr uint64_t kScenarioInPlaceHash = 0xEDD6EAB0ADB4ABC9ull, kScenarioAtPosition = 0xCB50C32EB2E09E03ull;
+constexpr uint64_t kDeleteScenarioPoint = 0xB0A5FD7C7E6B7201ull;  // _DELETE_SCENARIO_POINT
 ScenarioAsk g_scenarioAsk;
 
-// Natives a resource may not call, whatever runtime it uses: their parameters in this table are wrong and calling
-// them hangs the game. SET_AMMO_IN_CLIP takes no weapon hash in GTA VI: given one, its handler faults while it holds a
-// lock of the game's, and the game freezes and aborts 30 s later (0.3.5-beta.8, seen when another player reloaded).
-constexpr uint64_t kRefusedNatives[] = {
-    0x29A34B68232D56CBull,  // SET_AMMO_IN_CLIP
-};
-
-bool refusedNative(uint64_t id) {
-    for (uint64_t r : kRefusedNatives)
-        if (r == id) return true;
-    return false;
+// The letters of natives_any.inc for the `a` arguments of `d`, or nullptr when they are not known: a native without a
+// name, or one that has none.
+const char* anyArgs(const NativeDef* d) {
+    static const std::vector<const char*> kinds = [] {
+        std::map<uint64_t, const char*> byId;
+        for (const AnyArgs& a : kAnyArgs) byId[a.id] = a.kinds;
+        std::vector<const char*> out(kNativeCount, nullptr);
+        for (size_t i = 0; i < kNativeCount; ++i)  // one that a contributor named has another row, with its N_0x<hash>
+            if (const auto f = byId.find(kNatives[i].id); f != byId.end()) out[i] = f->second;
+        return out;
+    }();
+    return kinds[static_cast<size_t>(d - kNatives)];
 }
 
-// Arguments the game writes through. FiveM's runtime makes these pointers itself: its scripts leave them out and get
-// what was written as more results. The table only says `a`, so here are the natives that this client calls with a
-// pointer there itself, and two that ox_lib calls and that give no result: a GET without one can only write it.
-// Whatever a script gave in its place was the address, and nothing was address 0: GetCurrentPedWeapon(ped, true), as
-// FiveM's scripts call it, had the game write the weapon at address 1. It faulted there and froze for good, as with
-// SET_AMMO_IN_CLIP above (2026-12-21, on joining a server).
-struct PointerParam {
-    uint64_t id;
-    int arg;    // which argument of the table's, from 0
-    char type;  // PointerArg's
-};
-constexpr PointerParam kPointerParams[] = {
-    {0x465FE2ABC5781BB4ull, 1, 'i'},  // GET_CURRENT_PED_WEAPON: the weapon
-    {0xF47CF152597E83EEull, 1, 'e'},  // GET_ENTITY_PLAYER_IS_FREE_AIMING_AT: the entity
-    {0x3374F13934AF2850ull, 1, 'f'},  // GET_SCREEN_COORD_FROM_WORLD_COORD: x, y
-    {0x3374F13934AF2850ull, 2, 'f'},
-    {0x9CE61954D5D63565ull, 1, 'f'},  // GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD: the height, the normal
-    {0x9CE61954D5D63565ull, 2, 'v'},
-    {0x34DBCCABDC3002B3ull, 1, 'v'},  // GET_CLOSEST_VEHICLE_NODE_WITH_HEADING: the node, its heading
-    {0x34DBCCABDC3002B3ull, 2, 'f'},
-    {0xAEF704E212175383ull, 1, 'i'},  // GET_SHAPE_TEST_RESULT: whether it hit, where, the surface's normal, what
-    {0xAEF704E212175383ull, 2, 'v'},
-    {0xAEF704E212175383ull, 3, 'v'},
-    {0xAEF704E212175383ull, 4, 'e'},
-    // By FiveM's signature, not seen in the game yet:
-    {0x2FAB58182347222Aull, 1, 'v'},  // GET_MODEL_DIMENSIONS: the least corner, the greatest
-    {0x2FAB58182347222Aull, 2, 'v'},
-    {0x9CD285459F2C40F9ull, 1, 'i'},  // GET_VEHICLE_COLOURS: the first colour, the second
-    {0x9CD285459F2C40F9ull, 2, 'i'},
-};
+// Why a resource may not call a native with these letters, whatever runtime it uses; nullptr: it may.
+const char* refusal(const char* kinds) {
+    switch (kinds ? *kinds : 0) {
+    case '#': return "it takes the address of a list or a structure of the game's, and a script has none to give";
+    case '?': return "what its arguments are in GTA VI is not known";
+    case '!': return "it hangs or closes the game";
+    default: return nullptr;
+    }
+}
 
-// The type of pointer that argument `arg` of a native is, or 0 when it is not known to be one.
-char pointerParam(uint64_t id, ptrdiff_t arg) {
-    for (const PointerParam& p : kPointerParams)
-        if (p.id == id && p.arg == arg) return p.type;
-    return 0;
+bool entityExists(const Entity& e) {
+    if (!e.valid()) return false;
+    nativeInit(0xD1F0E9882BD42914ull);  // DOES_ENTITY_EXIST
+    nativePush64(e.a);
+    nativePush64(e.b);
+    const uint64_t* there = nativeCall();
+    return there && (there[0] & 0xFF);
+}
+
+// The entity a script means by argument `i`: its handle, or a Citizen.PointerValueIntInitialized(handle).
+Entity entityGiven(lua_State* L, int i) {
+    if (const auto* p = static_cast<const PointerArg*>(luaL_testudata(L, i, kPointerMeta))) return entityOf(p->i);
+    return entityOf(lua_tointeger(L, i));
+}
+
+// What FiveM hands a text argument: the text, a number's, or none for nothing, false and 0. `buf` holds a number's.
+const char* textGiven(lua_State* L, int i, size_t* n, char (&buf)[64]) {
+    int len = 0;
+    switch (lua_type(L, i)) {
+    case LUA_TSTRING: return lua_tolstring(L, i, n);
+    case LUA_TBOOLEAN: len = lua_toboolean(L, i) ? snprintf(buf, sizeof buf, "true") : 0; break;
+    case LUA_TNUMBER:
+        if (lua_tonumber(L, i) == 0) break;
+        if (lua_isinteger(L, i)) len = snprintf(buf, sizeof buf, "%lld", static_cast<long long>(lua_tointeger(L, i)));
+        else len = snprintf(buf, sizeof buf, "%.14g", static_cast<double>(lua_tonumber(L, i)));
+        break;
+    default: break;
+    }
+    *n = len > 0 ? static_cast<size_t>(len) : 0;
+    return buf;
+}
+
+// A place at argument `i`: a vector3, a table, or three numbers (how FiveM's GTA V natives took coordinates). Gives
+// the argument after it.
+int placeGiven(lua_State* L, int i, float at[3]) {
+    float v[4];
+    if (nativeVec(L, i, v) >= 3) {
+        memcpy(at, v, 3 * sizeof *at);
+        return i + 1;
+    }
+    if (lua_type(L, i) == LUA_TTABLE) {
+        for (int k = 0; k < 3; ++k) {
+            lua_rawgeti(L, i, k + 1);
+            at[k] = static_cast<float>(lua_tonumber(L, -1));
+            lua_pop(L, 1);
+        }
+        return i + 1;
+    }
+    for (int k = 0; k < 3; ++k) at[k] = static_cast<float>(lua_tonumber(L, i + k));
+    return i + 3;
 }
 
 void forgetBlip(Vm* vm, int handle) {
@@ -1144,9 +1174,30 @@ bool givesOrder(const NativeDef* d) {
            (!strncmp(d->name, "Task", 4) || !strncmp(d->name, "ClearPedTasks", 13) || !strcmp(d->name, "StopAnimTask"));
 }
 
+// Calls native `d` with Lua arguments from `first` on.
+//
+// The table says `a` (any) for an argument whose type it does not know: a value, or an address the game reads or writes.
+// FiveM's runtime makes those addresses itself. Its scripts leave an output out and get what was written as one more
+// result, and give a plain number for what the game reads and writes back. natives_any.inc says what each `a` of a
+// named native is, so the address is always one of this host's (a Slot), or the native is refused with a Lua error.
+//
+// For a native without a name nothing is known, so an address is only ever one the script asks for: a string (copied
+// first into g_strArena, with 4 KB to spare and no heap after it) or a Citizen.PointerValue* marker. A plain number is
+// a value, cut to its low 32 bits, so that it cannot name the game's memory above 4 GB; one that names memory the
+// process has below 4 GB is not handed over at all (the native gets 0).
 int callTyped(lua_State* L, const NativeDef* d, int first, Vm* owner = nullptr) {
+    const char* any = anyArgs(d);
     // Before anything is pushed or allocated, so the Lua error jumps over nothing.
-    if (refusedNative(d->id)) return luaL_error(L, "%s is not available: it hangs the game with these arguments", d->name);
+    if (const char* why = refusal(any)) return luaL_error(L, "%s is not available: %s", d->name, why);
+    // It takes an entity's reference and clears it: nothing to ask of the game when there is no such entity. A scenario
+    // point has a reference too, but it is none of the entities that DOES_ENTITY_EXIST knows.
+    if (any && *any == 'E') {
+        const Entity e = entityGiven(L, first);
+        if (d->id == kDeleteScenarioPoint ? !e.valid() : !entityExists(e)) {
+            lua_pushinteger(L, 0);
+            return 1;
+        }
+    }
     if (g_env.pedTakesOrders && givesOrder(d) && !g_env.pedTakesOrders(entityOf(lua_tointeger(L, first)))) return 0;
     if (setsWorld(d->name)) g_worldTouchedAt.store(GetTickCount64(), std::memory_order_relaxed);
     if ((d->id == kScenarioInPlaceHash || d->id == kScenarioAtPosition) && lua_isinteger(L, first)) {
@@ -1154,12 +1205,25 @@ int callTyped(lua_State* L, const NativeDef* d, int first, Vm* owner = nullptr) 
         g_scenarioAsk.hash = static_cast<uint32_t>(argHash(L, first + 1));
         ++g_scenarioAsk.seq;
     }
+    if (d->id == gostraight::kNative) {  // its cells are a structure; the script gives FiveM's arguments
+        const Entity ped = entityOf(lua_tointeger(L, first));
+        float at[3];
+        const int i = placeGiven(L, first + 1, at);  // then: speed, timeout, final heading, slide distance
+        const auto num = [&](int k) { return static_cast<float>(lua_tonumber(L, i + k)); };
+        nativeInit(d->id);
+        nativePush64(ped.a);
+        nativePush64(ped.b);
+        for (uint64_t c : gostraight::cells(at[0], at[1], at[2], num(0), static_cast<int32_t>(argInt(L, i + 1)), num(3), num(2)).c) nativePush64(c);
+        nativeCall();
+        return 0;
+    }
     // Nothing here raises a Lua error before the results: it would jump over `strs`.
     struct Slot {
         alignas(16) uint8_t bytes[32];
         char type;
     };
-    Slot slots[8];
+    constexpr int kSlots = 24;  // no native has more untyped arguments than this (21)
+    Slot slots[kSlots];
     int nslots = 0;
     std::vector<std::unique_ptr<char[]>> strs;  // strings the arena had no room for
     auto number = [&](uint32_t v) -> uint64_t {
@@ -1167,15 +1231,44 @@ int callTyped(lua_State* L, const NativeDef* d, int first, Vm* owner = nullptr) 
         refusedNumber(d, v);
         return 0;
     };
-    // A pointer argument: a slot of ours, given back after the call.
-    auto pointer = [&](const PointerArg& pa) -> uint64_t {
-        if (nslots == 8) return 0;  // more than any native takes
+    // A pointer argument: a slot of ours with `n` bytes of `from` in it, given back after the call.
+    auto slot = [&](char type, const void* from, size_t n) -> uint64_t {
+        if (nslots == kSlots) return 0;
         Slot& sl = slots[nslots++];
         memset(sl.bytes, 0, sizeof sl.bytes);
-        sl.type = pa.type;
-        if (pa.type == 'i') memcpy(sl.bytes, &pa.i, 4);
-        else if (pa.type == 'f') memcpy(sl.bytes, &pa.f, 4);
+        memcpy(sl.bytes, from, n);
+        sl.type = type;
         return reinterpret_cast<uint64_t>(sl.bytes);
+    };
+    auto pointer = [&](const PointerArg& pa) {
+        return pa.type == 'f' ? slot('f', &pa.f, sizeof pa.f) : slot(pa.type, &pa.i, pa.type == 'i' ? sizeof pa.i : 0);
+    };
+    // A text: a copy of ours, with room after it.
+    auto text = [&](const char* s, size_t n) -> uint64_t {
+        if (char* in = g_strArena.put(s, n)) return reinterpret_cast<uint64_t>(in);
+        strs.emplace_back(new char[n + script_guard::kStringSlack]());
+        memcpy(strs.back().get(), s, n);
+        return reinterpret_cast<uint64_t>(strs.back().get());
+    };
+    // An untyped argument nothing is known of, as the script gives it.
+    auto asGiven = [&](int at, const PointerArg* given) -> uint64_t {
+        switch (lua_type(L, at)) {
+        case LUA_TSTRING: {
+            size_t n;
+            const char* s = lua_tolstring(L, at, &n);
+            return n > script_guard::kMaxNativeString ? 0 : text(s, n);  // a native has no use for more; it gets 0
+        }
+        case LUA_TBOOLEAN: return lua_toboolean(L, at) ? 1 : 0;
+        case LUA_TNUMBER: {
+            if (lua_isinteger(L, at)) return number(static_cast<uint32_t>(lua_tointeger(L, at)));
+            const float f = static_cast<float>(lua_tonumber(L, at));
+            uint32_t bits;
+            memcpy(&bits, &f, 4);
+            return number(bits);
+        }
+        case LUA_TUSERDATA: return given ? pointer(*given) : 0;
+        default: return 0;
+        }
     };
     nativeInit(d->id);
     int i = first;
@@ -1192,62 +1285,41 @@ int callTyped(lua_State* L, const NativeDef* d, int first, Vm* owner = nullptr) 
             break;
         }
         case 'v': {
-            // A vector3, or three numbers (how FiveM's GTA V natives took coordinates).
-            float nv[4];
-            if (nativeVec(L, i, nv) >= 3) {
-                ++i;
-                pushVec(nv[0], nv[1], nv[2]);
-            } else if (lua_type(L, i) == LUA_TTABLE) {
-                float c[3];
-                for (int k = 0; k < 3; ++k) {
-                    lua_rawgeti(L, i, k + 1);
-                    c[k] = static_cast<float>(lua_tonumber(L, -1));
-                    lua_pop(L, 1);
-                }
-                ++i;
-                pushVec(c[0], c[1], c[2]);
-            } else {
-                pushVec(static_cast<float>(lua_tonumber(L, i)), static_cast<float>(lua_tonumber(L, i + 1)),
-                        static_cast<float>(lua_tonumber(L, i + 2)));
-                i += 3;
-            }
+            float at[3];
+            i = placeGiven(L, i, at);
+            pushVec(at[0], at[1], at[2]);
             break;
         }
         default: {  // 'a': see above
+            const char kind = any && *any ? *any++ : 0;
             const auto* given = static_cast<const PointerArg*>(luaL_testudata(L, i, kPointerMeta));
-            if (const char type = given ? 0 : pointerParam(d->id, a - d->args)) {
-                nativePush64(pointer({type, 0, 0}));  // left out, so `i` is the argument after it
-                break;
-            }
             uint64_t c = 0;
-            switch (lua_type(L, i)) {
-            case LUA_TSTRING: {
-                size_t n;
-                const char* s = lua_tolstring(L, i, &n);
-                if (n > script_guard::kMaxNativeString) break;  // a native has no use for more; it gets 0
-                if (char* in = g_strArena.put(s, n)) {
-                    c = reinterpret_cast<uint64_t>(in);
-                    break;
+            switch (kind) {
+            case 'i': case 'f': case 'v': case 'e':  // the game writes there
+                if (!given) {
+                    nativePush64(slot(kind, "", 0));  // left out, so `i` is the argument after it
+                    continue;
                 }
-                strs.emplace_back(new char[n + script_guard::kStringSlack]());
-                memcpy(strs.back().get(), s, n);
-                c = reinterpret_cast<uint64_t>(strs.back().get());
+                if (kind == 'e' && given->type == 'i') {  // FiveM's scripts have only the int's marker for an entity
+                    const Entity e = entityOf(given->i);
+                    c = slot('e', &e, sizeof e);
+                } else c = pointer(*given);
+                break;
+            case 'I': c = pointer(given ? *given : PointerArg{'i', static_cast<int32_t>(argInt(L, i)), 0}); break;
+            case 'E': {
+                const Entity e = entityGiven(L, i);
+                c = slot('e', &e, sizeof e);
                 break;
             }
-            case LUA_TBOOLEAN: c = lua_toboolean(L, i) ? 1 : 0; break;
-            case LUA_TNUMBER:
-                if (lua_isinteger(L, i)) c = number(static_cast<uint32_t>(lua_tointeger(L, i)));
-                else {
-                    float f = static_cast<float>(lua_tonumber(L, i));
-                    uint32_t bits;
-                    memcpy(&bits, &f, 4);
-                    c = number(bits);
-                }
+            case 's': {
+                char digits[64];
+                size_t n;
+                const char* s = textGiven(L, i, &n, digits);
+                c = text(s, n > script_guard::kMaxNativeString ? 0 : n);
                 break;
-            case LUA_TUSERDATA:
-                if (given) c = pointer(*given);
-                break;
-            default: break;
+            }
+            case '0': break;
+            default: c = asGiven(i, given);
             }
             ++i;
             nativePush64(c);
@@ -1257,8 +1329,8 @@ int callTyped(lua_State* L, const NativeDef* d, int first, Vm* owner = nullptr) 
     int removed = 0;
     // Both handlers pass the first pointer to the same removal routine.
     // Only retire a tracked handle if the game actually zeroed the slot.
-    if (owner && (d->id == 0xB8555AB50D3C3625ull || d->id == 0xC1E34A625065B4E0ull)
-            && nslots && slots[0].type == 'i' && lua_type(L, first) == LUA_TUSERDATA)
+    if (owner && (d->id == 0xB8555AB50D3C3625ull || (d->id == 0xC1E34A625065B4E0ull && lua_type(L, first) == LUA_TUSERDATA))
+            && nslots && slots[0].type == 'i')
         memcpy(&removed, slots[0].bytes, sizeof removed);
     const uint64_t* r = nativeCall();
     if (removed > 0) {
@@ -1286,6 +1358,7 @@ int callTyped(lua_State* L, const NativeDef* d, int first, Vm* owner = nullptr) 
     char ret = d->ret;
     // ResultAsString() on a native whose result the table does not type.
     if (ret == 'a' && resultMarker(L, i) == 's') ret = 's';
+    if (!lua_checkstack(L, nslots + 5)) return 0;  // Lua promises 20 places; a vector3 takes 4 while it is made
     int n = pushResult(L, ret, r);
     for (int k = 0; k < nslots; ++k) {
         const Slot& sl = slots[k];
@@ -2228,16 +2301,6 @@ int l_prompt_set_text(lua_State* L) {
     return callTyped(L, upNative(L), 1);
 }
 
-// DeleteScenarioPoint(scenarioPoint): _DELETE_SCENARIO_POINT takes a pointer to a 16-byte Entity handle.
-int l_delete_scenario_point(lua_State* L) {
-    Entity ref = entityOf(luaL_optinteger(L, 1, 0));
-    if (!ref.valid()) return 0;
-    nativeInit(0xB0A5FD7C7E6B7201ull);  // _DELETE_SCENARIO_POINT
-    nativePush64(reinterpret_cast<uintptr_t>(&ref));
-    nativeCall();
-    return 0;
-}
-
 void deletePrompts(const std::string& owner) {
     for (int p : native_prompts::untrackOwner(owner)) {
         nativeInit(kPromptDelete);
@@ -2253,7 +2316,6 @@ int h_native(lua_State* L) {
     lua_CFunction wrap = name == "UiPromptRegisterEnd" ? l_prompt_register_end
                          : name == "UiPromptDelete"    ? l_prompt_delete
                          : name == "UiPromptSetText"   ? l_prompt_set_text
-                         : name == "DeleteScenarioPoint" ? l_delete_scenario_point
                                                        : nullptr;
     if (wrap) {
         lua_pushlightuserdata(L, const_cast<NativeDef*>(d));
@@ -3045,12 +3107,7 @@ const std::vector<int>& poolHandles(int type) {
 // DELETE_ENTITY takes the reference by pointer (FiveM's Lua hides that).
 int h_delete_entity(lua_State* L) {
     Entity e = entityOf(luaL_checkinteger(L, 1));
-    if (!e.valid()) return 0;
-    nativeInit(0xD1F0E9882BD42914ull);  // DOES_ENTITY_EXIST: deleted already
-    nativePush64(e.a);
-    nativePush64(e.b);
-    const uint64_t* there = nativeCall();
-    if (!there || !(there[0] & 0xFF)) return 0;
+    if (!entityExists(e)) return 0;  // deleted already
     if (g_env.deletePed && g_env.deletePed(e)) return 0;
     nativeInit(0xF7D1A79123E63D77ull);  // SET_ENTITY_AS_MISSION_ENTITY: the game deletes only its script's
     nativePush64(e.a);

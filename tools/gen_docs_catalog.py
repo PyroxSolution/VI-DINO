@@ -5,6 +5,7 @@ Sources (no binary RVAs or game code are ever emitted):
   - ViceHook's data/natives-<build>.json (ScriptHook VI NativeDB, CC BY 4.0)
   - tools/natives_vidino_names.json (names discovered or corrected by VI-DINO, applied by tools/natives_vidino.py)
   - client/natives_fivem.inc (cross-check against what vidino.asi actually exposes)
+  - client/natives_any.inc (what the untyped arguments of the named natives are)
   - tools/vidino_api_docs.json (curated CFX / VI-DINO server+client+shared API, events & key native notes)
   - server/src/prelude.lua & prelude_compat.lua (completeness check against all Lua globals)
 
@@ -94,6 +95,55 @@ def load_inc_names() -> dict[str, int]:
     for m in re.finditer(r'^\{"([^"]+)",\s*0x([0-9A-Fa-f]+)ull', inc_path.read_text(encoding="utf-8"), re.M):
         out[m.group(1)] = int(m.group(2), 16)
     return out
+
+
+ANY_RESULT = {"i": "int", "f": "float", "v": "vector3", "e": "entity"}
+
+
+def render_any_args() -> list[str]:
+    """The lists of docs/NATIVES.md on the natives with untyped arguments, from client/natives_any.inc."""
+    text = (ROOT / "client" / "natives_any.inc").read_text(encoding="utf-8")
+    rows = re.findall(r'^\{"([^"]+)", 0x[0-9A-F]+ull, "([^"]*)"\},(?:  // (.*))?$', text, re.M)
+    if not rows:
+        sys.exit("client/natives_any.inc: no rows read")
+    names = lambda kinds: ", ".join(f"`{n}`" for n, k, _ in rows if k in kinds)
+    lines = ["| Native | Results after its own |", "|---|---|"]
+    for name, kinds, what in rows:
+        if kinds[0] in ANY_RESULT:
+            what = re.sub(r" \([^)]*\)$", "", what or "")  # where the types come from is in the file
+            lines.append(f"| `{name}` | {', '.join(ANY_RESULT[k] for k in kinds)}: {what} |")
+    refused = sum(k in "#?!" for _, k, _ in rows)
+    return [
+        "## Untyped (`any`) arguments",
+        "",
+        "The NativeDB does not say what an `any` argument is: a value, or an address the game reads or writes. "
+        "`client/natives_any.inc` does, for every named native that has one, and the client follows it, so that no script "
+        "makes the game write to an address that is none. For a native without a name (`N_0x...`) nothing is known: give a "
+        "`Citizen.PointerValue*` marker where it writes.",
+        "",
+        "**The game writes there.** Leave the argument out, as in FiveM: what was written is one more result, in this order "
+        "(a BOOL is an int, 0 or 1). `local street, crossing = GetStreetNameAtCoord(x, y, z)`. A `Citizen.PointerValue*` "
+        "marker in its place still works.",
+        "",
+        *lines,
+        "",
+        "**The game reads it and clears it.** Give the number, as in FiveM; what is there after the call is one more result. "
+        f"An entity's handle, or a scenario point's: {names('E')}. For one that is not there the game is not asked, and "
+        "the result is 0. "
+        f"A sequence or a blip: {names('I')}. (`DeleteEntity`, its three aliases and `RemoveBlip` are VI-DINO's own functions "
+        "and give nothing back.)",
+        "",
+        f"**Nobody has said what it is**, but scripts use it in the game without trouble: {names('a')}. The game gets what "
+        "the script gives: a text, or a number that is not the address of any memory.",
+        "",
+        f"**Not available.** {refused} natives raise a Lua error (`... is not available: ...`) before the game is called:",
+        "",
+        f"- They take the address of a list or a structure of the game's, and a script has none to give: {names('#')}. "
+        "`GetGamePool('CPed')` and `GetGamePool('CVehicle')` do what `GetPedNearbyPeds` and `GetPedNearbyVehicles` do.",
+        f"- What their arguments are in GTA VI is not known: {names('?')}.",
+        f"- They hang or close the game: {names('!')}.",
+        "",
+    ]
 
 
 def build_catalogs(vh_dir: pathlib.Path) -> tuple[dict, list, str]:
@@ -285,8 +335,8 @@ def render_markdown(meta: dict, namespaces: list[dict], api_docs: dict) -> str:
         "2. **128-bit entity handles -> integers:** GTA VI uses 128-bit entity GUIDs internally. `vidino.asi` translates them transparently to small integer handles (`1, 2, ...`, `0` = invalid) just like FiveM.",
         "3. **Vectors:** CfxLua native `vector3(x, y, z)` is supported everywhere. Where a native expects a `vector3`, you may pass either a `vector3`, a `{x, y, z}` table, or three separate floats (`x, y, z`).",
         "4. **64-bit model & weapon keys:** Unlike GTA V's 32-bit hashes, GTA VI model keys are 64 bits wide. Pass them as `'0x'` + 16 hex digits (e.g. `'0x32EDCFD0174003E8'`) or as a 64-bit Lua integer. For 32-bit JOAAT hashes, pass a string (auto-hashed), `GetHashKey('...')`, or a backtick literal `` `INPUT_ENTER` ``.",
-        "5. **Pointers & `Citizen.InvokeNative`:** `Citizen.InvokeNative(hash, ...)` only accepts known IDs from `client/natives_fivem.inc` (unknown IDs raise an error). Use `Citizen.PointerValueInt()`, `PointerValueIntInitialized(v)`, `PointerValueFloat()`, `PointerValueFloatInitialized(v)`, `PointerValueVector()`, or `PointerValueEntity()` (an entity written through a pointer, given back as a handle) for output pointer parameters (returned as extra Lua values), and `Citizen.ResultAsString()` for untyped string returns.",
-        "6. **Sandbox guarantees:** Plain numbers passed to untyped (`any`) parameters are truncated to 32 bits and rejected (replaced with `0`) if they match committed process memory. Strings are copied into a guarded arena before passing pointers to the game.",
+        "5. **Pointers & `Citizen.InvokeNative`:** `Citizen.InvokeNative(hash, ...)` only accepts known IDs from `client/natives_fivem.inc` (unknown IDs raise an error). Leave output arguments out, as in FiveM: what the game wrote comes back as extra Lua values ([the list](#untyped-any-arguments)). `Citizen.PointerValueInt()`, `PointerValueIntInitialized(v)`, `PointerValueFloat()`, `PointerValueFloatInitialized(v)`, `PointerValueVector()`, or `PointerValueEntity()` (an entity written through a pointer, given back as a handle) still work in their place, and a native without a name needs them. `Citizen.ResultAsString()` is for untyped string returns.",
+        "6. **Sandbox guarantees:** An address handed to a named native is always one of the client's own, or the native is refused with a Lua error ([the list](#untyped-any-arguments)). For natives without a name, plain numbers passed to untyped (`any`) parameters are truncated to 32 bits and rejected (replaced with `0`) if they match committed process memory. Strings are copied into a guarded arena before passing pointers to the game.",
         "",
         "## Type codes & units",
         "",
@@ -298,8 +348,9 @@ def render_markdown(meta: dict, namespaces: list[dict], api_docs: dict) -> str:
         "| `uint` | `integer` or `'0x...'` string | 32-bit JOAAT hash or full 64-bit GTA VI model/item key |",
         "| `float` | `number` | Headings and entity rotations in **radians** (`math.deg(h) % 360` for degrees), distances in **meters** |",
         "| `bool` | `boolean` | `true` / `false` |",
-        "| `any` | `number` / `string` / `PointerValue*` | Sandboxed untyped VM cell |",
+        "| `any` | See [untyped arguments](#untyped-any-arguments) | Not typed in the NativeDB |",
         "",
+        *render_any_args(),
         "## VI-DINO wrappers & extensions over raw GTA VI natives",
         "",
         "Where GTA VI differs from GTA V (async spawning, 64-bit model keys, inventory weapons, MetaPed outfits, or prompt group registration), `vidino.asi` provides clean Lua APIs:",

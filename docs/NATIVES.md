@@ -24,8 +24,8 @@ VI-DINO exposes **6,829** GTA VI game natives (build `1.0.2.1`) to client Lua sc
 2. **128-bit entity handles -> integers:** GTA VI uses 128-bit entity GUIDs internally. `vidino.asi` translates them transparently to small integer handles (`1, 2, ...`, `0` = invalid) just like FiveM.
 3. **Vectors:** CfxLua native `vector3(x, y, z)` is supported everywhere. Where a native expects a `vector3`, you may pass either a `vector3`, a `{x, y, z}` table, or three separate floats (`x, y, z`).
 4. **64-bit model & weapon keys:** Unlike GTA V's 32-bit hashes, GTA VI model keys are 64 bits wide. Pass them as `'0x'` + 16 hex digits (e.g. `'0x32EDCFD0174003E8'`) or as a 64-bit Lua integer. For 32-bit JOAAT hashes, pass a string (auto-hashed), `GetHashKey('...')`, or a backtick literal `` `INPUT_ENTER` ``.
-5. **Pointers & `Citizen.InvokeNative`:** `Citizen.InvokeNative(hash, ...)` only accepts known IDs from `client/natives_fivem.inc` (unknown IDs raise an error). Use `Citizen.PointerValueInt()`, `PointerValueIntInitialized(v)`, `PointerValueFloat()`, `PointerValueFloatInitialized(v)`, `PointerValueVector()`, or `PointerValueEntity()` (an entity written through a pointer, given back as a handle) for output pointer parameters (returned as extra Lua values), and `Citizen.ResultAsString()` for untyped string returns.
-6. **Sandbox guarantees:** Plain numbers passed to untyped (`any`) parameters are truncated to 32 bits and rejected (replaced with `0`) if they match committed process memory. Strings are copied into a guarded arena before passing pointers to the game.
+5. **Pointers & `Citizen.InvokeNative`:** `Citizen.InvokeNative(hash, ...)` only accepts known IDs from `client/natives_fivem.inc` (unknown IDs raise an error). Leave output arguments out, as in FiveM: what the game wrote comes back as extra Lua values ([the list](#untyped-any-arguments)). `Citizen.PointerValueInt()`, `PointerValueIntInitialized(v)`, `PointerValueFloat()`, `PointerValueFloatInitialized(v)`, `PointerValueVector()`, or `PointerValueEntity()` (an entity written through a pointer, given back as a handle) still work in their place, and a native without a name needs them. `Citizen.ResultAsString()` is for untyped string returns.
+6. **Sandbox guarantees:** An address handed to a named native is always one of the client's own, or the native is refused with a Lua error ([the list](#untyped-any-arguments)). For natives without a name, plain numbers passed to untyped (`any`) parameters are truncated to 32 bits and rejected (replaced with `0`) if they match committed process memory. Strings are copied into a guarded arena before passing pointers to the game.
 
 ## Type codes & units
 
@@ -37,7 +37,84 @@ VI-DINO exposes **6,829** GTA VI game natives (build `1.0.2.1`) to client Lua sc
 | `uint` | `integer` or `'0x...'` string | 32-bit JOAAT hash or full 64-bit GTA VI model/item key |
 | `float` | `number` | Headings and entity rotations in **radians** (`math.deg(h) % 360` for degrees), distances in **meters** |
 | `bool` | `boolean` | `true` / `false` |
-| `any` | `number` / `string` / `PointerValue*` | Sandboxed untyped VM cell |
+| `any` | See [untyped arguments](#untyped-any-arguments) | Not typed in the NativeDB |
+
+## Untyped (`any`) arguments
+
+The NativeDB does not say what an `any` argument is: a value, or an address the game reads or writes. `client/natives_any.inc` does, for every named native that has one, and the client follows it, so that no script makes the game write to an address that is none. For a native without a name (`N_0x...`) nothing is known: give a `Citizen.PointerValue*` marker where it writes.
+
+**The game writes there.** Leave the argument out, as in FiveM: what was written is one more result, in this order (a BOOL is an int, 0 or 1). `local street, crossing = GetStreetNameAtCoord(x, y, z)`. A `Citizen.PointerValue*` marker in its place still works.
+
+| Native | Results after its own |
+|---|---|
+| `AddRelationshipGroup` | int: the group |
+| `GetActualScreenResolution` | int, int: width, height |
+| `GetClosestFirePos` | vector3: where |
+| `GetClosestPed` | entity: the ped |
+| `GetClosestRoad` | vector3, vector3, int, int, float: both ends of the road, its lanes each way, its width |
+| `GetClosestVehicleNodeWithHeading` | vector3, float: the node, its heading |
+| `GetColorFromName` | int, int, int, int: red, green, blue, alpha |
+| `GetCoordsOfProjectileTypeWithinDistance` | vector3: where |
+| `GetCurrWeatherState` | int, int, float: the weather, the next one, how far between them |
+| `GetCurrentPedVehicleWeapon` | int: the weapon |
+| `GetCurrentPedWeapon` | int: the weapon |
+| `GetDiscoverableNameHashAndTypeForEntity` | int: the type |
+| `GetEntityPlayerIsFreeAimingAt` | entity: the entity |
+| `GetEntityQuaternion` | float, float, float, float: x, y, z, w |
+| `GetEntityWorldPositionOfDimensions` | vector3, vector3: the least corner, the greatest |
+| `GetForcedWeather` | int, int: the weather, the next one |
+| `GetGroundZAndNormalFor3dCoord` | float, vector3: the height, the normal |
+| `GetGroupSize` | int, int: whether it has a leader, how many follow |
+| `GetHudScreenPositionFromWorldPosition` | float, float: x, y |
+| `GetInteriorLocationAndNamehash` | vector3, int: where, the name |
+| `GetLinePlaneIntersection` | float: how far along the line |
+| `GetMaxAmmo` | int: the most it takes |
+| `GetMaxAmmoByType` | int: the most it takes |
+| `GetModelDimensions` | vector3, vector3: the least corner, the greatest |
+| `GetNavmeshRouteDistanceRemaining` | float, int: the distance, whether the path is ready |
+| `GetNthClosestVehicleNodeIdWithHeading` | float, int: the heading, the lanes |
+| `GetPedCurrentMoveBlendRatio` | float, float: x, y |
+| `GetPedLastDamageBone` | int: the bone |
+| `GetPlayerFreeAimClosestEntity` | entity: the entity |
+| `GetPlayerInteractionTargetEntity` | entity: the entity |
+| `GetPlayerTargetEntity` | entity: the entity |
+| `GetPositionBySideOfRoad` | vector3: where |
+| `GetPosixTime` | int, int, int, int, int, int: year, month, day, hour, minute, second |
+| `GetProjectileOfProjectileTypeWithinDistance` | vector3, entity: where, the projectile |
+| `GetRandomVehicleNode` | vector3, int: where, the node |
+| `GetSafeCoordForPed` | vector3: where |
+| `GetScreenCoordFromWorldCoord` | float, float: x, y |
+| `GetShapeTestResult` | int, vector3, vector3, entity: whether it hit, where, the surface's normal, what |
+| `GetShapeTestResultIncludingMaterial` | int, vector3, vector3, int, entity: whether it hit, where, the surface's normal, its material, what |
+| `GetSpawnDataForRoadNode` | vector3, float: where, the heading |
+| `GetStreetNameAtCoord` | int, int: the street, the crossing road |
+| `GetVehicleColours` | int, int: the first colour, the second |
+| `GetVehicleNodePosition` | vector3: where |
+| `GetVehicleNodeProperties` | int, int: the density, the flags |
+| `GetVehiclePetrolCapacityAndLevel` | float, float: the tank, what is in it |
+| `GetVehicleTrailerVehicle` | entity: the trailer |
+| `GetVolumeBounds` | vector3, vector3: the least corner, the greatest |
+| `GetWaterHeight` | float: the height |
+| `GetWaterHeightNoWaves` | float: the height |
+| `IsPedEvasiveDiving` | entity: what it dives from |
+| `ItemdatabaseGetComponentItem` | int: the item |
+| `ItemdatabaseGetFitsSlotInfo` | int: the slot |
+| `ItemdatabaseGetHasSlotInfo` | int: the slot |
+| `SpawnpointsGetSearchResult` | float, float, float: x, y, z |
+| `TestVerticalProbeAgainstAllWater` | float: the height |
+| `WaypointRecordingGetClosestWaypoint` | int: the point |
+| `WaypointRecordingGetCoord` | vector3: where |
+| `WaypointRecordingGetNumPoints` | int: how many |
+
+**The game reads it and clears it.** Give the number, as in FiveM; what is there after the call is one more result. An entity's handle, or a scenario point's: `DeleteCarriable`, `DeleteEntity`, `DeleteMissionTrain`, `DeleteObject`, `DeletePed`, `DeleteScenarioPoint`, `DeleteVehicle`, `SetEntityAsNoLongerNeeded`, `SetMissionTrainAsNoLongerNeeded`, `SetObjectAsNoLongerNeeded`, `SetPedAsNoLongerNeeded`, `SetVehicleAsNoLongerNeeded`. For one that is not there the game is not asked, and the result is 0. A sequence or a blip: `ClearSequenceTask`, `OpenSequenceTask`, `RemoveBlip`. (`DeleteEntity`, its three aliases and `RemoveBlip` are VI-DINO's own functions and give nothing back.)
+
+**Nobody has said what it is**, but scripts use it in the game without trouble: `CreateScenarioPointHash`, `CreateScenarioPointHashAttachedToEntity`. The game gets what the script gives: a text, or a number that is not the address of any memory.
+
+**Not available.** 122 natives raise a Lua error (`... is not available: ...`) before the game is called:
+
+- They take the address of a list or a structure of the game's, and a script has none to give: `CreateNewScriptedPedAmbientSpeech`, `CreateShockingEvent`, `EventsUiPeekMessage`, `FireSingleBullet`, `GetAmmoInClipByInventoryUid`, `GetAmmoInPedWeaponFromGuid`, `GetBestPedShortarmGuid`, `GetBestPedWeaponInInventory`, `GetCurrentAmmoTypeFromGuid`, `GetEventData`, `GetPedNearbyPeds`, `GetPedNearbyVehicles`, `GetPedWeaponGuidAtAttachPoint`, `GetScenarioPointsInArea`, `InventoryCreateItemCollectionWithFilter`, `InventoryEquipItemWithGuid`, `InventoryGetChildrenInSlotCount`, `InventoryGetFullInventoryItemData`, `InventoryGetGuidFromItemid`, `InventoryGetInventoryItem`, `InventoryGetInventoryItemChild`, `InventoryGetInventoryItemCompatibleSlots`, `InventoryGetInventoryItemCountWithGuid`, `InventoryGetInventoryItemEquippedInSlot`, `InventoryGetInventoryItemFitSlot`, `InventoryGetItemFromCollectionIndex`, `InventorySwapInventoryItem`, `InverseKinematicsPointAt`, `InverseKinematicsRequestLookAt`, `ItemdatabaseCreateItemCollection`, `ItemdatabaseFilloutAcquireCost`, `ItemdatabaseFilloutAwardItemInfo`, `ItemdatabaseFilloutAwardUnlockFlag`, `ItemdatabaseFilloutBundleUiData`, `ItemdatabaseFilloutBuyAwardAcquireCosts`, `ItemdatabaseFilloutBuyAwardUiData`, `ItemdatabaseFilloutItemByName`, `ItemdatabaseFilloutItemEffectIdInfo`, `ItemdatabaseFilloutItemEffectIds`, `ItemdatabaseFilloutItemInfo`, `ItemdatabaseFilloutUiData`, `ItemdatabaseGetAcquireCost`, `ItemdatabaseGetAwardCostModifiers`, `ItemdatabaseGetBundleAcquireCost`, `ItemdatabaseGetBundleItemCount`, `ItemdatabaseGetBundleItemInfo`, `ItemdatabaseGetItemPriceModifiers`, `NetworkAreHandlesTheSame`, `NetworkGetLocalHandle`, `NetworkGetPlayerFromGamerHandle`, `NetworkHandleFromFriend`, `NetworkHandleFromMemberId`, `NetworkHandleFromPlayer`, `NetworkHandleFromUserId`, `NetworkHashFromGamerHandle`, `NetworkIsHandleValid`, `PlayAmbientSpeechFromPositionNative`, `PlayEntityScriptedAnim`, `PlayPedAmbientSpeechNative`, `RemoveWeaponFromPedByGuid`, `RequestVolumeLockWithArgs`, `SetCamDofParams`, `SetCurrentPedWeaponByGuid`, `StatIdGetBool`, `StatIdGetDate`, `StatIdGetFloat`, `StatIdGetInt`, `StatIdIncrementFloat`, `StatIdIncrementInt`, `StatIdIsValid`, `StatIdSetBool`, `StatIdSetFloat`, `StatIdSetInt`, `TaskEnterTransport`, `TaskExitTransport`, `TaskShootWithWeapon`, `ViCreateObjectAsync`, `ViCreatePedAsync`, `ViCreateVehicleAsync`, `ViCreateWorldItemAsync`, `ViGiveItemToPedAsync`. `GetGamePool('CPed')` and `GetGamePool('CVehicle')` do what `GetPedNearbyPeds` and `GetPedNearbyVehicles` do.
+- What their arguments are in GTA VI is not known: `AddRope`, `CanStartItemInteraction`, `ClonePed`, `CreateSpeedVolume`, `DatabindingAddDataBoolFromPath`, `DrawSpriteAlphaModeUv`, `GetGroundZAndMaterialFor3dCoord`, `GetNthClosestVehicleNodeFavourDirection`, `GetPedWeapontypeInSlot`, `GetPlayerDismountTimestamp`, `GetPropForScenarioPoint`, `GetVehicleIsDummy`, `GiveLoadoutToPed`, `HasBulletImpactedInBox`, `InventoryRemoveInventoryItemWithItemid`, `InventoryUseMissionInventory`, `NetworkBail`, `NetworkHandleFromString`, `NetworkResurrectLocalPlayer2`, `NetworkSetLocalPlayerInvincibleTime`, `RemoveNavmeshBlockingObject`, `SetAnimFilter`, `SetCoverTaskTarget`, `SetItemPromptInfoRequest`, `SetVehicleTurnsToFaceCoord`, `TaskConfront`, `TaskEnterCover`, `TaskFleeCoordVia`, `TaskFleePedVia`, `TaskFollowAndConverseWithPed`, `TaskFollowPavementToCoord`, `TaskFollowPointRoute`, `TaskFollowWaypointRecordingAdvanced`, `TaskGoToCoordAnyMeansExtraParamsWithCruiseSpeed`, `TaskLeadAndConverse`, `TaskMelee`, `TaskStartScenarioInPlace2`, `TaskVehicleFollowWaypointRecording`, `UiPromptSetTag`.
+- They hang or close the game: `SetAmmoInClip`, `ViCrashNowString`.
 
 ## VI-DINO wrappers & extensions over raw GTA VI natives
 

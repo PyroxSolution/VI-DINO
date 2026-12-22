@@ -63,6 +63,14 @@ of evidence is the hash rule: a GTA VI id is the GTA V or RDR2 id with its 32-bi
 inverted, so a match in alloc8or's GTA V or RDR2 NativeDB names it. Never use a native in `client/` on a guess
 (AGENTS.md).
 
+A native whose name is right and whose argument types are not goes under `param_types`, with the types and the evidence;
+the new types have to take the same number of the game's values.
+
+A native with an untyped argument (`any` in the NativeDB, `a` in `client/natives_fivem.inc`) also needs a row in
+`client/natives_any.inc` as soon as it has a name, because that argument may be an address the game writes to. The file
+says what each letter means. If you do not know what the argument is, its letter is `?`: scripts then get an error
+instead of a frozen game. `scripts_test --pointer-test` fails until the row is there.
+
 ## Notes
 
 - Calls made by ViceHook and its plugins (`vidino.asi` included) are left out. Only the game's own scripts are seen,

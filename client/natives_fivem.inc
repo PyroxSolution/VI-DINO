@@ -36,7 +36,7 @@
 {"AddPropToMinimap", 0x57744004EC6DEFA2ull, '-', "hffii"},  // _ADD_PROP_TO_MINIMAP
 {"AddRelationshipGroup", 0xD6A6DBC9C781CF9Aull, 'b', "ia"},  // ADD_RELATIONSHIP_GROUP
 {"AddRope", 0xF64ADA162607BAABull, 'i', "ivfffffffvfii"},  // ADD_ROPE
-{"AddScenarioBlockingArea", 0xA9B6118CA4C44E16ull, 'i', "aaaaaaaa"},  // ADD_SCENARIO_BLOCKING_AREA
+{"AddScenarioBlockingArea", 0xA9B6118CA4C44E16ull, 'i', "vvbbbb"},  // ADD_SCENARIO_BLOCKING_AREA
 {"AddScenarioBlockingVolume", 0x1A24ECD6B3C636A5ull, 'i', "ibi"},  // _ADD_SCENARIO_BLOCKING_VOLUME
 {"AddShockingEventForEntity", 0x89076BDD80270C41ull, 'i', "ivfffffffvffbii"},  // ADD_SHOCKING_EVENT_FOR_ENTITY
 {"AddToClockTime", 0x88FE2CC95483DAE3ull, '-', "iii"},  // ADD_TO_CLOCK_TIME
@@ -75,11 +75,11 @@
 {"AttachCamToEntity", 0x904F5A6D023F2080ull, '-', "ievb"},  // ATTACH_CAM_TO_ENTITY
 {"AttachCamToPedBone", 0xB3FCDB35203E1B5Bull, '-', "ieivb"},  // ATTACH_CAM_TO_PED_BONE
 {"AttachContainerToHandlerFrameWhenLinedUp", 0x3834F382E4AF4596ull, '-', "ee"},  // ATTACH_CONTAINER_TO_HANDLER_FRAME_WHEN_LINED_UP
-{"AttachEntityToCargobob", 0xEFC0EC16E9C3227Dull, '-', "eeav"},  // ATTACH_ENTITY_TO_CARGOBOB
+{"AttachEntityToCargobob", 0xEFC0EC16E9C3227Dull, '-', "eeiv"},  // ATTACH_ENTITY_TO_CARGOBOB
 {"AttachEntityToEntity", 0x54F86920946442C7ull, '-', "eeivvbbbbi"},  // ATTACH_ENTITY_TO_ENTITY
 {"AttachEntityToEntityPhysically", 0x5E9BCB7E49D65BC3ull, '-', "ei"},  // ATTACH_ENTITY_TO_ENTITY_PHYSICALLY
 {"AttachVehicleOnToTrailer", 0x239E7047ECACEBD3ull, '-', "eei"},  // ATTACH_VEHICLE_ON_TO_TRAILER
-{"AttachVehicleToCargobob", 0x0E6ECF1C245613A7ull, '-', "eeav"},  // ATTACH_VEHICLE_TO_CARGOBOB
+{"AttachVehicleToCargobob", 0x0E6ECF1C245613A7ull, '-', "eeiv"},  // ATTACH_VEHICLE_TO_CARGOBOB
 {"AttachVehicleToTrailer", 0x7423906E9A963923ull, '-', "eef"},  // ATTACH_VEHICLE_TO_TRAILER
 {"AttachVolumeToEntity", 0x7587D23F83FF303Bull, '-', "ievvib"},  // _ATTACH_VOLUME_TO_ENTITY
 {"AudioIsMusicPlaying", 0xB01105C17BA003C5ull, 'b', ""},  // AUDIO_IS_MUSIC_PLAYING
@@ -102,7 +102,7 @@
 {"BringVehicleToHalt", 0x61CD95DFD9F4170Full, '-', "efibb"},  // BRING_VEHICLE_TO_HALT
 {"BusyspinnerIsOn", 0x209EC5DE7DC4084Eull, 'b', ""},  // BUSYSPINNER_IS_ON
 {"BusyspinnerOff", 0xF157B2F9A70BBE46ull, '-', ""},  // BUSYSPINNER_OFF
-{"BusyspinnerSetText", 0x33BAC61B8087328Aull, '-', "a"},  // _BUSYSPINNER_SET_TEXT
+{"BusyspinnerSetText", 0x33BAC61B8087328Aull, '-', "h"},  // _BUSYSPINNER_SET_TEXT
 {"CanAnchorBoatHere", 0x17BBFE4ACBF7D4FBull, 'b', "e"},  // CAN_ANCHOR_BOAT_HERE
 {"CanPedHearTargetPed", 0x5C4FE9FEF1561534ull, 'b', "ee"},  // _CAN_PED_HEAR_TARGET_PED
 {"CanPedInCombatSeeTarget", 0x9EF2F8DE152BD21Cull, 'b', "ee"},  // CAN_PED_IN_COMBAT_SEE_TARGET
@@ -182,7 +182,7 @@
 {"ControlLandingGear", 0xEA900015AEBAFFA7ull, '-', "ei"},  // CONTROL_LANDING_GEAR
 {"CountPedsInCombatWithTarget", 0x72FB8748ABF848D7ull, 'i', "eh"},  // COUNT_PEDS_IN_COMBAT_WITH_TARGET
 {"CountPedsInCombatWithTargetWithinRadius", 0xF54FF834CC94C2DFull, 'i', "evfi"},  // COUNT_PEDS_IN_COMBAT_WITH_TARGET_WITHIN_RADIUS
-{"CreateAnimScene", 0x6E60C14FB1196778ull, 'a', "iaibb"},  // CREATE_ANIM_SCENE
+{"CreateAnimScene", 0x6E60C14FB1196778ull, 'a', "iiibb"},  // CREATE_ANIM_SCENE
 {"CreateAntiGriefVolume", 0xEA99CA4EF14873D4ull, 'i', "hvvvb"},  // _CREATE_ANTI_GRIEF_VOLUME
 {"CreateCamera", 0x15B993B9A8320786ull, 'i', "hb"},  // CREATE_CAMERA
 {"CreateCameraWithParams", 0xD81D29F467466460ull, 'i', "hvvfbi"},  // CREATE_CAMERA_WITH_PARAMS
@@ -200,7 +200,7 @@
 {"CreatePersistentCharacter", 0x9A7C26AEB0891C98ull, 'e', "h"},  // _CREATE_PERSISTENT_CHARACTER
 {"CreatePickUpRopeForCargobob", 0x47C77FC1BD0B5A74ull, '-', "eb"},  // CREATE_PICK_UP_ROPE_FOR_CARGOBOB
 {"CreatePickup", 0xC22A05A7045F73AFull, 'e', "hvhibhifei"},  // CREATE_PICKUP
-{"CreatePickupRotate", 0x81F5674876E7FB8Dull, 'e', "hvvhiibaifei"},  // CREATE_PICKUP_ROTATE
+{"CreatePickupRotate", 0x81F5674876E7FB8Dull, 'e', "hvvhiibhifei"},  // CREATE_PICKUP_ROTATE
 {"CreateScenarioPointHash", 0xBE24A75E6B48BA31ull, 'e', "ehvfafb"},  // CREATE_SCENARIO_POINT_HASH
 {"CreateScenarioPointHashAttachedToEntity", 0x658BF9B286B54EC8ull, 'e', "eehvfafb"},  // CREATE_SCENARIO_POINT_HASH_ATTACHED_TO_ENTITY
 {"CreateShockingEvent", 0xC465D7B835ECEA3Cull, 'i', "a"},  // _CREATE_SHOCKING_EVENT
@@ -213,7 +213,7 @@
 {"DatabindingAddDataBoolByHash", 0xD1358F29436A2C51ull, 'h', "ihb"},  // _DATABINDING_ADD_DATA_BOOL_BY_HASH
 {"DatabindingAddDataBoolFromPath", 0x7147EE9826BD19E9ull, 'h', "aib"},  // DATABINDING_ADD_DATA_BOOL_FROM_PATH
 {"DatabindingAddDataContainerByHash", 0xA4497DA86744EBCBull, 'h', "ih"},  // _DATABINDING_ADD_DATA_CONTAINER_BY_HASH
-{"DatabindingAddDataContainerFromPathByHash", 0x8717141B28246B54ull, 'h', "ah"},  // _DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH
+{"DatabindingAddDataContainerFromPathByHash", 0x8717141B28246B54ull, 'h', "hh"},  // _DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH
 {"DatabindingAddDataFloat", 0xC3856A76111FE6C8ull, 'h', "iif"},  // DATABINDING_ADD_DATA_FLOAT
 {"DatabindingAddDataIntByHash", 0x0BCAF521D9806AD8ull, 'h', "ihi"},  // _DATABINDING_ADD_DATA_INT_BY_HASH
 {"DatabindingReadDataBool", 0x92832914A11042B4ull, 'b', "i"},  // _DATABINDING_READ_DATA_BOOL
@@ -234,7 +234,7 @@
 {"DecorRemove", 0x85F775E2D4580A78ull, 'b', "ei"},  // DECOR_REMOVE
 {"DecorSetBool", 0x64E3C88D01D91B9Full, 'b', "eib"},  // DECOR_SET_BOOL
 {"DecorSetInt", 0xAD59F6F01770B280ull, 'b', "eii"},  // DECOR_SET_INT
-{"DecorSetPlayerIndex", 0xC7E1919B2766AE15ull, 'b', "eia"},  // DECOR_SET_PLAYER_INDEX
+{"DecorSetPlayerIndex", 0xC7E1919B2766AE15ull, 'b', "eii"},  // DECOR_SET_PLAYER_INDEX
 {"DecorSetString", 0x00850203F98E3E5Cull, 'b', "eii"},  // DECOR_SET_STRING
 {"DecorSetTime", 0xD7B73299BFA908E6ull, 'b', "eii"},  // DECOR_SET_TIME
 {"DeleteAllTrains", 0x7A0E80085CEDF5ECull, '-', ""},  // DELETE_ALL_TRAINS
@@ -257,7 +257,7 @@
 {"DetachEntity", 0x4071352C9B321629ull, '-', "ebb"},  // DETACH_ENTITY
 {"DetachEntityFromCargobob", 0x91753F641F5D1848ull, '-', "ee"},  // DETACH_ENTITY_FROM_CARGOBOB
 {"DetachVehicleFromAnyCargobob", 0xFDC3FF6D4426BD55ull, 'b', "e"},  // DETACH_VEHICLE_FROM_ANY_CARGOBOB
-{"DetachVehicleFromAnyTowTruck", 0x2A6CF278FD7300BDull, 'i', "aa"},  // DETACH_VEHICLE_FROM_ANY_TOW_TRUCK
+{"DetachVehicleFromAnyTowTruck", 0x2A6CF278FD7300BDull, 'i', "e"},  // DETACH_VEHICLE_FROM_ANY_TOW_TRUCK
 {"DetachVehicleFromTowTruck", 0x52217E13FD005437ull, '-', "ee"},  // DETACH_VEHICLE_FROM_TOW_TRUCK
 {"DetachVehicleFromTrailer", 0xC2AA01AE86445C34ull, '-', "e"},  // DETACH_VEHICLE_FROM_TRAILER
 {"DetachVolumeFromEntity", 0xE41AC3D7E6368A47ull, '-', "ie"},  // _DETACH_VOLUME_FROM_ENTITY
@@ -275,10 +275,10 @@
 {"DisablePedHeatscaleOverride", 0xD23837F020F51507ull, '-', "e"},  // DISABLE_PED_HEATSCALE_OVERRIDE
 {"DisablePedInjuredOnGroundBehaviour", 0x31DD415D8CC3782Bull, '-', "e"},  // DISABLE_PED_INJURED_ON_GROUND_BEHAVIOUR
 {"DisablePedPainAudio", 0x6BF04F17565BE3E1ull, '-', "eb"},  // DISABLE_PED_PAIN_AUDIO
-{"DisablePlayerFiring", 0x2A060376D68F6D60ull, '-', "ab"},  // DISABLE_PLAYER_FIRING
+{"DisablePlayerFiring", 0x2A060376D68F6D60ull, '-', "ib"},  // DISABLE_PLAYER_FIRING
 {"DisablePlayerInteractiveFocusPreset", 0xBDA0EE0E3985B6EFull, '-', "ii"},  // _DISABLE_PLAYER_INTERACTIVE_FOCUS_PRESET
 {"DisableRegionVfx", 0xC242E7CD0E84F211ull, '-', "b"},  // DISABLE_REGION_VFX
-{"DisableVehicleDistantlights", 0x2E0E737BE23808C2ull, '-', "a"},  // DISABLE_VEHICLE_DISTANTLIGHTS
+{"DisableVehicleDistantlights", 0x2E0E737BE23808C2ull, '-', "b"},  // DISABLE_VEHICLE_DISTANTLIGHTS
 {"DistantCopCarSirens", 0x5228E1BFB8B1B049ull, '-', "b"},  // DISTANT_COP_CAR_SIRENS
 {"DoesAnimDictExist", 0xF280EAF2AC80BB34ull, 'b', "i"},  // DOES_ANIM_DICT_EXIST
 {"DoesBlipExist", 0xBF7F4C4E327D05E8ull, 'b', "i"},  // DOES_BLIP_EXIST
@@ -305,7 +305,7 @@
 {"DoesStreamedTxdExist", 0x883D2D2F45FE9C4Dull, 'b', "h"},  // DOES_STREAMED_TXD_EXIST
 {"DoesTextLabelExist", 0x8BA6C1B45C849525ull, 'b', "i"},  // DOES_TEXT_LABEL_EXIST
 {"DoesThreadOwnThisEntity", 0xF272CA4D7752933Eull, 'b', "e"},  // _DOES_THREAD_OWN_THIS_ENTITY
-{"DoesVehicleHaveCrewEmblem", 0x08659E40A09AAA6Cull, 'i', "ea"},  // DOES_VEHICLE_HAVE_CREW_EMBLEM
+{"DoesVehicleHaveCrewEmblem", 0x08659E40A09AAA6Cull, 'i', "ei"},  // DOES_VEHICLE_HAVE_CREW_EMBLEM
 {"DoesVehicleHaveRoof", 0x1D786AA96BCE2FAFull, 'b', "e"},  // DOES_VEHICLE_HAVE_ROOF
 {"DoesVehicleHaveStuckVehicleCheck", 0x8D195A833E7B9681ull, 'b', "e"},  // DOES_VEHICLE_HAVE_STUCK_VEHICLE_CHECK
 {"DoesVehicleHaveWeapons", 0x73ECAFC5B85FCEBBull, 'b', "e"},  // DOES_VEHICLE_HAVE_WEAPONS
@@ -403,10 +403,10 @@
 {"GetClockSeconds", 0x9D4A0F7F49EFE541ull, 'i', ""},  // GET_CLOCK_SECONDS
 {"GetClockYear", 0x73B5B7451EC9235Dull, 'i', ""},  // GET_CLOCK_YEAR
 {"GetClosestFirePos", 0x80BB7D9E49B9049Aull, 'b', "av"},  // GET_CLOSEST_FIRE_POS
-{"GetClosestObjectOfType", 0xB6C9BC961EBC05DDull, 'e', "efhbbb"},  // GET_CLOSEST_OBJECT_OF_TYPE
+{"GetClosestObjectOfType", 0xB6C9BC961EBC05DDull, 'e', "vfhbbb"},  // GET_CLOSEST_OBJECT_OF_TYPE
 {"GetClosestPed", 0x58807E9B3CC54789ull, 'b', "vfbbabbbb"},  // GET_CLOSEST_PED
 {"GetClosestPointOnLine", 0x65313A107C5339A2ull, 'v', "vvvb"},  // GET_CLOSEST_POINT_ON_LINE
-{"GetClosestRoad", 0x5A8F016DECD0AD44ull, 'b', "vfbaaaeb"},  // GET_CLOSEST_ROAD
+{"GetClosestRoad", 0x5A8F016DECD0AD44ull, 'b', "vfiaaaaab"},  // GET_CLOSEST_ROAD
 {"GetClosestVehicle", 0xC9BAE7E4AD0BA2FCull, 'e', "vfhi"},  // GET_CLOSEST_VEHICLE
 {"GetClosestVehicleNodeWithHeading", 0x34DBCCABDC3002B3ull, 'b', "vaaifb"},  // GET_CLOSEST_VEHICLE_NODE_WITH_HEADING
 {"GetCloudTimeAsInt", 0x0067EE82A39D21CFull, 'h', ""},  // GET_CLOUD_TIME_AS_INT
@@ -438,7 +438,7 @@
 {"GetDefaultScriptRendertargetRenderId", 0x92C93F43E72CA7D7ull, 'i', ""},  // GET_DEFAULT_SCRIPT_RENDERTARGET_RENDER_ID
 {"GetDefaultUnarmedWeaponHash", 0x12D191DEF700EF66ull, 'h', "e"},  // _GET_DEFAULT_UNARMED_WEAPON_HASH
 {"GetDiscoverableNameHashAndTypeForEntity", 0xC4007492FEC69C85ull, 'h', "ea"},  // GET_DISCOVERABLE_NAME_HASH_AND_TYPE_FOR_ENTITY
-{"GetDisplayNameFromVehicleModel", 0x18E48FD30685E9FAull, 'i', "a"},  // GET_DISPLAY_NAME_FROM_VEHICLE_MODEL
+{"GetDisplayNameFromVehicleModel", 0x18E48FD30685E9FAull, 'i', "h"},  // GET_DISPLAY_NAME_FROM_VEHICLE_MODEL
 {"GetDistanceEntityToCoord", 0x0F04157E0D2A0329ull, 'f', "evf"},  // GET_DISTANCE_ENTITY_TO_COORD
 {"GetDoorFromEntity", 0x00D31BCE46639701ull, 'a', "e"},  // GET_DOOR_FROM_ENTITY
 {"GetDoorOpenRatio", 0x568293CB26F4DBBCull, 'f', "h"},  // GET_DOOR_OPEN_RATIO
@@ -458,7 +458,7 @@
 {"GetEntityCollisionDisabled", 0xF0BA562555D0522Cull, 'b', "e"},  // GET_ENTITY_COLLISION_DISABLED
 {"GetEntityCoords", 0x6C660BB25792A0F9ull, 'v', "eb"},  // GET_ENTITY_COORDS
 {"GetEntityForwardVector", 0xA44F6468DBED263Full, 'v', "e"},  // GET_ENTITY_FORWARD_VECTOR
-{"GetEntityForwardVectorYx", 0x7704EFEB6CA5CF55ull, 'v', "v"},  // _GET_ENTITY_FORWARD_VECTOR_YX
+{"GetEntityForwardVectorYx", 0x7704EFEB6CA5CF55ull, 'v', "e"},  // _GET_ENTITY_FORWARD_VECTOR_YX
 {"GetEntityFromItem", 0x2B1050F111FB3F50ull, 'e', "i"},  // _GET_ENTITY_FROM_ITEM
 {"GetEntityHeading", 0x91D0AAF83DCF226Aull, 'f', "e"},  // GET_ENTITY_HEADING
 {"GetEntityHealth", 0x158C3F087DC97878ull, 'i', "e"},  // GET_ENTITY_HEALTH
@@ -470,17 +470,17 @@
 {"GetEntityPlayerIsFreeAimingAt", 0xF47CF152597E83EEull, 'b', "ia"},  // GET_ENTITY_PLAYER_IS_FREE_AIMING_AT
 {"GetEntityPopulationType", 0x492847A4521D779Dull, 'h', "e"},  // GET_ENTITY_POPULATION_TYPE
 {"GetEntityProofs", 0x05EF7715930F2528ull, 'h', "e"},  // GET_ENTITY_PROOFS
-{"GetEntityQuaternion", 0x2EDAE1E0ED4ED0A7ull, '-', "vaaaa"},  // GET_ENTITY_QUATERNION
+{"GetEntityQuaternion", 0x2EDAE1E0ED4ED0A7ull, '-', "eaaaa"},  // GET_ENTITY_QUATERNION
 {"GetEntityRotation", 0x3CD34B701F635079ull, 'v', "ei"},  // GET_ENTITY_ROTATION
 {"GetEntityRotationVelocity", 0x9749C5EA51F1FB46ull, 'v', "v"},  // GET_ENTITY_ROTATION_VELOCITY
 {"GetEntityScript", 0x5B4D4934A2E49B9Eull, 'h', "e"},  // GET_ENTITY_SCRIPT
 {"GetEntitySpeed", 0x5ACC207E04945AEFull, 'f', "e"},  // GET_ENTITY_SPEED
-{"GetEntitySpeedVector", 0x95BE623A0D24F67Eull, 'v', "vb"},  // GET_ENTITY_SPEED_VECTOR
+{"GetEntitySpeedVector", 0x95BE623A0D24F67Eull, 'v', "eb"},  // GET_ENTITY_SPEED_VECTOR
 {"GetEntitySubmergedLevel", 0xC02617CEB5883C08ull, 'f', "e"},  // GET_ENTITY_SUBMERGED_LEVEL
 {"GetEntityType", 0x5B994B1F68096953ull, 'h', "e"},  // GET_ENTITY_TYPE
 {"GetEntityUprightValue", 0xAE9F3C41A9C67419ull, 'f', "e"},  // GET_ENTITY_UPRIGHT_VALUE
 {"GetEntityVelocity", 0x27306B56B7FA2D4Eull, 'v', "ei"},  // GET_ENTITY_VELOCITY
-{"GetEntityWorldPositionOfDimensions", 0xE85EAEBA0C025659ull, '-', "vaa"},  // _GET_ENTITY_WORLD_POSITION_OF_DIMENSIONS
+{"GetEntityWorldPositionOfDimensions", 0xE85EAEBA0C025659ull, '-', "eaa"},  // _GET_ENTITY_WORLD_POSITION_OF_DIMENSIONS
 {"GetEventData", 0xB43C52820BB931FCull, 'i', "iiai"},  // GET_EVENT_DATA
 {"GetEventExists", 0x5071F60BB354A77Eull, 'f', "ib"},  // GET_EVENT_EXISTS
 {"GetFinalRenderedCamCoord", 0x13D4BE90ACAD1FDAull, 'v', ""},  // GET_FINAL_RENDERED_CAM_COORD
@@ -518,7 +518,7 @@
 {"GetIdealPlayerSwitchType", 0xD301044DAD16B74Dull, 'h', "vv"},  // GET_IDEAL_PLAYER_SWITCH_TYPE
 {"GetIndexedItemInItemset", 0xF05489EDD8A5D1D3ull, 'i', "ii"},  // GET_INDEXED_ITEM_IN_ITEMSET
 {"GetInteriorAtCoords", 0xA3B96F8F322C9361ull, 'i', "v"},  // GET_INTERIOR_AT_COORDS
-{"GetInteriorAtCoordsWithType", 0x5CC4EC3F5529E8F5ull, 'i', "va"},  // GET_INTERIOR_AT_COORDS_WITH_TYPE
+{"GetInteriorAtCoordsWithType", 0x5CC4EC3F5529E8F5ull, 'i', "vh"},  // GET_INTERIOR_AT_COORDS_WITH_TYPE
 {"GetInteriorFromCollision", 0xDE705969AFAB2E5Aull, 'i', "v"},  // GET_INTERIOR_FROM_COLLISION
 {"GetInteriorFromEntity", 0xA89B909E4BE89767ull, 'i', "e"},  // GET_INTERIOR_FROM_ENTITY
 {"GetInteriorFromPrimaryView", 0x0EDA39AA4375D7E0ull, 'i', ""},  // GET_INTERIOR_FROM_PRIMARY_VIEW
@@ -557,10 +557,10 @@
 {"GetLocalPlayerAimState", 0x9021C1961FBF4B10ull, 'i', ""},  // GET_LOCAL_PLAYER_AIM_STATE
 {"GetLocalPlayerGamepadAimState", 0x7B0EB0FC814EBD45ull, 'i', ""},  // GET_LOCAL_PLAYER_GAMEPAD_AIM_STATE
 {"GetLootingPickupTargetEntity", 0x1BAF6545A8D34CFDull, 'e', "e"},  // GET_LOOTING_PICKUP_TARGET_ENTITY
-{"GetMakeNameFromVehicleModel", 0x0ED48AFE8A2DE9E3ull, 'a', "a"},  // GET_MAKE_NAME_FROM_VEHICLE_MODEL
-{"GetMatchingEntities", 0xD6BD37C27B33065Eull, 'i', "iiiiha"},  // GET_MATCHING_ENTITIES
+{"GetMakeNameFromVehicleModel", 0x0ED48AFE8A2DE9E3ull, 'a', "h"},  // GET_MAKE_NAME_FROM_VEHICLE_MODEL
+{"GetMatchingEntities", 0xD6BD37C27B33065Eull, 'i', "iiiihh"},  // GET_MATCHING_ENTITIES
 {"GetMaxAmmo", 0x85DF36CC23E9EDD3ull, 'b', "eah"},  // GET_MAX_AMMO
-{"GetMaxAmmoByType", 0x8CB2BC12796D1755ull, 'b', "eai"},  // GET_MAX_AMMO_BY_TYPE
+{"GetMaxAmmoByType", 0x8CB2BC12796D1755ull, 'b', "eah"},  // GET_MAX_AMMO_BY_TYPE
 {"GetMaxAmmoInClip", 0x15769D055C723003ull, 'i', "eh"},  // GET_MAX_AMMO_IN_CLIP
 {"GetMaxNumberOfLocalPhotos", 0x199A58B6202B1C44ull, 'i', ""},  // GET_MAX_NUMBER_OF_LOCAL_PHOTOS
 {"GetMaxWantedLevel", 0x1D4867B52FB3052Eull, 'i', ""},  // GET_MAX_WANTED_LEVEL
@@ -658,7 +658,7 @@
 {"GetPedTimeOfDeath", 0xCEE51675E1677E84ull, 'h', "e"},  // GET_PED_TIME_OF_DEATH
 {"GetPedToPlayerWeaponDamageModifier", 0x6FC6758E4241EB7Cull, 'f', "e"},  // GET_PED_TO_PLAYER_WEAPON_DAMAGE_MODIFIER
 {"GetPedToPlayerWeaponDamageModifierF51d", 0xF51D11EB6C918352ull, 'f', "e"},  // GET_PED_TO_PLAYER_WEAPON_DAMAGE_MODIFIER_F51D
-{"GetPedUsingScenarioPoint", 0xAC964F1DA459A66Aull, 'e', "ai"},  // _GET_PED_USING_SCENARIO_POINT
+{"GetPedUsingScenarioPoint", 0xAC964F1DA459A66Aull, 'e', "e"},  // _GET_PED_USING_SCENARIO_POINT
 {"GetPedWaypointProgress", 0xAFFE1F6BD8DF5558ull, 'i', "e"},  // GET_PED_WAYPOINT_PROGRESS
 {"GetPedWeaponGuidAtAttachPoint", 0xA71ADD9A96D61DDEull, 'b', "eiib"},  // GET_PED_WEAPON_GUID_AT_ATTACH_POINT
 {"GetPedWeapontypeInSlot", 0x12BD107A5DF6EB7Dull, 'h', "ea"},  // GET_PED_WEAPONTYPE_IN_SLOT
@@ -684,15 +684,15 @@
 {"GetPlayerWantedLevel", 0xF6740262543ACD06ull, 'i', "e"},  // GET_PLAYER_WANTED_LEVEL
 {"GetPlayersLastVehicle", 0xF4F4E615D069188Dull, 'e', ""},  // GET_PLAYERS_LAST_VEHICLE
 {"GetPositionBySideOfRoad", 0x737FF61BE90B904Eull, 'b', "via"},  // GET_POSITION_BY_SIDE_OF_ROAD
-{"GetPosixTime", 0x587B1BAA6FCC752Bull, '-', "aaaae"},  // GET_POSIX_TIME
+{"GetPosixTime", 0x587B1BAA6FCC752Bull, '-', "aaaaaa"},  // GET_POSIX_TIME
 {"GetPrevWeatherTypeHashName", 0x4358CD16B414BD51ull, 'h', ""},  // GET_PREV_WEATHER_TYPE_HASH_NAME
 {"GetProjectileOfProjectileTypeWithinDistance", 0x9EFA59526A876795ull, 'b', "ehfaabb"},  // GET_PROJECTILE_OF_PROJECTILE_TYPE_WITHIN_DISTANCE
 {"GetPropForScenarioPoint", 0x7B50C4B17652077Aull, 'e', "ea"},  // GET_PROP_FOR_SCENARIO_POINT
 {"GetRadioStationName", 0xFB9357464D7135EAull, 'i', "i"},  // GET_RADIO_STATION_NAME
 {"GetRainLevel", 0x3ECFDDB46CE4A0B3ull, 'f', ""},  // GET_RAIN_LEVEL
-{"GetRandomVehicleBackBumperInSphere", 0xCAC92F6C14265773ull, 'e', "vfaie"},  // GET_RANDOM_VEHICLE_BACK_BUMPER_IN_SPHERE
-{"GetRandomVehicleFrontBumperInSphere", 0x067936C0C47A72C9ull, 'e', "vfaie"},  // GET_RANDOM_VEHICLE_FRONT_BUMPER_IN_SPHERE
-{"GetRandomVehicleInSphere", 0x9BF5426069120B2Aull, 'e', "vfai"},  // GET_RANDOM_VEHICLE_IN_SPHERE
+{"GetRandomVehicleBackBumperInSphere", 0xCAC92F6C14265773ull, 'e', "vfhie"},  // GET_RANDOM_VEHICLE_BACK_BUMPER_IN_SPHERE
+{"GetRandomVehicleFrontBumperInSphere", 0x067936C0C47A72C9ull, 'e', "vfhie"},  // GET_RANDOM_VEHICLE_FRONT_BUMPER_IN_SPHERE
+{"GetRandomVehicleInSphere", 0x9BF5426069120B2Aull, 'e', "vfhi"},  // GET_RANDOM_VEHICLE_IN_SPHERE
 {"GetRandomVehicleNode", 0xBF48C5826C1F247Bull, 'b', "vfbbbaa"},  // GET_RANDOM_VEHICLE_NODE
 {"GetRatioOfClosestPointOnLine", 0xC1E9863F280D9A9Bull, 'f', "vvvb"},  // GET_RATIO_OF_CLOSEST_POINT_ON_LINE
 {"GetRealWorldTime", 0x7F4740FDD1FC90FBull, 'h', ""},  // GET_REAL_WORLD_TIME
@@ -716,7 +716,7 @@
 {"GetSeatPedIsUsing", 0xDDD5FF1AB18934A8ull, 'i', "e"},  // GET_SEAT_PED_IS_USING
 {"GetSequenceProgress", 0x01E1CACCFF56FEF3ull, 'i', "e"},  // GET_SEQUENCE_PROGRESS
 {"GetShapeTestResult", 0xAEF704E212175383ull, 'h', "iaaaab"},  // GET_SHAPE_TEST_RESULT
-{"GetShapeTestResultIncludingMaterial", 0xCB8BC0376085ADD5ull, 'h', "iaaae"},  // GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL
+{"GetShapeTestResultIncludingMaterial", 0xCB8BC0376085ADD5ull, 'h', "iaaaaa"},  // GET_SHAPE_TEST_RESULT_INCLUDING_MATERIAL
 {"GetSnowLevel", 0xBE41E8F6E1A28D8Full, 'f', ""},  // GET_SNOW_LEVEL
 {"GetSpawnDataForRoadNode", 0xA4747B395C86E46Eull, '-', "ivaa"},  // _GET_SPAWN_DATA_FOR_ROAD_NODE
 {"GetStaminaDepletionMultiplier", 0xA65F76A47DA0922Aull, 'f', "e"},  // _GET_STAMINA_DEPLETION_MULTIPLIER
@@ -752,7 +752,7 @@
 {"GetVehicleBodyHealth", 0x81CC3E91BDEEC47Aull, 'f', "e"},  // GET_VEHICLE_BODY_HEALTH
 {"GetVehicleCauseOfDestruction", 0x0B586D9EFBE0BE69ull, 'h', "e"},  // GET_VEHICLE_CAUSE_OF_DESTRUCTION
 {"GetVehicleClass", 0xB9A1D69F41F0839Eull, 'h', "e"},  // GET_VEHICLE_CLASS
-{"GetVehicleClassFromName", 0x295D8BE7A3545C70ull, 'h', "a"},  // GET_VEHICLE_CLASS_FROM_NAME
+{"GetVehicleClassFromName", 0x295D8BE7A3545C70ull, 'h', "h"},  // GET_VEHICLE_CLASS_FROM_NAME
 {"GetVehicleColours", 0x9CD285459F2C40F9ull, '-', "eaa"},  // GET_VEHICLE_COLOURS
 {"GetVehicleDirtLevel", 0x08DEC77710F86AAAull, 'f', "e"},  // GET_VEHICLE_DIRT_LEVEL
 {"GetVehicleDoorAngleRatio", 0x098A5D55219FEBD4ull, 'f', "ei"},  // GET_VEHICLE_DOOR_ANGLE_RATIO
@@ -861,7 +861,7 @@
 {"InventoryGetInventoryItemEquippedInSlot", 0x4DA0A53541FEDA8Eull, 'b', "iahia"},  // _INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT
 {"InventoryGetInventoryItemFitSlot", 0x90507B02466E01E9ull, 'b', "hai"},  // _INVENTORY_GET_INVENTORY_ITEM_FIT_SLOT
 {"InventoryGetItemFromCollectionIndex", 0x2C0326487D05DB3Cull, 'b', "iia"},  // _INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX
-{"InventoryIsInventoryItemEquipped", 0x816B3FF0E9A2B799ull, 'a', "iab"},  // INVENTORY_IS_INVENTORY_ITEM_EQUIPPED
+{"InventoryIsInventoryItemEquipped", 0x816B3FF0E9A2B799ull, 'a', "ihb"},  // INVENTORY_IS_INVENTORY_ITEM_EQUIPPED
 {"InventoryReleaseItemCollection", 0xE6BD179ABD5D0CC5ull, 'b', "i"},  // _INVENTORY_RELEASE_ITEM_COLLECTION
 {"InventoryRemoveInventoryItemWithItemid", 0x0328E842CB0780BFull, 'b', "iiia"},  // INVENTORY_REMOVE_INVENTORY_ITEM_WITH_ITEMID
 {"InventorySwapInventoryItem", 0xE4325CEB0D8AC296ull, 'i', "ia"},  // _INVENTORY_SWAP_INVENTORY_ITEM
@@ -963,7 +963,7 @@
 {"IsInteriorScene", 0xAF04EFE13F20E9E6ull, 'b', "e"},  // IS_INTERIOR_SCENE
 {"IsInterpolatingFromScriptCams", 0x138F8EF9DAEDBE35ull, 'b', ""},  // IS_INTERPOLATING_FROM_SCRIPT_CAMS
 {"IsInterpolatingToScriptCams", 0x82BEAB87BC5462A5ull, 'b', ""},  // IS_INTERPOLATING_TO_SCRIPT_CAMS
-{"IsIplActiveHash", 0xEF42C48328864646ull, 'b', "a"},  // IS_IPL_ACTIVE_HASH
+{"IsIplActiveHash", 0xEF42C48328864646ull, 'b', "h"},  // IS_IPL_ACTIVE_HASH
 {"IsItemsetValid", 0xAC10A3892CF89A2Eull, 'b', "i"},  // IS_ITEMSET_VALID
 {"IsJapaneseVersion", 0x128B4AF1E366DE4Dull, 'i', ""},  // IS_JAPANESE_VERSION
 {"IsLawIncidentActive", 0xEA75345552BFE39Cull, 'b', "eib"},  // IS_LAW_INCIDENT_ACTIVE
@@ -981,7 +981,7 @@
 {"IsModelValid", 0xF848F103C6D37271ull, 'b', "h"},  // IS_MODEL_VALID
 {"IsMoveBlendRatioRunning", 0xFE6656C62B279C93ull, 'b', "f"},  // IS_MOVE_BLEND_RATIO_RUNNING
 {"IsMoveBlendRatioSprinting", 0x0567EB1DDB5D528Bull, 'b', "f"},  // IS_MOVE_BLEND_RATIO_SPRINTING
-{"IsNavmeshLoadedInArea", 0xC06F9D5A07EC3819ull, 'b', "ve"},  // IS_NAVMESH_LOADED_IN_AREA
+{"IsNavmeshLoadedInArea", 0xC06F9D5A07EC3819ull, 'b', "vv"},  // IS_NAVMESH_LOADED_IN_AREA
 {"IsPedAPlayer", 0x73934974EDACB3CBull, 'b', "e"},  // IS_PED_A_PLAYER
 {"IsPedActiveInScenario", 0x7D37D33C55ECA06Bull, 'b', "eb"},  // IS_PED_ACTIVE_IN_SCENARIO
 {"IsPedAimingFromCover", 0x95CCFF1AC6674ED8ull, 'i', "e"},  // IS_PED_AIMING_FROM_COVER
@@ -1099,7 +1099,7 @@
 {"IsPlayerTargettingEntity", 0xE9977585D8076023ull, 'b', "ieb"},  // IS_PLAYER_TARGETTING_ENTITY
 {"IsPlayerTeleportActive", 0x787C014AF7A11514ull, 'b', ""},  // IS_PLAYER_TELEPORT_ACTIVE
 {"IsPlayerWantedLevelGreater", 0xDBCDB3C91E3F52B3ull, 'b', "ei"},  // IS_PLAYER_WANTED_LEVEL_GREATER
-{"IsPointInAngledArea", 0x77C1B37ED58F4517ull, 'b', "evvfbb"},  // IS_POINT_IN_ANGLED_AREA
+{"IsPointInAngledArea", 0x77C1B37ED58F4517ull, 'b', "vvvfbb"},  // IS_POINT_IN_ANGLED_AREA
 {"IsPointInVolume", 0xEF3A3F140DA958ADull, 'b', "iv"},  // IS_POINT_IN_VOLUME
 {"IsPointOnRoad", 0x03AC94F6EDA40B54ull, 'b', "ve"},  // IS_POINT_ON_ROAD
 {"IsPositionOccupied", 0xBC7CEFEA7DA35C12ull, 'b', "vfbbbbbeb"},  // IS_POSITION_OCCUPIED
@@ -1130,14 +1130,14 @@
 {"IsSwitchSkippingDescent", 0xA927CEBDEDC50CFBull, 'b', ""},  // IS_SWITCH_SKIPPING_DESCENT
 {"IsSwitchToMultiFirstpartFinished", 0x2DDE16B244EC816Full, 'b', ""},  // IS_SWITCH_TO_MULTI_FIRSTPART_FINISHED
 {"IsSystemPaused", 0x720E1FEEB8C2F549ull, 'b', ""},  // IS_SYSTEM_PAUSED
-{"IsTextureInDict", 0x42128CC45D5AE796ull, 'b', "ah"},  // _IS_TEXTURE_IN_DICT
-{"IsThisModelABicycle", 0xD7CA5AE9D45F5198ull, 'b', "a"},  // IS_THIS_MODEL_A_BICYCLE
-{"IsThisModelABike", 0xDEDA33888CCE42E0ull, 'b', "a"},  // IS_THIS_MODEL_A_BIKE
+{"IsTextureInDict", 0x42128CC45D5AE796ull, 'b', "hh"},  // _IS_TEXTURE_IN_DICT
+{"IsThisModelABicycle", 0xD7CA5AE9D45F5198ull, 'b', "h"},  // IS_THIS_MODEL_A_BICYCLE
+{"IsThisModelABike", 0xDEDA33888CCE42E0ull, 'b', "h"},  // IS_THIS_MODEL_A_BIKE
 {"IsThisModelABoat", 0xA48BC4EA86630383ull, 'b', "h"},  // IS_THIS_MODEL_A_BOAT
-{"IsThisModelACar", 0x6241EB3F464A92E9ull, 'b', "a"},  // IS_THIS_MODEL_A_CAR
-{"IsThisModelAHeli", 0xB9874E62FB539C94ull, 'b', "a"},  // IS_THIS_MODEL_A_HELI
-{"IsThisModelAPlane", 0x535078529427C5E3ull, 'b', "a"},  // IS_THIS_MODEL_A_PLANE
-{"IsThisModelAQuadbike", 0xEAFCEB0E8164EABFull, 'b', "a"},  // IS_THIS_MODEL_A_QUADBIKE
+{"IsThisModelACar", 0x6241EB3F464A92E9ull, 'b', "h"},  // IS_THIS_MODEL_A_CAR
+{"IsThisModelAHeli", 0xB9874E62FB539C94ull, 'b', "h"},  // IS_THIS_MODEL_A_HELI
+{"IsThisModelAPlane", 0x535078529427C5E3ull, 'b', "h"},  // IS_THIS_MODEL_A_PLANE
+{"IsThisModelAQuadbike", 0xEAFCEB0E8164EABFull, 'b', "h"},  // IS_THIS_MODEL_A_QUADBIKE
 {"IsThisModelATrain", 0x3E120E8B03F73707ull, 'b', "h"},  // IS_THIS_MODEL_A_TRAIN
 {"IsThreadActive", 0x27059BE8B91651C9ull, 'b', "ib"},  // IS_THREAD_ACTIVE
 {"IsThreadExitRequested", 0x1CF8044161B109EAull, 'b', ""},  // IS_THREAD_EXIT_REQUESTED
@@ -1178,7 +1178,7 @@
 {"IsVehicleStuckTimerUp", 0x6C6AFC3AE54568ACull, 'b', "eii"},  // IS_VEHICLE_STUCK_TIMER_UP
 {"IsVehicleTyreBurst", 0x0522993D57192214ull, 'b', "eib"},  // IS_VEHICLE_TYRE_BURST
 {"IsVehicleWeaponDisabled", 0x8153E3B13D5ED0D2ull, 'b', "e"},  // IS_VEHICLE_WEAPON_DISABLED
-{"IsVehicleWheelDestroyed", 0xD1B461FC37233075ull, 'b', "ea"},  // IS_VEHICLE_WHEEL_DESTROYED
+{"IsVehicleWheelDestroyed", 0xD1B461FC37233075ull, 'b', "ei"},  // IS_VEHICLE_WHEEL_DESTROYED
 {"IsVehicleWindowIntact", 0xC1FA4ED3F186EF59ull, 'b', "ei"},  // IS_VEHICLE_WINDOW_INTACT
 {"IsVehicleWrecked", 0x3F617F44825B0699ull, 'b', "e"},  // IS_VEHICLE_WRECKED
 {"IsVolumeLockRequestValid2", 0x594E7932095759ADull, 'b', "i"},  // _IS_VOLUME_LOCK_REQUEST_VALID_2
@@ -1362,7 +1362,7 @@
 {"N_0x0655b748bda840cc", 0x0655B748BDA840CCull, 'e', "ffffa"},  // _0x0655B748BDA840CC
 {"N_0x065eee33e7f82b83", 0x065EEE33E7F82B83ull, 'b', "e"},  // _0x065EEE33E7F82B83
 {"N_0x066bb7701a1f08a3", 0x066BB7701A1F08A3ull, '-', "eib"},  // _0x066BB7701A1F08A3
-{"N_0x067936c0c47a72c9", 0x067936C0C47A72C9ull, 'e', "vfaie"},  // _0x067936C0C47A72C9
+{"N_0x067936c0c47a72c9", 0x067936C0C47A72C9ull, 'e', "vfhie"},  // _0x067936C0C47A72C9
 {"N_0x0679b1b4c9972bae", 0x0679B1B4C9972BAEull, 'i', "ii"},  // _0x0679B1B4C9972BAE
 {"N_0x067b9e561df371fb", 0x067B9E561DF371FBull, 'b', "ea"},  // _0x067B9E561DF371FB
 {"N_0x067ce418333a1b8a", 0x067CE418333A1B8Aull, 'b', "ii"},  // _0x067CE418333A1B8A
@@ -1407,7 +1407,7 @@
 {"N_0x083361f73537fd2c", 0x083361F73537FD2Cull, 'i', "e"},  // _0x083361F73537FD2C
 {"N_0x084ea65f90b3c606", 0x084EA65F90B3C606ull, 'b', "iia"},  // _0x084EA65F90B3C606
 {"N_0x08584bd1e6d5028f", 0x08584BD1E6D5028Full, '-', "e"},  // _0x08584BD1E6D5028F
-{"N_0x08659e40a09aaa6c", 0x08659E40A09AAA6Cull, 'i', "ea"},  // _0x08659E40A09AAA6C
+{"N_0x08659e40a09aaa6c", 0x08659E40A09AAA6Cull, 'i', "ei"},  // _0x08659E40A09AAA6C
 {"N_0x086f818a033cb95f", 0x086F818A033CB95Full, 'f', "e"},  // _0x086F818A033CB95F
 {"N_0x086f87aee620131e", 0x086F87AEE620131Eull, '-', "a"},  // _0x086F87AEE620131E
 {"N_0x0872a3bc859c70fc", 0x0872A3BC859C70FCull, 'b', "iia"},  // _0x0872A3BC859C70FC
@@ -1505,7 +1505,7 @@
 {"N_0x0d8ad85198086247", 0x0D8AD85198086247ull, '-', "a"},  // _0x0D8AD85198086247
 {"N_0x0d96f281dfaf76c5", 0x0D96F281DFAF76C5ull, '-', "ibe"},  // _0x0D96F281DFAF76C5
 {"N_0x0da33e45f301059f", 0x0DA33E45F301059Full, 'i', ""},  // _0x0DA33E45F301059F
-{"N_0x0dbe8afee93e1fa1", 0x0DBE8AFEE93E1FA1ull, '-', "a"},  // _0x0DBE8AFEE93E1FA1
+{"N_0x0dbe8afee93e1fa1", 0x0DBE8AFEE93E1FA1ull, '-', "i"},  // _0x0DBE8AFEE93E1FA1
 {"N_0x0dd94444c5dca0b1", 0x0DD94444C5DCA0B1ull, 'e', "ib"},  // _0x0DD94444C5DCA0B1
 {"N_0x0dd97259ffbcb442", 0x0DD97259FFBCB442ull, 'a', "iai"},  // _0x0DD97259FFBCB442
 {"N_0x0dfe70ee03f21411", 0x0DFE70EE03F21411ull, '-', "i"},  // _0x0DFE70EE03F21411
@@ -1520,11 +1520,11 @@
 {"N_0x0e65466dbdaca6b2", 0x0E65466DBDACA6B2ull, '-', "aai"},  // _0x0E65466DBDACA6B2
 {"N_0x0e67c0fe03f21411", 0x0E67C0FE03F21411ull, '-', ""},  // _0x0E67C0FE03F21411
 {"N_0x0e6ab09603f21411", 0x0E6AB09603F21411ull, '-', "f"},  // _0x0E6AB09603F21411
-{"N_0x0e6ecf1c245613a7", 0x0E6ECF1C245613A7ull, '-', "eeav"},  // _0x0E6ECF1C245613A7
+{"N_0x0e6ecf1c245613a7", 0x0E6ECF1C245613A7ull, '-', "eeiv"},  // _0x0E6ECF1C245613A7
 {"N_0x0e710eb3f36ccac4", 0x0E710EB3F36CCAC4ull, '-', "ea"},  // _0x0E710EB3F36CCAC4
 {"N_0x0ebe4bd680ad8903", 0x0EBE4BD680AD8903ull, 'i', "ea"},  // _0x0EBE4BD680AD8903
 {"N_0x0ec0b5a6047bd465", 0x0EC0B5A6047BD465ull, '-', "bb"},  // _0x0EC0B5A6047BD465
-{"N_0x0ed48afe8a2de9e3", 0x0ED48AFE8A2DE9E3ull, 'a', "a"},  // _0x0ED48AFE8A2DE9E3
+{"N_0x0ed48afe8a2de9e3", 0x0ED48AFE8A2DE9E3ull, 'a', "h"},  // _0x0ED48AFE8A2DE9E3
 {"N_0x0edaf24c4f42011d", 0x0EDAF24C4F42011Dull, 'b', "e"},  // _0x0EDAF24C4F42011D
 {"N_0x0edeac7a7a8ed961", 0x0EDEAC7A7A8ED961ull, 'i', "ii"},  // _0x0EDEAC7A7A8ED961
 {"N_0x0eeca5b3cce76195", 0x0EECA5B3CCE76195ull, 'i', "hib"},  // _0x0EECA5B3CCE76195
@@ -1719,7 +1719,7 @@
 {"N_0x18c6d4aab7600333", 0x18C6D4AAB7600333ull, '-', "eebbffaffffie"},  // _0x18C6D4AAB7600333
 {"N_0x18cf65cae4c1d544", 0x18CF65CAE4C1D544ull, '-', "ifffe"},  // _0x18CF65CAE4C1D544
 {"N_0x18df83e9a16b15f6", 0x18DF83E9A16B15F6ull, '-', "e"},  // _0x18DF83E9A16B15F6
-{"N_0x18e48fd30685e9fa", 0x18E48FD30685E9FAull, 'i', "a"},  // _0x18E48FD30685E9FA
+{"N_0x18e48fd30685e9fa", 0x18E48FD30685E9FAull, 'i', "h"},  // _0x18E48FD30685E9FA
 {"N_0x18e5c2204ffa7a1f", 0x18E5C2204FFA7A1Full, '-', "i"},  // _0x18E5C2204FFA7A1F
 {"N_0x18f2b7d8f3b285a6", 0x18F2B7D8F3B285A6ull, '-', "iif"},  // _0x18F2B7D8F3B285A6
 {"N_0x18fa57490f9bd54c", 0x18FA57490F9BD54Cull, 'b', "i"},  // _0x18FA57490F9BD54C
@@ -2027,7 +2027,7 @@
 {"N_0x293de5fcf74f740b", 0x293DE5FCF74F740Bull, '-', "ebh"},  // _0x293DE5FCF74F740B
 {"N_0x2942c9d941fa1070", 0x2942C9D941FA1070ull, 'i', "ii"},  // _0x2942C9D941FA1070
 {"N_0x29517eb3d1233d86", 0x29517EB3D1233D86ull, 'b', "i"},  // _0x29517EB3D1233D86
-{"N_0x295d8be7a3545c70", 0x295D8BE7A3545C70ull, 'h', "a"},  // _0x295D8BE7A3545C70
+{"N_0x295d8be7a3545c70", 0x295D8BE7A3545C70ull, 'h', "h"},  // _0x295D8BE7A3545C70
 {"N_0x295dd86469a6a4c9", 0x295DD86469A6A4C9ull, '-', "eb"},  // _0x295DD86469A6A4C9
 {"N_0x296d6a052e6ad739", 0x296D6A052E6AD739ull, 'b', "e"},  // _0x296D6A052E6AD739
 {"N_0x2976017dd7c00020", 0x2976017DD7C00020ull, '-', "ei"},  // _0x2976017DD7C00020
@@ -2052,7 +2052,7 @@
 {"N_0x2a5fb5ebf1cd7145", 0x2A5FB5EBF1CD7145ull, '-', "i"},  // _0x2A5FB5EBF1CD7145
 {"N_0x2a600d742a318bd9", 0x2A600D742A318BD9ull, '-', "eb"},  // _0x2A600D742A318BD9
 {"N_0x2a61daea1893ca35", 0x2A61DAEA1893CA35ull, 'b', "iia"},  // _0x2A61DAEA1893CA35
-{"N_0x2a6cf278fd7300bd", 0x2A6CF278FD7300BDull, 'i', "aa"},  // _0x2A6CF278FD7300BD
+{"N_0x2a6cf278fd7300bd", 0x2A6CF278FD7300BDull, 'i', "e"},  // _0x2A6CF278FD7300BD
 {"N_0x2a7a3a72438480bb", 0x2A7A3A72438480BBull, 'b', "e"},  // _0x2A7A3A72438480BB
 {"N_0x2a7cf556b27dd496", 0x2A7CF556B27DD496ull, '-', "i"},  // _0x2A7CF556B27DD496
 {"N_0x2a7dc0588ce58015", 0x2A7DC0588CE58015ull, 'b', "e"},  // _0x2A7DC0588CE58015
@@ -2120,7 +2120,7 @@
 {"N_0x2dde16b244ec816f", 0x2DDE16B244EC816Full, 'b', ""},  // _0x2DDE16B244EC816F
 {"N_0x2de77b7763a8dbb0", 0x2DE77B7763A8DBB0ull, '-', "eif"},  // _0x2DE77B7763A8DBB0
 {"N_0x2df725bf818561d3", 0x2DF725BF818561D3ull, '-', "iiii"},  // _0x2DF725BF818561D3
-{"N_0x2e0e737be23808c2", 0x2E0E737BE23808C2ull, '-', "a"},  // _0x2E0E737BE23808C2
+{"N_0x2e0e737be23808c2", 0x2E0E737BE23808C2ull, '-', "b"},  // _0x2E0E737BE23808C2
 {"N_0x2e10519a07e5e22b", 0x2E10519A07E5E22Bull, 'b', "hia"},  // _0x2E10519A07E5E22B
 {"N_0x2e1c42ee7bb4bca2", 0x2E1C42EE7BB4BCA2ull, 'f', "ei"},  // _0x2E1C42EE7BB4BCA2
 {"N_0x2e3c18bc20c353db", 0x2E3C18BC20C353DBull, 'b', "ei"},  // _0x2E3C18BC20C353DB
@@ -2810,7 +2810,7 @@
 {"N_0x53367505dc197c72", 0x53367505DC197C72ull, 'f', "i"},  // _0x53367505DC197C72
 {"N_0x5339989dc27b1523", 0x5339989DC27B1523ull, 'a', "i"},  // _0x5339989DC27B1523
 {"N_0x5342057de5a227fd", 0x5342057DE5A227FDull, 'b', "eh"},  // _0x5342057DE5A227FD
-{"N_0x535078529427c5e3", 0x535078529427C5E3ull, 'b', "a"},  // _0x535078529427C5E3
+{"N_0x535078529427c5e3", 0x535078529427C5E3ull, 'b', "h"},  // _0x535078529427C5E3
 {"N_0x5360c148c87fe2bc", 0x5360C148C87FE2BCull, '-', "eee"},  // _0x5360C148C87FE2BC
 {"N_0x536af9217f976d97", 0x536AF9217F976D97ull, '-', "i"},  // _0x536AF9217F976D97
 {"N_0x5372511e1f717afe", 0x5372511E1F717AFEull, '-', "afbv"},  // _0x5372511E1F717AFE
@@ -3088,7 +3088,7 @@
 {"N_0x621221d12b11a7c3", 0x621221D12B11A7C3ull, 'b', ""},  // _0x621221D12B11A7C3
 {"N_0x6220a49297974c21", 0x6220A49297974C21ull, 'e', "i"},  // _0x6220A49297974C21
 {"N_0x622c67ff3c2bdb16", 0x622C67FF3C2BDB16ull, 'b', "h"},  // _0x622C67FF3C2BDB16
-{"N_0x6241eb3f464a92e9", 0x6241EB3F464A92E9ull, 'b', "a"},  // _0x6241EB3F464A92E9
+{"N_0x6241eb3f464a92e9", 0x6241EB3F464A92E9ull, 'b', "h"},  // _0x6241EB3F464A92E9
 {"N_0x624adde2767a798d", 0x624ADDE2767A798Dull, '-', "e"},  // _0x624ADDE2767A798D
 {"N_0x6261b91049114534", 0x6261B91049114534ull, 'b', "ei"},  // _0x6261B91049114534
 {"N_0x627ae424b521075b", 0x627AE424B521075Bull, '-', "ii"},  // _0x627AE424B521075B
@@ -3314,7 +3314,7 @@
 {"N_0x6e28700287481862", 0x6E28700287481862ull, '-', "ii"},  // _0x6E28700287481862
 {"N_0x6e372e2f4153d4bb", 0x6E372E2F4153D4BBull, 'b', "hib"},  // _0x6E372E2F4153D4BB
 {"N_0x6e4f3215992d8bc6", 0x6E4F3215992D8BC6ull, 'i', ""},  // _0x6E4F3215992D8BC6
-{"N_0x6e60c14fb1196778", 0x6E60C14FB1196778ull, 'a', "iaibb"},  // _0x6E60C14FB1196778
+{"N_0x6e60c14fb1196778", 0x6E60C14FB1196778ull, 'a', "iiibb"},  // _0x6E60C14FB1196778
 {"N_0x6e60f4abe40c58ff", 0x6E60F4ABE40C58FFull, '-', ""},  // _0x6E60F4ABE40C58FF
 {"N_0x6eb039853e3ce8b9", 0x6EB039853E3CE8B9ull, '-', "ii"},  // _0x6EB039853E3CE8B9
 {"N_0x6ecb2086c9366752", 0x6ECB2086C9366752ull, '-', ""},  // _0x6ECB2086C9366752
@@ -3498,7 +3498,7 @@
 {"N_0x790b3aceb11c5d0e", 0x790B3ACEB11C5D0Eull, '-', "ia"},  // _0x790B3ACEB11C5D0E
 {"N_0x7924f9ab59d03afb", 0x7924F9AB59D03AFBull, 'i', "ii"},  // _0x7924F9AB59D03AFB
 {"N_0x792fbbf0da35d0f9", 0x792FBBF0DA35D0F9ull, '-', ""},  // _0x792FBBF0DA35D0F9
-{"N_0x794e332bfac1c285", 0x794E332BFAC1C285ull, '-', "eaaibia"},  // _0x794E332BFAC1C285
+{"N_0x794e332bfac1c285", 0x794E332BFAC1C285ull, '-', "eeibii"},  // _0x794E332BFAC1C285
 {"N_0x79532b92071e7fe2", 0x79532B92071E7FE2ull, '-', "ei"},  // _0x79532B92071E7FE2
 {"N_0x796b354617dd1ceb", 0x796B354617DD1CEBull, '-', "eff"},  // _0x796B354617DD1CEB
 {"N_0x7974a009b6ec32e0", 0x7974A009B6EC32E0ull, '-', "aa"},  // _0x7974A009B6EC32E0
@@ -3636,7 +3636,7 @@
 {"N_0x815106aa134b48c1", 0x815106AA134B48C1ull, '-', "eb"},  // _0x815106AA134B48C1
 {"N_0x8157fc4fab4ef884", 0x8157FC4FAB4EF884ull, '-', "ib"},  // _0x8157FC4FAB4EF884
 {"N_0x81699b9b6375d40c", 0x81699B9B6375D40Cull, '-', "ei"},  // _0x81699B9B6375D40C
-{"N_0x816b3ff0e9a2b799", 0x816B3FF0E9A2B799ull, 'a', "iab"},  // _0x816B3FF0E9A2B799
+{"N_0x816b3ff0e9a2b799", 0x816B3FF0E9A2B799ull, 'a', "ihb"},  // _0x816B3FF0E9A2B799
 {"N_0x81713d36eb4f689d", 0x81713D36EB4F689Dull, '-', "i"},  // _0x81713D36EB4F689D
 {"N_0x817b0652bb38d9c2", 0x817B0652BB38D9C2ull, '-', "i"},  // _0x817B0652BB38D9C2
 {"N_0x81850b13f1d13e85", 0x81850B13F1D13E85ull, 'v', "v"},  // _0x81850B13F1D13E85
@@ -3649,7 +3649,7 @@
 {"N_0x81cfd7c096d67a69", 0x81CFD7C096D67A69ull, 'b', "i"},  // _0x81CFD7C096D67A69
 {"N_0x81dae8386fd92b07", 0x81DAE8386FD92B07ull, '-', "eiiv"},  // _0x81DAE8386FD92B07
 {"N_0x81eb895a8f9063d0", 0x81EB895A8F9063D0ull, 'b', "iia"},  // _0x81EB895A8F9063D0
-{"N_0x81f5674876e7fb8d", 0x81F5674876E7FB8Dull, 'e', "hvvhiibaifei"},  // _0x81F5674876E7FB8D
+{"N_0x81f5674876e7fb8d", 0x81F5674876E7FB8Dull, 'e', "hvvhiibhifei"},  // _0x81F5674876E7FB8D
 {"N_0x81fc72d73621e286", 0x81FC72D73621E286ull, 'b', "vi"},  // _0x81FC72D73621E286
 {"N_0x82206bf62d26a401", 0x82206BF62D26A401ull, 'b', "e"},  // _0x82206BF62D26A401
 {"N_0x8220bb95272a44a8", 0x8220BB95272A44A8ull, '-', ""},  // _0x8220BB95272A44A8
@@ -3828,7 +3828,7 @@
 {"N_0x8ca0a2f245d5afb7", 0x8CA0A2F245D5AFB7ull, 'b', "ii"},  // _0x8CA0A2F245D5AFB7
 {"N_0x8cabc09d884f1d98", 0x8CABC09D884F1D98ull, '-', "ii"},  // _0x8CABC09D884F1D98
 {"N_0x8cafbb99dff17b5f", 0x8CAFBB99DFF17B5Full, 'a', "iib"},  // _0x8CAFBB99DFF17B5F
-{"N_0x8cb2bc12796d1755", 0x8CB2BC12796D1755ull, 'b', "eai"},  // _0x8CB2BC12796D1755
+{"N_0x8cb2bc12796d1755", 0x8CB2BC12796D1755ull, 'b', "eah"},  // _0x8CB2BC12796D1755
 {"N_0x8cc0baf364b79654", 0x8CC0BAF364B79654ull, 'e', "i"},  // _0x8CC0BAF364B79654
 {"N_0x8cc2e8fc66770666", 0x8CC2E8FC66770666ull, '-', ""},  // _0x8CC2E8FC66770666
 {"N_0x8cc3e571d2f493d1", 0x8CC3E571D2F493D1ull, '-', "ei"},  // _0x8CC3E571D2F493D1
@@ -4111,7 +4111,7 @@
 {"N_0x9bc489587f2faa6a", 0x9BC489587F2FAA6Aull, '-', "vfb"},  // _0x9BC489587F2FAA6A
 {"N_0x9bd692ef6b654cdc", 0x9BD692EF6B654CDCull, 'b', "iia"},  // _0x9BD692EF6B654CDC
 {"N_0x9bd7612f1564857b", 0x9BD7612F1564857Bull, 'b', "i"},  // _0x9BD7612F1564857B
-{"N_0x9bf5426069120b2a", 0x9BF5426069120B2Aull, 'e', "vfai"},  // _0x9BF5426069120B2A
+{"N_0x9bf5426069120b2a", 0x9BF5426069120B2Aull, 'e', "vfhi"},  // _0x9BF5426069120B2A
 {"N_0x9bfdbbccd9146ad2", 0x9BFDBBCCD9146AD2ull, '-', "i"},  // _0x9BFDBBCCD9146AD2
 {"N_0x9c03f8da7678f4d7", 0x9C03F8DA7678F4D7ull, '-', "b"},  // _0x9C03F8DA7678F4D7
 {"N_0x9c072e35609d58c4", 0x9C072E35609D58C4ull, '-', "eb"},  // _0x9C072E35609D58C4
@@ -4219,7 +4219,7 @@
 {"N_0xa1ea197b49682366", 0xA1EA197B49682366ull, '-', "b"},  // _0xA1EA197B49682366
 {"N_0xa1ecce88f4cc110f", 0xA1ECCE88F4CC110Full, 'b', "e"},  // _0xA1ECCE88F4CC110F
 {"N_0xa1f1dee0aedbd5cf", 0xA1F1DEE0AEDBD5CFull, '-', "ef"},  // _0xA1F1DEE0AEDBD5CF
-{"N_0xa209fc5638e6ae66", 0xA209FC5638E6AE66ull, '-', "aab"},  // _0xA209FC5638E6AE66
+{"N_0xa209fc5638e6ae66", 0xA209FC5638E6AE66ull, '-', "eb"},  // _0xA209FC5638E6AE66
 {"N_0xa2198ae3a7abee4b", 0xA2198AE3A7ABEE4Bull, 'b', "aa"},  // _0xA2198AE3A7ABEE4B
 {"N_0xa21a9b863500f9d0", 0xA21A9B863500F9D0ull, '-', "e"},  // _0xA21A9B863500F9D0
 {"N_0xa222228308f4b874", 0xA222228308F4B874ull, '-', "eb"},  // _0xA222228308F4B874
@@ -4346,7 +4346,7 @@
 {"N_0xa99153de76e59e09", 0xA99153DE76E59E09ull, '-', "i"},  // _0xA99153DE76E59E09
 {"N_0xa998f96c4c70f6a3", 0xA998F96C4C70F6A3ull, 'b', "i"},  // _0xA998F96C4C70F6A3
 {"N_0xa99ae56f6f8c13ab", 0xA99AE56F6F8C13ABull, '-', "ie"},  // _0xA99AE56F6F8C13AB
-{"N_0xa9b6118ca4c44e16", 0xA9B6118CA4C44E16ull, 'i', "aaaaaaaa"},  // _0xA9B6118CA4C44E16
+{"N_0xa9b6118ca4c44e16", 0xA9B6118CA4C44E16ull, 'i', "vvbbbb"},  // _0xA9B6118CA4C44E16
 {"N_0xa9e47cbabf8e33dd", 0xA9E47CBABF8E33DDull, '-', "b"},  // _0xA9E47CBABF8E33DD
 {"N_0xaa022c2daac91d0e", 0xAA022C2DAAC91D0Eull, '-', ""},  // _0xAA022C2DAAC91D0E
 {"N_0xaa05bd7bcc3e29c1", 0xAA05BD7BCC3E29C1ull, '-', "a"},  // _0xAA05BD7BCC3E29C1
@@ -4645,7 +4645,7 @@
 {"N_0xb97496400434a90c", 0xB97496400434A90Cull, '-', "eb"},  // _0xB97496400434A90C
 {"N_0xb9779fc2e144e599", 0xB9779FC2E144E599ull, '-', "ib"},  // _0xB9779FC2E144E599
 {"N_0xb97dfbc724bfcf47", 0xB97DFBC724BFCF47ull, '-', "i"},  // _0xB97DFBC724BFCF47
-{"N_0xb9874e62fb539c94", 0xB9874E62FB539C94ull, 'b', "a"},  // _0xB9874E62FB539C94
+{"N_0xb9874e62fb539c94", 0xB9874E62FB539C94ull, 'b', "h"},  // _0xB9874E62FB539C94
 {"N_0xb996fbf1b9cc5802", 0xB996FBF1B9CC5802ull, 'i', "i"},  // _0xB996FBF1B9CC5802
 {"N_0xb99a6a1a02bbbc84", 0xB99A6A1A02BBBC84ull, '-', "b"},  // _0xB99A6A1A02BBBC84
 {"N_0xb99ba0e3611effbb", 0xB99BA0E3611EFFBBull, '-', "ii"},  // _0xB99BA0E3611EFFBB
@@ -4951,7 +4951,7 @@
 {"N_0xc7ad452ee867fb7e", 0xC7AD452EE867FB7Eull, 'b', "if"},  // _0xC7AD452EE867FB7E
 {"N_0xc7ae675388554ff1", 0xC7AE675388554FF1ull, 'b', "ei"},  // _0xC7AE675388554FF1
 {"N_0xc7b5f53167c01bb2", 0xC7B5F53167C01BB2ull, 'b', "hib"},  // _0xC7B5F53167C01BB2
-{"N_0xc7e1919b2766ae15", 0xC7E1919B2766AE15ull, 'b', "eia"},  // _0xC7E1919B2766AE15
+{"N_0xc7e1919b2766ae15", 0xC7E1919B2766AE15ull, 'b', "eii"},  // _0xC7E1919B2766AE15
 {"N_0xc7eefe169f131b1b", 0xC7EEFE169F131B1Bull, '-', "ib"},  // _0xC7EEFE169F131B1B
 {"N_0xc805f4d4fabb1b87", 0xC805F4D4FABB1B87ull, 'i', "vfiii"},  // _0xC805F4D4FABB1B87
 {"N_0xc82c0a5eeac6e363", 0xC82C0A5EEAC6E363ull, '-', "i"},  // _0xC82C0A5EEAC6E363
@@ -4998,7 +4998,7 @@
 {"N_0xcab5b4fc7cb24446", 0xCAB5B4FC7CB24446ull, '-', "eevii"},  // _0xCAB5B4FC7CB24446
 {"N_0xcac43a3df62352dd", 0xCAC43A3DF62352DDull, 'b', "e"},  // _0xCAC43A3DF62352DD
 {"N_0xcac8b3fe410db19e", 0xCAC8B3FE410DB19Eull, 'a', "ehhai"},  // _0xCAC8B3FE410DB19E
-{"N_0xcac92f6c14265773", 0xCAC92F6C14265773ull, 'e', "vfaie"},  // _0xCAC92F6C14265773
+{"N_0xcac92f6c14265773", 0xCAC92F6C14265773ull, 'e', "vfhie"},  // _0xCAC92F6C14265773
 {"N_0xcaca84df879bf2d4", 0xCACA84DF879BF2D4ull, 'f', "i"},  // _0xCACA84DF879BF2D4
 {"N_0xcad100de1c1d6c98", 0xCAD100DE1C1D6C98ull, '-', "iib"},  // _0xCAD100DE1C1D6C98
 {"N_0xcad84a37ff790367", 0xCAD84A37FF790367ull, '-', "aa"},  // _0xCAD84A37FF790367
@@ -5016,7 +5016,7 @@
 {"N_0xcb698be5499aabe9", 0xCB698BE5499AABE9ull, '-', "b"},  // _0xCB698BE5499AABE9
 {"N_0xcb6dc38cd04024a4", 0xCB6DC38CD04024A4ull, 'b', "e"},  // _0xCB6DC38CD04024A4
 {"N_0xcb82c893e35be5b0", 0xCB82C893E35BE5B0ull, 'b', "a"},  // _0xCB82C893E35BE5B0
-{"N_0xcb8bc0376085add5", 0xCB8BC0376085ADD5ull, 'h', "iaaae"},  // _0xCB8BC0376085ADD5
+{"N_0xcb8bc0376085add5", 0xCB8BC0376085ADD5ull, 'h', "iaaaaa"},  // _0xCB8BC0376085ADD5
 {"N_0xcb8c91aa3cbcb939", 0xCB8C91AA3CBCB939ull, 'a', "eiiii"},  // _0xCB8C91AA3CBCB939
 {"N_0xcb938a84ada7aa53", 0xCB938A84ADA7AA53ull, 'a', "eiai"},  // _0xCB938A84ADA7AA53
 {"N_0xcb94482dd1e29278", 0xCB94482DD1E29278ull, '-', "eebb"},  // _0xCB94482DD1E29278
@@ -5141,7 +5141,7 @@
 {"N_0xd1850149dd0bae01", 0xD1850149DD0BAE01ull, 'b', "ea"},  // _0xD1850149DD0BAE01
 {"N_0xd19125f05c349a7d", 0xD19125F05C349A7Dull, '-', "i"},  // _0xD19125F05C349A7D
 {"N_0xd1acb47f05307118", 0xD1ACB47F05307118ull, 'b', "a"},  // _0xD1ACB47F05307118
-{"N_0xd1b461fc37233075", 0xD1B461FC37233075ull, 'b', "ea"},  // _0xD1B461FC37233075
+{"N_0xd1b461fc37233075", 0xD1B461FC37233075ull, 'b', "ei"},  // _0xD1B461FC37233075
 {"N_0xd1bbe23ba6fe756f", 0xD1BBE23BA6FE756Full, 'b', "i"},  // _0xD1BBE23BA6FE756F
 {"N_0xd1c9210493224fbf", 0xD1C9210493224FBFull, '-', "ef"},  // _0xD1C9210493224FBF
 {"N_0xd1cdef5332c972ab", 0xD1CDEF5332C972ABull, '-', "ebi"},  // _0xD1CDEF5332C972AB
@@ -5267,7 +5267,7 @@
 {"N_0xd7975cee62df45d9", 0xD7975CEE62DF45D9ull, 'b', "e"},  // _0xD7975CEE62DF45D9
 {"N_0xd7a983ae08cad2d6", 0xD7A983AE08CAD2D6ull, 'h', "e"},  // _0xD7A983AE08CAD2D6
 {"N_0xd7ba8774bea96b8f", 0xD7BA8774BEA96B8Full, '-', "e"},  // _0xD7BA8774BEA96B8F
-{"N_0xd7ca5ae9d45f5198", 0xD7CA5AE9D45F5198ull, 'b', "a"},  // _0xD7CA5AE9D45F5198
+{"N_0xd7ca5ae9d45f5198", 0xD7CA5AE9D45F5198ull, 'b', "h"},  // _0xD7CA5AE9D45F5198
 {"N_0xd7d7c7a6864e6652", 0xD7D7C7A6864E6652ull, '-', "e"},  // _0xD7D7C7A6864E6652
 {"N_0xd7d9ebb90af11f8f", 0xD7D9EBB90AF11F8Full, '-', ""},  // _0xD7D9EBB90AF11F8F
 {"N_0xd7e57470b7f6f964", 0xD7E57470B7F6F964ull, '-', "ib"},  // _0xD7E57470B7F6F964
@@ -5400,7 +5400,7 @@
 {"N_0xde8bef85898fc871", 0xDE8BEF85898FC871ull, '-', "bb"},  // _0xDE8BEF85898FC871
 {"N_0xdec439a6d9502cab", 0xDEC439A6D9502CABull, 'h', "a"},  // _0xDEC439A6D9502CAB
 {"N_0xdeca532ca1d5fd7e", 0xDECA532CA1D5FD7Eull, '-', "i"},  // _0xDECA532CA1D5FD7E
-{"N_0xdeda33888cce42e0", 0xDEDA33888CCE42E0ull, 'b', "a"},  // _0xDEDA33888CCE42E0
+{"N_0xdeda33888cce42e0", 0xDEDA33888CCE42E0ull, 'b', "h"},  // _0xDEDA33888CCE42E0
 {"N_0xdedaff13c9a5ff1f", 0xDEDAFF13C9A5FF1Full, 'b', "ia"},  // _0xDEDAFF13C9A5FF1F
 {"N_0xdee7a3a2ea5a5ad9", 0xDEE7A3A2EA5A5AD9ull, 'b', "e"},  // _0xDEE7A3A2EA5A5AD9
 {"N_0xdf17b6d96dba3049", 0xDF17B6D96DBA3049ull, '-', "iiiif"},  // _0xDF17B6D96DBA3049
@@ -5632,7 +5632,7 @@
 {"N_0xeaee5b3a3646abbf", 0xEAEE5B3A3646ABBFull, 'i', "ii"},  // _0xEAEE5B3A3646ABBF
 {"N_0xeaf13a1328424614", 0xEAF13A1328424614ull, 'b', "ea"},  // _0xEAF13A1328424614
 {"N_0xeaf7737205d063eb", 0xEAF7737205D063EBull, 'b', "iia"},  // _0xEAF7737205D063EB
-{"N_0xeafceb0e8164eabf", 0xEAFCEB0E8164EABFull, 'b', "a"},  // _0xEAFCEB0E8164EABF
+{"N_0xeafceb0e8164eabf", 0xEAFCEB0E8164EABFull, 'b', "h"},  // _0xEAFCEB0E8164EABF
 {"N_0xeb0e902b3edc3d5c", 0xEB0E902B3EDC3D5Cull, '-', "e"},  // _0xEB0E902B3EDC3D5C
 {"N_0xeb1a870a7237e037", 0xEB1A870A7237E037ull, '-', "i"},  // _0xEB1A870A7237E037
 {"N_0xeb259a73699446f5", 0xEB259A73699446F5ull, '-', "iiiibbfi"},  // _0xEB259A73699446F5
@@ -5736,7 +5736,7 @@
 {"N_0xef80ed90d5803629", 0xEF80ED90D5803629ull, '-', "e"},  // _0xEF80ED90D5803629
 {"N_0xef835089d65467a5", 0xEF835089D65467A5ull, '-', "i"},  // _0xEF835089D65467A5
 {"N_0xef99580478f91280", 0xEF99580478F91280ull, 'b', "e"},  // _0xEF99580478F91280
-{"N_0xefc0ec16e9c3227d", 0xEFC0EC16E9C3227Dull, '-', "eeav"},  // _0xEFC0EC16E9C3227D
+{"N_0xefc0ec16e9c3227d", 0xEFC0EC16E9C3227Dull, '-', "eeiv"},  // _0xEFC0EC16E9C3227D
 {"N_0xefd6db54b79843aa", 0xEFD6DB54B79843AAull, '-', "e"},  // _0xEFD6DB54B79843AA
 {"N_0xefd72b9234d304f3", 0xEFD72B9234D304F3ull, '-', "ei"},  // _0xEFD72B9234D304F3
 {"N_0xf003d3b9496d287e", 0xF003D3B9496D287Eull, '-', ""},  // _0xF003D3B9496D287E
@@ -5907,7 +5907,7 @@
 {"N_0xf96d675c5f6ac723", 0xF96D675C5F6AC723ull, '-', "eib"},  // _0xF96D675C5F6AC723
 {"N_0xf97551fbb528a0ae", 0xF97551FBB528A0AEull, 'b', "ia"},  // _0xF97551FBB528A0AE
 {"N_0xf99b968cfed35c94", 0xF99B968CFED35C94ull, 'b', "ih"},  // _0xF99B968CFED35C94
-{"N_0xf9a6fcbe6c5ebdec", 0xF9A6FCBE6C5EBDECull, '-', "eiaiii"},  // _0xF9A6FCBE6C5EBDEC
+{"N_0xf9a6fcbe6c5ebdec", 0xF9A6FCBE6C5EBDECull, '-', "eihiii"},  // _0xF9A6FCBE6C5EBDEC
 {"N_0xf9b42c6f01a39e88", 0xF9B42C6F01A39E88ull, 'b', "b"},  // _0xF9B42C6F01A39E88
 {"N_0xf9c7b0603c5413b9", 0xF9C7B0603C5413B9ull, '-', "i"},  // _0xF9C7B0603C5413B9
 {"N_0xf9d89f596fc8a650", 0xF9D89F596FC8A650ull, '-', "iiiiibii"},  // _0xF9D89F596FC8A650
@@ -6027,7 +6027,7 @@
 {"NavmeshActivateSwap", 0x26DEA6ED83CCB00Bull, 'i', "a"},  // _NAVMESH_ACTIVATE_SWAP
 {"NavmeshClearRequestedPath", 0x00888BD299E44E1Eull, 'b', "i"},  // _NAVMESH_CLEAR_REQUESTED_PATH
 {"NavmeshDeactivateSwap", 0xFC4479F9AD84683Dull, 'i', "a"},  // _NAVMESH_DEACTIVATE_SWAP
-{"NavmeshIsSwapActive", 0xEA91A0BBA53F6BB3ull, 'b', "a"},  // _NAVMESH_IS_SWAP_ACTIVE
+{"NavmeshIsSwapActive", 0xEA91A0BBA53F6BB3ull, 'b', "h"},  // _NAVMESH_IS_SWAP_ACTIVE
 {"NavmeshRequestPath", 0x5DBFBFC6CB70DEE3ull, 'i', "evvi"},  // NAVMESH_REQUEST_PATH
 {"NavmeshRequestedPathNumWaypoints", 0xF8FC2DD02B8F8DA1ull, 'i', "i"},  // _NAVMESH_REQUESTED_PATH_NUM_WAYPOINTS
 {"NavmeshRequestedPathQueryStatus", 0x11DD6E37C5F07D09ull, 'h', "i"},  // _NAVMESH_REQUESTED_PATH_QUERY_STATUS
@@ -6140,7 +6140,7 @@
 {"RemoveAllProjectilesOfType", 0x2E5EA8FE0EB8929Eull, '-', "hb"},  // REMOVE_ALL_PROJECTILES_OF_TYPE
 {"RemoveAllShockingEvents", 0xD546F23B2B85E973ull, '-', "b"},  // REMOVE_ALL_SHOCKING_EVENTS
 {"RemoveAllShockingEventsOfType", 0xAC7B6F4BEE778C22ull, '-', "hb"},  // REMOVE_ALL_SHOCKING_EVENTS_OF_TYPE
-{"RemoveAllStickyBombsFromEntity", 0x47D536F28EAECA0Bull, '-', "aa"},  // REMOVE_ALL_STICKY_BOMBS_FROM_ENTITY
+{"RemoveAllStickyBombsFromEntity", 0x47D536F28EAECA0Bull, '-', "e"},  // REMOVE_ALL_STICKY_BOMBS_FROM_ENTITY
 {"RemoveAmbientAvoidanceRestriction", 0xF4D6BEFD8B3D4C23ull, '-', "i"},  // _REMOVE_AMBIENT_AVOIDANCE_RESTRICTION
 {"RemoveAnimDict", 0xAC5CC2B9B89CEBAFull, '-', "i"},  // REMOVE_ANIM_DICT
 {"RemoveAnimSet", 0x8FBDCB9F60CB7219ull, '-', "i"},  // REMOVE_ANIM_SET
@@ -6156,7 +6156,7 @@
 {"RemoveEntityFromEntityMask", 0x800ACB87A9587917ull, '-', "e"},  // _REMOVE_ENTITY_FROM_ENTITY_MASK
 {"RemoveFromItemset", 0x4BD623DB3A455BCDull, '-', "ii"},  // REMOVE_FROM_ITEMSET
 {"RemoveGroup", 0x89508FAC714D096Full, '-', "e"},  // REMOVE_GROUP
-{"RemoveIpl", 0x4BFEB469A5C1A308ull, '-', "a"},  // REMOVE_IPL
+{"RemoveIpl", 0x4BFEB469A5C1A308ull, '-', "h"},  // REMOVE_IPL
 {"RemoveModelHide", 0x8909DEC5C0C7567Aull, '-', "vfhb"},  // REMOVE_MODEL_HIDE
 {"RemoveModelSwap", 0x5EB347E87DB1E3D9ull, '-', "vfhhb"},  // REMOVE_MODEL_SWAP
 {"RemoveMotionTypeAsset", 0xBB6F93202184D4BEull, '-', "he"},  // _REMOVE_MOTION_TYPE_ASSET
@@ -6409,7 +6409,7 @@
 {"SetEntityOnlyDamagedByPlayer", 0xCF6A2BCFB8CA6797ull, '-', "eb"},  // SET_ENTITY_ONLY_DAMAGED_BY_PLAYER
 {"SetEntityOnlyDamagedByRelationshipGroup", 0x0F522EFB93E0955Dull, '-', "ebh"},  // SET_ENTITY_ONLY_DAMAGED_BY_RELATIONSHIP_GROUP
 {"SetEntityProofs", 0x9076F4470511F663ull, '-', "eib"},  // SET_ENTITY_PROOFS
-{"SetEntityRecordsCollisions", 0xA209FC5638E6AE66ull, '-', "aab"},  // SET_ENTITY_RECORDS_COLLISIONS
+{"SetEntityRecordsCollisions", 0xA209FC5638E6AE66ull, '-', "eb"},  // SET_ENTITY_RECORDS_COLLISIONS
 {"SetEntityRenderScorched", 0x9FBD092A5F0B2ED2ull, '-', "eb"},  // SET_ENTITY_RENDER_SCORCHED
 {"SetEntityRotation", 0x0121BBE16337CEB2ull, '-', "evib"},  // SET_ENTITY_ROTATION
 {"SetEntityRotationParallelToLine", 0xAC03F3022BA44764ull, '-', "evvb"},  // _SET_ENTITY_ROTATION_PARALLEL_TO_LINE
@@ -6738,7 +6738,7 @@
 {"SetVehicleDoorShut", 0xE02F15F695C3DB46ull, '-', "eib"},  // SET_VEHICLE_DOOR_SHUT
 {"SetVehicleDoorsLocked", 0xF8A2AA2669087595ull, '-', "ei"},  // SET_VEHICLE_DOORS_LOCKED
 {"SetVehicleDoorsLockedForAllPlayers", 0x56B70723DC7E6882ull, '-', "eb"},  // SET_VEHICLE_DOORS_LOCKED_FOR_ALL_PLAYERS
-{"SetVehicleDoorsLockedForPlayer", 0x047290F0CA65715Eull, '-', "aaab"},  // SET_VEHICLE_DOORS_LOCKED_FOR_PLAYER
+{"SetVehicleDoorsLockedForPlayer", 0x047290F0CA65715Eull, '-', "eib"},  // SET_VEHICLE_DOORS_LOCKED_FOR_PLAYER
 {"SetVehicleDoorsShut", 0xA4EE0DA55B00329Bull, '-', "eb"},  // SET_VEHICLE_DOORS_SHUT
 {"SetVehicleEngineCanDegrade", 0x58E3D977B71B3EC8ull, '-', "eb"},  // SET_VEHICLE_ENGINE_CAN_DEGRADE
 {"SetVehicleEngineHealth", 0x74B9AB107423A466ull, '-', "ef"},  // SET_VEHICLE_ENGINE_HEALTH
@@ -6788,7 +6788,7 @@
 {"SetVehicleReduceGrip", 0x119635536CC86D8Eull, '-', "eb"},  // SET_VEHICLE_REDUCE_GRIP
 {"SetVehicleRoadLinkForced", 0x29FD7AC33D19D987ull, '-', "evv"},  // _SET_VEHICLE_ROAD_LINK_FORCED
 {"SetVehicleSearchlight", 0x656F4E4D7BF52DB0ull, '-', "ebbb"},  // SET_VEHICLE_SEARCHLIGHT
-{"SetVehicleShootAtTarget", 0x99A4C19248641873ull, '-', "eeebb"},  // SET_VEHICLE_SHOOT_AT_TARGET
+{"SetVehicleShootAtTarget", 0x99A4C19248641873ull, '-', "eevbb"},  // SET_VEHICLE_SHOOT_AT_TARGET
 {"SetVehicleSiren", 0xBF8DB1700AE93DC1ull, '-', "eb"},  // SET_VEHICLE_SIREN
 {"SetVehicleStaysFrozenWhenCleanedUp", 0x1F7F88DEDC5C5479ull, '-', "eb"},  // SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP
 {"SetVehicleSteerBias", 0x1611B03C7B2551EEull, '-', "ef"},  // SET_VEHICLE_STEER_BIAS
@@ -6818,7 +6818,7 @@
 {"SetWhistleConfigForPed", 0x7439640C669C97E5ull, '-', "eif"},  // _SET_WHISTLE_CONFIG_FOR_PED
 {"SetWindDirection", 0xA0A82DD5D52BBF6Eull, '-', "f"},  // SET_WIND_DIRECTION
 {"SetWindSpeed", 0x23FB56602FF3D27Dull, '-', "f"},  // SET_WIND_SPEED
-{"Settimera", 0x0DBE8AFEE93E1FA1ull, '-', "a"},  // SETTIMERA
+{"Settimera", 0x0DBE8AFEE93E1FA1ull, '-', "i"},  // SETTIMERA
 {"ShakeCam", 0x2FAF2B180658430Aull, '-', "iif"},  // SHAKE_CAM
 {"ShakeCinematicCam", 0x5C4C3EF3514BE106ull, '-', "if"},  // SHAKE_CINEMATIC_CAM
 {"ShakeGameplayCam", 0xAFADFAD6264CE4B9ull, '-', "if"},  // SHAKE_GAMEPLAY_CAM
@@ -6854,15 +6854,15 @@
 {"SpecialAbilitySetDisabled", 0x10FE878A519C8447ull, '-', "eib"},  // _SPECIAL_ABILITY_SET_DISABLED
 {"StartEntityFire", 0x5BB297DD3B238BE7ull, '-', "efii"},  // START_ENTITY_FIRE
 {"StartExpensiveSynchronousShapeTestLosProbe", 0x5CE1AA79C886F927ull, 'i', "vviei"},  // START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE
-{"StartNewScriptWithNameHash", 0x5ACCC56D14E3983Cull, 'h', "haia"},  // START_NEW_SCRIPT_WITH_NAME_HASH
+{"StartNewScriptWithNameHash", 0x5ACCC56D14E3983Cull, 'h', "hhia"},  // START_NEW_SCRIPT_WITH_NAME_HASH
 {"StartPetrolTrailDecals", 0xAFB0FFCEB90DB929ull, '-', "if"},  // START_PETROL_TRAIL_DECALS
 {"StartPlayerTeleport", 0xA12259A42077DD3Aull, '-', "ivfbbbbbb"},  // START_PLAYER_TELEPORT
-{"StartScriptFire", 0xFBAFC777947C9E81ull, 'i', "vfafi"},  // START_SCRIPT_FIRE
+{"StartScriptFire", 0xFBAFC777947C9E81ull, 'i', "vfhfi"},  // START_SCRIPT_FIRE
 {"StartShapeTestBox", 0x3BBFE2E701B99E9Dull, 'i', "vvviiei"},  // START_SHAPE_TEST_BOX
 {"StartShapeTestCapsule", 0x7075537FD7A862E4ull, 'i', "vvfiei"},  // START_SHAPE_TEST_CAPSULE
 {"StartShapeTestLosProbe", 0xC22B06F181160A27ull, 'i', "vviei"},  // START_SHAPE_TEST_LOS_PROBE
 {"StartShapeTestSweptSphere", 0xF608CDCF55A4837Cull, 'i', "vvfiei"},  // START_SHAPE_TEST_SWEPT_SPHERE
-{"StartTaskItemInteraction", 0xF9A6FCBE6C5EBDECull, '-', "eiaiii"},  // START_TASK_ITEM_INTERACTION
+{"StartTaskItemInteraction", 0xF9A6FCBE6C5EBDECull, '-', "eihiii"},  // START_TASK_ITEM_INTERACTION
 {"StartVehicleAlarm", 0x8CE5AE8F25EDCFF7ull, '-', "e"},  // START_VEHICLE_ALARM
 {"StatIdGetBool", 0x518C0B70EE4A192Dull, 'b', "aa"},  // STAT_ID_GET_BOOL
 {"StatIdGetDate", 0x870F945DF6893C47ull, 'b', "aai"},  // STAT_ID_GET_DATE
@@ -6952,7 +6952,7 @@
 {"TaskFollowWaypointRecordingAdvanced", 0x3E6435ADF303EC14ull, '-', "eaaaaaaaaaaaa"},  // TASK_FOLLOW_WAYPOINT_RECORDING_ADVANCED
 {"TaskForceFireAtEntityWhileAiming", 0xCE08AD99DBE913D0ull, '-', "eeiib"},  // _TASK_FORCE_FIRE_AT_ENTITY_WHILE_AIMING
 {"TaskForceMotionState", 0x0010E854B0FA91E5ull, '-', "ehb"},  // TASK_FORCE_MOTION_STATE
-{"TaskGoStraightToCoord", 0xB0E190742894A84Bull, '-', "effffaiaffi"},  // TASK_GO_STRAIGHT_TO_COORD
+{"TaskGoStraightToCoord", 0xB0E190742894A84Bull, '-', "evfiff"},  // TASK_GO_STRAIGHT_TO_COORD
 {"TaskGoStraightToCoordRelativeToEntity", 0x1FBF2ED19E1C9F48ull, '-', "eevfii"},  // TASK_GO_STRAIGHT_TO_COORD_RELATIVE_TO_ENTITY
 {"TaskGoToCoordAndAimAtHatedEntitiesNearCoord", 0xE14CCE035AAAB87Full, '-', "evvffiih"},  // TASK_GO_TO_COORD_AND_AIM_AT_HATED_ENTITIES_NEAR_COORD
 {"TaskGoToCoordAnyMeans", 0x8705C177A43BB734ull, '-', "evfebhf"},  // TASK_GO_TO_COORD_ANY_MEANS
@@ -6981,7 +6981,7 @@
 {"TaskLeadAndConverse", 0xCC398F7355E68EE2ull, '-', "eeaaaaaaaaaaaaaaaabfffff"},  // TASK_LEAD_AND_CONVERSE
 {"TaskLeaveAnyVehicle", 0xC090DDB8AFB2AB20ull, '-', "eii"},  // TASK_LEAVE_ANY_VEHICLE
 {"TaskLeaveVehicle", 0x5B6F41FD2C24319Eull, '-', "eeieai"},  // TASK_LEAVE_VEHICLE
-{"TaskLookAtEntity", 0x794E332BFAC1C285ull, '-', "eaaibia"},  // TASK_LOOK_AT_ENTITY
+{"TaskLookAtEntity", 0x794E332BFAC1C285ull, '-', "eeibii"},  // TASK_LOOK_AT_ENTITY
 {"TaskMelee", 0x4C72E4F5B7D3662Full, 'i', "a"},  // TASK_MELEE
 {"TaskOpenVehicleDoor", 0x5B775F9D69A86E56ull, '-', "eeiif"},  // TASK_OPEN_VEHICLE_DOOR
 {"TaskParachute", 0x68117E542D0E3AC3ull, '-', "ebb"},  // TASK_PARACHUTE
@@ -6996,7 +6996,7 @@
 {"TaskPlantBomb", 0x77F8B2C300962D33ull, '-', "evi"},  // TASK_PLANT_BOMB
 {"TaskPolice", 0xA3F46D34A1C2DB17ull, 'b', "eb"},  // TASK_POLICE
 {"TaskPutPedDirectlyIntoCover", 0x941E0131BE8DC6C1ull, '-', "evibfbbibbb"},  // TASK_PUT_PED_DIRECTLY_INTO_COVER
-{"TaskPutPedDirectlyIntoCoverFromCoords", 0x460656842075A7AAull, '-', "eeevvibabbibbb"},  // _TASK_PUT_PED_DIRECTLY_INTO_COVER_FROM_COORDS
+{"TaskPutPedDirectlyIntoCoverFromCoords", 0x460656842075A7AAull, '-', "eevvvibabbibbb"},  // _TASK_PUT_PED_DIRECTLY_INTO_COVER_FROM_COORDS
 {"TaskPutPedDirectlyIntoGrapple", 0x776285A45FA0C0DFull, '-', "i"},  // TASK_PUT_PED_DIRECTLY_INTO_GRAPPLE
 {"TaskPutPedDirectlyIntoMelee", 0x789001C6E3932EB5ull, '-', "i"},  // TASK_PUT_PED_DIRECTLY_INTO_MELEE
 {"TaskRappelFromHeli", 0xED06E9B6F696C4FCull, '-', "ef"},  // TASK_RAPPEL_FROM_HELI
@@ -7016,11 +7016,11 @@
 {"TaskStartScenarioInPlace2", 0xD3102DEA56E81C60ull, '-', "eeaibfb"},  // _TASK_START_SCENARIO_IN_PLACE_2
 {"TaskStartScenarioInPlaceHash", 0xEDD6EAB0ADB4ABC9ull, '-', "ehibhfb"},  // TASK_START_SCENARIO_IN_PLACE_HASH
 {"TaskStayInCover", 0xA3AE83F2BD1CAD11ull, '-', "e"},  // TASK_STAY_IN_COVER
-{"TaskSwapFishingBait", 0x58D8DD25D3D753CFull, '-', "eia"},  // TASK_SWAP_FISHING_BAIT
+{"TaskSwapFishingBait", 0x58D8DD25D3D753CFull, '-', "eih"},  // TASK_SWAP_FISHING_BAIT
 {"TaskTurnPedToFaceCoord", 0xF53C7A8EE2256CF5ull, '-', "evi"},  // TASK_TURN_PED_TO_FACE_COORD
 {"TaskTurnPedToFaceEntity", 0xEEACAC53A52DC2BFull, '-', "eeifff"},  // TASK_TURN_PED_TO_FACE_ENTITY
 {"TaskTurnToFaceClosestPed", 0x2422C90D7BE86BE6ull, '-', "effi"},  // TASK_TURN_TO_FACE_CLOSEST_PED
-{"TaskUseNearestScenarioChainToCoord", 0x818FD74C6025E4C2ull, '-', "eefibbb"},  // TASK_USE_NEAREST_SCENARIO_CHAIN_TO_COORD
+{"TaskUseNearestScenarioChainToCoord", 0x818FD74C6025E4C2ull, '-', "evfibbb"},  // TASK_USE_NEAREST_SCENARIO_CHAIN_TO_COORD
 {"TaskUseNearestScenarioToCoord", 0x9991D4F1CDD40215ull, '-', "evfibbbb"},  // TASK_USE_NEAREST_SCENARIO_TO_COORD
 {"TaskUseNearestScenarioToCoordWarp", 0xC094893CA71D1F0Dull, '-', "evfibbbb"},  // TASK_USE_NEAREST_SCENARIO_TO_COORD_WARP
 {"TaskUseScenarioPoint", 0xB4957DE3332519CDull, '-', "eeiibbhbfbb"},  // TASK_USE_SCENARIO_POINT

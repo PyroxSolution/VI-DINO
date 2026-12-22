@@ -107,26 +107,48 @@ for them, as untrusted.
   (files, start, stop, events, state, convars) is ignored, both in `vidino.cpp` and in the script host.
 - **Natives.** `Citizen.InvokeNative` calls only natives in the client's table (`natives_fivem.inc`), with the
   table's argument types; an unknown id is an error. The table types an argument as int, hash, float, bool,
-  entity, vector3 or *any*, and *any* may be a value, a string or a pointer: the table cannot say which. So for
-  *any*, a pointer is only one the client made itself: a string (copied into a buffer of its own first, with spare
-  room) or `Citizen.PointerValueInt()`, `PointerValueIntInitialized(v)`, `PointerValueFloat()`,
-  `PointerValueFloatInitialized(v)`, `PointerValueVector()` or `PointerValueEntity()`, whose values after the call
-  come back as extra results, as in FiveM. `PointerValueEntity()` is VI-DINO's own: an entity written through a
-  pointer is a 16-byte reference in GTA VI, and comes back as a handle (`PointerValueInt()` would give 4 bytes
-  of it). A plain integer is a value, cut to its low 32 bits, as the game's script values are. A string result
-  (`Citizen.ResultAsString()` on an *any* result) is read only from committed, readable memory, at most 4 KB.
-  FiveM's scripts leave output pointers out, because its runtime makes them. The client does the same for the natives
-  whose pointers it knows from calling them itself, and for two that ox_lib calls and that give no result, so they can
-  only write it, `GetModelDimensions` and `GetVehicleColours` (`kPointerParams` in `client/scripts.cpp`): what the
-  script gives there is never taken for an address, and what the game wrote comes back as extra results.
+  entity, vector3 or *any*, and *any* may be a value, a string or a pointer: the table cannot say which. For every
+  named native that has one, `client/natives_any.inc` does, so an address the game gets is always one the client made:
+  - **The game writes there** (`GetStreetNameAtCoord`, `GetWaterHeight`, `GetPosixTime`...): a script leaves the
+    argument out, as in FiveM, whose runtime makes these pointers. What the game wrote comes back as one more result.
+  - **The game reads it and clears it** (`SetEntityAsNoLongerNeeded` and its kin, `DeleteMissionTrain`,
+    `OpenSequenceTask`, `ClearSequenceTask`): a script gives the number, as in FiveM. An entity is a 16-byte
+    reference in GTA VI, so the game gets the address of one, never the handle; for an entity that is not there it is
+    not asked.
+  - **A text** goes as a copy in a buffer of the client's own, with spare room. A number becomes its text, as in FiveM.
+  - **A list or a structure of the game's, or something that is not known**: a Lua error, `<native> is not available:
+    <why>`, before the game is called. An address of the wrong size would have the game write past it. These are 122
+    natives, `GetPedNearbyVehicles`, `NetworkHandleFromPlayer`, `PlayPedAmbientSpeechNative` and `SetAmmoInClip` among
+    them; [NATIVES.md](NATIVES.md#untyped-any-arguments) has the lists.
+  - **Something nobody has said what it is**, in `CreateScenarioPointHash` and its `AttachedToEntity`, which scripts
+    use in the game without trouble: the game gets what the script gives, as from a native without a name (below).
 
-  **Limits.** Cutting integers to 32 bits keeps a script from naming addresses above 4 GB (where the game's image is
-  loaded), but an address below 4 GB can still be passed to a native that takes a pointer typed
-  *any*, and a native's *any* result is still given to the script as a number (which can be an address). A
-  native that writes through a pointer more than a string's spare room (64 bytes) can still write past it. Which
-  natives take pointers is not in the table, and only a few are in `kPointerParams`; typing them all would close
-  this. It is not only about untrusted scripts: with `GetCurrentPedWeapon(ped, true)`, which any FiveM script may call,
-  the game wrote at address 1 and froze.
+  The types come from three public sources, compared one by one: the signatures of gta6.gg's GTA VI catalogue, those
+  that FiveM and alloc8or publish for the older games, and the number of values GTA VI's own scripts pass. Where they do
+  not agree, the native is refused. `scripts_test --pointer-test` goes through the whole table: it fails for a named
+  native with an *any* that has no row, and calls each one with nothing, booleans, numbers and text, against a game that
+  checks every address.
+
+  For a native without a name (`N_0x...`) nothing is known, so there a pointer is only one the script asks for: a
+  string, or `Citizen.PointerValueInt()`, `PointerValueIntInitialized(v)`, `PointerValueFloat()`,
+  `PointerValueFloatInitialized(v)`, `PointerValueVector()` or `PointerValueEntity()`, whose values after the call
+  come back as extra results, as in FiveM. They still work in a named native too. `PointerValueEntity()` is VI-DINO's
+  own: an entity written through a pointer is a 16-byte reference in GTA VI, and comes back as a handle. A plain
+  integer is a value, cut to its low 32 bits, as the game's script values are. A string result
+  (`Citizen.ResultAsString()` on an *any* result) is read only from committed, readable memory, at most 4 KB.
+
+  The same comparison corrected 59 rows of the table (`param_types` in `tools/natives_vidino_names.json`): places taken
+  for an entity (`GetClosestObjectOfType`), entities taken for a place (`GetEntitySpeedVector`), 64-bit hashes with no
+  type, whose text went as an address (`RemoveIpl`), and `TaskGoStraightToCoord`, whose cells are a structure: it takes
+  FiveM's arguments, and the client packs them (`client/gostraight.h`).
+
+  **Limits.** The types are from signatures: the pointers that this client also uses itself have been seen in the game,
+  most of the others have not. For the natives without a name, cutting integers to 32 bits keeps a script from naming
+  addresses above 4 GB (where the game's image is loaded), but an address below 4 GB can still be passed where the
+  native takes a pointer, and a native that writes more than a string's spare room (64 bytes) can write past it. A
+  native's *any* result is given to the script as a number (which can be an address). It is not only about
+  untrusted scripts: before the client knew these pointers, `GetCurrentPedWeapon(ped, true)`, which any FiveM script may
+  call, had the game write at address 1, and it froze.
 
 ### JavaScript
 

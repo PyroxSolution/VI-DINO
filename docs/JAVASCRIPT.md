@@ -144,6 +144,9 @@ FiveM's client JS API.
   VI-DINO's own (`PlayerPedId`, `GetPlayerServerId`, `CreateVehicle`...).
   - `GetEntityCoords(PlayerPedId(), false)` gives `[x, y, z]`.
   - `Citizen.invokeNative(hash, ...)` calls a native by its hash.
+  - What a native writes through an address is left out, and is one more result, as in Lua
+    ([NATIVES.md](NATIVES.md#untyped-any-arguments)). Several results are an array:
+    `const [street, crossing] = GetStreetNameAtCoord(x, y, z)`.
   - A native is looked up the first time a script uses its name. A name that is none is `undefined`.
 - **NUI** through the Lua functions of the same names: `SendNUIMessage`, `RegisterNUICallback`,
   `RegisterNuiCallbackType` with `on('__cfx_nui:name', (data, cb) => ...)`, and `SetNuiFocus`.
