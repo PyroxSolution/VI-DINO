@@ -668,6 +668,11 @@ impl Runtime {
         self.db.lock().unwrap().set_strict(on);
     }
 
+    /// What the database is called for a resource that asks (db.rs, `set_name`). Before any resource starts.
+    pub fn set_db_name(&mut self, name: &str) {
+        self.db.lock().unwrap().set_name(name);
+    }
+
     fn lua_of(vms: &Arc<Mutex<Vec<Vm>>>, res: &str) -> Option<Lua> {
         vms.lock().unwrap().iter().find(|v| v.name == res).map(|v| v.lua.clone())
     }

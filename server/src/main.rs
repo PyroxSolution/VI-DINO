@@ -498,6 +498,11 @@ fn load_resources(o: &Opts, core: &mut Core, public: &mut Vec<(String, String)>,
         rt.set_db_strict(false);
         log("database: vidino_db_strict off: a resource's SQL may ATTACH other files, VACUUM, load extensions and read every resource's KVP (vimp_kvp)");
     }
+    // SQLite needs no connection string, but a resource looks for its tables in the database that it names: qb-core lets
+    // nobody in until it finds `bans` there.
+    if let Some(name) = loaded.convars.get("mysql_connection_string").and_then(|c| vidino_server::db::database_in(&c.0)) {
+        rt.set_db_name(&name);
+    }
     let mut s = Scripts { rt, mgr: Manager::new(root, Vec::new()) };
     s.mgr.publish_catalog(&mut s.rt);
     for l in cfg.ignored.iter().filter(|l| is_ace(l)) {
@@ -1511,6 +1516,30 @@ mod resource_lifecycle_tests {
         assert!(s.rt.command("probe", 0));
         assert_eq!(s.rt.convar("exported").as_deref(), Some("false"));
         fs::remove_dir_all(root).unwrap();
+    }
+
+    /// qb-core's way to know whether its tables are there: under the name of the database in server.cfg.
+    #[test]
+    fn a_resource_finds_its_table_under_the_name_in_the_connection_string() {
+        for (line, asked, found) in [
+            ("set mysql_connection_string \"mysql://nobody:nothing@127.0.0.1/my_server?charset=utf8mb4\"", "my_server", "1"),
+            ("set mysql_connection_string \"server=127.0.0.1;userid=nobody;database=my_server\"", "my_server", "1"),
+            ("set mysql_connection_string \"mysql://nobody@127.0.0.1/another\"", "my_server", "0"),
+            ("", "vidino", "1"),
+        ] {
+            let root = std::env::temp_dir().join(format!("vidino-db-name-{}", std::process::id()));
+            resource(&root, "core", "", &format!(r#"
+                VidinoDbQuery('CREATE TABLE bans (id INT AUTO_INCREMENT PRIMARY KEY)')
+                local rows = VidinoDbQuery('SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = "bans"', {{ '{asked}' }})
+                SetConvar('found', tostring(#rows))
+            "#));
+            let file = root.join("server.cfg");
+            fs::write(&file, format!("set vidino_db off\n{line}\nensure core\n")).unwrap();
+            let opts = Opts { json: false, resource_doctor: false, cfg: Some(ServerCfg::load(&file).unwrap()), cfg_path: Some(file.to_str().unwrap().into()), resources: None, health_port: None, master: None };
+            let s = load_resources(&opts, &mut Core::new(Config::default()), &mut Vec::new(), Instant::now()).unwrap();
+            assert_eq!(s.rt.convar("found").as_deref(), Some(found), "{line}");
+            fs::remove_dir_all(root).unwrap();
+        }
     }
 
     /// StartResource and StopResource: while server.cfg is being read, and later, with the parts that follow a resource.

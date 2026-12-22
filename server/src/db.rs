@@ -6,8 +6,9 @@
 //!   resources are written for MySQL through oxmysql, so the common MySQL forms are turned into SQLite's
 //!   (`translate`): `AUTO_INCREMENT`, `ENGINE=`, `KEY idx (...)` inside CREATE TABLE, `INSERT IGNORE`,
 //!   `ON DUPLICATE KEY UPDATE ... VALUES(x)`, `enum(...)`, `current_timestamp()`, `COMMENT '...'` (in CREATE and
-//!   ALTER TABLE), the backslash escapes in strings (`\\`, `\'`, `\n`...); and `NOW()`, `UNIX_TIMESTAMP()`,
-//!   `CURDATE()` and `RAND()` are functions here.
+//!   ALTER TABLE), the backslash escapes in strings (`\\`, `\'`, `\n`...); `NOW()`, `UNIX_TIMESTAMP()`,
+//!   `CURDATE()`, `RAND()` and `DATABASE()` are functions here; and `INFORMATION_SCHEMA.TABLES` and `.COLUMNS` are
+//!   views of SQLite's own lists (`CATALOGUE`).
 //!
 //! The queries run on the server's loop, one at a time: SQLite on a local disk answers in microseconds, and
 //! nothing else writes the file (WAL, synchronous NORMAL: a crash of the machine may lose the last moment's writes,
@@ -33,7 +34,7 @@ use rusqlite::Connection;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 pub struct Db {
     conn: Connection,
@@ -42,6 +43,34 @@ pub struct Db {
     scripts: Arc<AtomicBool>,
     /// What a resource's SQL may not do is refused (vidino_db_strict, on by default; see the top of this file).
     strict: Arc<AtomicBool>,
+    /// What `DATABASE()` and `TABLE_SCHEMA` say (`set_name`).
+    name: Arc<Mutex<String>>,
+}
+
+/// MySQL's `INFORMATION_SCHEMA.TABLES` and `.COLUMNS`, where a resource asks whether a table or a column is there: views
+/// of SQLite's own lists, in a database in memory with that name. Names compare in any case, as in MySQL. A column's
+/// type is the one it has here: an AUTO_INCREMENT one is an `integer`, an `enum(...)` a `text`.
+const CATALOGUE: &str = "
+    ATTACH ':memory:' AS information_schema;
+    CREATE VIEW information_schema.tables AS
+        SELECT DATABASE() COLLATE NOCASE AS TABLE_SCHEMA, name COLLATE NOCASE AS TABLE_NAME, iif(type = 'view', 'VIEW', 'BASE TABLE') AS TABLE_TYPE
+        FROM pragma_table_list WHERE schema = 'main' AND name NOT LIKE 'sqlite#_%' ESCAPE '#' AND name <> 'vimp_kvp';
+    CREATE VIEW information_schema.columns AS
+        SELECT t.TABLE_SCHEMA, t.TABLE_NAME, c.name COLLATE NOCASE AS COLUMN_NAME, c.cid + 1 AS ORDINAL_POSITION, c.dflt_value AS COLUMN_DEFAULT,
+            iif(c.\"notnull\" OR c.pk, 'NO', 'YES') AS IS_NULLABLE, lower(c.type) AS COLUMN_TYPE,
+            lower(iif(instr(c.type, '('), substr(c.type, 1, instr(c.type, '(') - 1), c.type)) AS DATA_TYPE
+        FROM tables AS t JOIN pragma_table_info(t.TABLE_NAME, 'main') AS c;";
+/// What the database is called when no connection string says (`set_name`).
+const NAME: &str = "vidino";
+
+/// The name of the database in a `mysql_connection_string` of oxmysql's: `mysql://user:password@host:3306/name?options`,
+/// or `host=127.0.0.1;user=root;database=name` (`db=` too).
+pub fn database_in(connection: &str) -> Option<String> {
+    let name = match connection.split_once("://") {
+        Some((_, rest)) => rest.split_once('/')?.1.split(['?', '#']).next()?,
+        None => connection.split(';').filter_map(|o| o.split_once('=')).find(|(k, _)| matches!(k.trim().to_ascii_lowercase().as_str(), "database" | "db"))?.1,
+    };
+    Some(name.trim().to_string()).filter(|n| !n.is_empty())
 }
 
 /// The table every resource's KVP is in: reached only through KVP, never by a resource's SQL.
@@ -176,7 +205,9 @@ impl Db {
              PRIMARY KEY (resource, key)) WITHOUT ROWID",
         )
         .map_err(e)?;
-        mysql_functions(&conn).map_err(e)?;
+        let name = Arc::new(Mutex::new(NAME.to_string()));
+        mysql_functions(&conn, &name).map_err(e)?;
+        conn.execute_batch(CATALOGUE).map_err(e)?;
         let (scripts, strict) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(true)));
         let mut conn = conn;
         let (sc, st) = (scripts.clone(), strict.clone());
@@ -188,9 +219,16 @@ impl Db {
             }
         }))
         .map_err(e)?;
-        // No other database file at all (ATTACH, and VACUUM, which attaches one), whoever asks.
+        // No other database file at all (ATTACH, and VACUUM, which attaches one), whoever asks: the one in CATALOGUE is
+        // in memory, and in already.
         conn.set_limit(Limit::SQLITE_LIMIT_ATTACHED, 0).map_err(e)?;
-        Ok(Db { conn, path: path.map(|p| p.to_path_buf()), scripts, strict })
+        Ok(Db { conn, path: path.map(|p| p.to_path_buf()), scripts, strict, name })
+    }
+
+    /// What `DATABASE()` and INFORMATION_SCHEMA's `TABLE_SCHEMA` say. A resource that looks for its tables there compares
+    /// it with the name in the connection string of server.cfg.
+    pub fn set_name(&self, name: &str) {
+        *self.name.lock().unwrap() = name.to_string();
     }
 
     /// vidino_db_strict: whether what a resource's SQL may not do is refused (on by default).
@@ -373,8 +411,12 @@ pub fn date_ms(s: &str) -> Option<i64> {
     Some(days * 86_400_000 + (secs * 1000.0).round() as i64)
 }
 
-fn mysql_functions(c: &Connection) -> rusqlite::Result<()> {
+fn mysql_functions(c: &Connection, name: &Arc<Mutex<String>>) -> rusqlite::Result<()> {
     let flags = FunctionFlags::SQLITE_UTF8;
+    for f in ["database", "schema"] {
+        let name = name.clone();
+        c.create_scalar_function(f, 0, flags, move |_| Ok(name.lock().unwrap().clone()))?;
+    }
     c.create_scalar_function("now", 0, flags, |_| Ok(utc_text(false)))?;
     c.create_scalar_function("curdate", 0, flags, |_| Ok(utc_text(true)))?;
     c.create_scalar_function("unix_timestamp", 0, flags, |_| Ok(unix_now() as i64))?;
@@ -622,6 +664,50 @@ fn find_word(s: &str, w: &str, from: usize) -> Option<usize> {
     (from..s.len()).find(|&i| s.is_char_boundary(i) && word_at(s, i, w))
 }
 
+/// The first `w` of `s` outside quotes.
+fn find_code_word(s: &str, w: &str) -> Option<usize> {
+    let mut quote: Option<char> = None;
+    for (i, c) in s.char_indices() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            Some(_) => {}
+            None if matches!(c, '\'' | '"' | '`') => quote = Some(c),
+            None if word_at(s, i, w) => return Some(i),
+            None => {}
+        }
+    }
+    None
+}
+
+/// Where `PRIMARY KEY` is in a line of a CREATE TABLE: a key's (`PRIMARY KEY (id)`) or a column's (`id int PRIMARY KEY`).
+fn primary_key(line: &str) -> Option<std::ops::Range<usize>> {
+    let i = find_code_word(line, "PRIMARY")?;
+    let k = line.len() - line[i + "PRIMARY".len()..].trim_start().len();
+    word_at(line, k, "KEY").then_some(i..k + "KEY".len())
+}
+
+/// The column that a line of a CREATE TABLE is about, without its quotes.
+fn column_name(line: &str) -> &str {
+    let t = line.trim_start();
+    match t.chars().next() {
+        Some(q @ ('`' | '"')) => t[1..].split(q).next().unwrap_or(""),
+        _ => t.split(|c: char| c.is_whitespace() || c == '(').next().unwrap_or(""),
+    }
+}
+
+/// The line of a CREATE TABLE's `lines` whose column is AUTO_INCREMENT without being the primary key by itself: MySQL
+/// only asks for a key on it, and qb-core's `players` has `id` like that beside `PRIMARY KEY (citizenid)`.
+fn counter_apart(lines: &[String]) -> Option<usize> {
+    let i = lines.iter().position(|l| find_code_word(l, "AUTO_INCREMENT").is_some())?;
+    let name = column_name(&lines[i]);
+    let is_the_key = |l: &String| {
+        // `PRIMARY KEY (id)`, `CONSTRAINT pk PRIMARY KEY (id)`.
+        let cols = primary_key(l).and_then(|r| l[r.end..].trim_start().strip_prefix('(')?.split(')').next());
+        cols.is_some_and(|c| c.trim().trim_matches(['`', '"']).eq_ignore_ascii_case(name))
+    };
+    (primary_key(&lines[i]).is_none() && !lines.iter().any(is_the_key)).then_some(i)
+}
+
 /// Replaces the word sequence `from` (words split by any whitespace) with `to`, in code only.
 fn replace_words(code: &str, from: &[&str], to: &str) -> String {
     let mut out = String::new();
@@ -697,12 +783,12 @@ fn statement(p: Vec<Piece>) -> (String, Vec<String>) {
                 }
                 c = replace_words(&c, &["INSERT", "IGNORE"], "INSERT OR IGNORE");
                 c = replace_words(&c, &["ON", "DUPLICATE", "KEY", "UPDATE"], "ON CONFLICT DO UPDATE SET");
+                c = replace_call(&c, "current_timestamp", "CURRENT_TIMESTAMP");
                 c = replace_words(&c, &["ON", "UPDATE", "CURRENT_TIMESTAMP"], "");
                 c = replace_words(&c, &["USING", "BTREE"], "");
                 c = replace_words(&c, &["USING", "HASH"], "");
                 c = replace_words(&c, &["UNSIGNED"], "");
                 c = replace_words(&c, &["ZEROFILL"], "");
-                c = replace_call(&c, "current_timestamp", "CURRENT_TIMESTAMP");
                 Piece::Code(c)
             }
             q => q,
@@ -750,6 +836,10 @@ fn statement(p: Vec<Piece>) -> (String, Vec<String>) {
         }
     }
     let mut sql = join(&p);
+    // A resource's own table that is called like one of CATALOGUE's views: when it is not there, SQLite finds the view.
+    if let ["DROP", "TABLE", "IF", "EXISTS", name @ ("TABLES" | "COLUMNS")] = first_words(&sql, 6).iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        sql = format!("DROP TABLE IF EXISTS main.{name}");
+    }
     let mut extra = Vec::new();
     // CREATE TABLE: its columns and keys.
     let up = sql.to_ascii_uppercase();
@@ -759,7 +849,18 @@ fn statement(p: Vec<Piece>) -> (String, Vec<String>) {
             let table = table_name(&sql[..open]);
             let body = &sql[open + 1..close];
             let mut items = Vec::new();
-            for item in split_top(body) {
+            let mut lines = split_top(body);
+            if let Some(counter) = counter_apart(&lines) {
+                // SQLite only counts up a table's INTEGER PRIMARY KEY: the counter is made that, and what was the primary
+                // key is UNIQUE, which holds for its rows, for ON DUPLICATE KEY and for foreign keys all the same.
+                for l in lines.iter_mut() {
+                    if let Some(r) = primary_key(l) {
+                        l.replace_range(r, "UNIQUE");
+                    }
+                }
+                lines[counter].push_str(" PRIMARY KEY");
+            }
+            for item in lines {
                 let t = item.trim();
                 let tu = t.to_ascii_uppercase();
                 let starts = |w: &str| tu.starts_with(w) && tu[w.len()..].starts_with(|c: char| c.is_whitespace() || c == '(' || c == '`');
@@ -780,7 +881,7 @@ fn statement(p: Vec<Piece>) -> (String, Vec<String>) {
                     items.push(format!("UNIQUE {}", strip_prefix_lengths(&t[a..])));
                     continue;
                 }
-                if tu.starts_with("PRIMARY KEY") {
+                if tu.starts_with("PRIMARY KEY") || starts("UNIQUE") {
                     items.push(strip_prefix_lengths(t));
                     continue;
                 }
@@ -1038,6 +1139,116 @@ mod tests {
             panic!()
         };
         assert_eq!(ix.len(), 1);
+    }
+
+    fn rows(db: &Db, sql: &str, list: &[&str]) -> Vec<Vec<Cell>> {
+        let p = Params { list: list.iter().map(|v| Value::Text(v.to_string())).collect(), ..Default::default() };
+        let Outcome::Rows(r) = db.query(sql, &p).unwrap_or_else(|e| panic!("{e}")) else { panic!("{sql}") };
+        r.into_iter().map(|row| row.into_iter().map(|c| c.1).collect()).collect()
+    }
+
+    fn text(s: &str) -> Cell {
+        Cell::Text(s.as_bytes().to_vec())
+    }
+
+    /// AUTO_INCREMENT on a column that is not the primary key: qb-core's `players`.
+    #[test]
+    fn a_counter_beside_the_primary_key_counts_up() {
+        let db = Db::open(None).unwrap();
+        let made = "CREATE TABLE IF NOT EXISTS `players` (\n  `id` int(11) NOT NULL AUTO_INCREMENT,\n  `citizenid` varchar(50) NOT NULL,\n  `money` text NOT NULL,\n  `last_updated` timestamp NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp(),\n  PRIMARY KEY (`citizenid`),\n  KEY `id` (`id`)\n) ENGINE=InnoDB AUTO_INCREMENT=1;";
+        let save = |who: &str, money: &str| {
+            let p = Params { named: HashMap::from([("who".into(), Value::Text(who.into())), ("money".into(), Value::Text(money.into()))]), ..Default::default() };
+            db.query("INSERT INTO players (citizenid, money) VALUES (:who, :money) ON DUPLICATE KEY UPDATE money = :money", &p).unwrap()
+        };
+        db.query(made, &Params::default()).unwrap_or_else(|e| panic!("{e}\n{}", one(made)));
+        assert_eq!(save("ABC1", "5"), Outcome::Done { affected: 1, insert_id: 1 });
+        assert_eq!(save("ABC2", "6"), Outcome::Done { affected: 1, insert_id: 2 });
+        // The primary key that it had still says who is who: saved again, not added.
+        save("ABC1", "7");
+        assert!(err(&db, "INSERT INTO players (citizenid, money) VALUES ('ABC1', '0')").contains("players.citizenid"));
+        db.query(made, &Params::default()).unwrap();
+        let all = rows(&db, "SELECT id, citizenid, money FROM players ORDER BY id", &[]);
+        assert_eq!(all, [[Cell::Int(1), text("ABC1"), text("7")], [Cell::Int(2), text("ABC2"), text("6")]]);
+
+        // The other ways to write it.
+        for (n, cols) in [
+            "id INT AUTO_INCREMENT UNIQUE, who VARCHAR(50) PRIMARY KEY",
+            "who VARCHAR(50), id BIGINT(20) UNSIGNED NOT NULL auto_increment, CONSTRAINT pk PRIMARY KEY (who), INDEX (id)",
+            "who VARCHAR(255), id INT AUTO_INCREMENT COMMENT 'not the PRIMARY KEY', primary  key (`who`(191)) USING BTREE, KEY (id)",
+            "id INT NOT NULL AUTO_INCREMENT, who VARCHAR(50) DEFAULT 'PRIMARY KEY', PRIMARY KEY (id, who)",
+            "`id` INT AUTO_INCREMENT, who VARCHAR(50) UNIQUE, KEY `id` (`id`)",
+        ]
+        .iter()
+        .enumerate()
+        {
+            db.query(&format!("CREATE TABLE t{n} ({cols})"), &Params::default()).unwrap_or_else(|e| panic!("{e}"));
+            db.query(&format!("INSERT INTO t{n} (who) VALUES ('a'), ('b')"), &Params::default()).unwrap_or_else(|e| panic!("{cols}: {e}"));
+            assert_eq!(rows(&db, &format!("SELECT id FROM t{n} ORDER BY who"), &[]), [[Cell::Int(1)], [Cell::Int(2)]], "{cols}");
+            assert!(db.query(&format!("INSERT INTO t{n} (id, who) VALUES (1, 'a')"), &Params::default()).is_err(), "{cols}");
+        }
+        // Only the key's words change, not a text that says the same.
+        assert_eq!(
+            one("CREATE TABLE a (id INT AUTO_INCREMENT, b VARCHAR(20) DEFAULT 'PRIMARY KEY', PRIMARY KEY (b))"),
+            "CREATE TABLE a (id INTEGER  PRIMARY KEY,\n  b VARCHAR(20) DEFAULT 'PRIMARY KEY',\n  UNIQUE (b))"
+        );
+        // One that is the primary key stays as it was.
+        assert_eq!(one("CREATE TABLE a (`id` INT AUTO_INCREMENT, b TEXT, PRIMARY KEY (`id`))"), "CREATE TABLE a (`id` INTEGER ,\n  b TEXT,\n  PRIMARY KEY (`id`))");
+        assert_eq!(one("CREATE TABLE a (id INT PRIMARY KEY AUTO_INCREMENT, b TEXT)"), "CREATE TABLE a (id INTEGER PRIMARY KEY ,\n  b TEXT)");
+    }
+
+    /// INFORMATION_SCHEMA, where a resource asks whether its tables are there.
+    #[test]
+    fn a_resource_finds_its_tables_and_columns() {
+        let db = Db::open(None).unwrap();
+        db.set_name("My_Server");
+        db.query("CREATE TABLE bans (id INT AUTO_INCREMENT PRIMARY KEY, name VARCHAR(50) NOT NULL DEFAULT 'x', Reason TEXT)", &Params::default()).unwrap();
+        db.query("CREATE VIEW banned AS SELECT name FROM bans", &Params::default()).unwrap();
+        // qb-core's own question, that keeps every player out until it has an answer.
+        let asked = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = \"bans\";";
+        assert_eq!(rows(&db, asked, &["my_server"]), [[text("bans")]]);
+        assert!(rows(&db, asked, &["another"]).is_empty());
+        let there = "SELECT COUNT(*) FROM `information_schema`.`tables` WHERE table_schema = DATABASE() AND table_name = ?";
+        assert_eq!(rows(&db, there, &["BANS"]), [[Cell::Int(1)]]);
+        assert_eq!(rows(&db, there, &["jobs"]), [[Cell::Int(0)]]);
+        let column = "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = SCHEMA() AND TABLE_NAME = ? AND COLUMN_NAME = ?";
+        assert_eq!(rows(&db, column, &["bans", "reason"]), [[Cell::Int(1)]]);
+        assert_eq!(rows(&db, column, &["bans", "expire"]), [[Cell::Int(0)]]);
+        db.query("ALTER TABLE bans ADD COLUMN expire INT", &Params::default()).unwrap();
+        assert_eq!(rows(&db, column, &["bans", "expire"]), [[Cell::Int(1)]]);
+        assert_eq!(
+            rows(&db, "SELECT * FROM information_schema.columns WHERE table_name = 'bans' AND ordinal_position < 3", &[]),
+            [
+                [text("My_Server"), text("bans"), text("id"), Cell::Int(1), Cell::Null, text("NO"), text("integer"), text("integer")],
+                [text("My_Server"), text("bans"), text("name"), Cell::Int(2), text("'x'"), text("NO"), text("varchar(50)"), text("varchar")],
+            ]
+        );
+        // All that is there, and nothing of the server's own or SQLite's.
+        let all = "SELECT TABLE_NAME, TABLE_TYPE FROM information_schema.tables ORDER BY TABLE_NAME";
+        assert_eq!(rows(&db, all, &[]), [[text("banned"), text("VIEW")], [text("bans"), text("BASE TABLE")]]);
+        assert!(err(&db, "SELECT 1 FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE").contains("no such table: INFORMATION_SCHEMA.KEY_COLUMN_USAGE"));
+
+        // A resource's own `tables` is its own, there or not.
+        db.query("DROP TABLE IF EXISTS `tables`; CREATE TABLE `tables` (seats INT); INSERT INTO tables VALUES (4)", &Params::default()).unwrap();
+        assert_eq!(rows(&db, "SELECT seats FROM tables", &[]), [[Cell::Int(4)]]);
+        db.query("DROP TABLE IF EXISTS tables; DROP TABLE IF EXISTS Columns", &Params::default()).unwrap();
+        assert_eq!(rows(&db, there, &["tables"]), [[Cell::Int(0)]]);
+    }
+
+    #[test]
+    fn the_name_in_a_connection_string() {
+        for (connection, name) in [
+            ("mysql://root:pass@localhost:3306/QBCore_1?charset=utf8mb4", Some("QBCore_1")),
+            ("mysql://root@127.0.0.1/esx", Some("esx")),
+            ("host=127.0.0.1;user=root;password=a=b;database=es_extended", Some("es_extended")),
+            ("Server=localhost; Database = legacy ;uid=root", Some("legacy")),
+            ("host=localhost;db=short;user=root", Some("short")),
+            ("mysql://root@127.0.0.1/", None),
+            ("mysql://root@127.0.0.1", None),
+            ("host=localhost;user=root", None),
+            ("", None),
+        ] {
+            assert_eq!(database_in(connection).as_deref(), name, "{connection}");
+        }
     }
 
     #[test]

@@ -356,11 +356,27 @@ MySQL.update('UPDATE users SET money = ? WHERE id = ?', { money + 50, id }, func
   `ON DUPLICATE KEY UPDATE ... VALUES(x)`, `enum(...)`, `UNSIGNED`, `COMMENT '...'` (in CREATE and ALTER TABLE),
   `current_timestamp()`, `ON UPDATE CURRENT_TIMESTAMP` (dropped), the backslash escapes in strings as MySQL reads
   them (`'C:\\'` is `C:\`, `\'`, `\n`, `\t`; `\%` and `\_` keep their backslash, and so does `\0`, since SQLite's SQL
-  cannot hold a NUL), and the functions `NOW()`, `CURDATE()`, `UNIX_TIMESTAMP()`, `RAND()`.
+  cannot hold a NUL), and the functions `NOW()`, `CURDATE()`, `UNIX_TIMESTAMP()`, `RAND()`, `DATABASE()`.
   What SQLite does not understand otherwise fails with SQLite's message: MySQL-only functions, stored procedures,
-  `ALTER TABLE ... MODIFY`, `SHOW TABLES`.
+  `ALTER TABLE ... MODIFY`, `SHOW TABLES`, `SHOW COLUMNS`.
+- `AUTO_INCREMENT` on a column that is not the primary key, like `id` in qb-core's `players` (its key is `citizenid`):
+  SQLite only counts up a table's primary key, so `id` is made that and `citizenid` is `UNIQUE`. A table like that made
+  by an older version refuses every new row (`NOT NULL constraint failed`): drop it and make it again.
+- `INFORMATION_SCHEMA.TABLES` and `INFORMATION_SCHEMA.COLUMNS` list what is in `vidino.db`, for a resource that asks
+  whether its tables are there. `TABLE_SCHEMA` and `DATABASE()` are the name of the database in
+  `mysql_connection_string`, or `vidino` when `server.cfg` does not have that line. The other tables of
+  `INFORMATION_SCHEMA` do not exist here.
 - A query answers at once (the file is local and SQLite answers in microseconds); a callback still runs after the
   call returns, as with oxmysql.
+
+**QBCore on SQLite.** qb-core turns every player away until it finds its `bans` table, and it looks for it in the
+database that `mysql_connection_string` names. So it needs two things:
+
+1. That line in `server.cfg`. Nothing is connected to and only the name counts, so with no MySQL server
+   `set mysql_connection_string "mysql://localhost/qbcore"` is enough.
+2. Its tables. Run its `qbcore.sql` once, from a server script of a resource that starts after it, then restart
+   `qb-core`: `VidinoDbQuery(LoadResourceFile('qb-core', 'qbcore.sql'))`. The same goes for any resource that comes with
+   a `.sql`.
 
 VI-DINO's own names, without oxmysql: `VidinoDbQuery(sql, params)` (rows, then the column names; or
 `{ affectedRows, insertId }`; an error raises) and `VidinoDbTransaction({ { sql, params }, ... })` (true, or false and
